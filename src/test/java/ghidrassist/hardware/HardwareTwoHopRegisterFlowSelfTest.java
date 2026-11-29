@@ -588,9 +588,10 @@ public final class HardwareTwoHopRegisterFlowSelfTest {
                 1,0,false,List.of()),
                 "No unknown STORE aliases may survive an entirely rejected leaf");
         }
-        for(int a=0;a<5;a++)for(int b=a+1;b<5;b++) {
+        for(int outcomeIndex=0;outcomeIndex<5;outcomeIndex++)
+            for(int alternateIndex=outcomeIndex+1;alternateIndex<5;alternateIndex++) {
             int[] contradictory=new int[5];
-            contradictory[a]=contradictory[b]=1;
+            contradictory[outcomeIndex]=contradictory[alternateIndex]=1;
             reject(()->new HardwareTwoHopRegisterFlow.Summary(
                 1,1,0,contradictory[0],contradictory[1],
                 contradictory[2],contradictory[3],contradictory[4],
