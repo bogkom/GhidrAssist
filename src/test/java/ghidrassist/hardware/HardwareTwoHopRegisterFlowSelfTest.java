@@ -560,6 +560,77 @@ public final class HardwareTwoHopRegisterFlowSelfTest {
         reject(()->new HardwareTwoHopRegisterFlow.Summary(
             1,1,0,0,0,0,0,0,0,1,false,List.of()),
             "two-hop summary rejects a forged omitted-row flag");
+        // GA-02/03 public source-report integrity: exactly one terminal
+        // disposition per eligible outer CALL, and no leaf evidence once
+        // all contexts have been rejected. These public records can be
+        // instantiated independently of the production graph solver.
+        for(int outcome=0;outcome<5;outcome++) {
+            int[] one=new int[5];
+            one[outcome]=1;
+            var legitimateRejection=new HardwareTwoHopRegisterFlow.Summary(
+                1,1,0,one[0],one[1],one[2],one[3],one[4],
+                0,0,false,List.of());
+            ok(legitimateRejection.rows().isEmpty() &&
+                legitimateRejection.possibleStores()==0,
+                "One eligible rejected source context is a valid bounded report");
+            int[] doubled=one.clone();
+            doubled[outcome]=2;
+            reject(()->new HardwareTwoHopRegisterFlow.Summary(
+                1,1,0,doubled[0],doubled[1],doubled[2],doubled[3],
+                doubled[4],0,0,false,List.of()),
+                "One CALL cannot receive two identical rejection outcomes");
+            reject(()->new HardwareTwoHopRegisterFlow.Summary(
+                1,1,0,one[0],one[1],one[2],one[3],one[4],
+                0,1,true,List.of()),
+                "No tracked STORE count may survive an entirely rejected leaf");
+            reject(()->new HardwareTwoHopRegisterFlow.Summary(
+                1,1,0,one[0],one[1],one[2],one[3],one[4],
+                1,0,false,List.of()),
+                "No unknown STORE aliases may survive an entirely rejected leaf");
+        }
+        for(int a=0;a<5;a++)for(int b=a+1;b<5;b++) {
+            int[] contradictory=new int[5];
+            contradictory[a]=contradictory[b]=1;
+            reject(()->new HardwareTwoHopRegisterFlow.Summary(
+                1,1,0,contradictory[0],contradictory[1],
+                contradictory[2],contradictory[3],contradictory[4],
+                0,0,false,List.of()),
+                "Distinct terminal outcomes cannot both reject the same CALL");
+        }
+        int oneLeafBudget=HardwareCallsiteRegisterFlow.MAX_CALLEE_STEPS;
+        var atLeafLimit=new HardwareTwoHopRegisterFlow.Summary(
+            1,1,0,0,0,0,0,0,oneLeafBudget,oneLeafBudget,
+            true,List.of());
+        ok(atLeafLimit.possibleStores()==oneLeafBudget &&
+            atLeafLimit.unknownAliases()==oneLeafBudget &&
+            atLeafLimit.displayTruncated(),
+            "Upper bound of one successful leaf remains representable");
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            1,1,0,0,0,0,0,0,0,oneLeafBudget+1,
+            true,List.of()),
+            "One CALL cannot claim more STORE sites than leaf source steps");
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            1,1,0,0,0,0,0,0,oneLeafBudget+1,0,
+            false,List.of()),
+            "One CALL cannot claim more aliases than leaf source steps");
+        var oneSuccessfulOfTwo=new HardwareTwoHopRegisterFlow.Summary(
+            2,2,0,1,0,0,0,0,oneLeafBudget,oneLeafBudget,
+            true,List.of());
+        ok(oneSuccessfulOfTwo.rejectedBridge()==1 &&
+            oneSuccessfulOfTwo.possibleStores()==oneLeafBudget,
+            "Leaf upper bound tracks only the surviving context");
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            2,2,0,1,0,0,0,0,0,oneLeafBudget+1,
+            true,List.of()),
+            "A rejected outer CALL cannot inflate the other leaf STORE budget");
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            2,2,0,1,0,0,0,0,oneLeafBudget+1,0,
+            false,List.of()),
+            "A rejected outer CALL cannot inflate the other leaf alias budget");
+        ok(pair.possibleStores()==2 && pair.rows().size()==2 &&
+            pair.rejectedBridge()==0,
+            "Actual two-hop source evidence remains valid after report guards");
+
         // Positive control: a legitimate two-edge conditional branch
         // remains accepted, and agreeing A0 on both paths still reaches
         // the nested JSR with the exact source MMIO candidate.
