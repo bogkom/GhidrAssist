@@ -93,6 +93,14 @@ public final class HardwareTwoHopRegisterFlow {
             int unknownInnerRegisters,int solverTruncated,int unknownAliases,
             int possibleStores,boolean displayTruncated,List<Candidate> rows) {
         public Summary {
+            // Each eligible outer CALL reaches at most one terminal outcome:
+            // rejected bridge, unknown inner target, unsafe leaf, missing
+            // inner context, solver cutoff, or a completed contextual leaf.
+            // A public report must not claim overlapping rejections or
+            // manufacture STORE evidence after every context was rejected.
+            long rejectedContexts=(long)rejectedBridge+unresolvedInner+
+                rejectedLeaf+unknownInnerRegisters+solverTruncated;
+            long completedContexts=(long)eligibleOuter-rejectedContexts;
             if(sampled<0 || sampled>MAX_OUTER_CALLS || eligibleOuter<0 ||
                     rejectedOuter<0 || eligibleOuter+rejectedOuter!=sampled ||
                     rejectedBridge<0 || rejectedBridge>eligibleOuter ||
@@ -100,8 +108,16 @@ public final class HardwareTwoHopRegisterFlow {
                     rejectedLeaf<0 || rejectedLeaf>eligibleOuter ||
                     unknownInnerRegisters<0 || unknownInnerRegisters>eligibleOuter ||
                     solverTruncated<0 || solverTruncated>eligibleOuter ||
+                    rejectedContexts>eligibleOuter ||
                     unknownAliases<0 || possibleStores<0 || rows==null ||
                     rows.size()>MAX_ROWS || possibleStores<rows.size() ||
+                    // Each successful closed leaf contains at most the
+                    // documented MAX_CALLEE_STEPS source instructions.
+                    // Count in long before comparing untrusted int fields.
+                    (long)possibleStores>completedContexts*
+                        HardwareCallsiteRegisterFlow.MAX_CALLEE_STEPS ||
+                    (long)unknownAliases>completedContexts*
+                        HardwareCallsiteRegisterFlow.MAX_CALLEE_STEPS ||
                     displayTruncated!=(possibleStores>rows.size()) ||
                     rows.stream().anyMatch(java.util.Objects::isNull))
                 throw new IllegalArgumentException("Invalid two-hop source summary");
