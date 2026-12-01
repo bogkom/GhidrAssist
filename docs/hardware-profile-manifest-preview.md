@@ -120,3 +120,24 @@ claim changes, missing versus claimed checksum, canonical digest case,
 public-report count tampering and malformed/hidden markup controls.
 Ghidra 12.1.4 PUBLIC Java25 compilation and applicable isolated CI are
 separate acceptance gates. GA-06 remains PARTIAL.
+
+## 2026-12-01 — canonical independent register alias comparison (GA-06)
+
+When comparing two unverified external MCU profiles, the source manifest's
+REGISTER row order is not hardware evidence or a ranking of possible bus
+aliases. The read-only cross-name overlap scan now visits both manifest
+register inventories in canonical, case-independent register-identity order
+before emitting possible address-overlap pairs. Two manifests containing the
+same structural rows but with different TSV row order therefore produce the
+same overlap count, retained finding order and human-readable comparison.
+The existing 100-finding display cap still discloses how many discrepancies
+are omitted; input row order cannot decide which alias witnesses are shown.
+
+Deterministic Java21 regressions exercise independently reordered left/right
+register inventories, multiple overlapping 8/16/32-bit entries and unchanged
+read-only/UNKNOWN status. A register overlap is a **possible static alias
+claim**, not observed bus mapping, physically active CS hardware, verified
+MC68332 identity, PDF authenticity or authorization to change Ghidra.
+Complete Java25 Ghidra 12.1.4 PUBLIC extension and applicable isolated CI
+must pass on the exact candidate SHA before integration. **GA-06 remains
+PARTIAL**; no external profile import is performed.

@@ -1,6 +1,7 @@
 package ghidrassist.hardware;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -231,7 +232,20 @@ public final class HardwareProfileManifestComparison {
         acc.compare("FIELD",fields(left),fields(right));
         // A renamed register can collide with another manifest's register
         // at the same address. This is a POSSIBLE alias, not proof of error.
-        for(var a:left.registers())for(var b:right.registers())
+        // Sort BOTH source inventories by canonical register identity before
+        // the pairwise scan. Unlike the name-keyed definition comparisons
+        // above, raw manifest row order must not decide which alias pairs
+        // survive the finite public evidence display budget.
+        Comparator<HardwareProfileManifestPreview.Register> byIdentity=
+            Comparator.comparing((HardwareProfileManifestPreview.Register r)->
+                norm(r.name())).thenComparingInt(r->r.offset());
+        List<HardwareProfileManifestPreview.Register> leftRegisters=
+            new ArrayList<>(left.registers());
+        List<HardwareProfileManifestPreview.Register> rightRegisters=
+            new ArrayList<>(right.registers());
+        leftRegisters.sort(byIdentity);
+        rightRegisters.sort(byIdentity);
+        for(var a:leftRegisters)for(var b:rightRegisters)
             if(!a.name().equalsIgnoreCase(b.name()) &&
                     a.offset()<b.end() && b.offset()<a.end()) {
                 acc.overlaps++;

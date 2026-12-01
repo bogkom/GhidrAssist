@@ -150,6 +150,52 @@ public final class HardwareProfileManifestComparisonSelfTest {
             "DOCUMENT_CLAIM_DIFFERENCE","DOCUMENT:URL",
             "left=manual"+String.valueOf((char)0x202e)+"=verified"),
             "bidi-format controls in claimed source cannot spoof a comparison finding");
+        // GA-06: the same structurally valid but UNVERIFIED source claims
+        // may arrive in any TSV REGISTER row order. The left/right identity
+        // and finite alias receipt must be identical across permutations.
+        String aliasPrefix="GHIDRASSIST_PROFILE\t1\n"
+            +"DOCUMENT\tMC68332\tMC68332UM\thttps://example.org/manual.pdf"
+            +"\tUNKNOWN\tUNKNOWN\n"
+            +"MODULE\tSIM\t0x0000\t0x0020\tPDF page 3\n";
+        String l0="REGISTER\tSIM\tL0\t0x0000\t32\tPDF page 3\n";
+        String l1="REGISTER\tSIM\tL1\t0x0004\t32\tPDF page 3\n";
+        String r0="REGISTER\tSIM\tR0\t0x0000\t16\tPDF page 3\n";
+        String r1="REGISTER\tSIM\tR1\t0x0002\t16\tPDF page 3\n";
+        String r2="REGISTER\tSIM\tR2\t0x0004\t8\tPDF page 3\n";
+        String r3="REGISTER\tSIM\tR3\t0x0005\t8\tPDF page 3\n";
+        var firstLeft=HardwareProfileManifestPreview.parse(
+            aliasPrefix+l0+l1);
+        var reverseLeft=HardwareProfileManifestPreview.parse(
+            aliasPrefix+l1+l0);
+        var firstRight=HardwareProfileManifestPreview.parse(
+            aliasPrefix+r0+r1+r2+r3);
+        var reverseRight=HardwareProfileManifestPreview.parse(
+            aliasPrefix+r3+r2+r1+r0);
+        var canonicalAliases=HardwareProfileManifestComparison.compare(
+            firstLeft,firstRight);
+        ok(canonicalAliases.equalDefinitions()==1 &&
+            canonicalAliases.leftOnly()==2 &&
+            canonicalAliases.rightOnly()==4 &&
+            canonicalAliases.overlappingDifferentNames()==4 &&
+            canonicalAliases.changedDefinitions()==0 &&
+            canonicalAliases.changedPageLabels()==0 &&
+            canonicalAliases.findings().stream()
+                .filter(f->f.kind().equals("CROSS_NAME_ADDRESS_OVERLAP"))
+                .map(HardwareProfileManifestComparison.Finding::record)
+                .toList().equals(List.of("L0/R0","L0/R1","L1/R2","L1/R3")),
+            "Overlapping unverified register candidates emit canonical source-pair order");
+        ok(canonicalAliases.equals(HardwareProfileManifestComparison.compare(
+                reverseLeft,firstRight)) &&
+            canonicalAliases.equals(HardwareProfileManifestComparison.compare(
+                firstLeft,reverseRight)) &&
+            canonicalAliases.equals(HardwareProfileManifestComparison.compare(
+                reverseLeft,reverseRight)) &&
+            canonicalAliases.render().equals(HardwareProfileManifestComparison
+                .compare(reverseLeft,reverseRight).render()),
+            "Shuffling either input REGISTER inventory cannot change aliases or display");
+        ok(canonicalAliases.render().contains("NOT verified hardware contradictions") &&
+            canonicalAliases.render().contains("NO symbols, memory blocks"),
+            "Canonical alias candidates are still static claims, not active hardware");
         // Even a large discrepancy should retain exact counts but limit
         // the UI report to 100 source-derived findings.
         StringBuilder left=new StringBuilder(
