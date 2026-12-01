@@ -69,7 +69,7 @@ jobs:
           set -euo pipefail
           # Only SHA-verified, isolated Ghidra wrapper network properties.
           bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"
-          "$GHIDRA_INSTALL_DIR/support/gradle/gradlew" --no-daemon buildExtension
+          bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"
           shopt -s nullglob
           zips=(dist/ghidra_12.1.4_PUBLIC_*_GhidrAssist.zip)
           test "${#zips[@]}" -eq 1

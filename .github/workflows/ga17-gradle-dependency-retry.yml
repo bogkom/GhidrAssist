@@ -1,0 +1,19 @@
+name: GA-17 isolated Gradle dependency retry negative controls
+on:
+  pull_request:
+    paths:
+      - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
+      - 'tools/ci/ghidra-gradle-build-extension-retry-selftest.sh'
+      - '.github/workflows/ga17-gradle-dependency-retry.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pure-shell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify bounded HTTP 429 recovery without masking build failures
+        shell: bash
+        run: bash tools/ci/ghidra-gradle-build-extension-retry-selftest.sh
