@@ -409,6 +409,41 @@ public class FindingsCache {
     }
 
     /**
+     * Text from Ghidra/tool outputs and model iteration summaries is not
+     * Markdown authority. Render it as inert inline text without changing
+     * the retained source in versioned findings pages. The input is already
+     * bounded at acceptance (fact/evidence/tool/iteration limits).
+     *
+     * Formatting controls and line breaks cannot create false headings,
+     * rows, extra bullets, hyperlinks, HTML tags or forged completion text.
+     * This is PRESENTATION escaping, not prompt-injection detection.
+     */
+    private static String inertSourceMarkdown(String source) {
+        if(source==null)return "";
+        StringBuilder out=new StringBuilder(source.length()+16);
+        for(int at=0;at<source.length();) {
+            int cp=source.codePointAt(at);
+            at+=Character.charCount(cp);
+            int kind=Character.getType(cp);
+            if(Character.isISOControl(cp) || kind==Character.FORMAT ||
+                    kind==Character.SURROGATE ||
+                    kind==Character.LINE_SEPARATOR ||
+                    kind==Character.PARAGRAPH_SEPARATOR) {
+                out.append(' ');
+            } else if(cp=='&')out.append("&amp;");
+            else if(cp=='<')out.append("&lt;");
+            else if(cp=='>')out.append("&gt;");
+            else if(cp=='\\' || cp=='|' || cp=='[' || cp==']' ||
+                    cp=='(' || cp==')' || cp=='`' || cp=='*' ||
+                    cp=='_' || cp=='~' || cp=='!' || cp=='#' ||
+                    cp=='+' || cp=='-') {
+                out.append('\\').appendCodePoint(cp);
+            } else out.appendCodePoint(cp);
+        }
+        return out.toString();
+    }
+
+    /**
      * Format findings for LLM prompt - show most relevant.
      * Default: top 10 findings, no character limit.
      */
@@ -454,7 +489,7 @@ public class FindingsCache {
                         safePrefix(fact,maxCharsPerFinding-3)+"..." :
                         safePrefix(fact,maxCharsPerFinding);
                 }
-                return "• " + fact;
+                return "• " + inertSourceMarkdown(fact);
             })
             .collect(Collectors.joining("\n"));
         String warnings=combineWarnings(textWarnings(),previewCoverage(shown));
@@ -516,16 +551,19 @@ public class FindingsCache {
 
         sb.append("## Key Findings\n\n");
         visible.forEach(f -> {
-                sb.append("**").append(f.getFact()).append("**");
+                sb.append("**")
+                    .append(inertSourceMarkdown(f.getFact())).append("**");
                 if (f.getToolUsed() != null) {
-                    sb.append(" (from ").append(f.getToolUsed()).append(")");
+                    sb.append(" (from ")
+                      .append(inertSourceMarkdown(f.getToolUsed())).append(")");
                 }
                 sb.append("\n");
                 if (f.getEvidence() != null && !f.getEvidence().isEmpty()) {
                     String truncated = f.getEvidence().length() > 200
                         ? safePrefix(f.getEvidence(), 200) + "..."
                         : f.getEvidence();
-                    sb.append("Evidence: ").append(truncated).append("\n");
+                    sb.append("Evidence: ")
+                        .append(inertSourceMarkdown(truncated)).append("\n");
                 }
                 sb.append("\n");
             });
@@ -555,7 +593,8 @@ public class FindingsCache {
         if(!warnings.isEmpty())sb.append(warnings).append("\n");
         sb.append("Key Findings Summary:\n");
         for (Finding f : topFindings) {
-            sb.append("- ").append(f.getFact()).append("\n");
+            sb.append("- ")
+                .append(inertSourceMarkdown(f.getFact())).append("\n");
         }
 
         return sb.toString();
@@ -648,7 +687,17 @@ public class FindingsCache {
      * Format iteration summaries with custom limit.
      */
     public synchronized String formatIterationSummaries(int maxIterations) {
-        if(maxIterations<=0)return "";
+        // A zero-size (or negative legacy) preview must not look like
+        // missing history. Distinguish *hidden presentation* from actual
+        // source history lost through truncation/eviction.
+        if(maxIterations<=0) {
+            String missing=iterationHistoryIncomplete ?
+                "SOURCE INCOMPLETE: iteration summaries were shortened or older history was omitted.\n" : "";
+            return iterationSummaries.isEmpty() ?
+                missing+"No iteration summaries available." :
+                missing+"PREVIEW ONLY: showing 0 of "+iterationSummaries.size()+
+                " retained iteration summaries; all omitted from this text view.";
+        }
         if (iterationSummaries.isEmpty()) {
             return iterationHistoryIncomplete ?
                 "SOURCE INCOMPLETE: iteration history was shortened or omitted." :
@@ -673,7 +722,7 @@ public class FindingsCache {
             sb.append("### Iteration ")
                 .append(totalIterationSummaries-iterationSummaries.size()+startIdx+i+1)
                 .append("\n");
-            sb.append(recent.get(i)).append("\n\n");
+            sb.append(inertSourceMarkdown(recent.get(i))).append("\n\n");
         }
         return sb.toString();
     }
