@@ -5,6 +5,7 @@ on:
       - 'tests/ga11_headless/**'
       - '.github/workflows/ga02-real-indexed-twohop-headless.yml'
       - 'tools/ci/ghidra-gradle-ci-network.sh'
+      - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
       - 'src/main/java/ghidrassist/hardware/**'
   workflow_dispatch:
 permissions:
