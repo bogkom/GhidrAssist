@@ -76,7 +76,10 @@ public final class HardwareTwoHopRegisterFlow {
                     outerCallPc<outerCaller || innerCallPc<bridgeEntry ||
                     storePc<leafEntry || outerCaller==bridgeEntry ||
                     outerCaller==leafEntry || bridgeEntry==leafEntry ||
-                    effectiveAddress!=null && (effectiveAddress<0 ||
+                    // Only a resolved tracked STORE may become a row.
+                    // Unknown addresses belong in unknownAliases, not a
+                    // fabricated row with an UNKNOWN location.
+                    (effectiveAddress==null || effectiveAddress<0 ||
                         effectiveAddress>HardwareDataflow.MASK24) ||
                     writtenWord!=null && (writtenWord<0 || writtenWord>0xffff) ||
                     bits!=8 && bits!=16 && bits!=32 ||
@@ -130,10 +133,22 @@ public final class HardwareTwoHopRegisterFlow {
             // address, bridge or leaf claim. Each sampled CALL has only one
             // fresh, bounded leaf solve and one snapshot per decoded step.
             Set<String> storeKeys=new HashSet<>();
-            Set<String> contexts=new HashSet<>();
+            Map<String,Candidate> contexts=new HashMap<>();
             for(Candidate row:rows) {
                 String context=row.outerCaller()+":"+row.outerCallPc();
-                contexts.add(context);
+                Candidate first=contexts.putIfAbsent(context,row);
+                // One outer direct CALL resolves to exactly one bridge,
+                // one inner CALL and one leaf for its fresh solve. Distinct
+                // STORE PCs may be reported, but must not silently borrow
+                // a different chain or a different register receipt.
+                if(first!=null &&
+                        (first.bridgeEntry()!=row.bridgeEntry() ||
+                         first.innerCallPc()!=row.innerCallPc() ||
+                         first.leafEntry()!=row.leafEntry() ||
+                         first.knownEntryRegisters()!=row.knownEntryRegisters() ||
+                         first.knownInnerRegisters()!=row.knownInnerRegisters()))
+                    throw new IllegalArgumentException(
+                        "Conflicting two-hop CALL source context");
                 if(!storeKeys.add(context+":"+row.storePc()))
                     throw new IllegalArgumentException(
                         "Duplicate two-hop CALL/STORE source");
