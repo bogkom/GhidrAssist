@@ -80,9 +80,9 @@ public final class HardwareTwoHopRegisterFlow {
                         effectiveAddress>HardwareDataflow.MASK24) ||
                     writtenWord!=null && (writtenWord<0 || writtenWord>0xffff) ||
                     bits!=8 && bits!=16 && bits!=32 ||
-                    knownEntryRegisters<0 || knownEntryRegisters>
+                    knownEntryRegisters<1 || knownEntryRegisters>
                         HardwareCallsiteRegisterFlow.MAX_REGISTER_CELLS ||
-                    knownInnerRegisters<0 || knownInnerRegisters>
+                    knownInnerRegisters<1 || knownInnerRegisters>
                         HardwareCallsiteRegisterFlow.MAX_REGISTER_CELLS)
                 throw new IllegalArgumentException("Invalid two-hop source candidate");
         }
@@ -114,13 +114,33 @@ public final class HardwareTwoHopRegisterFlow {
                     // Each successful closed leaf contains at most the
                     // documented MAX_CALLEE_STEPS source instructions.
                     // Count in long before comparing untrusted int fields.
-                    (long)possibleStores>completedContexts*
-                        HardwareCallsiteRegisterFlow.MAX_CALLEE_STEPS ||
-                    (long)unknownAliases>completedContexts*
-                        HardwareCallsiteRegisterFlow.MAX_CALLEE_STEPS ||
+                    // A decoded leaf step yields at most one aggregated
+                    // STORE snapshot for this caller: unknown aliases and
+                    // known tracked stores share ONE instruction budget.
+                    // Independent caps would permit a forged report with
+                    // twice as many observations as decoded instructions.
+                    (long)possibleStores+unknownAliases>
+                        completedContexts*
+                            HardwareCallsiteRegisterFlow.MAX_CALLEE_STEPS ||
                     displayTruncated!=(possibleStores>rows.size()) ||
                     rows.stream().anyMatch(java.util.Objects::isNull))
                 throw new IllegalArgumentException("Invalid two-hop source summary");
+            // A published subset cannot present one source STORE instruction
+            // twice for the same outer CALL, even with a different value,
+            // address, bridge or leaf claim. Each sampled CALL has only one
+            // fresh, bounded leaf solve and one snapshot per decoded step.
+            Set<String> storeKeys=new HashSet<>();
+            Set<String> contexts=new HashSet<>();
+            for(Candidate row:rows) {
+                String context=row.outerCaller()+":"+row.outerCallPc();
+                contexts.add(context);
+                if(!storeKeys.add(context+":"+row.storePc()))
+                    throw new IllegalArgumentException(
+                        "Duplicate two-hop CALL/STORE source");
+            }
+            if(contexts.size()>completedContexts)
+                throw new IllegalArgumentException(
+                    "Two-hop rows exceed completed CALL contexts");
             rows=List.copyOf(rows);
         }
         private static String hex(long x){
