@@ -1,5 +1,34 @@
 # GhidrAssist Automation API v3 — initial opt-in agent runtime
 
+## GA-15/18 — 2026-12-01: read-only model iteration history pages
+
+The local loopback/Bearer-authenticated API exposes
+`agentic.history.page` alongside the existing `agentic.findings.page`.
+Both resolve the actual current Ghidra Program and require an identical
+Program revision/import SHA/run/source generation to follow a page cursor.
+No arbitrary Program selector, model invocation or WritePolicy/Apply
+permission is added.
+
+Example: `ghidrassist-agent agentic-history --offset 0 --limit 25`.
+For a later page use `--offset 25 --limit 25 --expected-run UUID
+--expected-findings-revision NUMBER --expected-revision NUMBER`, with
+**exact** run and revisions from page zero. The server independently checks
+these values using existing strict pagination helpers and refuses stale
+Program changes. The JSON `agentic.history` includes the shared source
+revision, retained count, total accepted iterations, omitted prior history,
+`historyIncomplete`, `sourceIncomplete`, `hasMore`, and immutable
+`{ordinal,summary}` entries. Absolute iteration ordinals never silently
+restart after retention-window eviction. `read_only=true` applies to the
+entire response.
+
+History page text is **untrusted model-generated data**. This endpoint
+does not assert complete findings, runtime firmware execution, authenticated
+human authorship, a resumable model context or review/Apply authorization.
+The original `agentic.findings.page` and offline checkpoint formats are
+unchanged. Automated unit and genuine isolated Ghidra CI are independent of
+any historic Wyse/Precision/Supervisor workload.
+
+
 This branch depends on PR #114 and Ghidra **12.1.4 PUBLIC**. It is not integrated into master.
 
 ## Runtime
