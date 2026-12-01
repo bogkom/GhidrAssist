@@ -679,13 +679,13 @@ public final class HardwareTwoHopRegisterFlowSelfTest {
         reject(()->new HardwareTwoHopRegisterFlow.Summary(
             1,1,0,0,0,0,0,0,0,2,false,List.of(a,forgedLeaf)),
             "One CALL cannot publish two different final leaf identities");
-        var forgedBridge=new HardwareTwoHopRegisterFlow.Candidate(
+        var forgedBridgeRow=new HardwareTwoHopRegisterFlow.Candidate(
             a.outerCaller(),a.outerCallPc(),0x660L,0x662L,
             a.leafEntry(),a.storePc()+2,a.effectiveAddress(),
             a.writtenWord(),a.bits(),a.knownEntryRegisters(),
             a.knownInnerRegisters(),false,false);
         reject(()->new HardwareTwoHopRegisterFlow.Summary(
-            1,1,0,0,0,0,0,0,0,2,false,List.of(a,forgedBridge)),
+            1,1,0,0,0,0,0,0,0,2,false,List.of(a,forgedBridgeRow)),
             "One CALL cannot borrow a different intermediate function");
         var forgedInnerPc=new HardwareTwoHopRegisterFlow.Candidate(
             a.outerCaller(),a.outerCallPc(),a.bridgeEntry(),0x644L,
@@ -834,6 +834,60 @@ public final class HardwareTwoHopRegisterFlowSelfTest {
             safeAfterNop.rows().get(0).writtenWord()==0x40ca &&
             safeAfterNop.rejectedBridge()==0,
             "A genuine side-effect-free NOP preserves the known two-hop SIMCR source");
+        // The actual Listing adapter leaves control-flow register/value
+        // metadata empty. A crafted tuple with otherwise plausible CFG
+        // successors must not launder a fake CPU32 branch, RTS or CALL.
+        for(String forgedControl:new String[]{"BNE","BRA","NOP","RTS","JSR"}) {
+            HardwareDataflow.Step polluted=step(
+                forgedControl.equals("RTS")?0x648L:
+                forgedControl.equals("JSR")?0x642L:0x640L,
+                forgedControl.equals("JSR")?CALL_BARRIER:OTHER,
+                "D0",null,0,forgedControl,
+                forgedControl.equals("RTS")?new Long[]{}:
+                forgedControl.equals("BNE")?
+                    new Long[]{0x642L,0x644L}:
+                new Long[]{forgedControl.equals("JSR")?0x648L:0x642L});
+            var badControl=new HardwareTwoHopRegisterFlow.Bridge(0x640,
+                forgedControl.equals("RTS")?List.of(
+                    step(0x640,COPY_POINTER,"A1","A0",0,
+                        "MOVEA.L",0x642L),
+                    jsr(0x642,0x648),polluted):
+                forgedControl.equals("JSR")?List.of(
+                    step(0x640,COPY_POINTER,"A1","A0",0,
+                        "MOVEA.L",0x642L),
+                    polluted,ret(0x648)):
+                forgedControl.equals("BNE")?List.of(
+                    polluted,step(0x642,OTHER,null,null,0,
+                        "NOP",0x646L),
+                    step(0x644,OTHER,null,null,0,"NOP",0x646L),
+                    jsr(0x646,0x64c),ret(0x64c)):
+                List.of(polluted,jsr(0x642,0x648),ret(0x648)),
+                forgedControl.equals("BNE")?0x646L:0x642L,
+                0x700L,true);
+            var untrusted=scan(List.of(left),List.of(badControl),
+                List.of(leaf),48);
+            ok(untrusted.rejectedBridge()==1 &&
+                untrusted.possibleStores()==0 && untrusted.rows().isEmpty(),
+                "Control opcode with forged explicit register is rejected: "+
+                    forgedControl);
+        }
+        var nonzeroNop=new HardwareTwoHopRegisterFlow.Bridge(0x640,
+            List.of(step(0x640,OTHER,null,null,0x40caL,
+                    "NOP",0x642L),
+                jsr(0x642,0x648),ret(0x648)),0x642,0x700L,true);
+        ok(scan(List.of(left),List.of(nonzeroNop),
+            List.of(leaf),48).rejectedBridge()==1,
+            "Pure NOP may not smuggle a synthetic constant into the bridge");
+        var nonzeroBranch=new HardwareTwoHopRegisterFlow.Bridge(0x640,
+            List.of(step(0x640,OTHER,null,"A0",0,
+                    "BNE",0x642L,0x644L),
+                step(0x642,OTHER,null,null,0,"NOP",0x646L),
+                step(0x644,OTHER,null,null,0,"NOP",0x646L),
+                jsr(0x646,0x64c),ret(0x64c)),
+            0x646,0x700L,true);
+        ok(scan(List.of(left),List.of(nonzeroBranch),
+            List.of(leaf),48).rejectedBridge()==1,
+            "Branch may not smuggle an unrelated decoded source register");
 
         // A CPU32 branch/exception opcode cannot be laundered through a
         // synthetic CLOBBER_POINTER with one invented linear successor.
