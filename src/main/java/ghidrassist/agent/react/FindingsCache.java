@@ -331,35 +331,33 @@ public class FindingsCache {
         String[] lines=output.substring(0,length).split("\n");
         int scanned=0;
         boolean omittedLongLine=false;
+        boolean omittedShortLine=false;
         for (String line : lines) {
             if(scanned++>=2000)break;
             line = line.trim();
+            if(line.isEmpty())continue;
 
-            // Skip empty or very short lines
-            if (line.length() < 10) {
+            // The heuristic intentionally ignores lines shorter than 20
+            // characters, but a short address/status value can still carry
+            // significant source evidence. Report the omission rather than
+            // certifying a partial tool transcript as fully retained.
+            if(line.length()<20) {
+                omittedShortLine=true;
                 continue;
             }
-
-            // Long lines are deliberately NOT extracted. Track that
-            // omission rather than treating the inspected prefix as proof
-            // that the full tool observation was retained.
-            if (line.length() > 300) {
+            // Long lines are also deliberately omitted from the extracted
+            // findings: their uninspected content cannot be certified.
+            if(line.length()>300) {
                 omittedLongLine=true;
                 continue;
             }
-
-            // Calculate relevance based on keywords
-            int relevance = calculateRelevance(line);
-
-            // Only add findings with reasonable length and some relevance
-            if (line.length() >= 20 && line.length() <= 300) {
-                addFinding(line, line, toolName, relevance);
-            }
+            addFinding(line,line,toolName,calculateRelevance(line));
         }
-        if(output.length()>length || lines.length>2000 || omittedLongLine) {
+        if(output.length()>length || lines.length>2000 ||
+                omittedLongLine || omittedShortLine) {
             sourceIncomplete=true;
             addFinding("SOURCE INCOMPLETE: tool output omitted during bounded finding extraction",
-                "Tool output exceeded scan, line or row bounds; omitted content NOT analyzed",
+                "Tool output exceeded scan, line or row bounds, or nonblank short lines were filtered; omitted content NOT analyzed",
                 toolName,10); // Kept as a finding where the budget permits.
         }
     }
@@ -440,12 +438,17 @@ public class FindingsCache {
         }
 
         int shown=Math.max(0,Math.min(maxShow,findings.size()));
-        String formatted=findings.stream()
+        List<Finding> visible=findings.stream()
             .sorted(Comparator.comparingInt(Finding::getRelevance).reversed())
-            .limit(shown)
+            .limit(shown).toList();
+        long shortened=0;
+        if(maxCharsPerFinding>0)
+            shortened=visible.stream()
+                .filter(f->f.getFact().length()>maxCharsPerFinding).count();
+        String formatted=visible.stream()
             .map(f -> {
                 String fact = f.getFact();
-                // Apply character limit if specified
+                // Shortening the display must never change retained source.
                 if (maxCharsPerFinding > 0 && fact.length() > maxCharsPerFinding) {
                     fact = maxCharsPerFinding>3 ?
                         safePrefix(fact,maxCharsPerFinding-3)+"..." :
@@ -455,6 +458,11 @@ public class FindingsCache {
             })
             .collect(Collectors.joining("\n"));
         String warnings=combineWarnings(textWarnings(),previewCoverage(shown));
+        if(shortened>0)
+            warnings=combineWarnings(warnings,
+                "PREVIEW ONLY: "+shortened+" of "+shown+
+                " displayed finding facts shortened by the character limit; "+
+                "retrieve full versioned findings pages for complete facts.");
         if(formatted.isEmpty())return warnings;
         return warnings.isEmpty() ? formatted : warnings+"\n"+formatted;
     }
@@ -477,7 +485,21 @@ public class FindingsCache {
     public synchronized String formatDetailed(int maxFindings, boolean includeIterationSummaries) {
         StringBuilder sb = new StringBuilder();
         int shown=Math.max(0,Math.min(maxFindings,findings.size()));
+        List<Finding> visible=findings.stream()
+            .sorted(Comparator.comparingInt(Finding::getRelevance).reversed())
+            .limit(shown).toList();
+        long shortenedEvidence=visible.stream().filter(f->
+            f.getEvidence()!=null && f.getEvidence().length()>200).count();
         String warnings=combineWarnings(textWarnings(),previewCoverage(shown));
+        if(shortenedEvidence>0)
+            warnings=combineWarnings(warnings,
+                "PREVIEW ONLY: "+shortenedEvidence+" of "+shown+
+                " displayed evidence fields shortened at 200 characters; "+
+                "retrieve full versioned findings pages.");
+        if(!includeIterationSummaries && !iterationSummaries.isEmpty())
+            warnings=combineWarnings(warnings,
+                "PREVIEW ONLY: showing 0 of "+iterationSummaries.size()+
+                " retained iteration summaries; all omitted from this text view.");
         if(!warnings.isEmpty())sb.append(warnings).append("\n\n");
 
         // Add iteration summaries first (provides context)
@@ -493,10 +515,7 @@ public class FindingsCache {
         }
 
         sb.append("## Key Findings\n\n");
-        findings.stream()
-            .sorted(Comparator.comparingInt(Finding::getRelevance).reversed())
-            .limit(shown)
-            .forEach(f -> {
+        visible.forEach(f -> {
                 sb.append("**").append(f.getFact()).append("**");
                 if (f.getToolUsed() != null) {
                     sb.append(" (from ").append(f.getToolUsed()).append(")");
@@ -645,6 +664,11 @@ public class FindingsCache {
         if(iterationHistoryIncomplete)
             sb.append("SOURCE INCOMPLETE: iteration summaries were shortened ")
               .append("or older history was omitted.\n");
+        if(startIdx>0)
+            sb.append("PREVIEW ONLY: showing ").append(recent.size())
+              .append(" of ").append(iterationSummaries.size())
+              .append(" retained iteration summaries; ")
+              .append(startIdx).append(" omitted from this text view.\n");
         for (int i = 0; i < recent.size(); i++) {
             sb.append("### Iteration ")
                 .append(totalIterationSummaries-iterationSummaries.size()+startIdx+i+1)
