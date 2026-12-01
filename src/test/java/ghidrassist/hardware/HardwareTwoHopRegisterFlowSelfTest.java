@@ -600,12 +600,17 @@ public final class HardwareTwoHopRegisterFlowSelfTest {
         }
         int oneLeafBudget=HardwareCallsiteRegisterFlow.MAX_CALLEE_STEPS;
         var atLeafLimit=new HardwareTwoHopRegisterFlow.Summary(
-            1,1,0,0,0,0,0,0,oneLeafBudget,oneLeafBudget,
-            true,List.of());
-        ok(atLeafLimit.possibleStores()==oneLeafBudget &&
-            atLeafLimit.unknownAliases()==oneLeafBudget &&
-            atLeafLimit.displayTruncated(),
-            "Upper bound of one successful leaf remains representable");
+            1,1,0,0,0,0,0,0,oneLeafBudget/2,
+            oneLeafBudget-oneLeafBudget/2,true,List.of());
+        ok(atLeafLimit.possibleStores()+atLeafLimit.unknownAliases()==
+                oneLeafBudget && atLeafLimit.displayTruncated(),
+            "Known and unknown leaf STORE observations share one exact step budget");
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            1,1,0,0,0,0,0,0,oneLeafBudget,1,true,List.of()),
+            "One unknown-per-step leaf cannot additionally claim a known STORE");
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            1,1,0,0,0,0,0,0,1,oneLeafBudget,true,List.of()),
+            "One known-per-step leaf cannot additionally claim an alias");
         reject(()->new HardwareTwoHopRegisterFlow.Summary(
             1,1,0,0,0,0,0,0,0,oneLeafBudget+1,
             true,List.of()),
@@ -615,11 +620,15 @@ public final class HardwareTwoHopRegisterFlowSelfTest {
             false,List.of()),
             "One CALL cannot claim more aliases than leaf source steps");
         var oneSuccessfulOfTwo=new HardwareTwoHopRegisterFlow.Summary(
-            2,2,0,1,0,0,0,0,oneLeafBudget,oneLeafBudget,
-            true,List.of());
+            2,2,0,1,0,0,0,0,oneLeafBudget/2,
+            oneLeafBudget-oneLeafBudget/2,true,List.of());
         ok(oneSuccessfulOfTwo.rejectedBridge()==1 &&
-            oneSuccessfulOfTwo.possibleStores()==oneLeafBudget,
-            "Leaf upper bound tracks only the surviving context");
+            oneSuccessfulOfTwo.possibleStores()+
+                oneSuccessfulOfTwo.unknownAliases()==oneLeafBudget,
+            "Combined leaf budget tracks only the surviving context");
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            2,2,0,1,0,0,0,0,oneLeafBudget,1,true,List.of()),
+            "A rejected caller cannot donate additional alias/store capacity");
         reject(()->new HardwareTwoHopRegisterFlow.Summary(
             2,2,0,1,0,0,0,0,0,oneLeafBudget+1,
             true,List.of()),
@@ -631,6 +640,45 @@ public final class HardwareTwoHopRegisterFlowSelfTest {
         ok(pair.possibleStores()==2 && pair.rows().size()==2 &&
             pair.rejectedBridge()==0,
             "Actual two-hop source evidence remains valid after report guards");
+        var authenticRows=new HardwareTwoHopRegisterFlow.Summary(
+            2,2,0,0,0,0,0,0,0,2,false,List.of(a,b));
+        ok(authenticRows.rows().equals(pair.rows()),
+            "Two distinct caller contexts may report the same leaf STORE PC");
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            2,2,0,0,0,0,0,0,0,2,false,List.of(a,a)),
+            "A repeated CALL/STORE row must not double-count source evidence");
+        var conflictingRow=new HardwareTwoHopRegisterFlow.Candidate(
+            a.outerCaller(),a.outerCallPc(),a.bridgeEntry(),a.innerCallPc(),
+            a.leafEntry(),a.storePc(),cs,0x4848,16,
+            a.knownEntryRegisters(),a.knownInnerRegisters(),false,false);
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            2,2,0,0,0,0,0,0,0,2,false,List.of(a,conflictingRow)),
+            "A second claimed value for the same CALL/STORE cannot be published");
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            2,2,0,1,0,0,0,0,0,2,false,List.of(a,b)),
+            "Rows from two different caller contexts require two completed contexts");
+        reject(()->new HardwareTwoHopRegisterFlow.Candidate(
+            a.outerCaller(),a.outerCallPc(),a.bridgeEntry(),a.innerCallPc(),
+            a.leafEntry(),a.storePc(),simcr,0x40ca,16,0,3,false,false),
+            "No outer A/D source context cannot yield a valid MMIO row");
+        reject(()->new HardwareTwoHopRegisterFlow.Candidate(
+            a.outerCaller(),a.outerCallPc(),a.bridgeEntry(),a.innerCallPc(),
+            a.leafEntry(),a.storePc(),simcr,0x40ca,16,2,0,false,false),
+            "No nested CALL A/D source context cannot yield a valid MMIO row");
+        var mixedLeaf=new HardwareCallsiteRegisterFlow.Callee(
+            0x700,List.of(
+                new HardwareDataflow.Step(0x700,STORE_INDIRECT,"A1","D0",
+                    0,0,null,16,List.of(0x702L),"MOVE.W"),
+                new HardwareDataflow.Step(0x702,STORE_INDIRECT,"A2","D0",
+                    0,0,null,16,List.of(0x704L),"MOVE.W"),
+                ret(0x704)),true);
+        var mixedEvidence=scan(List.of(left),List.of(bridge),
+            List.of(mixedLeaf),48);
+        ok(mixedEvidence.possibleStores()==1 &&
+            mixedEvidence.unknownAliases()==1 &&
+            mixedEvidence.rows().size()==1 &&
+            mixedEvidence.rows().get(0).effectiveAddress()==simcr,
+            "Real seeded leaf counts a known STORE and unknown alias once each");
 
         // Positive control: a legitimate two-edge conditional branch
         // remains accepted, and agreeing A0 on both paths still reaches
