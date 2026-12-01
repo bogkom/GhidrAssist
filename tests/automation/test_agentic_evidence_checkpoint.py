@@ -77,8 +77,8 @@ class LocalAgenticCheckpoint(unittest.TestCase):
                 "history":{"revision":7,"rows":[{"ordinal":2,
                 "summary":"untrusted source"}],"historyIncomplete":False,
                 "sourceIncomplete":False}}}
-        with patch.object(cli,"load_session",return_value={"token":"synthetic-only"}), \\
-                patch.object(cli,"rpc",fake_rpc), \\
+        with patch.object(cli,"load_session",return_value={"token":"synthetic-only"}), \
+                patch.object(cli,"rpc",fake_rpc), \
                 patch.object(sys,"argv",["ghidrassist-agent","agentic-history",
                     "--offset","1","--limit","1",
                     "--expected-run","11111111-1111-4111-8111-111111111111",
@@ -105,11 +105,11 @@ class LocalAgenticCheckpoint(unittest.TestCase):
              "--expected-run","11111111-1111-4111-8111-111111111111",
              "--expected-findings-revision","7"],
         ):
-            with self.subTest(missing=missing), \\
-                    patch.object(cli,"load_session") as load, \\
-                    patch.object(cli,"rpc") as rpc, \\
+            with self.subTest(missing=missing), \
+                    patch.object(cli,"load_session") as load, \
+                    patch.object(cli,"rpc") as rpc, \
                     patch.object(sys,"argv",["ghidrassist-agent",
-                        "agentic-history",*missing]), \\
+                        "agentic-history",*missing]), \
                     contextlib.redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit):
                     cli.main()
