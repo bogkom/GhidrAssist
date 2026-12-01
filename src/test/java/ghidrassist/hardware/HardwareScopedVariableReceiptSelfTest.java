@@ -282,6 +282,90 @@ public final class HardwareScopedVariableReceiptSelfTest {
             "68000:BE:32:CPU32","a".repeat(64),false);
         rejects(()->audit.csvRevisionBound(survey,()->survey),
             "generic CPU32 revision cannot certify an MC68332 pointer approval report");
+        // UTF-8 replaces unmatched surrogates with '?': neither persisted
+        // nor live identities may be silently conflated in saved audit CSV.
+        for(String malformed:List.of(String.valueOf((char)0xd800),
+                String.valueOf((char)0xdc00))) {
+            rejects(()->new HardwareScopedVariableReceipt.Entry(
+                original.function(),original.kind(),original.ordinal(),
+                original.storage()+malformed,original.beforeName(),original.afterName(),
+                original.reviewedModification(),original.importSha256(),
+                original.dataTypeIdentity(),original.firstUseOffset()),
+                "malformed stored storage refused");
+            rejects(()->new HardwareScopedVariableReceipt.Entry(
+                original.function(),original.kind(),original.ordinal(),
+                original.storage(),original.beforeName()+malformed,original.afterName(),
+                original.reviewedModification(),original.importSha256(),
+                original.dataTypeIdentity(),original.firstUseOffset()),
+                "malformed before name refused");
+            rejects(()->new HardwareScopedVariableReceipt.Entry(
+                original.function(),original.kind(),original.ordinal(),
+                original.storage(),original.beforeName(),original.afterName()+malformed,
+                original.reviewedModification(),original.importSha256(),
+                original.dataTypeIdentity(),original.firstUseOffset()),
+                "malformed approved name refused");
+            rejects(()->new HardwareScopedVariableReceipt.Entry(
+                original.function(),original.kind(),original.ordinal(),
+                original.storage(),original.beforeName(),original.afterName(),
+                original.reviewedModification(),original.importSha256()+malformed,
+                original.dataTypeIdentity(),original.firstUseOffset()),
+                "malformed source import metadata refused");
+            rejects(()->new HardwareScopedVariableReceipt.Entry(
+                original.function(),original.kind(),original.ordinal(),
+                original.storage(),original.beforeName(),original.afterName(),
+                original.reviewedModification(),original.importSha256(),
+                original.dataTypeIdentity()+malformed,original.firstUseOffset()),
+                "malformed typed identity refused");
+            rejects(()->new HardwareScopedVariableReceipt.Observation(
+                original.optionKey(),serialized,original.afterName()+malformed,
+                original.storage(),true,true,false,
+                original.dataTypeIdentity(),original.firstUseOffset()),
+                "malformed live name refused");
+            rejects(()->new HardwareScopedVariableReceipt.Observation(
+                original.optionKey(),serialized,original.afterName(),
+                original.storage()+malformed,true,true,false,
+                original.dataTypeIdentity(),original.firstUseOffset()),
+                "malformed live storage refused");
+            rejects(()->new HardwareScopedVariableReceipt.Observation(
+                original.optionKey(),serialized,original.afterName(),
+                original.storage(),true,true,false,
+                original.dataTypeIdentity()+malformed,original.firstUseOffset()),
+                "malformed live type refused");
+            rejects(()->new HardwareScopedVariableReceipt.Observation(
+                original.optionKey(),serialized+malformed,original.afterName(),
+                original.storage(),true,true), "malformed serialized audit refused");
+            rejects(()->new HardwareScopedVariableReceipt.Row(
+                original,original.afterName()+malformed,original.storage(),
+                true,true,false,
+                HardwareScopedVariableReceipt.State.CURRENT_APPROVED_NAME),
+                "forged public audit row refused");
+            rejects(()->new HardwareScopedVariableReceipt.Snapshot(
+                audit.rows(),5,"a".repeat(64)+malformed),
+                "forged public source snapshot refused");
+            rejects(()->HardwareScopedVariableReceipt.inspect(rows,5,
+                "a".repeat(64)+malformed),
+                "malformed live source metadata refused");
+        }
+        String emoji=new String(Character.toChars(0x1f680));
+        var unicodeReceipt=new HardwareScopedVariableReceipt.Entry(
+            original.function(),original.kind(),original.ordinal(),
+            original.storage()+emoji,original.beforeName()+emoji,
+            original.afterName()+emoji,original.reviewedModification(),
+            original.importSha256(),original.dataTypeIdentity()+emoji,
+            original.firstUseOffset());
+        ok(HardwareScopedVariableReceipt.decode(
+                HardwareScopedVariableReceipt.encode(unicodeReceipt))
+                .equals(unicodeReceipt),
+            "valid supplementary Unicode persists losslessly");
+        var unicodeObservation=new HardwareScopedVariableReceipt.Observation(
+            unicodeReceipt.optionKey(),
+            HardwareScopedVariableReceipt.encode(unicodeReceipt),
+            unicodeReceipt.afterName(),unicodeReceipt.storage(),true,true,false,
+            unicodeReceipt.dataTypeIdentity(),unicodeReceipt.firstUseOffset());
+        ok(HardwareScopedVariableReceipt.inspect(List.of(unicodeObservation),5,
+                original.importSha256()).count(
+                HardwareScopedVariableReceipt.State.CURRENT_APPROVED_NAME)==1,
+            "valid supplementary Unicode retains live type and storage identity");
         System.out.println("GA08/13 POINTER TRANSACTION RECEIPT PASS checks="+checks);
     }
 }

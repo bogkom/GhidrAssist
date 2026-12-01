@@ -30,6 +30,19 @@ public final class HardwareScopedVariableReceipt {
     private static final String UNKNOWN_TYPE=
         HardwareScopedVariableReview.LEGACY_TYPE_UNVERIFIED;
     public static final int MAX_ROWS=4096;
+    /** Reject unmatched surrogates: Java's UTF-8 encoder would replace them
+     * with '?', making distinct source identities indistinguishable. */
+    static boolean malformedUtf16(String value) {
+        for(int i=0;i<value.length();i++) {
+            char c=value.charAt(i);
+            if(Character.isHighSurrogate(c)) {
+                if(i+1>=value.length() ||
+                        !Character.isLowSurrogate(value.charAt(i+1))) return true;
+                i++;
+            } else if(Character.isLowSurrogate(c)) return true;
+        }
+        return false;
+    }
 
     public record Entry(long function,
             HardwareScopedVariableReview.Kind kind,int ordinal,String storage,
@@ -47,6 +60,11 @@ public final class HardwareScopedVariableReceipt {
                     importSha256.length()>128 ||
                     dataTypeIdentity==null || dataTypeIdentity.isBlank() ||
                     dataTypeIdentity.length()>1024 ||
+                    malformedUtf16(storage) ||
+                    malformedUtf16(beforeName) ||
+                    malformedUtf16(afterName) ||
+                    malformedUtf16(importSha256) ||
+                    malformedUtf16(dataTypeIdentity) ||
                     (UNKNOWN_TYPE.equals(dataTypeIdentity) !=
                         (firstUseOffset==Integer.MIN_VALUE)) ||
                     dataTypeIdentity.codePoints().anyMatch(cp->
@@ -181,7 +199,12 @@ public final class HardwareScopedVariableReceipt {
                     optionKey.length()>64 ||
                     (liveName!=null && liveName.length()>512) ||
                     (liveStorage!=null && liveStorage.length()>512) ||
-                    (liveTypeIdentity!=null && liveTypeIdentity.length()>1024))
+                    (liveTypeIdentity!=null && liveTypeIdentity.length()>1024) ||
+                    malformedUtf16(optionKey) ||
+                    malformedUtf16(serialized) ||
+                    (liveName!=null && malformedUtf16(liveName)) ||
+                    (liveStorage!=null && malformedUtf16(liveStorage)) ||
+                    (liveTypeIdentity!=null && malformedUtf16(liveTypeIdentity)))
                 throw new IllegalArgumentException("Invalid variable audit observation");
         }
     }
@@ -197,7 +220,10 @@ public final class HardwareScopedVariableReceipt {
         }
         public Row {
             if(receipt==null || state==null ||
-                    (liveTypeIdentity!=null && liveTypeIdentity.length()>1024))
+                    (liveTypeIdentity!=null && liveTypeIdentity.length()>1024) ||
+                    (currentName!=null && malformedUtf16(currentName)) ||
+                    (currentStorage!=null && malformedUtf16(currentStorage)) ||
+                    (liveTypeIdentity!=null && malformedUtf16(liveTypeIdentity)))
                 throw new IllegalArgumentException("Malformed variable audit row");
         }
     }
@@ -242,7 +268,8 @@ public final class HardwareScopedVariableReceipt {
     public record Snapshot(List<Row> rows,long revision,String sourceSha256) {
         public Snapshot {
             if(rows==null || rows.size()>MAX_ROWS || revision<0 ||
-                    sourceSha256==null || sourceSha256.length()>128)
+                    sourceSha256==null || sourceSha256.length()>128 ||
+                    malformedUtf16(sourceSha256))
                 throw new IllegalArgumentException("Unbounded variable audit snapshot");
             Row prior=null;
             for(Row row:rows) {
@@ -311,7 +338,8 @@ public final class HardwareScopedVariableReceipt {
     public static Snapshot inspect(List<Observation> observations,long revision,
                                    String importSha256) {
         if(observations==null || observations.size()>MAX_ROWS || revision<0 ||
-                importSha256==null || importSha256.length()>128)
+                importSha256==null || importSha256.length()>128 ||
+                malformedUtf16(importSha256))
             throw new IllegalArgumentException("Unbounded variable receipt inventory");
         Set<String> keys=new HashSet<>();
         List<Row> rows=new ArrayList<>();
