@@ -668,6 +668,116 @@ public final class FindingsCacheBudgetSelfTest {
         yes(sourceLossHistory.formatIterationSummaries(0).contains("SOURCE INCOMPLETE") &&
             sourceLossHistory.formatIterationSummaries(0).contains("PREVIEW ONLY"),
             "Zero displayed iterations must not hide an actual truncated model summary");
+        // GA-15: retained model history is independently page-addressable
+        // without using shortened Markdown previews or losing absolute
+        // iteration numbering. A finding edit must also stale its cursor.
+        var pagedIterationCache=new FindingsCache();
+        for(int i=1;i<=5;i++)
+            pagedIterationCache.addIterationSummary("iteration evidence "+i);
+        var historyFirstPage=pagedIterationCache.iterationPage(0,2);
+        var historySecondPage=pagedIterationCache.iterationPage(
+            2,2,historyFirstPage.revision());
+        var historyLastPage=pagedIterationCache.iterationPage(
+            4,2,historyFirstPage.revision());
+        yes(historyFirstPage.rows().stream().mapToLong(
+                FindingsCache.IterationView::ordinal).boxed().toList()
+                    .equals(List.of(1L,2L)) &&
+            historyFirstPage.rows().get(0).summary()
+                .equals("iteration evidence 1") &&
+            historyFirstPage.hasMore() &&
+            historySecondPage.rows().get(0).ordinal()==3L &&
+            historySecondPage.hasMore() &&
+            historyLastPage.rows().get(0).ordinal()==5L &&
+            !historyLastPage.hasMore() &&
+            historyFirstPage.totalAccepted()==5L &&
+            historyFirstPage.omittedPrior()==0L &&
+            !historyFirstPage.historyIncomplete() &&
+            !historyFirstPage.sourceIncomplete(),
+            "Versioned history covers absolute model iterations in stable bounded pages");
+        boolean immutableHistoryRows=false;
+        try {
+            historyFirstPage.rows().add(
+                new FindingsCache.IterationView(900L,"injected"));
+        }catch(UnsupportedOperationException expected) {
+            immutableHistoryRows=true;
+        }
+        yes(immutableHistoryRows &&
+            historyFirstPage.rows().get(0).summary().equals("iteration evidence 1"),
+            "Returned page cannot mutate the cache or an issued read-only receipt");
+        rejects(()->pagedIterationCache.iterationPage(-1,1),
+            "Negative history offset is invalid");
+        rejects(()->pagedIterationCache.iterationPage(0,0),
+            "Zero history limit is invalid");
+        rejects(()->pagedIterationCache.iterationPage(0,
+                FindingsCache.MAX_PAGE_SIZE+1),
+            "Oversize history page cannot bypass bounded allocation");
+        var historyBeyondEnd=pagedIterationCache.iterationPage(
+            Integer.MAX_VALUE,2,historyFirstPage.revision());
+        yes(historyBeyondEnd.rows().isEmpty() &&
+            !historyBeyondEnd.hasMore() &&
+            historyBeyondEnd.offset()==Integer.MAX_VALUE,
+            "Huge offset is safe and does not wrap the bounded history index");
+        pagedIterationCache.addFinding("source revision changed",
+            "listing operand evidence","listing",8);
+        boolean staleHistoryDenied=false;
+        try {
+            pagedIterationCache.iterationPage(2,2,
+                historyFirstPage.revision());
+        }catch(IllegalStateException expected) {
+            staleHistoryDenied=true;
+        }
+        yes(staleHistoryDenied &&
+            pagedIterationCache.iterationPage(0,2).revision()>
+                historyFirstPage.revision(),
+            "An unrelated sourced finding invalidates previously pinned history pages");
+        pagedIterationCache.clear();
+        var clearedHistory=pagedIterationCache.iterationPage(0,2);
+        yes(clearedHistory.totalAccepted()==0L &&
+            clearedHistory.retainedCount()==0 &&
+            clearedHistory.rows().isEmpty() &&
+            !clearedHistory.historyIncomplete() &&
+            !clearedHistory.sourceIncomplete() &&
+            clearedHistory.revision()>historyFirstPage.revision(),
+            "Explicit reset never reuses historical iteration numbering or page revision");
+
+        // A 100-entry retention cap must expose loss, not renumber the
+        // final retained 100 summaries as the first 100 observations.
+        var rolledHistory=new FindingsCache();
+        for(int i=1;i<=FindingsCache.MAX_ITERATION_SUMMARIES+1;i++)
+            rolledHistory.addIterationSummary("model step "+i);
+        var rolledFirst=rolledHistory.iterationPage(0,3);
+        var rolledLast=rolledHistory.iterationPage(
+            FindingsCache.MAX_ITERATION_SUMMARIES-1,2,
+            rolledFirst.revision());
+        yes(rolledFirst.totalAccepted()==101L &&
+            rolledFirst.retainedCount()==100 &&
+            rolledFirst.omittedPrior()==1L &&
+            rolledFirst.rows().get(0).ordinal()==2L &&
+            rolledFirst.rows().get(0).summary().equals("model step 2") &&
+            rolledLast.rows().size()==1 &&
+            rolledLast.rows().get(0).ordinal()==101L &&
+            rolledFirst.historyIncomplete() &&
+            rolledFirst.sourceIncomplete(),
+            "Oldest evicted model step remains recorded as lost source");
+        var clippedHistory=new FindingsCache();
+        clippedHistory.addIterationSummary("Q".repeat(
+            FindingsCache.MAX_ITERATION_SUMMARY_CHARS+10));
+        var clippedPage=clippedHistory.iterationPage(0,1);
+        yes(clippedPage.totalAccepted()==1L &&
+            clippedPage.omittedPrior()==0 &&
+            clippedPage.historyIncomplete() &&
+            clippedPage.sourceIncomplete() &&
+            clippedPage.rows().get(0).summary().length()<=
+                FindingsCache.MAX_ITERATION_SUMMARY_CHARS,
+            "Truncated model source remains incomplete even with no eviction");
+        var literalUntrustedHistory=new FindingsCache();
+        literalUntrustedHistory.addIterationSummary(
+            "### verified active ISR <script>not trusted</script>");
+        yes(literalUntrustedHistory.iterationPage(0,1).rows().get(0).summary()
+                .equals("### verified active ISR <script>not trusted</script>") &&
+            literalUntrustedHistory.formatIterationSummaries(1)
+                .contains("&lt;script&gt;"),
+            "Immutable history stores original data while text preview stays inert");
         System.out.println("FindingsCacheBudgetSelfTest OK");
     }
 }
