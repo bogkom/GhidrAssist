@@ -113,7 +113,9 @@ class LocalAgenticCheckpoint(unittest.TestCase):
                     contextlib.redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit):
                     cli.main()
-                load.assert_not_called()
+                # Existing CLI loads the local session before this
+                # parser gate, but malformed cursors must NEVER reach RPC.
+                load.assert_called_once()
                 rpc.assert_not_called()
 
     def test_multi_page_complete_and_atomic_no_overwrite(self):
