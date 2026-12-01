@@ -154,3 +154,30 @@ read-only analysis and the new
 `ga11_high_cpu32_vbr_no_alias` marker. **This is genuine
 synthetic Ghidra CI and not a physical board/runtime VBR proof.**
 GA-01/11 remain PARTIAL beyond this exact source-boundary fix.
+
+## 2026-12-01 — GA-11 canonical read-only VBR source-plan integrity
+
+The relocated VBR source planner already validated its input MOVEC and
+selected-MCU RESET call subset. Its public `Row` and `Plan` Java records,
+however, could previously be constructed independently with invalid source
+coordinates, invented known VBR bases, inconsistent unknown/invalid counts,
+reordered/duplicated MOVEC instruction PCs, or false completeness labels.
+These records now fail closed on invalid source coordinates, row/table-state
+disagreement, duplicate or out-of-range scan bases, impossible public
+totals and contradictory display/table truncation flags.
+
+When every sampled MOVEC site is displayed, the Plan re-derives all count
+categories and eligible distinct bases from the rows and checks exact
+source-only table selection priority (RESET subset first, local closed CFG
+ahead of uncertain). When the text preview is intentionally capped, only
+bounds supported by the displayed prefix are enforced; undisplayed source
+identities are never fabricated. Neither mode changes a Ghidra Program,
+reads undocumented bus state or grants Review/Apply approval.
+
+Deterministic Java21 tests cover rejected forged public rows and counts,
+unknown source register, high CPU32 word that must not alias MCU24, bad
+function ownership, duplicate MOVEC PC, invalid/reordered scan bases,
+plus valid clipped and repeated-base positive controls. CI full Java25
+Ghidra 12.1.4 PUBLIC extension and isolated genuine synthetic Ghidra
+remain required; this is static source evidence, **not** active VBR,
+interrupt execution, or formal Supervisor acceptance. GA-11 is PARTIAL.
