@@ -58,13 +58,94 @@ public final class HardwareVbrRelocationEvidence {
     public record Row(long functionEntry,long instruction,Long sourceValue,
                       Relation resetRelation,TableState tableState,
                       boolean incompleteCfg,boolean priorUnknownCall,
-                      boolean resetGraphIncomplete) {}
+                      boolean resetGraphIncomplete) {
+        public Row {
+            // Public records are also constructed outside the source planner.
+            // Never allow an invented word/state pair to claim a table scan.
+            new Site(functionEntry,instruction,sourceValue,incompleteCfg,priorUnknownCall);
+            if(resetRelation==null || tableState==null ||
+                    tableState!=HardwareVbrRelocationEvidence.tableState(sourceValue))
+                throw new IllegalArgumentException(
+                    "Contradictory MOVEC source site or table state");
+        }
+    }
     /** Plan only; table memory is read separately from the current Program. */
     public record Plan(int observedSourceSites,int unknownSourceValues,
                        int invalidSourceValues,int eligibleTableBases,
                        boolean tableScanTruncated,boolean siteDisplayTruncated,
                        List<Long> tableBases,List<Row> rows) {
         public Plan {
+            // This public record is a source certificate. A caller must not
+            // bypass plan() to publish impossible full-inventory counts, an
+            // impossible scan limit or a reordered/duplicated MOVEC witness.
+            if(observedSourceSites<0 || observedSourceSites>MAX_SOURCE_SITES ||
+                    unknownSourceValues<0 || invalidSourceValues<0 ||
+                    (long)unknownSourceValues+invalidSourceValues>observedSourceSites ||
+                    eligibleTableBases<0 ||
+                    eligibleTableBases>observedSourceSites-
+                        unknownSourceValues-invalidSourceValues ||
+                    tableBases==null || tableBases.size()>MAX_TABLES ||
+                    rows==null || rows.size()>MAX_REPORTED_SITES ||
+                    rows.size()>observedSourceSites ||
+                    siteDisplayTruncated!=(rows.size()<observedSourceSites) ||
+                    tableScanTruncated!=(tableBases.size()<eligibleTableBases))
+                throw new IllegalArgumentException(
+                    "Contradictory or unbounded VBR source plan");
+            Set<Long> selectedBases=new HashSet<>();
+            for(Long base:tableBases)
+                if(base==null || !selectedBases.add(base) ||
+                        HardwareVbrRelocationEvidence.tableState(base)!=
+                            TableState.TABLE_BYTES_CANDIDATE)
+                    throw new IllegalArgumentException(
+                        "Invalid/duplicate source table base");
+            int shownUnknown=0,shownInvalid=0;
+            long previousPc=-1L;
+            Set<Long> displayedBases=new HashSet<>();
+            Map<Long,Integer> displayedPriorities=new HashMap<>();
+            for(Row row:rows) {
+                if(row==null || row.instruction()<=previousPc)
+                    throw new IllegalArgumentException(
+                        "Null, duplicate or reordered MOVEC source row");
+                previousPc=row.instruction();
+                // Recheck the visible source units and candidate priority
+                // instead of trusting arbitrary public record constructors.
+                new Row(row.functionEntry(),row.instruction(),row.sourceValue(),
+                    row.resetRelation(),row.tableState(),row.incompleteCfg(),
+                    row.priorUnknownCall(),row.resetGraphIncomplete());
+                switch(row.tableState()) {
+                    case UNKNOWN_SOURCE_REGISTER -> shownUnknown++;
+                    case TABLE_BYTES_CANDIDATE -> {
+                        displayedBases.add(row.sourceValue());
+                        int priority=(row.resetRelation()==
+                            Relation.IN_OBSERVED_RESET_CALL_SUBSET?0:2)+
+                            (row.incompleteCfg() || row.priorUnknownCall()?1:0);
+                        displayedPriorities.merge(row.sourceValue(),priority,Math::min);
+                    }
+                    default -> shownInvalid++;
+                }
+            }
+            int hidden=observedSourceSites-rows.size();
+            if(unknownSourceValues<shownUnknown ||
+                    unknownSourceValues>shownUnknown+hidden ||
+                    invalidSourceValues<shownInvalid ||
+                    invalidSourceValues>shownInvalid+hidden ||
+                    eligibleTableBases<displayedBases.size())
+                throw new IllegalArgumentException(
+                    "VBR counters contradict displayed source rows");
+            if(hidden==0) {
+                if(unknownSourceValues!=shownUnknown ||
+                        invalidSourceValues!=shownInvalid ||
+                        eligibleTableBases!=displayedBases.size())
+                    throw new IllegalArgumentException(
+                        "Complete VBR source inventory must reconcile exactly");
+                List<Long> ranked=new ArrayList<>(displayedBases);
+                ranked.sort(Comparator.comparingInt(
+                    (Long candidate)->displayedPriorities.get(candidate))
+                    .thenComparingLong(Long::longValue));
+                if(!tableBases.equals(ranked.subList(0,tableBases.size())))
+                    throw new IllegalArgumentException(
+                        "Table scan selection contradicts source-only priority");
+            }
             tableBases=List.copyOf(tableBases);
             rows=List.copyOf(rows);
         }

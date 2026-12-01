@@ -197,6 +197,101 @@ public final class HardwareVbrRelocationEvidenceSelfTest {
         try{plan.tableBases().clear();}
         catch(UnsupportedOperationException expected){immutable=true;}
         ok(immutable,"source table bases immutable");
+        // GA-11 public evidence integrity: planner-produced receipts are
+        // valid, but arbitrary public Row/Plan records cannot invent an
+        // eligible VBR, a completed source survey or privileged scan order.
+        var row=plan.rows().get(0);
+        reject(()->new HardwareVbrRelocationEvidence.Row(
+            row.functionEntry(),row.instruction(),0x801L,row.resetRelation(),
+            HardwareVbrRelocationEvidence.TableState.TABLE_BYTES_CANDIDATE,
+            false,false,false),
+            "Public MOVEC row cannot call an unaligned 32-bit word a table base");
+        reject(()->new HardwareVbrRelocationEvidence.Row(
+            row.functionEntry(),row.instruction(),null,row.resetRelation(),
+            HardwareVbrRelocationEvidence.TableState.TABLE_BYTES_CANDIDATE,
+            false,false,false),
+            "Missing MOVEC source register cannot claim a concrete table");
+        reject(()->new HardwareVbrRelocationEvidence.Row(
+            row.functionEntry(),row.instruction(),0x01000800L,row.resetRelation(),
+            HardwareVbrRelocationEvidence.TableState.TABLE_BYTES_CANDIDATE,
+            false,false,false),
+            "High CPU32 value cannot be truncated to a selected MCU24 VBR");
+        reject(()->new HardwareVbrRelocationEvidence.Row(
+            row.functionEntry(),row.instruction(),row.sourceValue(),null,
+            row.tableState(),false,false,false),
+            "Unknown relation must be explicit, not a null source status");
+        reject(()->new HardwareVbrRelocationEvidence.Row(
+            row.instruction()+2L,row.instruction(),row.sourceValue(),
+            row.resetRelation(),row.tableState(),false,false,false),
+            "A MOVEC instruction cannot precede its claimed function owner");
+        reject(()->new HardwareVbrRelocationEvidence.Plan(
+            5,0,2,2,false,false,plan.tableBases(),plan.rows()),
+            "Complete source plan cannot erase a displayed UNKNOWN register");
+        reject(()->new HardwareVbrRelocationEvidence.Plan(
+            5,1,1,2,false,false,plan.tableBases(),plan.rows()),
+            "Complete source plan cannot erase an invalid/unscannable register");
+        reject(()->new HardwareVbrRelocationEvidence.Plan(
+            5,1,2,1,false,false,plan.tableBases(),plan.rows()),
+            "Full source count cannot understate distinct eligible table bases");
+        reject(()->new HardwareVbrRelocationEvidence.Plan(
+            5,1,2,2,true,false,plan.tableBases(),plan.rows()),
+            "A nontruncated table list cannot declare an omitted eligible base");
+        reject(()->new HardwareVbrRelocationEvidence.Plan(
+            5,1,2,2,false,true,plan.tableBases(),plan.rows()),
+            "All five source sites displayed cannot be labelled clipped");
+        reject(()->new HardwareVbrRelocationEvidence.Plan(
+            5,1,2,2,false,false,List.of(0xC00L,0x800L),plan.rows()),
+            "Full source priority cannot be reordered by arbitrary report authors");
+        reject(()->new HardwareVbrRelocationEvidence.Plan(
+            5,1,2,2,false,false,List.of(0x800L,0x800L),plan.rows()),
+            "Duplicate source table base cannot masquerade as two candidates");
+        reject(()->new HardwareVbrRelocationEvidence.Plan(
+            5,1,2,2,false,false,List.of(0x800L,0x801L),plan.rows()),
+            "Misaligned source base cannot be a Ghidra table memory read");
+        var reorderedRows=new ArrayList<>(plan.rows());
+        java.util.Collections.swap(reorderedRows,0,1);
+        reject(()->new HardwareVbrRelocationEvidence.Plan(
+            5,1,2,2,false,false,plan.tableBases(),reorderedRows),
+            "Rows must preserve ascending MOVEC instruction identity");
+        var duplicateRows=new ArrayList<>(plan.rows());
+        duplicateRows.set(1,duplicateRows.get(0));
+        reject(()->new HardwareVbrRelocationEvidence.Plan(
+            5,1,2,2,false,false,plan.tableBases(),duplicateRows),
+            "Two published rows cannot reuse one MOVEC instruction PC");
+        reject(()->new HardwareVbrRelocationEvidence.Plan(
+            0,0,0,0,false,false,List.of(0x800L),List.of()),
+            "An empty MOVEC inventory cannot invent an eligible scan base");
+        reject(()->new HardwareVbrRelocationEvidence.Plan(
+            5,1,2,2,false,false,plan.tableBases(),List.of()),
+            "A zero-row text view must disclose that five source sites were hidden");
+        // Positive: a display-capped prefix cannot certify unseen sites,
+        // but the complete inventory counters and selected unseen base
+        // remain valid if their bounds agree with known visible evidence.
+        var prefix=HardwareVbrRelocationEvidence.plan(
+            List.of(new HardwareVbrRelocationEvidence.Site(
+                    0x100L,0x106L,null,false,false),
+                new HardwareVbrRelocationEvidence.Site(
+                    0x140L,0x146L,0x800L,false,false)),
+            true,false,Set.of(0x140L),1,1);
+        ok(prefix.observedSourceSites()==2 && prefix.rows().size()==1 &&
+            prefix.siteDisplayTruncated() &&
+            prefix.tableBases().equals(List.of(0x800L)) &&
+            prefix.unknownSourceValues()==1 && prefix.eligibleTableBases()==1,
+            "Clipped source preview still allows explicitly counted unseen valid base");
+        // Positive: two equal source table bases are aggregated once, with
+        // the best source-only RESET/local context rank winning.
+        var tied=HardwareVbrRelocationEvidence.plan(
+            List.of(new HardwareVbrRelocationEvidence.Site(
+                    0x100L,0x106L,0x800L,true,false),
+                new HardwareVbrRelocationEvidence.Site(
+                    0x140L,0x146L,0xC00L,false,false),
+                new HardwareVbrRelocationEvidence.Site(
+                    0x180L,0x186L,0x800L,false,false)),
+            true,false,Set.of(0x180L),2,3);
+        ok(tied.eligibleTableBases()==2 &&
+            tied.tableBases().equals(List.of(0x800L,0xC00L)) &&
+            !tied.siteDisplayTruncated(),
+            "Duplicate candidate bases retain best observed source-only rank");
         System.out.println("HardwareVbrRelocationEvidenceSelfTest PASS: assertions="+assertions);
     }
 }
