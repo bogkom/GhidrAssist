@@ -50,6 +50,8 @@ class LocalAgenticCheckpoint(unittest.TestCase):
             (orchestrator,"AgenticEvidenceRegistry.shared().begin"),
             (orchestrator,"AgenticEvidenceRegistry.shared().finish"),
             (server,'"agentic.findings.page".equals(method)'),
+            (server,'"agentic.history.page".equals(method)'),
+            (server,'registry.historyPage(program,revision,program.getExecutableSHA256()'),
             (server,'result.add("agentic",JSON.toJsonTree(page))'),
             (server,'result.addProperty("read_only",true)'),
             (registry,'bound.owner.get()!=owner'),
@@ -57,6 +59,62 @@ class LocalAgenticCheckpoint(unittest.TestCase):
         ):
             self.assertIn(required,source)
         self.assertIn('"agentic-findings":"agentic.findings.page"',AGENT.read_text())
+        self.assertIn('"agentic-history":"agentic.history.page"',AGENT.read_text())
+
+    def test_agentic_history_cli_uses_same_exact_cursor_and_read_only_rpc(self):
+        # Exercise the actual argparse action, not a copied query builder.
+        # The local mock only validates client routing; genuine Ghidra and
+        # HTTP/Bearer behavior remain independently covered by Java/CI.
+        import contextlib
+        import io
+        import sys
+        calls=[]
+        def fake_rpc(session,method,args):
+            self.assertEqual(session,{"token":"synthetic-only"})
+            self.assertEqual(method,"agentic.history.page")
+            calls.append(dict(args))
+            return {"read_only":True,"agentic":{"state":"RUNNING",
+                "history":{"revision":7,"rows":[{"ordinal":2,
+                "summary":"untrusted source"}],"historyIncomplete":False,
+                "sourceIncomplete":False}}}
+        with patch.object(cli,"load_session",return_value={"token":"synthetic-only"}), \\
+                patch.object(cli,"rpc",fake_rpc), \\
+                patch.object(sys,"argv",["ghidrassist-agent","agentic-history",
+                    "--offset","1","--limit","1",
+                    "--expected-run","11111111-1111-4111-8111-111111111111",
+                    "--expected-findings-revision","7",
+                    "--expected-revision","12"]):
+            output=io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(cli.main(),0)
+        self.assertEqual(len(calls),1)
+        self.assertEqual(calls[0],{"offset":1,"limit":1,
+            "expected_run":"11111111-1111-4111-8111-111111111111",
+            "expected_findings_revision":7,"expected_program_revision":12})
+        response=json.loads(output.getvalue())
+        self.assertTrue(response["read_only"])
+        self.assertEqual(response["agentic"]["history"]["rows"][0]["ordinal"],2)
+        self.assertFalse(response["agentic"]["history"]["historyIncomplete"])
+        self.assertNotIn("complete",response["agentic"],
+            "Iteration history alone must not certify terminal evidence")
+        for missing in (
+            ["--offset","1","--limit","1"],
+            ["--offset","1","--limit","1",
+             "--expected-run","11111111-1111-4111-8111-111111111111"],
+            ["--offset","1","--limit","1",
+             "--expected-run","11111111-1111-4111-8111-111111111111",
+             "--expected-findings-revision","7"],
+        ):
+            with self.subTest(missing=missing), \\
+                    patch.object(cli,"load_session") as load, \\
+                    patch.object(cli,"rpc") as rpc, \\
+                    patch.object(sys,"argv",["ghidrassist-agent",
+                        "agentic-history",*missing]), \\
+                    contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit):
+                    cli.main()
+                load.assert_not_called()
+                rpc.assert_not_called()
 
     def test_multi_page_complete_and_atomic_no_overwrite(self):
         calls=[]
