@@ -97,3 +97,26 @@ build and applicable isolated CI remain exact-SHA gates. These changes
 are read-only: **no external profile is imported**, no active MCU inferred,
 and no symbols/blocks/firmware/OAuth/production Ghidra project are modified.
 GA-06 remains PARTIAL.
+
+## 2026-12-01 — independent source DOCUMENT differences in profile comparisons
+
+The two-manifest comparison now carries a separate **document provenance
+claim difference** ledger. Even when all MODULE, REGISTER, FIELD and
+PDF-page-label definitions compare equal, a different claimed manual ID,
+source HTTPS URL, edition or PDF SHA-256 is listed and counted as a
+discrepancy. Differences use stable `DOCUMENT:MANUAL_ID`,
+`DOCUMENT:URL`, `DOCUMENT:EDITION` and `DOCUMENT:SHA256` keys;
+claimed digest hexadecimal casing does not introduce a false mismatch.
+A missing/UNKNOWN digest is never treated as equal to a claimed digest.
+Discrepancies count toward the existing bounded finding/omission summary.
+Existing source-only Report callers retain the legacy constructor with
+explicit zero new-document discrepancies.
+
+This change does **not** download or authenticate any linked PDF, infer that
+two editions are equivalent, verify MCU identity or authorize importing
+external peripheral registers. Java21 comparison regression checks identical
+structural inventories with divergent source claims, four independent source
+claim changes, missing versus claimed checksum, canonical digest case,
+public-report count tampering and malformed/hidden markup controls.
+Ghidra 12.1.4 PUBLIC Java25 compilation and applicable isolated CI are
+separate acceptance gates. GA-06 remains PARTIAL.
