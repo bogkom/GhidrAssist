@@ -37,14 +37,20 @@ class HeadlessRunnerContract(unittest.TestCase):
                 command.extend(["--evidence-log", str(evidence_log)])
             return subprocess.run(command, capture_output=True, text=True)
 
-    def test_genuine_release_lookup_is_authenticated(self):
-        # This checks the CI contract only; it does not contact GitHub or run Ghidra.
+    def test_genuine_release_is_pinned_before_unpacking_and_build(self):
+        # Source-only safety contract: no network or Ghidra execution.
         workflow = (ROOT / ".github/workflows/hardware-vector-reset-correlation.yml").read_text()
-        self.assertIn('GH_TOKEN="${{ github.token }}" python3 - <<\'PY\'', workflow)
-        self.assertIn("'Authorization':'Bearer ' + token", workflow)
-        self.assertIn("if not token:", workflow)
-        self.assertIn("Expected one official Ghidra 12.1.4 PUBLIC asset", workflow)
-        self.assertNotIn("print(token)", workflow)
+        self.assertIn("Ghidra_12.1.4_build/ghidra_12.1.4_PUBLIC_20260921.zip", workflow)
+        self.assertIn("ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db", workflow)
+        self.assertIn("sha256sum -c -", workflow)
+        self.assertIn('GHIDRA_DIR="$RUNNER_TEMP/ghidra/ghidra_12.1.4_PUBLIC"', workflow)
+        self.assertIn('bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"', workflow)
+        self.assertIn('bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"', workflow)
+        self.assertLess(workflow.index("sha256sum -c -"),
+                        workflow.index('unzip -q "$RUNNER_TEMP/ghidra.zip"'))
+        self.assertLess(workflow.index('unzip -q "$RUNNER_TEMP/ghidra.zip"'),
+                        workflow.index('bash tools/ci/ghidra-gradle-ci-network.sh'))
+        self.assertNotIn("GHIDRA_RELEASE_URL", workflow)
 
     def test_rejects_wrong_source_revision(self):
         with tempfile.TemporaryDirectory() as directory:
