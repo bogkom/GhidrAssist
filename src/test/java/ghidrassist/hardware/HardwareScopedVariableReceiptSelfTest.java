@@ -284,67 +284,67 @@ public final class HardwareScopedVariableReceiptSelfTest {
             "generic CPU32 revision cannot certify an MC68332 pointer approval report");
         // UTF-8 replaces unmatched surrogates with '?': neither persisted
         // nor live identities may be silently conflated in saved audit CSV.
-        for(String invalid:List.of(String.valueOf((char)0xd800),
+        for(String malformed:List.of(String.valueOf((char)0xd800),
                 String.valueOf((char)0xdc00))) {
             rejects(()->new HardwareScopedVariableReceipt.Entry(
                 original.function(),original.kind(),original.ordinal(),
-                original.storage()+invalid,original.beforeName(),original.afterName(),
+                original.storage()+malformed,original.beforeName(),original.afterName(),
                 original.reviewedModification(),original.importSha256(),
                 original.dataTypeIdentity(),original.firstUseOffset()),
                 "malformed stored storage refused");
             rejects(()->new HardwareScopedVariableReceipt.Entry(
                 original.function(),original.kind(),original.ordinal(),
-                original.storage(),original.beforeName()+invalid,original.afterName(),
+                original.storage(),original.beforeName()+malformed,original.afterName(),
                 original.reviewedModification(),original.importSha256(),
                 original.dataTypeIdentity(),original.firstUseOffset()),
                 "malformed before name refused");
             rejects(()->new HardwareScopedVariableReceipt.Entry(
                 original.function(),original.kind(),original.ordinal(),
-                original.storage(),original.beforeName(),original.afterName()+invalid,
+                original.storage(),original.beforeName(),original.afterName()+malformed,
                 original.reviewedModification(),original.importSha256(),
                 original.dataTypeIdentity(),original.firstUseOffset()),
                 "malformed approved name refused");
             rejects(()->new HardwareScopedVariableReceipt.Entry(
                 original.function(),original.kind(),original.ordinal(),
                 original.storage(),original.beforeName(),original.afterName(),
-                original.reviewedModification(),original.importSha256()+invalid,
+                original.reviewedModification(),original.importSha256()+malformed,
                 original.dataTypeIdentity(),original.firstUseOffset()),
                 "malformed source import metadata refused");
             rejects(()->new HardwareScopedVariableReceipt.Entry(
                 original.function(),original.kind(),original.ordinal(),
                 original.storage(),original.beforeName(),original.afterName(),
                 original.reviewedModification(),original.importSha256(),
-                original.dataTypeIdentity()+invalid,original.firstUseOffset()),
+                original.dataTypeIdentity()+malformed,original.firstUseOffset()),
                 "malformed typed identity refused");
             rejects(()->new HardwareScopedVariableReceipt.Observation(
-                original.optionKey(),serialized,original.afterName()+invalid,
+                original.optionKey(),serialized,original.afterName()+malformed,
                 original.storage(),true,true,false,
                 original.dataTypeIdentity(),original.firstUseOffset()),
                 "malformed live name refused");
             rejects(()->new HardwareScopedVariableReceipt.Observation(
                 original.optionKey(),serialized,original.afterName(),
-                original.storage()+invalid,true,true,false,
+                original.storage()+malformed,true,true,false,
                 original.dataTypeIdentity(),original.firstUseOffset()),
                 "malformed live storage refused");
             rejects(()->new HardwareScopedVariableReceipt.Observation(
                 original.optionKey(),serialized,original.afterName(),
                 original.storage(),true,true,false,
-                original.dataTypeIdentity()+invalid,original.firstUseOffset()),
+                original.dataTypeIdentity()+malformed,original.firstUseOffset()),
                 "malformed live type refused");
             rejects(()->new HardwareScopedVariableReceipt.Observation(
-                original.optionKey(),serialized+invalid,original.afterName(),
+                original.optionKey(),serialized+malformed,original.afterName(),
                 original.storage(),true,true), "malformed serialized audit refused");
             rejects(()->new HardwareScopedVariableReceipt.Row(
-                original,original.afterName()+invalid,original.storage(),
+                original,original.afterName()+malformed,original.storage(),
                 true,true,false,
                 HardwareScopedVariableReceipt.State.CURRENT_APPROVED_NAME),
                 "forged public audit row refused");
             rejects(()->new HardwareScopedVariableReceipt.Snapshot(
-                audit.rows(),5,"a".repeat(64)+invalid),
+                audit.rows(),5,"a".repeat(64)+malformed),
                 "forged public source snapshot refused");
             rejects(()->HardwareScopedVariableReceipt.inspect(rows,5,
-                "a".repeat(64)+invalid),
-                "invalid live source metadata refused");
+                "a".repeat(64)+malformed),
+                "malformed live source metadata refused");
         }
         String emoji=new String(Character.toChars(0x1f680));
         var unicodeReceipt=new HardwareScopedVariableReceipt.Entry(
