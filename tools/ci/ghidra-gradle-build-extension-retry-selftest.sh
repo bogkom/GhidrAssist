@@ -25,6 +25,11 @@ case "$MOCK_MODE" in
   missing)
     echo "Could not find com.example:wrong:0.0.0."
     exit 32 ;;
+  mixed)
+    echo "Could not resolve all files for configuration ':runtimeClasspath'."
+    echo "Received status code 429 from server: Too Many Requests"
+    echo 'Source.java:1: error: cannot find symbol'
+    exit 34 ;;
   *) exit 40 ;;
 esac
 echo "Could not resolve all files for configuration ':runtimeClasspath'."
@@ -56,6 +61,7 @@ assert_case recover 0 2
 assert_case throttle 1 3
 assert_case compile 1 1
 assert_case missing 1 1
+assert_case mixed 1 1
 # A wrapper without the exact SHA-256 pin must not be executed.
 sed -i 's/^distributionSha256Sum=.*/distributionSha256Sum=UNPINNED/' \
   "$fixture/support/gradle/gradle-wrapper.properties"
