@@ -500,6 +500,30 @@ public final class AgenticEvidenceRegistrySelfTest {
         yes(registry.page(lateFindingsOwner,44L,"f".repeat(64),
             0,10,null,null).complete(),
             "a genuinely distinct run with its own cache can finish normally");
+        // A terminal SUCCESS cannot certify findings after an extractor
+        // silently drops an unranked but nonblank short hardware source.
+        var shortOwner=new Object();
+        var shortCache=new FindingsCache(2);
+        shortCache.addFinding("known source","listing snapshot","listing",7);
+        String shortRun=registry.begin(shortOwner,58L,
+            "a".repeat(64),shortCache);
+        registry.finish(shortOwner,shortCache,shortRun,"SUCCESS");
+        var beforeOmittedShort=registry.page(shortOwner,58L,
+            "a".repeat(64),0,10,null,null);
+        yes(beforeOmittedShort.complete(),
+            "attributed control source is complete before ignored tool line");
+        shortCache.extractFromToolOutput("listing","SIMCR=0x40CA");
+        var afterOmittedShort=registry.page(shortOwner,58L,
+            "a".repeat(64),0,10,null,null);
+        yes(!afterOmittedShort.complete() &&
+            afterOmittedShort.findings().sourceIncomplete() &&
+            afterOmittedShort.findings().revision()>
+                beforeOmittedShort.findings().revision() &&
+            afterOmittedShort.state().equals("SUCCESS"),
+            "omitted short tool source invalidates exact-run terminal completeness");
+        denies(()->registry.page(shortOwner,58L,"a".repeat(64),1,1,
+                shortRun,beforeOmittedShort.findings().revision()),
+            "old pagination cursor cannot hide short tool-source omission");
         System.out.println("AGENTIC REGISTRY PASS assertions="+assertions);
     }
 }

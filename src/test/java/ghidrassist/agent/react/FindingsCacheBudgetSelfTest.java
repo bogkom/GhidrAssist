@@ -140,7 +140,8 @@ public final class FindingsCacheBudgetSelfTest {
             "200-char detailed evidence preview cannot split a valid pair");
         var malformedSkipped=new FindingsCache();
         malformedSkipped.extractFromToolOutput("listing","tiny"+orphanLow);
-        yes(malformedSkipped.getCount()==0 &&
+        yes(malformedSkipped.getAllFindings().stream().allMatch(f->
+                f.getFact().startsWith("SOURCE INCOMPLETE")) &&
             malformedSkipped.page(0,10).sourceIncomplete() &&
             !malformedSkipped.page(0,10).complete() &&
             malformedSkipped.formatForPrompt().startsWith("SOURCE INCOMPLETE:"),
@@ -531,6 +532,80 @@ public final class FindingsCacheBudgetSelfTest {
             mixedText.contains("PREVIEW ONLY: showing 1 of 2") &&
             !mixedPreview.page(0,2).complete(),
             "source loss and presentation-only omissions are independently disclosed");
+        // GA-15: short nonblank tool lines, including MCU register values,
+        // are deliberately ignored by the extraction heuristic. Their
+        // absence must never silently become certified source completeness.
+        for(String shortLine:List.of("0xFFFA00","SIMCR=0x40CA",
+                "0xFFFA00=0x40CA","Z".repeat(19))) {
+            var shortSource=new FindingsCache(1);
+            shortSource.addFinding("prior retained fact","listing data","listing",10);
+            var priorPage=shortSource.page(0,1);
+            shortSource.extractFromToolOutput("listing",shortLine);
+            var shortPage=shortSource.page(0,1);
+            yes(shortPage.sourceIncomplete() && !shortPage.complete() &&
+                shortPage.revision()>priorPage.revision() &&
+                shortSource.formatForPrompt().startsWith("SOURCE INCOMPLETE:"),
+                "ignored short nonblank tool source must invalidate completeness: "+shortLine);
+            try {
+                shortSource.page(1,1,priorPage.revision());
+                throw new AssertionError("short-line loss did not invalidate old cursor");
+            } catch(IllegalStateException expected) {}
+        }
+        var blankOnly=new FindingsCache();
+        blankOnly.extractFromToolOutput("listing",
+            "\n   \t\nA complete attributed source line from listing\n\n");
+        yes(blankOnly.getCount()==1 && blankOnly.page(0,2).complete() &&
+            !blankOnly.isSourceIncomplete(),
+            "blank separator lines are not falsely reported as omitted evidence");
+
+        // Text previews need separate provenance for shortened fact and
+        // evidence payloads even when the underlying versioned pages remain
+        // fully source complete.
+        var textClip=new FindingsCache();
+        textClip.addFinding("MC68332 register address 0xFFFA00",
+            "E".repeat(210),"listing",8);
+        var fullTextPage=textClip.page(0,5);
+        String clippedPrompt=textClip.formatForPrompt(1,12);
+        String clippedDetail=textClip.formatDetailed(1,false);
+        yes(fullTextPage.complete() && !textClip.isSourceIncomplete() &&
+            clippedPrompt.contains(
+                "PREVIEW ONLY: 1 of 1 displayed finding facts shortened") &&
+            clippedDetail.contains(
+                "PREVIEW ONLY: 1 of 1 displayed evidence fields shortened") &&
+            !clippedPrompt.contains("SOURCE INCOMPLETE") &&
+            !clippedDetail.contains("SOURCE INCOMPLETE") &&
+            textClip.page(0,5,fullTextPage.revision()).complete(),
+            "display-only field clipping is disclosed without marking original evidence lost");
+        yes(!textClip.formatForPrompt(1,0).contains("PREVIEW ONLY") &&
+            !textClip.formatDetailed(1,false).contains(
+                "retained iteration summaries"),
+            "unclipped facts and absent history do not create false omission labels");
+
+        // Default synthesis shows ten history rows; a partial history view
+        // must not masquerade as the full retained ReAct investigation.
+        var historyPreview=new FindingsCache();
+        historyPreview.addFinding("fully sourced fact","listing source","listing",5);
+        for(int i=1;i<=16;i++)
+            historyPreview.addIterationSummary("valid summary "+i);
+        var completeHistoryPage=historyPreview.page(0,10);
+        String recentTen=historyPreview.formatIterationSummaries();
+        String historyDetailed=historyPreview.formatDetailed(1,true);
+        String hiddenHistory=historyPreview.formatDetailed(1,false);
+        yes(recentTen.startsWith(
+                "PREVIEW ONLY: showing 10 of 16 retained iteration summaries; 6 omitted") &&
+            recentTen.contains("### Iteration 7") &&
+            !recentTen.contains("### Iteration 6") &&
+            historyDetailed.contains(
+                "PREVIEW ONLY: showing 10 of 16 retained iteration summaries; 6 omitted") &&
+            hiddenHistory.contains(
+                "PREVIEW ONLY: showing 0 of 16 retained iteration summaries; all omitted"),
+            "summary and detailed synthesis disclose omitted retained iteration history");
+        yes(historyPreview.formatIterationSummaries(100).startsWith(
+                "### Iteration 1") &&
+            !historyPreview.formatIterationSummaries(100).contains("PREVIEW ONLY") &&
+            completeHistoryPage.complete() &&
+            historyPreview.page(0,10,completeHistoryPage.revision()).complete(),
+            "full history view and preview-only narrowing preserve source identity");
         System.out.println("FindingsCacheBudgetSelfTest OK");
     }
 }
