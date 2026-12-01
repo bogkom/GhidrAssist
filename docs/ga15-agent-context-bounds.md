@@ -234,3 +234,31 @@ invalidation, field clipping, hidden iteration history and full-page
 positive controls. All conclusions remain source-only; no firmware execution,
 physical MC68332 state, actor authentication, Review/Apply approval or
 Supervisor formal acceptance is inferred.
+
+## 2026-12-01 — GA-15 inert textual evidence and zero-history preview
+
+Findings and iteration summaries may contain tool-controlled Ghidra symbol
+names, firmware strings and model-authored text. Previously the four text
+renderers (`formatForPrompt`, `formatDetailed`, `summarize`, and
+`formatIterationSummaries`) reproduced those fields as raw Markdown.
+A source containing Markdown headings, HTML, link syntax, or line breaks
+could visually impersonate an application-generated conclusion or inject
+extra rows into the synthesis text.
+
+Presentation-only rendering now escapes markup syntax and HTML entities,
+replaces line/format controls (including bidi controls) with spaces, and
+preserves the original source value in versioned `FindingsPage` receipts.
+The application-owned headings, warning receipts and iteration ordinals
+remain structurally distinct from untrusted source data. Source-limited
+previews still disclose field/row omissions independently from accepted
+source loss. Zero- or negative-limit iteration-history previews explicitly
+report all hidden retained rows, including any genuine prior history
+eviction/truncation, instead of returning an empty string.
+
+Deterministic Java21 tests cover adversarial source facts, tool names,
+evidence and model history, a positive complete source-page readback,
+unchanged page revisions, lost-summary warnings and zero-history view
+without a false source-loss flag. This is **Markdown presentation**
+hardening, **not** reliable detection of malicious instructions in source
+text, authentication of tool origins, firmware execution, physical MCU
+state, model correctness or Review/Apply approval. GA-15 remains PARTIAL.
