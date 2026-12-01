@@ -52,6 +52,13 @@ public final class AgenticEvidenceRegistry<K> {
     public record EvidencePage(String run,long programRevision,String importSha256,
             String state,boolean complete,FindingsCache.FindingsPage findings) {}
 
+    /**
+     * Chronological untrusted MODEL summaries with absolute ordinal numbers.
+     * This is a read-only run-local receipt, never model/approval state and
+     * never proof of full evidence completeness or authorization to resume.
+     */
+    public record HistoryPage(String run,long programRevision,String importSha256,
+            String state,FindingsCache.IterationPage history) {}
 
     /**
      * WeakHashMap indexes by equals(), which collides across independent
@@ -185,8 +192,9 @@ public final class AgenticEvidenceRegistry<K> {
             finish(owner,findings,bound.run,outcome);
     }
 
-    public synchronized EvidencePage page(K owner,long revision,String importSha,
-            int offset,int limit,String expectedRun,Long expectedFindingsRevision) {
+    /** Shared owner/revision/run fence for findings and history pages. */
+    private Bound<K> checkedPageOwner(K owner,long revision,String importSha,
+            int offset,String expectedRun,Long expectedFindingsRevision) {
         if(owner==null || revision<0)
             throw new IllegalArgumentException("No active Program to inspect");
         Bound<K> bound=ownerBinding(owner);
@@ -200,6 +208,13 @@ public final class AgenticEvidenceRegistry<K> {
                 "Nonzero offset requires expected_run and expected_findings_revision");
         if(expectedRun!=null && !bound.run.equals(expectedRun))
             throw new IllegalStateException("Agentic run changed during pagination");
+        return bound;
+    }
+
+    public synchronized EvidencePage page(K owner,long revision,String importSha,
+            int offset,int limit,String expectedRun,Long expectedFindingsRevision) {
+        Bound<K> bound=checkedPageOwner(owner,revision,importSha,offset,
+            expectedRun,expectedFindingsRevision);
         FindingsCache.FindingsPage page=expectedFindingsRevision==null ?
             bound.findings.page(offset,limit) :
             bound.findings.page(offset,limit,expectedFindingsRevision);
@@ -208,6 +223,22 @@ public final class AgenticEvidenceRegistry<K> {
                 bound.successfulSourceRevision==page.revision() &&
                 page.complete() && page.retainedCount()>0 &&
                 bound.importSha.matches("(?i)[a-f0-9]{64}"),page);
+    }
+
+    /**
+     * History pages use the SAME monotone source revision as finding pages.
+     * For nonzero offsets an exact run id and pinned generation are required.
+     * A history receipt cannot upgrade an incomplete findings checkpoint.
+     */
+    public synchronized HistoryPage historyPage(K owner,long revision,String importSha,
+            int offset,int limit,String expectedRun,Long expectedFindingsRevision) {
+        Bound<K> bound=checkedPageOwner(owner,revision,importSha,offset,
+            expectedRun,expectedFindingsRevision);
+        FindingsCache.IterationPage history=expectedFindingsRevision==null ?
+            bound.findings.iterationPage(offset,limit) :
+            bound.findings.iterationPage(offset,limit,expectedFindingsRevision);
+        return new HistoryPage(bound.run,bound.revision,bound.importSha,
+            bound.state,history);
     }
 
     public void invalidate(K owner) {
