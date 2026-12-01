@@ -366,6 +366,60 @@ public final class HardwareScopedVariableReceiptSelfTest {
                 original.importSha256()).count(
                 HardwareScopedVariableReceipt.State.CURRENT_APPROVED_NAME)==1,
             "valid supplementary Unicode retains live type and storage identity");
+        // GA-13: the 512-char CSV cell limit may shorten a *valid*
+        // persisted typed identity without affecting the true review state.
+        // An explicit 18-column summary row must count affected rows, not
+        // fields, and a clean audit must retain the old exact row shape.
+        String longType="/typedef/"+ "T".repeat(600);
+        var longTypedReceipt=new HardwareScopedVariableReceipt.Entry(
+            0x800L,HardwareScopedVariableReview.Kind.LOCAL,1,
+            "stack:fffffff8:4","local_8","ga_local_ptr_candidate_1",
+            8L,"a".repeat(64),longType,4);
+        var longTypedObservation=new HardwareScopedVariableReceipt.Observation(
+            longTypedReceipt.optionKey(),
+            HardwareScopedVariableReceipt.encode(longTypedReceipt),
+            longTypedReceipt.afterName(),longTypedReceipt.storage(),
+            true,true,false,longType,4);
+        var longTypedAudit=HardwareScopedVariableReceipt.inspect(
+            List.of(longTypedObservation),9L,"a".repeat(64));
+        String longTypedCsv=longTypedAudit.csv();
+        ok(longTypedAudit.count(
+                HardwareScopedVariableReceipt.State.CURRENT_APPROVED_NAME)==1 &&
+            longTypedCsv.contains("[SOURCE_TRUNCATED]") &&
+            longTypedCsv.contains("INCOMPLETE_AUDIT_SOURCE") &&
+            longTypedCsv.contains("EXPORT_INCOMPLETE") &&
+            longTypedCsv.contains("1 rows lost source text") &&
+            longTypedCsv.lines().count()==3,
+            "typed identity clipping must disclose noncomplete CSV without changing live approval state");
+        String[] csvLines=longTypedCsv.split("\\n");
+        ok(csvLines[2].split(",",-1).length==18 &&
+            csvLines[2].contains("LOCAL_READ_ONLY_CSV"),
+            "source-loss summary row preserves every header column and read-only origin");
+        var changedTypeObservation=new HardwareScopedVariableReceipt.Observation(
+            original.optionKey(),serialized,original.afterName(),
+            original.storage(),true,true,false,"/other/"+ "U".repeat(650),
+            original.firstUseOffset());
+        var combinedLongAudit=HardwareScopedVariableReceipt.inspect(
+            List.of(changedTypeObservation,longTypedObservation),
+            9L,"a".repeat(64));
+        String combinedLongCsv=combinedLongAudit.csv();
+        ok(combinedLongAudit.count(
+                HardwareScopedVariableReceipt.State.TYPE_IDENTITY_CHANGED)==1 &&
+            combinedLongCsv.contains("2 rows lost source text") &&
+            combinedLongCsv.lines().count()==4,
+            "two independently shortened rows count twice even when one has two long type fields");
+        var staleLong=HardwareAnalysisRevision.capture(revisionOwner,10,
+            "68000:BE:32:CPU32","a".repeat(64),true);
+        var capturedLong=HardwareAnalysisRevision.capture(revisionOwner,9,
+            "68000:BE:32:CPU32","a".repeat(64),true);
+        stale(()->longTypedAudit.csvRevisionBound(capturedLong,()->staleLong),
+            "long-identity CSV still refuses a revision change before publication");
+        ok(longTypedAudit.csvRevisionBound(capturedLong,()->capturedLong)
+                .equals(longTypedCsv),
+            "valid source fence reproduces exact same incomplete CSV receipt");
+        ok(audit.csv().lines().count()==3 &&
+            !audit.csv().contains("INCOMPLETE_AUDIT_SOURCE"),
+            "short typed source rows must not invent a false source-loss record");
         System.out.println("GA08/13 POINTER TRANSACTION RECEIPT PASS checks="+checks);
     }
 }

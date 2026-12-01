@@ -294,6 +294,7 @@ public final class HardwareScopedVariableReceipt {
                 "reviewed_sha256,current_sha256,state,operation_origin,"+
                 "reviewed_type_identity,reviewed_first_use,"+
                 "current_type_identity,current_first_use\n");
+            int sourceLossRows=0;
             for(var row:rows) {
                 var r=row.receipt();
                 List<String> values=List.of(r.optionKey(),r.kind().name(),
@@ -308,11 +309,32 @@ public final class HardwareScopedVariableReceipt {
                     row.liveTypeIdentity()==null?"UNKNOWN":row.liveTypeIdentity(),
                     row.liveFirstUseOffset()==Integer.MIN_VALUE?
                         "UNKNOWN":Integer.toString(row.liveFirstUseOffset()));
+                // A long but otherwise valid datatype identity can be
+                // shortened by the shared 512-character CSV cell limit.
+                // Count affected rows exactly once, not shortened fields.
+                // The saved Options receipt and live identity remain intact.
+                if(values.stream().anyMatch(HardwareChangeProvenance::losesSource))
+                    sourceLossRows++;
                 if(b.length()>64_000_000)
                     throw new IllegalStateException("Unbounded variable receipt CSV");
                 for(int i=0;i<values.size();i++) {
                     if(i>0)b.append(',');
                     b.append(HardwareChangeProvenance.cell(values.get(i)));
+                }
+                b.append('\n');
+            }
+            if(sourceLossRows>0) {
+                // Preserve the full 18-column schema. A clipped CSV must
+                // not be mistaken for an exact, complete operation ledger
+                // or imported back into Ghidra as Apply instructions.
+                List<String> incomplete=List.of(
+                    "INCOMPLETE_AUDIT_SOURCE", "", "", "", "", "", "",
+                    "", "", "", "", "", "EXPORT_INCOMPLETE",
+                    "LOCAL_READ_ONLY_CSV",
+                    sourceLossRows+" rows lost source text", "", "", "");
+                for(int i=0;i<incomplete.size();i++) {
+                    if(i>0)b.append(',');
+                    b.append(HardwareChangeProvenance.cell(incomplete.get(i)));
                 }
                 b.append('\n');
             }
