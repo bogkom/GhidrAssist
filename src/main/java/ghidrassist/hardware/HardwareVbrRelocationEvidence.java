@@ -85,6 +85,7 @@ public final class HardwareVbrRelocationEvidence {
                     eligibleTableBases>observedSourceSites-
                         unknownSourceValues-invalidSourceValues ||
                     tableBases==null || tableBases.size()>MAX_TABLES ||
+                    tableBases.size()>eligibleTableBases ||
                     rows==null || rows.size()>MAX_REPORTED_SITES ||
                     rows.size()>observedSourceSites ||
                     siteDisplayTruncated!=(rows.size()<observedSourceSites) ||
