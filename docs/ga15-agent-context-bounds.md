@@ -22,17 +22,29 @@ removes both views, and replacement Agentic runs have independent history
 generations. No model is invoked and original iteration summaries are not
 reinterpreted as trusted hardware observations.
 
-These are **in-process Java APIs** for future Automation/GUI consumers, not
-yet a public JSON-RPC endpoint or durable restoration of model state. This
-is a retained-history view only: no `complete` or `resumable` assertion is
-promoted from an individual page; authoritative completion still requires
-the existing versioned finding evidence, exact terminal run, valid source
-identity and independent Review. Evicted/shortened model text remains marked
-incomplete; raw content is untrusted data and the existing user-facing
-Markdown presentation remains escaped. Java21 cache and identity-registry
-regressions cover pagination, loss, staleness and replacement. Exact-head
-Ghidra 12.1.4 PUBLIC/Java25 extension build and real synthetic integration
-are required before merge. GA-12/15/18 remain PARTIAL.
+The same read-only history page is available through local **Bearer-protected
+Automation API v3** method `agentic.history.page` and
+`ghidrassist-agent agentic-history`. It accepts `offset` (0..1000) and
+`limit` (1..100); after the first page, callers must pin
+`expected_run`, `expected_findings_revision` and
+`expected_program_revision` received from the first page. The response
+contains the untrusted `agentic.history.rows` plus exact run identity,
+source-loss counters and `read_only=true`; it **never** grants execution,
+Apply or model-state restoration. The existing `agentic.findings.page`
+response and checkpoint contract remain unchanged. The RPC route requires
+the current Program, refuses Program changes during reads and inherits
+the server's loopback/Bearer admission checks.
+
+This is a retained-history view only: no `complete` or `resumable`
+assertion is promoted from an individual page; authoritative completion
+still requires the existing versioned finding evidence, exact terminal run,
+valid source identity and independent Review. Evicted/shortened model text
+remains marked incomplete; raw content is untrusted data and existing
+user-facing Markdown presentation remains escaped. Java21 cache/registry
+regressions and Python CLI source-contract tests cover pagination, loss,
+staleness and run replacement. Exact-head Ghidra 12.1.4 PUBLIC/Java25
+extension build and genuine synthetic integration are required before merge.
+GA-12/15/18 remain PARTIAL.
 
 # GA-15 — bounded agent findings and investigation history
 
