@@ -49,16 +49,65 @@ public final class HardwareSimChipSelectTableWitness {
     public record Row(Expectation expected,Integer profileOffset,
             Integer profileWidth,State state) {
         public Row {
-            if(expected==null || state==null)
-                throw new IllegalArgumentException("Invalid table witness row");
+            if(expected==null || state==null ||
+                    (profileOffset==null)!=(profileWidth==null))
+                throw new IllegalArgumentException(
+                    "Invalid or incomplete chip-select profile row");
+            // A whole-word MATCHED source or a PDF-only disagreement
+            // requires the same width/offset as the canonical register.
+            // A register mismatch may legitimately carry arbitrary observed
+            // offsets or widths; preserve those as uncertain evidence.
+            if((state==State.MATCHED_EXACT_PUBLISHER_ROW ||
+                    state==State.MISSING_OR_WRONG_PDF_ROW) &&
+                    (!Integer.valueOf(expected.offset()).equals(profileOffset) ||
+                     !Integer.valueOf(16).equals(profileWidth)))
+                throw new IllegalArgumentException(
+                    "Claimed matched chip-select source contradicts register geometry");
+            if((state==State.MISSING_PROFILE_REGISTER ||
+                    state==State.DUPLICATE_PROFILE_NAME) &&
+                    profileOffset!=null)
+                throw new IllegalArgumentException(
+                    "Absent/ambiguous chip-select register has no resolved offset");
+            if(state==State.PROFILE_ADDRESS_OR_WIDTH_MISMATCH &&
+                    profileOffset==null)
+                throw new IllegalArgumentException(
+                    "Source mismatch requires a single observed register");
         }
     }
     public record Report(String profile,int matched,int missing,int conflicts,
                          List<Row> rows,boolean textComplete) {
         public Report {
-            if(profile==null || matched<0 || missing<0 || conflicts<0 ||
-                    rows==null || rows.size()>EXPECTED_ROWS)
+            if(profile==null || profile.isBlank() || matched<0 ||
+                    missing<0 || conflicts<0 || rows==null ||
+                    rows.size()>EXPECTED_ROWS)
                 throw new IllegalArgumentException("Invalid chip-select report");
+            if(!"MC68332".equals(profile)) {
+                if(!rows.isEmpty() || matched!=0 || missing!=0 ||
+                        conflicts!=0 || textComplete)
+                    throw new IllegalArgumentException(
+                        "Generic profile may not inherit MC68332 publisher rows");
+            } else {
+                if(rows.size()!=EXPECTED_ROWS)
+                    throw new IllegalArgumentException(
+                        "Partial publisher row inventory cannot be certified");
+                int known=0,lost=0,contradictions=0;
+                for(int i=0;i<EXPECTED_ROWS;i++) {
+                    Row row=rows.get(i);
+                    if(row==null || !REFERENCE.get(i).equals(row.expected()))
+                        throw new IllegalArgumentException(
+                            "Publisher row order, address or identity changed");
+                    switch(row.state()) {
+                        case MATCHED_EXACT_PUBLISHER_ROW -> known++;
+                        case MISSING_OR_WRONG_PDF_ROW -> lost++;
+                        case PROFILE_ADDRESS_OR_WIDTH_MISMATCH,
+                             DUPLICATE_PROFILE_NAME,
+                             MISSING_PROFILE_REGISTER -> contradictions++;
+                    }
+                }
+                if(matched!=known || missing!=lost || conflicts!=contradictions)
+                    throw new IllegalArgumentException(
+                        "Reported publisher source counts contradict individual rows");
+            }
             rows=List.copyOf(rows);
         }
         public boolean exact() {

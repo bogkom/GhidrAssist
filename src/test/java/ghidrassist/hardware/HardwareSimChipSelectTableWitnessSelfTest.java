@@ -101,6 +101,66 @@ public final class HardwareSimChipSelectTableWitnessSelfTest {
         rejected(()->HardwareSimChipSelectTableWitness.inspect(catalog,
                 Map.of(218,source.get(218),219,source.get(219),220,"extra")),
             "Unreviewed third PDF page rejected");
+        // GA-06/10/16: a public Report is not allowed to publish
+        // contradictory totals, noncanonical row order or missing source
+        // identities as though 26 publisher rows had been inspected.
+        var validRows=result.rows();
+        var outOfOrder=new java.util.ArrayList<>(validRows);
+        java.util.Collections.swap(outOfOrder,0,1);
+        rejected(()->new HardwareSimChipSelectTableWitness.Report(
+            "MC68332",26,0,0,outOfOrder,true),
+            "Reordered publisher rows cannot counterfeit a canonical source report");
+        rejected(()->new HardwareSimChipSelectTableWitness.Report(
+            "MC68332",26,0,0,validRows.subList(1,26),true),
+            "A missing publisher register is not a full 26-row witness");
+        rejected(()->new HardwareSimChipSelectTableWitness.Report(
+            "MC68332",25,1,0,validRows,true),
+            "Public counts cannot invent PDF row failures over matched records");
+        var damagedRows=new java.util.ArrayList<>(validRows);
+        damagedRows.set(0,new HardwareSimChipSelectTableWitness.Row(
+            validRows.get(0).expected(),validRows.get(0).profileOffset(),
+            validRows.get(0).profileWidth(),
+            HardwareSimChipSelectTableWitness.State.MISSING_OR_WRONG_PDF_ROW));
+        rejected(()->new HardwareSimChipSelectTableWitness.Report(
+            "MC68332",26,0,0,damagedRows,true),
+            "Mismatch of row states and summary totals is rejected");
+        var fakeExpected=new HardwareSimChipSelectTableWitness.Expectation(
+            "CSBARBT",0xa48,HardwareSimChipSelectTableWitness.PDF_D4,"BASE BOOT");
+        damagedRows.set(0,new HardwareSimChipSelectTableWitness.Row(
+            fakeExpected,0xa48,16,
+            HardwareSimChipSelectTableWitness.State.MATCHED_EXACT_PUBLISHER_ROW));
+        rejected(()->new HardwareSimChipSelectTableWitness.Report(
+            "MC68332",26,0,0,damagedRows,true),
+            "Replacing CSPAR0 with valid-looking CSBARBT cannot reorder publisher rows");
+        rejected(()->new HardwareSimChipSelectTableWitness.Row(
+            validRows.get(0).expected(),0xa46,16,
+            HardwareSimChipSelectTableWitness.State.MATCHED_EXACT_PUBLISHER_ROW),
+            "Wrong offset cannot claim exact publisher row");
+        rejected(()->new HardwareSimChipSelectTableWitness.Row(
+            validRows.get(0).expected(),0xa44,8,
+            HardwareSimChipSelectTableWitness.State.MISSING_OR_WRONG_PDF_ROW),
+            "PDF-only difference cannot conceal a register width mismatch");
+        rejected(()->new HardwareSimChipSelectTableWitness.Row(
+            validRows.get(0).expected(),0xa44,null,
+            HardwareSimChipSelectTableWitness.State.PROFILE_ADDRESS_OR_WIDTH_MISMATCH),
+            "Partial register geometry cannot masquerade as an observed source");
+        rejected(()->new HardwareSimChipSelectTableWitness.Row(
+            validRows.get(0).expected(),0xa44,16,
+            HardwareSimChipSelectTableWitness.State.MISSING_PROFILE_REGISTER),
+            "Absent profile register cannot retain fabricated resolved geometry");
+        rejected(()->new HardwareSimChipSelectTableWitness.Report(
+            "CPU32",26,0,0,validRows,true),
+            "Generic CPU32 cannot borrow concrete device source table");
+        var partialSource=HardwareSimChipSelectTableWitness.inspect(catalog,
+            Map.of(218,source.get(218)));
+        check(partialSource.rows().size()==26 &&
+            partialSource.missing()>0 && !partialSource.exact(),
+            "Valid partial source still produces complete uncertainty-aware row inventory");
+        var duplicateSourceAudit=HardwareSimChipSelectTableWitness.inspect(
+            HardwareProfiles.cpu32Family(),source);
+        check(duplicateSourceAudit.rows().isEmpty() &&
+            !duplicateSourceAudit.exact(),
+            "Untyped CPU32 survey stays without concrete device rows");
         boolean immutable=false;
         try{result.rows().clear();}catch(UnsupportedOperationException expected){
             immutable=true;
