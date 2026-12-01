@@ -59,9 +59,19 @@ public final class HardwareResetHandlerWitness {
                         omittedFrontierEdges!=0))
                 throw new IllegalArgumentException("Invalid RESET report");
             Set<Integer> slots=new HashSet<>();
+            Map<Long,Row> exactAliases=new HashMap<>();
+            Set<Long> jointlyInspected=new HashSet<>();
+            int previousSlot=1;
             for(Row row:rows) {
                 Status status=row.status();
-                if(!slots.add(row.vector()) ||
+                // Product reports present vector slots in canonical order.
+                // Two exact slots naming one handler share one static source
+                // relation and shortest path. An INTERIOR pointer is not a
+                // handler entry and does not participate in this constraint.
+                if(row.vector()<=previousSlot || !slots.add(row.vector()) ||
+                        status!=Status.INTERIOR_NOT_ENTRY &&
+                            inconsistentAlias(exactAliases,row) ||
+                    
                         row.chain().size()>inspected ||
                         !row.chain().isEmpty() &&
                             row.chain().get(0)!=resetEntry ||
@@ -79,6 +89,8 @@ public final class HardwareResetHandlerWitness {
                         !incomplete && status==Status.UNKNOWN_FRONTIER)
                     throw new IllegalArgumentException(
                         "Conflicting vector slot, RESET status or source path");
+                previousSlot=row.vector();
+                jointlyInspected.addAll(row.chain());
             }
             // Public records may be reconstructed by an API caller. No
             // arbitrary unbounded/foreign source chain may be printed or
@@ -87,6 +99,20 @@ public final class HardwareResetHandlerWitness {
             verifyPaths(unresolvedCallSources,resetEntry,MAX_DEPTH+1,false,inspected);
             verifyPaths(memoryStoreSources,resetEntry,MAX_DEPTH+1,false,inspected);
             verifyPaths(vbrWriteSources,resetEntry,MAX_DEPTH+1,false,inspected);
+            // Separate paths can each satisfy the per-chain visit bound
+            // while their union invents more inspected functions than the
+            // declared BFS. Frontier endpoints are explicitly NOT visited;
+            // they cannot be independently published as observed STORE,
+            // MOVEC, unresolved CALL or handler witnesses in this report.
+            Set<Long> notInspected=new HashSet<>();
+            addSourcePrefixes(frontiers,true,jointlyInspected,notInspected);
+            addSourcePrefixes(unresolvedCallSources,false,jointlyInspected,notInspected);
+            addSourcePrefixes(memoryStoreSources,false,jointlyInspected,notInspected);
+            addSourcePrefixes(vbrWriteSources,false,jointlyInspected,notInspected);
+            if(jointlyInspected.size()>inspected ||
+                    !java.util.Collections.disjoint(jointlyInspected,notInspected))
+                throw new IllegalArgumentException(
+                    "RESET/ISR source paths contradict shared inspected function inventory");
             if(missingRoot && (!frontiers.isEmpty() ||
                     !unresolvedCallSources.isEmpty() ||
                     !memoryStoreSources.isEmpty() || !vbrWriteSources.isEmpty() ||
@@ -100,6 +126,21 @@ public final class HardwareResetHandlerWitness {
             memoryStoreSources=memoryStoreSources.stream().map(List::copyOf).toList();
             vbrWriteSources=vbrWriteSources.stream().map(List::copyOf).toList();
         }
+        private static boolean inconsistentAlias(Map<Long,Row> priorExact,Row row) {
+            Row previous=priorExact.putIfAbsent(row.handler(),row);
+            return previous!=null && (previous.status()!=row.status() ||
+                    !previous.chain().equals(row.chain()));
+        }
+
+        private static void addSourcePrefixes(List<List<Long>> paths,
+                boolean frontier,Set<Long> inspected,Set<Long> notInspected) {
+            for(List<Long> chain:paths) {
+                int prefix=chain.size()-(frontier?1:0);
+                for(int i=0;i<prefix;i++)inspected.add(chain.get(i));
+                if(frontier)notInspected.add(chain.get(chain.size()-1));
+            }
+        }
+
         private static void verifyPaths(List<List<Long>> paths,long root,
                 int maxLength,boolean frontier,int inspected) {
             if(paths.size()>MAX_NODES)
