@@ -602,6 +602,107 @@ public final class HardwareInterproceduralMmEffectsSelfTest {
         ok(cpu32Max.mayMm() && cpu32Max.visited()==1 &&
             cpu32Max.mmWitness().chain().equals(List.of(0xffffffffL)),
             "unsigned 32-bit maximum stays a valid generic CPU32 source identity");
+        // GA-02/03: a public per-CALL source receipt must reconcile its
+        // typed MM, alias and cutoff flags to inspectable source witnesses.
+        // Individually bounded chains must share the same visited budget.
+        var site=call(0x100L,0x108L,0x130L);
+        var mmPath=new HardwareInterproceduralMmEffects.SourceWitness(
+            HardwareInterproceduralMmEffects.WitnessKind.MM_SOURCE,
+            List.of(0x130L,0x160L));
+        var aliasPath=new HardwareInterproceduralMmEffects.SourceWitness(
+            HardwareInterproceduralMmEffects.WitnessKind.STORE_ALIAS,
+            List.of(0x130L,0x190L));
+        var unvisitedPath=new HardwareInterproceduralMmEffects.SourceWitness(
+            HardwareInterproceduralMmEffects.WitnessKind.DEPTH_CUTOFF,
+            List.of(0x130L,0x160L));
+        var missingRootPath=new HardwareInterproceduralMmEffects.SourceWitness(
+            HardwareInterproceduralMmEffects.WitnessKind.MISSING_TARGET,
+            List.of(0x130L));
+        var batchRootPath=new HardwareInterproceduralMmEffects.SourceWitness(
+            HardwareInterproceduralMmEffects.WitnessKind.BATCH_CUTOFF,
+            List.of(0x130L));
+        var forgedReceipts=List.<Runnable>of(
+            ()->new HardwareInterproceduralMmEffects.Row(site,
+                new HardwareInterproceduralMmEffects.Summary(
+                    true,false,false,false,false,1)),
+            ()->new HardwareInterproceduralMmEffects.Row(site,
+                new HardwareInterproceduralMmEffects.Summary(
+                    false,true,false,false,false,1)),
+            ()->new HardwareInterproceduralMmEffects.Row(site,
+                new HardwareInterproceduralMmEffects.Summary(
+                    false,false,true,false,false,1)),
+            ()->new HardwareInterproceduralMmEffects.Row(site,
+                new HardwareInterproceduralMmEffects.Summary(
+                    false,false,true,false,true,1,null,null,
+                    new HardwareInterproceduralMmEffects.SourceWitness(
+                        HardwareInterproceduralMmEffects.WitnessKind.UNKNOWN_FLOW,
+                        List.of(0x130L)),null)),
+            ()->new HardwareInterproceduralMmEffects.Row(site,
+                new HardwareInterproceduralMmEffects.Summary(
+                    false,false,false,false,false,0)),
+            ()->new HardwareInterproceduralMmEffects.Row(site,
+                new HardwareInterproceduralMmEffects.Summary(
+                    false,false,true,false,false,0)),
+            ()->new HardwareInterproceduralMmEffects.Row(site,
+                new HardwareInterproceduralMmEffects.Summary(
+                    false,false,true,false,false,0,null,null,
+                    new HardwareInterproceduralMmEffects.SourceWitness(
+                        HardwareInterproceduralMmEffects.WitnessKind.UNKNOWN_FLOW,
+                        List.of(0x130L)),null)),
+            ()->new HardwareInterproceduralMmEffects.Row(site,
+                new HardwareInterproceduralMmEffects.Summary(
+                    true,true,false,false,false,2,mmPath,aliasPath,null,null)),
+            ()->new HardwareInterproceduralMmEffects.Row(site,
+                new HardwareInterproceduralMmEffects.Summary(
+                    true,false,true,false,true,2,mmPath,null,unvisitedPath,
+                    unvisitedPath)),
+            ()->new HardwareInterproceduralMmEffects.Row(site,
+                new HardwareInterproceduralMmEffects.Summary(
+                    false,false,false,false,false,10001))
+        );
+        for(Runnable forged:forgedReceipts) {
+            boolean denied=false;
+            try {forged.run();}catch(IllegalArgumentException expected){
+                denied=true;
+            }
+            ok(denied,
+                "Unwitnessed MM/alias/cutoff, zero-visit negative or contradictory BFS rejected");
+        }
+        boolean duplicateSourceDenied=false;
+        try {
+            new HardwareInterproceduralMmEffects.SourceWitness(
+                HardwareInterproceduralMmEffects.WitnessKind.MM_SOURCE,
+                List.of(0x130L,0x160L,0x130L));
+        }catch(IllegalArgumentException expected){
+            duplicateSourceDenied=true;
+        }
+        ok(duplicateSourceDenied,
+            "Cycle flag cannot make a repeated shortest source-chain node legitimate");
+        var validMultiSource=new HardwareInterproceduralMmEffects.Row(site,
+            new HardwareInterproceduralMmEffects.Summary(
+                true,true,false,false,false,3,mmPath,aliasPath,null,null));
+        ok(validMultiSource.summary().visited()==3 &&
+            validMultiSource.summary().mayMm() &&
+            validMultiSource.summary().unknownAlias(),
+            "Independent observed MM and alias roots fit one shared visit budget");
+        var validMissingSource=new HardwareInterproceduralMmEffects.Row(site,
+            new HardwareInterproceduralMmEffects.Summary(
+                false,false,true,false,false,0,null,null,
+                missingRootPath,null));
+        var validBatchSource=new HardwareInterproceduralMmEffects.Row(site,
+            new HardwareInterproceduralMmEffects.Summary(
+                false,false,true,false,true,0,null,null,
+                batchRootPath,batchRootPath));
+        ok(validMissingSource.summary().visited()==0 &&
+            validBatchSource.summary().limited() &&
+            validBatchSource.summary().frontierWitness().kind()==
+                HardwareInterproceduralMmEffects.WitnessKind.BATCH_CUTOFF,
+            "Missing root and exhausted shared batch remain explicitly UNKNOWN");
+        ok(new HardwareInterproceduralMmEffects.Row(site,
+            cycle.rows().get(0).summary()).summary().cycle() &&
+            new HardwareInterproceduralMmEffects.Row(site,
+                closed.rows().get(0).summary()).summary().visited()>=1,
+            "Actual cyclic and closed non-positive BFS results still pass source gate");
         System.out.println("HardwareInterproceduralMmEffectsSelfTest OK");
     }
 }
