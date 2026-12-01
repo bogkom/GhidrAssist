@@ -25,6 +25,21 @@ class WorkflowContract(unittest.TestCase):
         for block in blocks:
             compile(block, "<workflow-inline-python>", "exec")
 
+    def test_pinned_release_and_dependency_retry_are_fail_closed(self):
+        workflow = WORKFLOW.read_text()
+        self.assertIn("ghidra_12.1.4_PUBLIC_20260921.zip", workflow)
+        self.assertIn("ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db  $RUNNER_TEMP/ghidra.zip", workflow)
+        self.assertIn("sha256sum -c -", workflow)
+        self.assertIn('GHIDRA_DIR="$RUNNER_TEMP/ghidra/ghidra_12.1.4_PUBLIC"', workflow)
+        self.assertIn('bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"', workflow)
+        self.assertIn('bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"', workflow)
+        self.assertLess(workflow.index("sha256sum -c -"),
+                        workflow.index("ghidra-gradle-ci-network.sh \"$GHIDRA_INSTALL_DIR\""))
+        self.assertLess(workflow.index("ghidra-gradle-ci-network.sh \"$GHIDRA_INSTALL_DIR\""),
+                        workflow.index("ghidra-gradle-build-extension-retry.sh \"$GHIDRA_INSTALL_DIR\""))
+        self.assertNotIn('"$GHIDRA_INSTALL_DIR/support/gradle/gradlew" --no-daemon buildExtension', workflow)
+        self.assertEqual(workflow.count("'tools/ci/ghidra-gradle-build-extension-retry.sh'"), 2)
+
     def test_runtime_witness_parses_ghidra_log_padding_without_accepting_duplicates(self):
         workflow = WORKFLOW.read_text()
         match = re.search(r"matches = re\.findall\((.+?), log, re\.M\)", workflow)
