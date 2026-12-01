@@ -11,6 +11,8 @@ on:
       - 'tests/test_ga12_isolated_project_copy.py'
       - 'tests/test_ga12_genuine_workflow_contract.py'
       - '.github/workflows/ga12-isolated-project-copy.yml'
+      - 'tools/ci/ghidra-gradle-ci-network.sh'
+      - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
       - 'scripts/ga12-genuine-reopen-smoke.sh'
       - 'ghidra_scripts/GA12VerifyRestoredProgram.java'
       - 'ghidra_scripts/GA12AuthorizedAnnotationCycle.java'
@@ -54,43 +56,27 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - name: Resolve official Ghidra 12.1.4 PUBLIC asset
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import json, os, urllib.request
-          req = urllib.request.Request(
-              'https://api.github.com/repos/NationalSecurityAgency/ghidra/releases?per_page=100',
-              headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'GhidrAssist-CI',
-                       'Authorization': 'Bearer ' + os.environ['GH_TOKEN']})
-          with urllib.request.urlopen(req, timeout=40) as response:
-              releases = json.load(response)
-          matches = [a for r in releases for a in r.get('assets', [])
-                     if a['name'].startswith('ghidra_12.1.4_PUBLIC_') and a['name'].endswith('.zip')]
-          if len(matches) != 1:
-              raise SystemExit(f'Expected exactly one pinned Ghidra asset, got {len(matches)}')
-          with open(os.environ['GITHUB_ENV'], 'a') as out:
-              print('GHIDRA_RELEASE_URL=' + matches[0]['browser_download_url'], file=out)
-          PY
-      - name: Install isolated official release
+      - name: Fetch SHA-verified isolated Ghidra 12.1.4 PUBLIC
         shell: bash
         run: |
           set -euo pipefail
-          curl --fail --location --retry 3 --output "$RUNNER_TEMP/ghidra.zip" "$GHIDRA_RELEASE_URL"
+          curl -fLsS --retry 3 --connect-timeout 20 -o "$RUNNER_TEMP/ghidra.zip" \
+            "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.1.4_build/ghidra_12.1.4_PUBLIC_20260921.zip"
+          echo "ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db  $RUNNER_TEMP/ghidra.zip" | sha256sum -c -
           sha256sum "$RUNNER_TEMP/ghidra.zip" | tee "$RUNNER_TEMP/ghidra.sha256"
-          unzip -q "$RUNNER_TEMP/ghidra.zip" -d "$RUNNER_TEMP"
-          ghidra_home="$(find "$RUNNER_TEMP" -maxdepth 1 -type d -name 'ghidra_12.1.4_PUBLIC*' -print -quit)"
-          test -x "$ghidra_home/support/analyzeHeadless"
-          echo "GHIDRA_INSTALL_DIR=$ghidra_home" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/ghidra"
+          unzip -q "$RUNNER_TEMP/ghidra.zip" -d "$RUNNER_TEMP/ghidra"
+          GHIDRA_DIR="$RUNNER_TEMP/ghidra/ghidra_12.1.4_PUBLIC"
+          test -x "$GHIDRA_DIR/support/gradle/gradlew"
+          echo "GHIDRA_INSTALL_DIR=$GHIDRA_DIR" >> "$GITHUB_ENV"
       - name: Build full GhidrAssist extension with Java 25
         shell: bash
         run: |
           set -euo pipefail
           test "$(javac -version 2>&1 | awk '{print $2}' | cut -d. -f1)" = 25
-          "$GHIDRA_INSTALL_DIR/support/gradle/gradlew" --no-daemon buildExtension
+          # Only SHA-verified isolated official Ghidra and unchanged buildExtension.
+          bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"
+          bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"
           mapfile -t zips < <(find dist -maxdepth 1 -type f -name '*.zip')
           test "${#zips[@]}" -eq 1
           unzip -Z1 "${zips[0]}" | grep -Eq '\.jar$'
