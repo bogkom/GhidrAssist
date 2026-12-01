@@ -38,3 +38,24 @@ hardware-map proof. Read-only synthetic Java21 regressions and the
 full Java25/Ghidra 12.1.4 PUBLIC build guard the change. The existing
 selected MC68332 profile remains explicitly chosen, not auto-detected;
 no user project or Review/Apply action is altered.
+
+## 2026-12-01 — GA-06/10/16 exact publisher row-report consistency
+
+A public reconstructed `HardwareSimChipSelectTableWitness.Report` must not
+claim a complete MC68332 Table D-2 witness from missing/reordered reference
+rows, inflated matched counters, contradictory row statuses or invented
+profile offsets. For an explicitly selected MC68332, all 26 canonical
+publisher register rows must be present in their fixed, reviewed order;
+per-row statuses and global matched/missing/conflict counters must agree.
+A registered geometry mismatch remains visible as uncertainty; a PDF-only
+mismatch may not conceal a changed register word width or offset. Generic
+CPU32 has no MC68332 source rows even if it is passed a claimed manual.
+
+These structural checks **do not authenticate PDF bytes or a human editor**.
+The parser still must receive page-specific source text; its official PDF
+content/digest gate remains a separate GitHub Actions test, and no inferred
+active CS, SIMCR/MM latch or physical bus device is asserted. Java21
+regressions cover forged public reports, invalid row geometry, positive
+incomplete source, and generic CPU32 refusal. A full Ghidra 12.1.4 PUBLIC
+Java25 extension build and applicable isolated CI are required before merge.
+GA-06/10/16 remain PARTIAL.
