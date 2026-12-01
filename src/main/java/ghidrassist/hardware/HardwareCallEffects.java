@@ -126,7 +126,11 @@ public final class HardwareCallEffects {
                     !visitedPrefix(storeWitness,summary.visited()) ||
                     !visitedPrefix(vbrWitness,summary.visited()) ||
                     !visitedPrefix(observedUnknownWitness,summary.visited()) ||
-                    !visitedPrefix(frontierWitness,summary.visited()))
+                    !visitedPrefix(frontierWitness,summary.visited()) ||
+                    !consistentInventory(summary.visited(),storeWitness,vbrWitness,
+                        observedUnknownWitness,frontierWitness) ||
+                    summary.unresolved() && !summary.recursive() &&
+                        !summary.truncated() && observedUnknownWitness==null)
                 throw new IllegalArgumentException(
                     "Contradictory transitive CALL source witnesses");
         }
@@ -136,6 +140,24 @@ public final class HardwareCallEffects {
          * frontier ends at a NOT-INSPECTED function identity. This gate
          * checks report consistency, not whether Ghidra executed that path.
          */
+        // Individually valid routes can still contradict the shared scan:
+        // their inspected union must fit the visit budget, and no absent
+        // or cutoff endpoint may also appear in an inspected prefix.
+        private static boolean consistentInventory(int visited,SourceWitness... witnesses) {
+            Set<Long> inspected=new HashSet<>(), absent=new HashSet<>();
+            for(SourceWitness w:witnesses) {
+                if(w==null)continue;
+                boolean omitted=w.kind()==WitnessKind.MISSING_TARGET ||
+                    w.kind()==WitnessKind.DEPTH_CUTOFF ||
+                    w.kind()==WitnessKind.NODE_CUTOFF;
+                int size=w.chain().size();
+                for(int i=0;i<size-(omitted?1:0);i++)
+                    inspected.add(w.chain().get(i));
+                if(omitted)absent.add(w.chain().get(size-1));
+            }
+            return inspected.size()<=visited &&
+                java.util.Collections.disjoint(inspected,absent);
+        }
         private static boolean visitedPrefix(SourceWitness witness,int visited) {
             if(witness==null)return true;
             boolean absent=witness.kind()==WitnessKind.MISSING_TARGET ||

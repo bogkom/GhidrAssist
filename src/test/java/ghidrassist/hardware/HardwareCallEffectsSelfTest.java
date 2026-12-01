@@ -10,6 +10,30 @@ public final class HardwareCallEffectsSelfTest {
             List.of(callees));
     }
     public static void main(String[] args){
+        var storeRoute=new HardwareCallEffects.SourceWitness(
+            HardwareCallEffects.WitnessKind.MEMORY_STORE,List.of(0L,1L));
+        var vbrRoute=new HardwareCallEffects.SourceWitness(
+            HardwareCallEffects.WitnessKind.MOVEC_VBR,List.of(0L,2L));
+        var missingRoute=new HardwareCallEffects.SourceWitness(
+            HardwareCallEffects.WitnessKind.MISSING_TARGET,List.of(0L,1L));
+        var validUnion=new HardwareCallEffects.Detailed(0,
+            new HardwareCallEffects.Summary(true,true,false,false,false,3),
+            storeRoute,vbrRoute,null,null);
+        ok(validUnion.summary().visited()==3,"Distinct inspected routes fit shared budget");
+        for(Runnable invalid:List.<Runnable>of(
+            ()->new HardwareCallEffects.Detailed(0,
+                new HardwareCallEffects.Summary(true,true,false,false,false,2),
+                storeRoute,vbrRoute,null,null),
+            ()->new HardwareCallEffects.Detailed(0,
+                new HardwareCallEffects.Summary(true,false,true,false,false,2),
+                storeRoute,null,missingRoute,null),
+            ()->new HardwareCallEffects.Detailed(0,
+                new HardwareCallEffects.Summary(false,false,true,false,false,1),
+                null,null,null,null))) {
+            boolean rejected=false;
+            try { invalid.run(); } catch(IllegalArgumentException expected) { rejected=true; }
+            ok(rejected,"Contradictory shared CALL inventory rejected");
+        }
         var graph=List.of(
             n(0,false,false,false,1L,2L),
             n(1,false,true,false,3L),
