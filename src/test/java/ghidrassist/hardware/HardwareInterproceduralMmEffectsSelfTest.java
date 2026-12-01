@@ -678,6 +678,45 @@ public final class HardwareInterproceduralMmEffectsSelfTest {
         }
         ok(duplicateSourceDenied,
             "Cycle flag cannot make a repeated shortest source-chain node legitimate");
+        // Two internally bounded receipts cannot describe different parents
+        // for the same BFS function identity. The old union-only check
+        // accepted this, even though no canonical search could emit it.
+        var conflictingMmParents=new HardwareInterproceduralMmEffects.SourceWitness(
+            HardwareInterproceduralMmEffects.WitnessKind.MM_SOURCE,
+            List.of(0x130L,0x160L,0x1a0L));
+        var conflictingAliasParents=new HardwareInterproceduralMmEffects.SourceWitness(
+            HardwareInterproceduralMmEffects.WitnessKind.STORE_ALIAS,
+            List.of(0x130L,0x190L,0x1a0L));
+        var forgedParentTree=List.<Runnable>of(
+            ()->new HardwareInterproceduralMmEffects.Row(site,
+                new HardwareInterproceduralMmEffects.Summary(
+                    true,true,false,false,false,5,
+                    conflictingMmParents,conflictingAliasParents,null,null)),
+            ()->new HardwareInterproceduralMmEffects.Row(site,
+                new HardwareInterproceduralMmEffects.Summary(
+                    false,false,true,false,false,1,null,null,
+                    missingRootPath,null)),
+            ()->new HardwareInterproceduralMmEffects.Row(site,
+                new HardwareInterproceduralMmEffects.Summary(
+                    false,false,true,false,true,1,null,null,
+                    batchRootPath,batchRootPath))
+        );
+        for(Runnable forged:forgedParentTree) {
+            boolean denied=false;
+            try {forged.run();}catch(IllegalArgumentException expected){
+                denied=true;
+            }
+            ok(denied,
+                "Distinct BFS parents and inspected-but-missing/skipped roots fail closed");
+        }
+        var consistentSharedParent=new HardwareInterproceduralMmEffects.Row(site,
+            new HardwareInterproceduralMmEffects.Summary(
+                true,true,false,false,false,4,conflictingMmParents,
+                new HardwareInterproceduralMmEffects.SourceWitness(
+                    HardwareInterproceduralMmEffects.WitnessKind.STORE_ALIAS,
+                    List.of(0x130L,0x160L,0x1b0L)),null,null));
+        ok(consistentSharedParent.summary().visited()==4,
+            "Shared BFS prefixes with distinct observed leaves remain legitimate");
         var validMultiSource=new HardwareInterproceduralMmEffects.Row(site,
             new HardwareInterproceduralMmEffects.Summary(
                 true,true,false,false,false,3,mmPath,aliasPath,null,null));

@@ -532,6 +532,46 @@ public final class HardwareCallEffectsSelfTest {
             ok(denied,
                 "Unwitnessed effects, cutoff or fabricated closed zero-visit source must fail closed");
         }
+        // Typed witnesses are not independent routes: one finite BFS has
+        // exactly one parent for each identity, including a frontier child.
+        // Individually valid chains can otherwise counterfeit a shared
+        // inspected tree without exceeding the advertised visited count.
+        var conflictingStorePath=new HardwareCallEffects.SourceWitness(
+            HardwareCallEffects.WitnessKind.MEMORY_STORE,
+            List.of(0L,1L,7L));
+        var conflictingVbrPath=new HardwareCallEffects.SourceWitness(
+            HardwareCallEffects.WitnessKind.MOVEC_VBR,
+            List.of(0L,2L,7L));
+        var contradictoryTrees=List.<Runnable>of(
+            ()->new HardwareCallEffects.Detailed(
+                0L,new HardwareCallEffects.Summary(
+                    true,true,false,false,false,5),
+                conflictingStorePath,conflictingVbrPath,null,null),
+            ()->new HardwareCallEffects.Detailed(
+                0L,new HardwareCallEffects.Summary(
+                    false,false,true,false,false,1),
+                null,null,new HardwareCallEffects.SourceWitness(
+                    HardwareCallEffects.WitnessKind.MISSING_TARGET,List.of(0L)),
+                null)
+        );
+        for(Runnable badTree:contradictoryTrees) {
+            boolean denied=false;
+            try {badTree.run();}catch(IllegalArgumentException expected){
+                denied=true;
+            }
+            ok(denied,
+                "Incompatible canonical parents or an inspected missing root are refused");
+        }
+        var legitimateSharedTree=new HardwareCallEffects.Detailed(
+            0L,new HardwareCallEffects.Summary(
+                true,true,false,false,false,4),
+            conflictingStorePath,
+            new HardwareCallEffects.SourceWitness(
+                HardwareCallEffects.WitnessKind.MOVEC_VBR,List.of(0L,1L,8L)),
+            null,null);
+        ok(legitimateSharedTree.storeWitness().chain().get(1)==1L &&
+            legitimateSharedTree.vbrWitness().chain().get(1)==1L,
+            "Two distinct effects may share one BFS parent before diverging");
         var legitimateNoRoot=new HardwareCallEffects.Detailed(
             0L,new HardwareCallEffects.Summary(
                 false,false,true,false,false,0),

@@ -204,3 +204,24 @@ and isolated genuine synthetic Ghidra are required before merge.
 This establishes **internally consistent static possible sources**, not
 execution, first SIMCR write/active MM latch, branch feasibility,
 physical memory map or ISR activity. GA-02/03 remain PARTIAL.
+
+## 2026-12-01 — GA-02/03/11 coherent shared BFS parent certificates
+
+The public read-only transitive SIMCR/MM CALL rows and generic STORE/VBR
+CALL-effect details now check that **all** their typed observed, missing and
+frontier paths are compatible with one canonical BFS parent tree. A shared
+function identity may not have two different parents, even if the union of
+inspected identities is below the advertised visit count. For positive
+visited counts, a root-only `MISSING_TARGET` or uninspected batch frontier
+is contradictory: the root had to be inspected before any descendants.
+Genuine zero-visit absent roots and exhausted batches remain explicitly
+UNKNOWN; convergent graphs with one canonical chosen parent and source
+siblings sharing a common prefix remain valid.
+
+Two Java21 source regression suites include adversarial independent forged
+certificates and legitimate controls. These integrity conditions validate
+self-consistency **only**, not Program-byte authentication, a feasible
+execution trace, actual RESET/ISR activity, latched SIMCR/MM or hardware
+bus state. Full Java25/Ghidra 12.1.4 PUBLIC extension and isolated synthetic
+headless checks remain required on the exact candidate SHA. GA-02/03/11
+remain PARTIAL.
