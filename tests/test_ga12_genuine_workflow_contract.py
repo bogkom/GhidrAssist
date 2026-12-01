@@ -16,6 +16,21 @@ class GenuineWorkflowContract(unittest.TestCase):
         self.assertIn("GA12_CORRUPT_RESTORE_REJECTED", workflow)
         self.assertIn("actions/upload-artifact@v4", workflow)
 
+    def test_pinned_ghidra_distribution_and_bounded_dependency_recovery(self):
+        workflow = (ROOT / ".github/workflows/ga12-isolated-project-copy.yml").read_text()
+        self.assertIn("ghidra_12.1.4_PUBLIC_20260921.zip", workflow)
+        self.assertIn("ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db  $RUNNER_TEMP/ghidra.zip", workflow)
+        self.assertIn("sha256sum -c -", workflow)
+        self.assertIn('GHIDRA_DIR="$RUNNER_TEMP/ghidra/ghidra_12.1.4_PUBLIC"', workflow)
+        self.assertIn('bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"', workflow)
+        self.assertIn('bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"', workflow)
+        self.assertLess(workflow.index("sha256sum -c -"),
+                        workflow.index("ghidra-gradle-ci-network.sh \"$GHIDRA_INSTALL_DIR\""))
+        self.assertLess(workflow.index("ghidra-gradle-ci-network.sh \"$GHIDRA_INSTALL_DIR\""),
+                        workflow.index("ghidra-gradle-build-extension-retry.sh \"$GHIDRA_INSTALL_DIR\""))
+        self.assertNotIn('"$GHIDRA_INSTALL_DIR/support/gradle/gradlew" --no-daemon buildExtension', workflow)
+        self.assertEqual(workflow.count("'tools/ci/ghidra-gradle-build-extension-retry.sh'"), 1)
+
     def test_persisted_database_annotation_is_seeded_then_verified(self):
         script = (ROOT / "scripts/ga12-genuine-reopen-smoke.sh").read_text()
         witness = (ROOT / "ghidra_scripts/GA12VerifyRestoredProgram.java").read_text()
