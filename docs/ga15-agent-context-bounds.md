@@ -1,3 +1,39 @@
+## 2026-12-01 — GA-15: revision-pinned model iteration history pages
+
+The process-local `FindingsCache.iterationPage(offset,limit[,revision])` now
+returns bounded, immutable, **chronologically ordered model-summary** pages
+(up to 100 retained entries per page). Each row carries an absolute one-based
+iteration ordinal; after the oldest 100-entry retention window rolls, the
+ordinal continues from the original generation instead of resetting to 1.
+The page explicitly exposes retained count, total accepted iteration count,
+the number of prior summaries evicted, `historyIncomplete`,
+`sourceIncomplete`, `hasMore`, and the same monotone source revision as
+the ranked finding pages. Oversized, missing or negative page budgets fail
+closed; stale revision requests are rejected even if the history text itself
+did not change because later tool findings, score edits, summary additions or
+clear/repopulation altered the run's source.
+
+`AgenticEvidenceRegistry.historyPage` gates these read-only receipts by the
+**same exact Program object identity, Program revision, imported binary SHA,
+run token and required source generation** as the original findings pages.
+A nonzero offset requires the expected run token and version, so two
+different investigations cannot be silently stitched. Program unload
+removes both views, and replacement Agentic runs have independent history
+generations. No model is invoked and original iteration summaries are not
+reinterpreted as trusted hardware observations.
+
+These are **in-process Java APIs** for future Automation/GUI consumers, not
+yet a public JSON-RPC endpoint or durable restoration of model state. This
+is a retained-history view only: no `complete` or `resumable` assertion is
+promoted from an individual page; authoritative completion still requires
+the existing versioned finding evidence, exact terminal run, valid source
+identity and independent Review. Evicted/shortened model text remains marked
+incomplete; raw content is untrusted data and the existing user-facing
+Markdown presentation remains escaped. Java21 cache and identity-registry
+regressions cover pagination, loss, staleness and replacement. Exact-head
+Ghidra 12.1.4 PUBLIC/Java25 extension build and real synthetic integration
+are required before merge. GA-12/15/18 remain PARTIAL.
+
 # GA-15 — bounded agent findings and investigation history
 
 The existing ReAct `FindingsCache` now has deterministic, **local**
