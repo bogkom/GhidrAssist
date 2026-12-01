@@ -76,13 +76,16 @@ public final class HardwareTwoHopRegisterFlow {
                     outerCallPc<outerCaller || innerCallPc<bridgeEntry ||
                     storePc<leafEntry || outerCaller==bridgeEntry ||
                     outerCaller==leafEntry || bridgeEntry==leafEntry ||
-                    effectiveAddress!=null && (effectiveAddress<0 ||
+                    // Only a resolved tracked STORE may become a row.
+                    // Unknown addresses belong in unknownAliases, not a
+                    // fabricated row with an UNKNOWN location.
+                    (effectiveAddress==null || effectiveAddress<0 ||
                         effectiveAddress>HardwareDataflow.MASK24) ||
                     writtenWord!=null && (writtenWord<0 || writtenWord>0xffff) ||
                     bits!=8 && bits!=16 && bits!=32 ||
-                    knownEntryRegisters<0 || knownEntryRegisters>
+                    knownEntryRegisters<1 || knownEntryRegisters>
                         HardwareCallsiteRegisterFlow.MAX_REGISTER_CELLS ||
-                    knownInnerRegisters<0 || knownInnerRegisters>
+                    knownInnerRegisters<1 || knownInnerRegisters>
                         HardwareCallsiteRegisterFlow.MAX_REGISTER_CELLS)
                 throw new IllegalArgumentException("Invalid two-hop source candidate");
         }
@@ -93,6 +96,14 @@ public final class HardwareTwoHopRegisterFlow {
             int unknownInnerRegisters,int solverTruncated,int unknownAliases,
             int possibleStores,boolean displayTruncated,List<Candidate> rows) {
         public Summary {
+            // Each eligible outer CALL reaches at most one terminal outcome:
+            // rejected bridge, unknown inner target, unsafe leaf, missing
+            // inner context, solver cutoff, or a completed contextual leaf.
+            // A public report must not claim overlapping rejections or
+            // manufacture STORE evidence after every context was rejected.
+            long rejectedContexts=(long)rejectedBridge+unresolvedInner+
+                rejectedLeaf+unknownInnerRegisters+solverTruncated;
+            long completedContexts=(long)eligibleOuter-rejectedContexts;
             if(sampled<0 || sampled>MAX_OUTER_CALLS || eligibleOuter<0 ||
                     rejectedOuter<0 || eligibleOuter+rejectedOuter!=sampled ||
                     rejectedBridge<0 || rejectedBridge>eligibleOuter ||
@@ -100,11 +111,51 @@ public final class HardwareTwoHopRegisterFlow {
                     rejectedLeaf<0 || rejectedLeaf>eligibleOuter ||
                     unknownInnerRegisters<0 || unknownInnerRegisters>eligibleOuter ||
                     solverTruncated<0 || solverTruncated>eligibleOuter ||
+                    rejectedContexts>eligibleOuter ||
                     unknownAliases<0 || possibleStores<0 || rows==null ||
                     rows.size()>MAX_ROWS || possibleStores<rows.size() ||
+                    // Each successful closed leaf contains at most the
+                    // documented MAX_CALLEE_STEPS source instructions.
+                    // Count in long before comparing untrusted int fields.
+                    // A decoded leaf step yields at most one aggregated
+                    // STORE snapshot for this caller: unknown aliases and
+                    // known tracked stores share ONE instruction budget.
+                    // Independent caps would permit a forged report with
+                    // twice as many observations as decoded instructions.
+                    (long)possibleStores+unknownAliases>
+                        completedContexts*
+                            HardwareCallsiteRegisterFlow.MAX_CALLEE_STEPS ||
                     displayTruncated!=(possibleStores>rows.size()) ||
                     rows.stream().anyMatch(java.util.Objects::isNull))
                 throw new IllegalArgumentException("Invalid two-hop source summary");
+            // A published subset cannot present one source STORE instruction
+            // twice for the same outer CALL, even with a different value,
+            // address, bridge or leaf claim. Each sampled CALL has only one
+            // fresh, bounded leaf solve and one snapshot per decoded step.
+            Set<String> storeKeys=new HashSet<>();
+            Map<String,Candidate> contexts=new HashMap<>();
+            for(Candidate row:rows) {
+                String context=row.outerCaller()+":"+row.outerCallPc();
+                Candidate first=contexts.putIfAbsent(context,row);
+                // One outer direct CALL resolves to exactly one bridge,
+                // one inner CALL and one leaf for its fresh solve. Distinct
+                // STORE PCs may be reported, but must not silently borrow
+                // a different chain or a different register receipt.
+                if(first!=null &&
+                        (first.bridgeEntry()!=row.bridgeEntry() ||
+                         first.innerCallPc()!=row.innerCallPc() ||
+                         first.leafEntry()!=row.leafEntry() ||
+                         first.knownEntryRegisters()!=row.knownEntryRegisters() ||
+                         first.knownInnerRegisters()!=row.knownInnerRegisters()))
+                    throw new IllegalArgumentException(
+                        "Conflicting two-hop CALL source context");
+                if(!storeKeys.add(context+":"+row.storePc()))
+                    throw new IllegalArgumentException(
+                        "Duplicate two-hop CALL/STORE source");
+            }
+            if(contexts.size()>completedContexts)
+                throw new IllegalArgumentException(
+                    "Two-hop rows exceed completed CALL contexts");
             rows=List.copyOf(rows);
         }
         private static String hex(long x){
@@ -203,6 +254,22 @@ public final class HardwareTwoHopRegisterFlow {
      */
     private static boolean sourceSuccessors(HardwareDataflow.Step step) {
         int size=step.successors.size();
+        // Pure control-flow instructions in the audited bridge cannot
+        // carry hidden register operands, indexed STORE metadata, a width
+        // or a value from a different decoded instruction. The real Ghidra
+        // Listing adapter emits these CPU32 steps with empty operands.
+        // Fail closed on synthetic or reconstructed contradictory tuples.
+        if((step.kind==HardwareDataflow.Kind.CALL_BARRIER ||
+                step.kind==HardwareDataflow.Kind.OTHER &&
+                    ("RTS".equals(step.mnemonic) ||
+                     "NOP".equals(step.mnemonic) ||
+                     BRANCH.matcher(step.mnemonic).matches())) &&
+                (step.register!=null || step.sourceRegister!=null ||
+                 step.indexRegister!=null || step.indexBits!=0 ||
+                 step.indexScale!=1 || step.operand!=0 ||
+                 step.displacement!=0 || step.literalWord!=null ||
+                 step.writeBits!=0 || !step.verifiedCallReturns.isEmpty()))
+            return false;
         // An extra JSR/BSR disguised as a register clobber would hide an
         // unsummarized CALL while carrying another register's value into a
         // seemingly direct two-hop MMIO source. The single audited nested

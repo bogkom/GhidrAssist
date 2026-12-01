@@ -560,6 +560,185 @@ public final class HardwareTwoHopRegisterFlowSelfTest {
         reject(()->new HardwareTwoHopRegisterFlow.Summary(
             1,1,0,0,0,0,0,0,0,1,false,List.of()),
             "two-hop summary rejects a forged omitted-row flag");
+        // GA-02/03 public source-report integrity: exactly one terminal
+        // disposition per eligible outer CALL, and no leaf evidence once
+        // all contexts have been rejected. These public records can be
+        // instantiated independently of the production graph solver.
+        for(int outcome=0;outcome<5;outcome++) {
+            int[] one=new int[5];
+            one[outcome]=1;
+            var legitimateRejection=new HardwareTwoHopRegisterFlow.Summary(
+                1,1,0,one[0],one[1],one[2],one[3],one[4],
+                0,0,false,List.of());
+            ok(legitimateRejection.rows().isEmpty() &&
+                legitimateRejection.possibleStores()==0,
+                "One eligible rejected source context is a valid bounded report");
+            int[] doubled=one.clone();
+            doubled[outcome]=2;
+            reject(()->new HardwareTwoHopRegisterFlow.Summary(
+                1,1,0,doubled[0],doubled[1],doubled[2],doubled[3],
+                doubled[4],0,0,false,List.of()),
+                "One CALL cannot receive two identical rejection outcomes");
+            reject(()->new HardwareTwoHopRegisterFlow.Summary(
+                1,1,0,one[0],one[1],one[2],one[3],one[4],
+                0,1,true,List.of()),
+                "No tracked STORE count may survive an entirely rejected leaf");
+            reject(()->new HardwareTwoHopRegisterFlow.Summary(
+                1,1,0,one[0],one[1],one[2],one[3],one[4],
+                1,0,false,List.of()),
+                "No unknown STORE aliases may survive an entirely rejected leaf");
+        }
+        for(int outcomeIndex=0;outcomeIndex<5;outcomeIndex++)
+            for(int alternateIndex=outcomeIndex+1;alternateIndex<5;alternateIndex++) {
+            int[] contradictory=new int[5];
+            contradictory[outcomeIndex]=contradictory[alternateIndex]=1;
+            reject(()->new HardwareTwoHopRegisterFlow.Summary(
+                1,1,0,contradictory[0],contradictory[1],
+                contradictory[2],contradictory[3],contradictory[4],
+                0,0,false,List.of()),
+                "Distinct terminal outcomes cannot both reject the same CALL");
+        }
+        int oneLeafBudget=HardwareCallsiteRegisterFlow.MAX_CALLEE_STEPS;
+        var atLeafLimit=new HardwareTwoHopRegisterFlow.Summary(
+            1,1,0,0,0,0,0,0,oneLeafBudget/2,
+            oneLeafBudget-oneLeafBudget/2,true,List.of());
+        ok(atLeafLimit.possibleStores()+atLeafLimit.unknownAliases()==
+                oneLeafBudget && atLeafLimit.displayTruncated(),
+            "Known and unknown leaf STORE observations share one exact step budget");
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            1,1,0,0,0,0,0,0,oneLeafBudget,1,true,List.of()),
+            "One unknown-per-step leaf cannot additionally claim a known STORE");
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            1,1,0,0,0,0,0,0,1,oneLeafBudget,true,List.of()),
+            "One known-per-step leaf cannot additionally claim an alias");
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            1,1,0,0,0,0,0,0,0,oneLeafBudget+1,
+            true,List.of()),
+            "One CALL cannot claim more STORE sites than leaf source steps");
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            1,1,0,0,0,0,0,0,oneLeafBudget+1,0,
+            false,List.of()),
+            "One CALL cannot claim more aliases than leaf source steps");
+        var oneSuccessfulOfTwo=new HardwareTwoHopRegisterFlow.Summary(
+            2,2,0,1,0,0,0,0,oneLeafBudget/2,
+            oneLeafBudget-oneLeafBudget/2,true,List.of());
+        ok(oneSuccessfulOfTwo.rejectedBridge()==1 &&
+            oneSuccessfulOfTwo.possibleStores()+
+                oneSuccessfulOfTwo.unknownAliases()==oneLeafBudget,
+            "Combined leaf budget tracks only the surviving context");
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            2,2,0,1,0,0,0,0,oneLeafBudget,1,true,List.of()),
+            "A rejected caller cannot donate additional alias/store capacity");
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            2,2,0,1,0,0,0,0,0,oneLeafBudget+1,
+            true,List.of()),
+            "A rejected outer CALL cannot inflate the other leaf STORE budget");
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            2,2,0,1,0,0,0,0,oneLeafBudget+1,0,
+            false,List.of()),
+            "A rejected outer CALL cannot inflate the other leaf alias budget");
+        ok(pair.possibleStores()==2 && pair.rows().size()==2 &&
+            pair.rejectedBridge()==0,
+            "Actual two-hop source evidence remains valid after report guards");
+        var authenticRows=new HardwareTwoHopRegisterFlow.Summary(
+            2,2,0,0,0,0,0,0,0,2,false,List.of(a,b));
+        ok(authenticRows.rows().equals(pair.rows()),
+            "Two distinct caller contexts may report the same leaf STORE PC");
+        var secondStore=new HardwareTwoHopRegisterFlow.Candidate(
+            a.outerCaller(),a.outerCallPc(),a.bridgeEntry(),a.innerCallPc(),
+            a.leafEntry(),a.storePc()+2,a.effectiveAddress(),
+            a.writtenWord(),a.bits(),a.knownEntryRegisters(),
+            a.knownInnerRegisters(),false,false);
+        var sharedCall=new HardwareTwoHopRegisterFlow.Summary(
+            1,1,0,0,0,0,0,0,0,2,false,List.of(a,secondStore));
+        ok(sharedCall.rows().size()==2 &&
+            sharedCall.rows().get(1).storePc()==0x702L,
+            "Two distinct STORE PCs in the same consistent CALL chain remain valid");
+        var dualStoreLeaf=new HardwareCallsiteRegisterFlow.Callee(
+            0x700,List.of(
+                new HardwareDataflow.Step(0x700,STORE_INDIRECT,"A1","D0",
+                    0,0,null,16,List.of(0x702L),"MOVE.W"),
+                new HardwareDataflow.Step(0x702,STORE_INDIRECT,"A1","D0",
+                    0,0,null,16,List.of(0x704L),"MOVE.W"),
+                ret(0x704)),true);
+        var realDual=scan(List.of(left),List.of(bridge),
+            List.of(dualStoreLeaf),48);
+        ok(realDual.possibleStores()==2 && realDual.rows().size()==2 &&
+            realDual.rows().get(0).storePc()==0x700L &&
+            realDual.rows().get(1).storePc()==0x702L,
+            "Seeded solver preserves two different stores from the same leaf");
+        reject(()->new HardwareTwoHopRegisterFlow.Candidate(
+            a.outerCaller(),a.outerCallPc(),a.bridgeEntry(),a.innerCallPc(),
+            a.leafEntry(),a.storePc(),null,a.writtenWord(),a.bits(),
+            a.knownEntryRegisters(),a.knownInnerRegisters(),false,false),
+            "An unresolved address is counted as alias, never published as STORE");
+        var forgedLeaf=new HardwareTwoHopRegisterFlow.Candidate(
+            a.outerCaller(),a.outerCallPc(),a.bridgeEntry(),a.innerCallPc(),
+            0x720L,0x720L,a.effectiveAddress(),a.writtenWord(),a.bits(),
+            a.knownEntryRegisters(),a.knownInnerRegisters(),false,false);
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            1,1,0,0,0,0,0,0,0,2,false,List.of(a,forgedLeaf)),
+            "One CALL cannot publish two different final leaf identities");
+        var forgedBridgeRow=new HardwareTwoHopRegisterFlow.Candidate(
+            a.outerCaller(),a.outerCallPc(),0x660L,0x662L,
+            a.leafEntry(),a.storePc()+2,a.effectiveAddress(),
+            a.writtenWord(),a.bits(),a.knownEntryRegisters(),
+            a.knownInnerRegisters(),false,false);
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            1,1,0,0,0,0,0,0,0,2,false,List.of(a,forgedBridgeRow)),
+            "One CALL cannot borrow a different intermediate function");
+        var forgedInnerPc=new HardwareTwoHopRegisterFlow.Candidate(
+            a.outerCaller(),a.outerCallPc(),a.bridgeEntry(),0x644L,
+            a.leafEntry(),a.storePc()+2,a.effectiveAddress(),
+            a.writtenWord(),a.bits(),a.knownEntryRegisters(),
+            a.knownInnerRegisters(),false,false);
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            1,1,0,0,0,0,0,0,0,2,false,List.of(a,forgedInnerPc)),
+            "One bridge cannot report different nested direct CALL instructions");
+        var forgedContextReceipt=new HardwareTwoHopRegisterFlow.Candidate(
+            a.outerCaller(),a.outerCallPc(),a.bridgeEntry(),a.innerCallPc(),
+            a.leafEntry(),a.storePc()+2,a.effectiveAddress(),
+            a.writtenWord(),a.bits(),a.knownEntryRegisters(),
+            a.knownInnerRegisters()+1,false,false);
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            1,1,0,0,0,0,0,0,0,2,false,List.of(a,forgedContextReceipt)),
+            "Distinct register receipts cannot be mixed in one outer CALL");
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            2,2,0,0,0,0,0,0,0,2,false,List.of(a,a)),
+            "A repeated CALL/STORE row must not double-count source evidence");
+        var conflictingRow=new HardwareTwoHopRegisterFlow.Candidate(
+            a.outerCaller(),a.outerCallPc(),a.bridgeEntry(),a.innerCallPc(),
+            a.leafEntry(),a.storePc(),cs,0x4848,16,
+            a.knownEntryRegisters(),a.knownInnerRegisters(),false,false);
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            2,2,0,0,0,0,0,0,0,2,false,List.of(a,conflictingRow)),
+            "A second claimed value for the same CALL/STORE cannot be published");
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            2,2,0,1,0,0,0,0,0,2,false,List.of(a,b)),
+            "Rows from two different caller contexts require two completed contexts");
+        reject(()->new HardwareTwoHopRegisterFlow.Candidate(
+            a.outerCaller(),a.outerCallPc(),a.bridgeEntry(),a.innerCallPc(),
+            a.leafEntry(),a.storePc(),simcr,0x40ca,16,0,3,false,false),
+            "No outer A/D source context cannot yield a valid MMIO row");
+        reject(()->new HardwareTwoHopRegisterFlow.Candidate(
+            a.outerCaller(),a.outerCallPc(),a.bridgeEntry(),a.innerCallPc(),
+            a.leafEntry(),a.storePc(),simcr,0x40ca,16,2,0,false,false),
+            "No nested CALL A/D source context cannot yield a valid MMIO row");
+        var mixedLeaf=new HardwareCallsiteRegisterFlow.Callee(
+            0x700,List.of(
+                new HardwareDataflow.Step(0x700,STORE_INDIRECT,"A1","D0",
+                    0,0,null,16,List.of(0x702L),"MOVE.W"),
+                new HardwareDataflow.Step(0x702,STORE_INDIRECT,"A2","D0",
+                    0,0,null,16,List.of(0x704L),"MOVE.W"),
+                ret(0x704)),true);
+        var mixedEvidence=scan(List.of(left),List.of(bridge),
+            List.of(mixedLeaf),48);
+        ok(mixedEvidence.possibleStores()==1 &&
+            mixedEvidence.unknownAliases()==1 &&
+            mixedEvidence.rows().size()==1 &&
+            mixedEvidence.rows().get(0).effectiveAddress()==simcr,
+            "Real seeded leaf counts a known STORE and unknown alias once each");
+
         // Positive control: a legitimate two-edge conditional branch
         // remains accepted, and agreeing A0 on both paths still reaches
         // the nested JSR with the exact source MMIO candidate.
@@ -655,6 +834,60 @@ public final class HardwareTwoHopRegisterFlowSelfTest {
             safeAfterNop.rows().get(0).writtenWord()==0x40ca &&
             safeAfterNop.rejectedBridge()==0,
             "A genuine side-effect-free NOP preserves the known two-hop SIMCR source");
+        // The actual Listing adapter leaves control-flow register/value
+        // metadata empty. A crafted tuple with otherwise plausible CFG
+        // successors must not launder a fake CPU32 branch, RTS or CALL.
+        for(String forgedControl:new String[]{"BNE","BRA","NOP","RTS","JSR"}) {
+            HardwareDataflow.Step polluted=step(
+                forgedControl.equals("RTS")?0x648L:
+                forgedControl.equals("JSR")?0x642L:0x640L,
+                forgedControl.equals("JSR")?CALL_BARRIER:OTHER,
+                "D0",null,0,forgedControl,
+                forgedControl.equals("RTS")?new Long[]{}:
+                forgedControl.equals("BNE")?
+                    new Long[]{0x642L,0x644L}:
+                new Long[]{forgedControl.equals("JSR")?0x648L:0x642L});
+            var badControl=new HardwareTwoHopRegisterFlow.Bridge(0x640,
+                forgedControl.equals("RTS")?List.of(
+                    step(0x640,COPY_POINTER,"A1","A0",0,
+                        "MOVEA.L",0x642L),
+                    jsr(0x642,0x648),polluted):
+                forgedControl.equals("JSR")?List.of(
+                    step(0x640,COPY_POINTER,"A1","A0",0,
+                        "MOVEA.L",0x642L),
+                    polluted,ret(0x648)):
+                forgedControl.equals("BNE")?List.of(
+                    polluted,step(0x642,OTHER,null,null,0,
+                        "NOP",0x646L),
+                    step(0x644,OTHER,null,null,0,"NOP",0x646L),
+                    jsr(0x646,0x64c),ret(0x64c)):
+                List.of(polluted,jsr(0x642,0x648),ret(0x648)),
+                forgedControl.equals("BNE")?0x646L:0x642L,
+                0x700L,true);
+            var untrusted=scan(List.of(left),List.of(badControl),
+                List.of(leaf),48);
+            ok(untrusted.rejectedBridge()==1 &&
+                untrusted.possibleStores()==0 && untrusted.rows().isEmpty(),
+                "Control opcode with forged explicit register is rejected: "+
+                    forgedControl);
+        }
+        var nonzeroNop=new HardwareTwoHopRegisterFlow.Bridge(0x640,
+            List.of(step(0x640,OTHER,null,null,0x40caL,
+                    "NOP",0x642L),
+                jsr(0x642,0x648),ret(0x648)),0x642,0x700L,true);
+        ok(scan(List.of(left),List.of(nonzeroNop),
+            List.of(leaf),48).rejectedBridge()==1,
+            "Pure NOP may not smuggle a synthetic constant into the bridge");
+        var nonzeroBranch=new HardwareTwoHopRegisterFlow.Bridge(0x640,
+            List.of(step(0x640,OTHER,null,"A0",0,
+                    "BNE",0x642L,0x644L),
+                step(0x642,OTHER,null,null,0,"NOP",0x646L),
+                step(0x644,OTHER,null,null,0,"NOP",0x646L),
+                jsr(0x646,0x64c),ret(0x64c)),
+            0x646,0x700L,true);
+        ok(scan(List.of(left),List.of(nonzeroBranch),
+            List.of(leaf),48).rejectedBridge()==1,
+            "Branch may not smuggle an unrelated decoded source register");
 
         // A CPU32 branch/exception opcode cannot be laundered through a
         // synthetic CLOBBER_POINTER with one invented linear successor.
