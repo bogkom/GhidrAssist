@@ -44,7 +44,13 @@ public final class HardwareScopedVariableReview {
                     ordinal<0 || ordinal>1024 ||
                     storage==null || storage.isBlank() || storage.length()>256 ||
                     dataTypeIdentity==null || dataTypeIdentity.isBlank() ||
-                    dataTypeIdentity.length()>1024)
+                    dataTypeIdentity.length()>1024 ||
+                    !java.nio.charset.StandardCharsets.UTF_8.newEncoder()
+                        .canEncode(currentName) ||
+                    !java.nio.charset.StandardCharsets.UTF_8.newEncoder()
+                        .canEncode(storage) ||
+                    !java.nio.charset.StandardCharsets.UTF_8.newEncoder()
+                        .canEncode(dataTypeIdentity))
                 throw new IllegalArgumentException("Invalid function-local variable evidence");
         }
         public boolean hasLiveTypeIdentity() {
@@ -58,7 +64,9 @@ public final class HardwareScopedVariableReview {
                            Decision decision) {
         public Proposal {
             if(original==null || proposedName==null || decision==null ||
-                    proposedName.length()>128)
+                    proposedName.length()>128 ||
+                    !java.nio.charset.StandardCharsets.UTF_8.newEncoder()
+                        .canEncode(proposedName))
                 throw new IllegalArgumentException("Invalid variable proposal");
         }
     }

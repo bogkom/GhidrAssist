@@ -57,6 +57,16 @@ the previous change came from a human, script or model. Static function role
 hints are not proof of executed MCU initialization or active hardware.
 No user program, private firmware, or profile is modified by this code change.
 
+## GA-05/08/13 — scoped variable Unicode identity gate (2026-12-01)
+
+Pointer-variable receipts reject malformed UTF-16 in storage, names,
+source-import metadata and typed identities: Java UTF-8 replacement otherwise
+conflates distinct strings. Review observations, read-only audit observations,
+public audit rows and snapshots apply the same fail-closed restriction.
+Well-formed supplementary Unicode remains round-trippable and auditable.
+This is source identity hygiene, not authentication of an actor, MCU execution
+evidence or additional permission to bypass explicit Review/Apply/Undo.
+
 ## GA-13 — approved function rename receipts in the Program transaction
 
 Prior iterations only produced read-only naming previews and Ghidra

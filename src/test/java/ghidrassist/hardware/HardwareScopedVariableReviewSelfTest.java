@@ -198,6 +198,24 @@ public final class HardwareScopedVariableReviewSelfTest {
             0x5a0L,"local_4",HardwareScopedVariableReview.Kind.LOCAL,
             0,"stack:fffffff8:4",true,false,false,"x".repeat(1025),6),
             "unbounded live type fingerprint refused");
+        for(String invalid:List.of(String.valueOf((char)0xd800),
+                String.valueOf((char)0xdc00))) {
+            rejects(()->new HardwareScopedVariableReview.Observation(
+                0x5a0L,"param_1"+invalid,
+                HardwareScopedVariableReview.Kind.PARAMETER,0,
+                "stack:0:4",true,false,false),
+                "malformed Ghidra name refused before Review");
+            rejects(()->new HardwareScopedVariableReview.Observation(
+                0x5a0L,"param_1",
+                HardwareScopedVariableReview.Kind.PARAMETER,0,
+                "stack:0:4"+invalid,true,false,false),
+                "malformed Ghidra storage refused before Review");
+            rejects(()->new HardwareScopedVariableReview.Observation(
+                0x5a0L,"param_1",
+                HardwareScopedVariableReview.Kind.PARAMETER,0,
+                "stack:0:4",true,false,false,"pointer"+invalid,0),
+                "malformed Ghidra type refused before Review");
+        }
         System.out.println("GA05 GA08 SCOPED VARIABLE POLICY PASS assertions="+n);
     }
 }
