@@ -57,6 +57,30 @@ the previous change came from a human, script or model. Static function role
 hints are not proof of executed MCU initialization or active hardware.
 No user program, private firmware, or profile is modified by this code change.
 
+## GA-05/08/13 — scoped variable Unicode identity gate (2026-12-01)
+
+Pointer-variable receipts reject malformed UTF-16 in storage, names,
+source-import metadata and typed identities: Java UTF-8 replacement otherwise
+conflates distinct strings. Review observations, read-only audit observations,
+public audit rows and snapshots apply the same fail-closed restriction.
+Well-formed supplementary Unicode remains round-trippable and auditable.
+This is source identity hygiene, not authentication of an actor, MCU execution
+evidence or additional permission to bypass explicit Review/Apply/Undo.
+
+## GA-13 — pointer receipt CSV source-loss ledger (2026-12-01)
+
+A legitimate, verified pointer type identity can be longer than the shared
+512-character read-only CSV cell budget. A shortened display cell is *not*
+a complete copy of the saved Ghidra Program Options receipt. The pointer
+receipt audit now counts the affected rows once each and appends an explicit
+18-column `INCOMPLETE_AUDIT_SOURCE` / `EXPORT_INCOMPLETE` summary row
+with the exact number of rows whose CSV source text was shortened.
+The signed/unsigned state and full saved typed identity are unchanged;
+the warning is not an approval or inferred actor attribution.
+A fully represented audit still produces no extra marker. Native Program
+revision fences apply to both cases and stale snapshots are refused.
+This preserves the established read-only and Review/Apply/Undo boundaries.
+
 ## GA-13 — approved function rename receipts in the Program transaction
 
 Prior iterations only produced read-only naming previews and Ghidra

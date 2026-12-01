@@ -208,3 +208,29 @@ incomplete, or grant Review/Apply permissions. The caller can retrieve
 complete version-pinned pages before making completeness claims.
 The Java 21 regression tests 0, partial and full presentations, changing
 retained counts, cache reset, and simultaneous preview/source loss.
+
+## 2026-12-01 — filtered tool lines and honest text-preview coverage
+
+The GA-15 extraction heuristic discards nonblank tool lines shorter than 20
+characters. Those lines may still contain decisive short MCU addresses or
+register values. The cache now records this filtering as **SOURCE INCOMPLETE**
+independently of the relevance budget, with a retained warning finding where
+capacity permits. Blank separators are ignored without a false loss flag.
+Previously issued evidence pages become stale and terminal SUCCESS cannot
+claim that the filtered source was fully inspected.
+
+Prompt views limited per fact and detailed views clipping evidence to 200
+characters now disclose exactly how many displayed fields were shortened.
+The default ten-entry iteration-history view reports how many of the
+retained summaries were hidden; a detailed view configured without
+history explicitly discloses that omission. These are **PREVIEW ONLY**
+receipts: they do not mutate cache revisions or mark the underlying full
+versioned page incomplete. Historical discarded source bytes, unsourced
+findings and UI-only preview omissions remain separate categories.
+
+Deterministic Java21 tests cover short hardware-like lines, blank lines,
+relevance-budget eviction, revision-stale pagination, terminal-source
+invalidation, field clipping, hidden iteration history and full-page
+positive controls. All conclusions remain source-only; no firmware execution,
+physical MC68332 state, actor authentication, Review/Apply approval or
+Supervisor formal acceptance is inferred.

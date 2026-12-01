@@ -31,13 +31,15 @@ public final class HardwareProfileManifestComparisonSelfTest {
         return new HardwareProfileManifestComparison.Report(
             r.device(),r.leftManual(),r.rightManual(),
             r.matchingClaimedPdfDigest(),r.equalDefinitions(),
-            changed,r.changedPageLabels(),r.leftOnly(),r.rightOnly(),
+            changed,r.changedPageLabels(),r.changedDocumentClaims(),
+            r.leftOnly(),r.rightOnly(),
             r.overlappingDifferentNames(),omitted,findings);
     }
     public static void main(String[] args){
         var a=HardwareProfileManifestPreview.parse(SAMPLE);
         var identical=HardwareProfileManifestComparison.compare(a,a);
         ok(identical.equalDefinitions()==7 &&
+            identical.changedDocumentClaims()==0 &&
             identical.changedDefinitions()==0 &&
             identical.changedPageLabels()==0 &&
             identical.overlappingDifferentNames()==0 &&
@@ -57,7 +59,11 @@ public final class HardwareProfileManifestComparisonSelfTest {
         // offset where the left one names SYPCR: this is a possible alias.
         var b=HardwareProfileManifestPreview.parse(alt);
         var diff=HardwareProfileManifestComparison.compare(a,b);
-        ok(diff.changedDefinitions()==2 && diff.changedPageLabels()==1 &&
+        ok(diff.changedDocumentClaims()==1 &&
+            diff.findings().stream().anyMatch(f->
+                f.kind().equals("DOCUMENT_CLAIM_DIFFERENCE") &&
+                f.record().equals("DOCUMENT:MANUAL_ID")) &&
+            diff.changedDefinitions()==2 && diff.changedPageLabels()==1 &&
             diff.leftOnly()==1 && diff.rightOnly()==1 &&
             diff.overlappingDifferentNames()==1,
             "precise structural, folio, omission and cross-name differences");
@@ -79,6 +85,71 @@ public final class HardwareProfileManifestComparisonSelfTest {
         ok(sameClaim.matchingClaimedPdfDigest() &&
             sameClaim.render().contains("NOT independent byte verification"),
             "equal claimed PDF digests are not independent evidence");
+        // Source documents may disagree even when EVERY structural MCU row,
+        // register name, bitfield mask and numeric PDF page label is equal.
+        // Show exact claimed document differences, never promote metadata to
+        // an independently verified manual or physical register map.
+        String otherUrl="https://mirror.invalid/manual-edition-b.pdf";
+        var alteredDoc=HardwareProfileManifestPreview.parse(
+            SAMPLE.replace("https://www.nxp.com/manual.pdf",otherUrl));
+        var docOnly=HardwareProfileManifestComparison.compare(a,alteredDoc);
+        ok(docOnly.equalDefinitions()==7 &&
+            docOnly.changedDefinitions()==0 &&
+            docOnly.changedPageLabels()==0 &&
+            docOnly.changedDocumentClaims()==1 &&
+            docOnly.findings().size()==1 &&
+            docOnly.findings().get(0).kind().equals(
+                "DOCUMENT_CLAIM_DIFFERENCE") &&
+            docOnly.findings().get(0).record().equals("DOCUMENT:URL") &&
+            docOnly.findings().get(0).description().contains(otherUrl) &&
+            docOnly.render().contains("Document provenance claim differences: 1"),
+            "identical hardware definitions cannot erase mismatched claimed document URL");
+        var fullyDifferentSource=HardwareProfileManifestPreview.parse(SAMPLE
+            .replace("MC68332UM","MC68332TS")
+            .replace("https://www.nxp.com/manual.pdf",otherUrl)
+            .replace("UNKNOWN\tUNKNOWN", "Motorola 1995\t"+"b".repeat(64)));
+        var docFour=HardwareProfileManifestComparison.compare(a,fullyDifferentSource);
+        ok(docFour.changedDocumentClaims()==4 &&
+            docFour.changedDefinitions()==0 && docFour.changedPageLabels()==0 &&
+            docFour.findings().size()==4 &&
+            docFour.findings().stream().allMatch(f->
+                f.kind().equals("DOCUMENT_CLAIM_DIFFERENCE")) &&
+            docFour.render().contains("DOCUMENT:SHA256") &&
+            !docFour.matchingClaimedPdfDigest(),
+            "edition, manual ID, URL and claimed hash disagreements are separate source evidence");
+        var sameClaimedHashUppercase=HardwareProfileManifestComparison.compare(
+            HardwareProfileManifestPreview.parse(SAMPLE.replace(
+                "UNKNOWN\tUNKNOWN","UNKNOWN\t"+"a".repeat(64))),
+            HardwareProfileManifestPreview.parse(SAMPLE.replace(
+                "UNKNOWN\tUNKNOWN","UNKNOWN\t"+"A".repeat(64))));
+        ok(sameClaimedHashUppercase.changedDocumentClaims()==0 &&
+            sameClaimedHashUppercase.matchingClaimedPdfDigest(),
+            "hex digest casing cannot invent a document source discrepancy");
+        var unverifiedVsClaimed=HardwareProfileManifestComparison.compare(a,
+            HardwareProfileManifestPreview.parse(SAMPLE.replace(
+                "UNKNOWN\tUNKNOWN","UNKNOWN\t"+"c".repeat(64))));
+        ok(unverifiedVsClaimed.changedDocumentClaims()==1 &&
+            unverifiedVsClaimed.findings().get(0).record().equals("DOCUMENT:SHA256") &&
+            !unverifiedVsClaimed.matchingClaimedPdfDigest(),
+            "unknown digest and claimed digest must remain separate, not verified equivalent");
+        // Public Report must neither hide supplied document differences nor
+        // permit output controls / invisible reordering in its displayed title.
+        rejected(()->new HardwareProfileManifestComparison.Report(
+            docOnly.device(),docOnly.leftManual(),docOnly.rightManual(),
+            docOnly.matchingClaimedPdfDigest(),docOnly.equalDefinitions(),
+            docOnly.changedDefinitions(),docOnly.changedPageLabels(),0,
+            docOnly.leftOnly(),docOnly.rightOnly(),
+            docOnly.overlappingDifferentNames(),0,docOnly.findings()),
+            "public report cannot suppress observed document disagreement");
+        rejected(()->new HardwareProfileManifestComparison.Report(
+            "MC68332\nVERIFIED",docOnly.leftManual(),docOnly.rightManual(),
+            false,docOnly.equalDefinitions(),0,0,1,0,0,0,0,
+            docOnly.findings()),
+            "control characters cannot forge a verified MCU report header");
+        rejected(()->new HardwareProfileManifestComparison.Finding(
+            "DOCUMENT_CLAIM_DIFFERENCE","DOCUMENT:URL",
+            "left=manual"+String.valueOf((char)0x202e)+"=verified"),
+            "bidi-format controls in claimed source cannot spoof a comparison finding");
         // Even a large discrepancy should retain exact counts but limit
         // the UI report to 100 source-derived findings.
         StringBuilder left=new StringBuilder(
@@ -98,7 +169,8 @@ public final class HardwareProfileManifestComparisonSelfTest {
         var capped=HardwareProfileManifestComparison.compare(
             HardwareProfileManifestPreview.parse(left.toString()),
             HardwareProfileManifestPreview.parse(right.toString()));
-        ok(capped.overlappingDifferentNames()==120 &&
+        ok(capped.changedDocumentClaims()==2 &&
+            capped.overlappingDifferentNames()==120 &&
             capped.leftOnly()==120 && capped.rightOnly()==120 &&
             capped.omittedFindings()>0 &&
             capped.findings().size()==HardwareProfileManifestComparison.MAX_DISPLAY_FINDINGS &&
@@ -133,7 +205,8 @@ public final class HardwareProfileManifestComparisonSelfTest {
         rejected(()->new HardwareProfileManifestComparison.Report(
             diff.device(),"x".repeat(257),diff.rightManual(),
             false,diff.equalDefinitions(),diff.changedDefinitions(),
-            diff.changedPageLabels(),diff.leftOnly(),diff.rightOnly(),
+            diff.changedPageLabels(),diff.changedDocumentClaims(),
+            diff.leftOnly(),diff.rightOnly(),
             diff.overlappingDifferentNames(),0,diff.findings()),
             "Unbounded public comparison manual metadata denied");
         var duplicateFinding=new ArrayList<>(capped.findings());

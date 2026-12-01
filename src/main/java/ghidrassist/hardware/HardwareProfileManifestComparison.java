@@ -24,12 +24,17 @@ public final class HardwareProfileManifestComparison {
         public Finding {
             if(kind==null || record==null || description==null ||
                     !List.of("RIGHT_ONLY","LEFT_ONLY","DEFINITION_DIFFERENCE",
-                        "SOURCE_PAGE_LABEL_DIFFERENCE","CROSS_NAME_ADDRESS_OVERLAP")
+                        "SOURCE_PAGE_LABEL_DIFFERENCE","CROSS_NAME_ADDRESS_OVERLAP",
+                        "DOCUMENT_CLAIM_DIFFERENCE")
                         .contains(kind) ||
                     record.isBlank() || record.length()>160 ||
                     description.isBlank() || description.length()>1024 ||
-                    record.codePoints().anyMatch(Character::isISOControl) ||
-                    description.codePoints().anyMatch(Character::isISOControl))
+                    record.codePoints().anyMatch(cp->Character.isISOControl(cp) ||
+                        Character.getType(cp)==Character.FORMAT ||
+                        Character.getType(cp)==Character.SURROGATE) ||
+                    description.codePoints().anyMatch(cp->Character.isISOControl(cp) ||
+                        Character.getType(cp)==Character.FORMAT ||
+                        Character.getType(cp)==Character.SURROGATE))
                 throw new IllegalArgumentException(
                     "Malformed external profile comparison source finding");
         }
@@ -37,15 +42,27 @@ public final class HardwareProfileManifestComparison {
     public record Report(String device, String leftManual, String rightManual,
             boolean matchingClaimedPdfDigest, int equalDefinitions,
             int changedDefinitions, int changedPageLabels,
-            int leftOnly, int rightOnly, int overlappingDifferentNames,
+            int changedDocumentClaims,int leftOnly, int rightOnly,
+            int overlappingDifferentNames,
             int omittedFindings, List<Finding> findings) {
+        /** Compatibility with earlier source-only callers. Legacy records
+         * contain no verified document claim differences, never invented ones. */
+        public Report(String device,String leftManual,String rightManual,
+                boolean matchingClaimedPdfDigest,int equalDefinitions,
+                int changedDefinitions,int changedPageLabels,
+                int leftOnly,int rightOnly,int overlappingDifferentNames,
+                int omittedFindings,List<Finding> findings) {
+            this(device,leftManual,rightManual,matchingClaimedPdfDigest,
+                equalDefinitions,changedDefinitions,changedPageLabels,0,
+                leftOnly,rightOnly,overlappingDifferentNames,omittedFindings,findings);
+        }
         public Report {
-            if(device==null || device.isBlank() || device.length()>64 ||
-                    leftManual==null || leftManual.isBlank() ||
-                    leftManual.length()>256 || rightManual==null ||
-                    rightManual.isBlank() || rightManual.length()>256 ||
+            if(device==null || !device.matches("[A-Za-z][A-Za-z0-9_]{0,63}") ||
+                    leftManual==null || !leftManual.matches("[A-Za-z0-9 ._/-]{1,256}") ||
+                    rightManual==null || !rightManual.matches("[A-Za-z0-9 ._/-]{1,256}") ||
                     equalDefinitions<0 || changedDefinitions<0 ||
-                    changedPageLabels<0 || leftOnly<0 || rightOnly<0 ||
+                    changedPageLabels<0 || changedDocumentClaims<0 ||
+                    changedDocumentClaims>4 || leftOnly<0 || rightOnly<0 ||
                     overlappingDifferentNames<0 || omittedFindings<0 ||
                     (long)equalDefinitions+changedDefinitions+leftOnly+rightOnly>
                         2L*HardwareProfileManifestPreview.MAX_ROWS ||
@@ -54,7 +71,7 @@ public final class HardwareProfileManifestComparison {
                 throw new IllegalArgumentException(
                     "Unbounded external profile comparison summary");
             long noted=(long)changedDefinitions+changedPageLabels+
-                leftOnly+rightOnly+overlappingDifferentNames;
+                changedDocumentClaims+leftOnly+rightOnly+overlappingDifferentNames;
             if(findings.size()!=Math.min(noted,MAX_DISPLAY_FINDINGS) ||
                     omittedFindings!=Math.max(0L,noted-MAX_DISPLAY_FINDINGS))
                 throw new IllegalArgumentException(
@@ -63,6 +80,7 @@ public final class HardwareProfileManifestComparison {
                 "RIGHT_ONLY",rightOnly,"LEFT_ONLY",leftOnly,
                 "DEFINITION_DIFFERENCE",changedDefinitions,
                 "SOURCE_PAGE_LABEL_DIFFERENCE",changedPageLabels,
+                "DOCUMENT_CLAIM_DIFFERENCE",changedDocumentClaims,
                 "CROSS_NAME_ADDRESS_OVERLAP",overlappingDifferentNames);
             Map<String,Integer> actual=new HashMap<>();
             var distinct=new HashSet<String>();
@@ -91,6 +109,8 @@ public final class HardwareProfileManifestComparison {
                 .append("Identical definitions: ").append(equalDefinitions).append("\n")
                 .append("Different definitions: ").append(changedDefinitions).append("\n")
                 .append("Source page-label differences: ").append(changedPageLabels).append("\n")
+                .append("Document provenance claim differences: ")
+                    .append(changedDocumentClaims).append("\n")
                 .append("Only in left: ").append(leftOnly).append("\n")
                 .append("Only in right: ").append(rightOnly).append("\n")
                 .append("Overlapping register addresses with distinct names: ")
@@ -118,11 +138,30 @@ public final class HardwareProfileManifestComparison {
     private record Entry(String definition,String page) {}
     private static final class Accumulator {
         final List<Finding> findings=new ArrayList<>();
-        int equal,changed,pages,leftOnly,rightOnly,overlaps,omitted;
+        int equal,changed,pages,changedDocs,leftOnly,rightOnly,overlaps,omitted;
         void note(String kind,String key,String explanation) {
             if(findings.size()<MAX_DISPLAY_FINDINGS)
                 findings.add(new Finding(kind,key,explanation));
             else omitted++;
+        }
+        /** Do not conflate equal hardware rows with equal manual provenance.
+         * These are differences between unverified document claims, never
+         * verification of either linked manual or claimed SHA-256 digest. */
+        private void sourceClaim(String component,String left,String right,
+                boolean caseInsensitive) {
+            boolean same=caseInsensitive?left.equalsIgnoreCase(right):
+                left.equals(right);
+            if(same)return;
+            changedDocs++;
+            note("DOCUMENT_CLAIM_DIFFERENCE","DOCUMENT:"+component,
+                "left="+left+"; right="+right);
+        }
+        void compareDocuments(HardwareProfileManifestPreview.Source left,
+                HardwareProfileManifestPreview.Source right) {
+            sourceClaim("MANUAL_ID",left.manualId(),right.manualId(),true);
+            sourceClaim("URL",left.url(),right.url(),false);
+            sourceClaim("EDITION",left.edition(),right.edition(),false);
+            sourceClaim("SHA256",left.claimedSha256(),right.claimedSha256(),true);
         }
         void compare(String type, Map<String,Entry> a, Map<String,Entry> b) {
             TreeSet<String> keys=new TreeSet<>(a.keySet());
@@ -186,6 +225,7 @@ public final class HardwareProfileManifestComparison {
             throw new IllegalArgumentException(
                 "Different device labels: comparison refused; no inferred MCU identity");
         Accumulator acc=new Accumulator();
+        acc.compareDocuments(left.source(),right.source());
         acc.compare("MODULE",modules(left),modules(right));
         acc.compare("REGISTER",registers(left),registers(right));
         acc.compare("FIELD",fields(left),fields(right));
@@ -207,7 +247,7 @@ public final class HardwareProfileManifestComparison {
         return new Report(left.source().device(),
             left.source().manualId()+" / "+left.source().edition(),
             right.source().manualId()+" / "+right.source().edition(),
-            sameDigest,acc.equal,acc.changed,acc.pages,acc.leftOnly,
-            acc.rightOnly,acc.overlaps,acc.omitted,acc.findings);
+            sameDigest,acc.equal,acc.changed,acc.pages,acc.changedDocs,
+            acc.leftOnly,acc.rightOnly,acc.overlaps,acc.omitted,acc.findings);
     }
 }
