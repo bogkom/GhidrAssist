@@ -46,9 +46,11 @@ public final class HardwareInterproceduralMmEffects {
             if(kind==null || chain==null || chain.isEmpty() ||
                     chain.size()>34)
                 throw new IllegalArgumentException("Invalid source witness");
+            Set<Long> unique=new HashSet<>();
             for(Long entry:chain)
-                if(entry==null || !address(entry))
-                    throw new IllegalArgumentException("Invalid witness function");
+                if(entry==null || !address(entry) || !unique.add(entry))
+                    throw new IllegalArgumentException(
+                        "Invalid/duplicated witness function identity");
             chain=List.copyOf(chain);
         }
     }
@@ -123,11 +125,57 @@ public final class HardwareInterproceduralMmEffects {
                         !visitBound(summary.aliasWitness(),summary.visited()) ||
                         !visitBound(summary.unknownWitness(),summary.visited()) ||
                         !visitBound(summary.frontierWitness(),summary.visited()) ||
-                        summary.cycle() && summary.visited()==0)
+                        !consistentSourceInventory(summary,root))
                     throw new IllegalArgumentException(
                         "Unrooted or overclaimed CALL-source evidence");
             }
         }
+    }
+    /**
+     * Public CALL-site rows are evidence receipts, not only a collection of
+     * independent flags. A caller must not invent a positive MM/STORE alias
+     * without a concrete source chain, or declare an uninspected child to
+     * have been visited in another chain of the same capped BFS.
+     *
+     * Root-absent and exhausted batch cases are genuinely zero-visit:
+     * their single source identity is UNKNOWN, not a closed negative.
+     * Cycles can be observed independently, without a fake unknown edge.
+     */
+    private static boolean consistentSourceInventory(Summary summary,long root) {
+        if(summary.visited()>10_000 ||
+                summary.mayMm()!=(summary.mmWitness()!=null) ||
+                summary.unknownAlias()!=(summary.aliasWitness()!=null) ||
+                summary.limited()!=(summary.frontierWitness()!=null) ||
+                summary.cycle() && !summary.unknownControl() ||
+                summary.unknownControl() && !summary.cycle() &&
+                    summary.unknownWitness()==null)
+            return false;
+        if(summary.visited()==0) {
+            SourceWitness unknown=summary.unknownWitness();
+            return summary.unknownControl() && !summary.cycle() &&
+                !summary.mayMm() && !summary.unknownAlias() &&
+                unknown!=null && unknown.chain().equals(List.of(root)) &&
+                (unknown.kind()==WitnessKind.MISSING_TARGET &&
+                    !summary.limited() ||
+                 unknown.kind()==WitnessKind.BATCH_CUTOFF &&
+                    summary.limited() &&
+                    unknown.equals(summary.frontierWitness()));
+        }
+        Set<Long> inspected=new HashSet<>(),uninspected=new HashSet<>();
+        for(SourceWitness witness:new SourceWitness[]{
+                summary.mmWitness(),summary.aliasWitness(),
+                summary.unknownWitness(),summary.frontierWitness()}) {
+            if(witness==null)continue;
+            boolean notVisited=witness.kind()==WitnessKind.MISSING_TARGET ||
+                isFrontier(witness.kind());
+            int prefix=witness.chain().size()-(notVisited?1:0);
+            for(int i=0;i<prefix;i++)
+                inspected.add(witness.chain().get(i));
+            if(notVisited)
+                uninspected.add(witness.chain().get(witness.chain().size()-1));
+        }
+        return inspected.size()<=summary.visited() &&
+            Collections.disjoint(inspected,uninspected);
     }
     private static boolean rooted(SourceWitness path,long root) {
         return path==null || path.chain().get(0)==root;

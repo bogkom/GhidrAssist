@@ -177,3 +177,30 @@ Deterministic Java21 negative and boundary tests and full Java25 Ghidra
 In addition to CPU32 input-address bounds, read-only generic transitive CALL effect summaries now require observed STORE, MOVEC/VBR and UNKNOWN_FLOW source prefixes to fit inspected function counts, while missing definitions and depth/node frontiers exclude their last uninspected target. Cycle claims require at least one visited node and conservative unknown classification; bounded search cannot claim closed control flow.
 
 The RESET static candidate report validates that every rendered hardware-source function and every function in its source-only chain was in the reported visited set; chain depth, endpoint and numeric formatting must agree, and no function is published twice as separate evidence. These checks reject contradictory public report construction, not actual Ghidra Program modification, dynamic feasibility, hardware initialization, or the physical MCU bus. Original firmware remains untouched.
+
+## 2026-12-01 — GA-02/03 transitive SIMCR/MM public witness union
+
+Public `HardwareInterproceduralMmEffects.Row` reports now require an
+actual `MM_SOURCE` witness for each positive possible SIMCR/MM source
+flag, a `STORE_ALIAS` witness for each alias flag, and a typed frontier
+for every declared search cutoff. Non-cyclic UNKNOWN control flow
+requires a source witness; genuine cycle-only uncertainty needs no
+invented unknown CALL. For known target roots with no inspected
+functions, the only valid states are explicit root `MISSING_TARGET`
+or shared-batch `BATCH_CUTOFF`, not a forged closed negative.
+Witness paths cannot contain duplicate function identities.
+
+When multiple MM/alias/UNKNOWN/frontier witnesses are displayed in a
+single CALL-site row, their **union** of observed function identities
+must fit the same BFS visit budget, and no skipped frontier/missing
+target can simultaneously masquerade as an observed source. Unresolved
+indirect CALLs with no target still have zero callee witnesses and
+conservative UNKNOWN, without inventing target entries. Source-only
+Java21 regression covers adversarial public receipt construction,
+distinct observed roots, valid missing/batch roots, real cycles and
+closed controls. Exact-head full Java25 Ghidra 12.1.4 PUBLIC extension
+and isolated genuine synthetic Ghidra are required before merge.
+
+This establishes **internally consistent static possible sources**, not
+execution, first SIMCR write/active MM latch, branch feasibility,
+physical memory map or ISR activity. GA-02/03 remain PARTIAL.
