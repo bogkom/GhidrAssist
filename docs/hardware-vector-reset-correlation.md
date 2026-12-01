@@ -313,3 +313,28 @@ root, observed STORE/VBR and truncated frontiers. Full Java25/Ghidra
 12.1.4 PUBLIC extension and isolated synthetic Ghidra gates are required
 before merging. Actual RESET execution, MM/VBR state, ISR activity and
 physical address-bus wiring remain UNKNOWN. GA-02/03/11 remain PARTIAL.
+
+## 2026-12-01 — GA-11 cross-slot RESET/ISR source ledger
+
+A public `HardwareResetHandlerWitness.Report` now validates the
+**shared** source inventory, not merely each individually well-formed
+shortest direct-CALL path. Canonical numbered vector slots are ascending.
+Two exact slots referring to one function must have the same RESET static
+relation and witness chain; an interior pointer remains a distinct
+negative classification, never automatically promoted to an ISR entry.
+The union of all observed handler, unresolved CALL, STORE and MOVEC
+source prefixes must fit the declared number of inspected functions.
+An omitted frontier endpoint cannot simultaneously occur in that
+observed union. Multiple legitimate frontier edges (including duplicate
+decoded XREFs) remain separate observations; they are not silently
+deduplicated or called executed.
+
+Deterministic Java21 regressions exercise altered alias membership,
+conflicting equal-handler chains, shuffled vector slots, independently
+plausible routes exceeding the joint visit budget, a frontier endpoint
+reused as a witnessed STORE, and valid two-site effects and convergent
+real-report controls. Exact-head full Java25 Ghidra 12.1.4 PUBLIC
+extension build and synthetic headless are required before merge.
+This report is static source evidence, **not** active VBR, ISR
+execution, physical CS wiring or manually verified ECU411 runtime
+behavior. GA-11 remains PARTIAL.

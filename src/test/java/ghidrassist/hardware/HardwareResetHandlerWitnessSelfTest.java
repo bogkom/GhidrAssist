@@ -261,6 +261,64 @@ public final class HardwareResetHandlerWitnessSelfTest {
             HardwareResetHandlerWitness.inspect(0x100,false,
             graph,targets).equals(a),
             "source guard rejects forgeries without modifying positive witness");
+        // GA-11: a public report is a shared RESET/ISR evidence inventory,
+        // not an arbitrary assortment of individually valid source paths.
+        // Alias slots have independent numbering but identical function-
+        // local CALL membership; an interior pointer is not an alias entry.
+        var observed40=new HardwareResetHandlerWitness.Row(40,0x190L,
+            HardwareResetHandlerWitness.Status.OBSERVED_STATIC_PATH,
+            List.of(0x100L,0x130L,0x190L));
+        var observed41=new HardwareResetHandlerWitness.Row(41,0x190L,
+            HardwareResetHandlerWitness.Status.OBSERVED_STATIC_PATH,
+            List.of(0x100L,0x130L,0x190L));
+        var contradictoryAlias=new HardwareResetHandlerWitness.Row(41,0x190L,
+            HardwareResetHandlerWitness.Status.NOT_OBSERVED_WITHIN_BOUND,List.of());
+        bad(()->new HardwareResetHandlerWitness.Report(
+            0x100L,false,false,4,List.of(observed40,contradictoryAlias),
+            List.of(),List.of()));
+        var alternativeAlias=new HardwareResetHandlerWitness.Row(41,0x190L,
+            HardwareResetHandlerWitness.Status.OBSERVED_STATIC_PATH,
+            List.of(0x100L,0x160L,0x190L));
+        bad(()->new HardwareResetHandlerWitness.Report(
+            0x100L,false,false,4,List.of(observed40,alternativeAlias),
+            List.of(),List.of()));
+        bad(()->new HardwareResetHandlerWitness.Report(
+            0x100L,false,false,4,List.of(observed41,observed40),
+            List.of(),List.of()));
+        var aliasesAccepted=new HardwareResetHandlerWitness.Report(
+            0x100L,false,false,3,List.of(observed40,observed41),
+            List.of(),List.of());
+        check(aliasesAccepted.rows().size()==2 &&
+            aliasesAccepted.rows().get(0).chain()
+                .equals(aliasesAccepted.rows().get(1).chain()),
+            "Canonical duplicate-handler vector slots retain the same static source");
+        // Every source below fits inspected=2 independently; together
+        // they would invent a third visited function.
+        bad(()->new HardwareResetHandlerWitness.Report(
+            0x100L,false,false,2,List.of(),List.of(),List.of(),
+            List.of(List.of(0x100L,0x130L)),
+            List.of(List.of(0x100L,0x160L))));
+        // The end of a frontier is explicitly not inspected; it cannot be
+        // borrowed as an observed STORE/VBR source in the same report.
+        bad(()->new HardwareResetHandlerWitness.Report(
+            0x100L,true,false,2,List.of(),
+            List.of(List.of(0x100L,0x130L)),List.of(),
+            List.of(List.of(0x100L,0x130L)),List.of()));
+        // A positive source with a fully visited shortest route remains
+        // valid, including different STORE and MOVEC function sites.
+        var twoEffects=new HardwareResetHandlerWitness.Report(
+            0x100L,false,false,3,List.of(),List.of(),List.of(),
+            List.of(List.of(0x100L,0x130L)),
+            List.of(List.of(0x100L,0x160L)));
+        check(twoEffects.memoryStoreSources().size()==1 &&
+            twoEffects.vbrWriteSources().size()==1 &&
+            !twoEffects.incomplete(),
+            "Independent real source identities fit the joint visit budget");
+        check(a.rows().get(0).status()==
+            HardwareResetHandlerWitness.Status.OBSERVED_STATIC_PATH &&
+            a.rows().get(1).handler()==a.rows().get(0).handler() &&
+            capped.incomplete() && capped.omittedFrontierEdges()==50,
+            "Real convergent handler aliases and bounded frontier controls still pass");
         System.out.println("RESET_HANDLER_WITNESS_SOURCE_PASS");
     }
 }
