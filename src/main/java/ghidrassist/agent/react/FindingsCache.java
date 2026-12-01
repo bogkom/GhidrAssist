@@ -161,6 +161,48 @@ public class FindingsCache {
     }
 
 
+    /**
+     * Read-only model iteration history, distinct from ranked tool findings.
+     * Each ordinal is the absolute one-based iteration number within this
+     * cache generation, even when the oldest summaries have been evicted.
+     * Content is untrusted model text, never an executed step or authority.
+     */
+    public record IterationView(long ordinal,String summary) {}
+    public record IterationPage(long revision,int offset,int limit,
+            int retainedCount,long totalAccepted,long omittedPrior,
+            boolean sourceIncomplete,boolean historyIncomplete,
+            boolean hasMore,List<IterationView> rows) {
+        public IterationPage { rows=List.copyOf(rows); }
+    }
+
+    /** Reject stitching iteration history across any findings/source edit. */
+    public synchronized IterationPage iterationPage(int offset,int limit,
+            long requiredRevision) {
+        if(requiredRevision!=findingsRevision)
+            throw new IllegalStateException("Stale Agentic iteration history revision");
+        return iterationPage(offset,limit);
+    }
+
+    /**
+     * Bounded, immutable slice of retained iteration history in chronological
+     * order. A displayed page is NOT proof of complete history, successful
+     * analysis, provenance authenticity, or permission to resume a model.
+     */
+    public synchronized IterationPage iterationPage(int offset,int limit) {
+        if(offset<0 || limit<1 || limit>MAX_PAGE_SIZE)
+            throw new IllegalArgumentException("Invalid bounded iteration page");
+        int count=iterationSummaries.size();
+        int start=Math.min(offset,count);
+        int end=(int)Math.min((long)count,(long)start+limit);
+        long omitted=totalIterationSummaries-count;
+        List<IterationView> views=new ArrayList<>(end-start);
+        for(int i=start;i<end;i++)
+            views.add(new IterationView(omitted+i+1,iterationSummaries.get(i)));
+        return new IterationPage(findingsRevision,offset,limit,count,
+            totalIterationSummaries,omitted,sourceIncomplete,
+            iterationHistoryIncomplete,end<count,views);
+    }
+
     // Persist structural source truncation independently of ranked findings.
     // A 1-item findings budget may evict even a score-10 warning when another
     // score-10 finding was encountered first; it must never hide this fact.
