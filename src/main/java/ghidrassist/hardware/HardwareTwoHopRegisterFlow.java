@@ -254,6 +254,22 @@ public final class HardwareTwoHopRegisterFlow {
      */
     private static boolean sourceSuccessors(HardwareDataflow.Step step) {
         int size=step.successors.size();
+        // Pure control-flow instructions in the audited bridge cannot
+        // carry hidden register operands, indexed STORE metadata, a width
+        // or a value from a different decoded instruction. The real Ghidra
+        // Listing adapter emits these CPU32 steps with empty operands.
+        // Fail closed on synthetic or reconstructed contradictory tuples.
+        if((step.kind==HardwareDataflow.Kind.CALL_BARRIER ||
+                step.kind==HardwareDataflow.Kind.OTHER &&
+                    ("RTS".equals(step.mnemonic) ||
+                     "NOP".equals(step.mnemonic) ||
+                     BRANCH.matcher(step.mnemonic).matches())) &&
+                (step.register!=null || step.sourceRegister!=null ||
+                 step.indexRegister!=null || step.indexBits!=0 ||
+                 step.indexScale!=1 || step.operand!=0 ||
+                 step.displacement!=0 || step.literalWord!=null ||
+                 step.writeBits!=0 || !step.verifiedCallReturns.isEmpty()))
+            return false;
         // An extra JSR/BSR disguised as a register clobber would hide an
         // unsummarized CALL while carrying another register's value into a
         // seemingly direct two-hop MMIO source. The single audited nested
