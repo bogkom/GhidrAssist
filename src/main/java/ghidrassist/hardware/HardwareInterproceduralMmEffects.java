@@ -162,17 +162,34 @@ public final class HardwareInterproceduralMmEffects {
                     unknown.equals(summary.frontierWitness()));
         }
         Set<Long> inspected=new HashSet<>(),uninspected=new HashSet<>();
+        // Every public witness is selected from ONE canonical BFS parent
+        // tree. Independently short chains can fit a visit budget yet assign
+        // different parents to the same function identity: that is not one
+        // possible inspected source inventory.
+        Map<Long,Long> parents=new HashMap<>();
         for(SourceWitness witness:new SourceWitness[]{
                 summary.mmWitness(),summary.aliasWitness(),
                 summary.unknownWitness(),summary.frontierWitness()}) {
             if(witness==null)continue;
             boolean notVisited=witness.kind()==WitnessKind.MISSING_TARGET ||
                 isFrontier(witness.kind());
-            int prefix=witness.chain().size()-(notVisited?1:0);
+            List<Long> chain=witness.chain();
+            int prefix=chain.size()-(notVisited?1:0);
+            // A present/inspected root cannot at the same time be a
+            // root-only missing definition or a skipped batch frontier.
+            if(prefix==0)return false;
+            for(int i=0;i<chain.size();i++) {
+                Long entry=chain.get(i);
+                Long parent=i==0?null:chain.get(i-1);
+                if(parents.containsKey(entry) &&
+                        !Objects.equals(parents.get(entry),parent))
+                    return false;
+                parents.put(entry,parent);
+            }
             for(int i=0;i<prefix;i++)
-                inspected.add(witness.chain().get(i));
+                inspected.add(chain.get(i));
             if(notVisited)
-                uninspected.add(witness.chain().get(witness.chain().size()-1));
+                uninspected.add(chain.get(chain.size()-1));
         }
         return inspected.size()<=summary.visited() &&
             Collections.disjoint(inspected,uninspected);
