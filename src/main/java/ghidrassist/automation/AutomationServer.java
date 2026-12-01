@@ -127,12 +127,14 @@ public final class AutomationServer implements AutoCloseable {
                 result.addProperty("program_writable", writable);
                 result.addProperty("program_read_only", program == null ||
                     program.getDomainFile() == null || program.getDomainFile().isReadOnly());
-                if ("agentic.findings.page".equals(method)) {
-                    // Local authenticated read-only evidence for the actual
-                    // ReAct investigation, never a synthetic cache fabricated
-                    // by Automation and never an Apply/AI invocation.
+                if ("agentic.findings.page".equals(method) ||
+                        "agentic.history.page".equals(method)) {
+                    // Same exact local Bearer-authenticated read-only policy
+                    // for ranked evidence and untrusted chronological model
+                    // summaries. Neither endpoint invokes a model or Apply.
                     if(program==null)throw new IllegalStateException(
                         "Agentic evidence requires current Ghidra Program");
+                    boolean history="agentic.history.page".equals(method);
                     long revision=program.getModificationNumber();
                     Long requiredRevision=AutomationRpcPagination.optionalRevision(
                         args,"expected_program_revision");
@@ -147,14 +149,18 @@ public final class AutomationServer implements AutoCloseable {
                         args,"expected_findings_revision");
                     AutomationRpcPagination.requiredAfterFirst(
                         offset,requiredRevision,expectedPageRevision,expectedRun,
-                        "Agentic findings");
-                    var page=ghidrassist.agent.react.AgenticEvidenceRegistry
-                        .shared().page(program,revision,program.getExecutableSHA256(),
+                        history?"Agentic history":"Agentic findings");
+                    var registry=ghidrassist.agent.react.AgenticEvidenceRegistry
+                        .shared();
+                    Object page=history ?
+                        registry.historyPage(program,revision,program.getExecutableSHA256(),
+                            offset,limit,expectedRun,expectedPageRevision) :
+                        registry.page(program,revision,program.getExecutableSHA256(),
                             offset,limit,expectedRun,expectedPageRevision);
                     if(plugin.getCurrentProgram()!=program ||
                             program.getModificationNumber()!=revision)
                         throw new IllegalStateException(
-                            "Agentic Program changed while reading findings page");
+                            "Agentic Program changed while reading evidence page");
                     result.add("agentic",JSON.toJsonTree(page));
                     result.addProperty("read_only",true);
                 } else if ("session.status".equals(method)) {
