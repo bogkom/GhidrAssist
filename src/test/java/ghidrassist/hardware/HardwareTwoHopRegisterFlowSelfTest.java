@@ -644,6 +644,65 @@ public final class HardwareTwoHopRegisterFlowSelfTest {
             2,2,0,0,0,0,0,0,0,2,false,List.of(a,b));
         ok(authenticRows.rows().equals(pair.rows()),
             "Two distinct caller contexts may report the same leaf STORE PC");
+        var secondStore=new HardwareTwoHopRegisterFlow.Candidate(
+            a.outerCaller(),a.outerCallPc(),a.bridgeEntry(),a.innerCallPc(),
+            a.leafEntry(),a.storePc()+2,a.effectiveAddress(),
+            a.writtenWord(),a.bits(),a.knownEntryRegisters(),
+            a.knownInnerRegisters(),false,false);
+        var sharedCall=new HardwareTwoHopRegisterFlow.Summary(
+            1,1,0,0,0,0,0,0,0,2,false,List.of(a,secondStore));
+        ok(sharedCall.rows().size()==2 &&
+            sharedCall.rows().get(1).storePc()==0x702L,
+            "Two distinct STORE PCs in the same consistent CALL chain remain valid");
+        var dualStoreLeaf=new HardwareCallsiteRegisterFlow.Callee(
+            0x700,List.of(
+                new HardwareDataflow.Step(0x700,STORE_INDIRECT,"A1","D0",
+                    0,0,null,16,List.of(0x702L),"MOVE.W"),
+                new HardwareDataflow.Step(0x702,STORE_INDIRECT,"A1","D0",
+                    0,0,null,16,List.of(0x704L),"MOVE.W"),
+                ret(0x704)),true);
+        var realDual=scan(List.of(left),List.of(bridge),
+            List.of(dualStoreLeaf),48);
+        ok(realDual.possibleStores()==2 && realDual.rows().size()==2 &&
+            realDual.rows().get(0).storePc()==0x700L &&
+            realDual.rows().get(1).storePc()==0x702L,
+            "Seeded solver preserves two different stores from the same leaf");
+        reject(()->new HardwareTwoHopRegisterFlow.Candidate(
+            a.outerCaller(),a.outerCallPc(),a.bridgeEntry(),a.innerCallPc(),
+            a.leafEntry(),a.storePc(),null,a.writtenWord(),a.bits(),
+            a.knownEntryRegisters(),a.knownInnerRegisters(),false,false),
+            "An unresolved address is counted as alias, never published as STORE");
+        var forgedLeaf=new HardwareTwoHopRegisterFlow.Candidate(
+            a.outerCaller(),a.outerCallPc(),a.bridgeEntry(),a.innerCallPc(),
+            0x720L,0x720L,a.effectiveAddress(),a.writtenWord(),a.bits(),
+            a.knownEntryRegisters(),a.knownInnerRegisters(),false,false);
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            1,1,0,0,0,0,0,0,0,2,false,List.of(a,forgedLeaf)),
+            "One CALL cannot publish two different final leaf identities");
+        var forgedBridge=new HardwareTwoHopRegisterFlow.Candidate(
+            a.outerCaller(),a.outerCallPc(),0x660L,0x662L,
+            a.leafEntry(),a.storePc()+2,a.effectiveAddress(),
+            a.writtenWord(),a.bits(),a.knownEntryRegisters(),
+            a.knownInnerRegisters(),false,false);
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            1,1,0,0,0,0,0,0,0,2,false,List.of(a,forgedBridge)),
+            "One CALL cannot borrow a different intermediate function");
+        var forgedInnerPc=new HardwareTwoHopRegisterFlow.Candidate(
+            a.outerCaller(),a.outerCallPc(),a.bridgeEntry(),0x644L,
+            a.leafEntry(),a.storePc()+2,a.effectiveAddress(),
+            a.writtenWord(),a.bits(),a.knownEntryRegisters(),
+            a.knownInnerRegisters(),false,false);
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            1,1,0,0,0,0,0,0,0,2,false,List.of(a,forgedInnerPc)),
+            "One bridge cannot report different nested direct CALL instructions");
+        var forgedContextReceipt=new HardwareTwoHopRegisterFlow.Candidate(
+            a.outerCaller(),a.outerCallPc(),a.bridgeEntry(),a.innerCallPc(),
+            a.leafEntry(),a.storePc()+2,a.effectiveAddress(),
+            a.writtenWord(),a.bits(),a.knownEntryRegisters(),
+            a.knownInnerRegisters()+1,false,false);
+        reject(()->new HardwareTwoHopRegisterFlow.Summary(
+            1,1,0,0,0,0,0,0,0,2,false,List.of(a,forgedContextReceipt)),
+            "Distinct register receipts cannot be mixed in one outer CALL");
         reject(()->new HardwareTwoHopRegisterFlow.Summary(
             2,2,0,0,0,0,0,0,0,2,false,List.of(a,a)),
             "A repeated CALL/STORE row must not double-count source evidence");
