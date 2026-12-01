@@ -292,3 +292,24 @@ MM value. Java21 regressions include forged zero-visit source paths,
 under-counted multi-hop paths, valid zero-visit missing/batch examples
 and skipped-frontier bounds. Full Java25 extension build and real isolated
 synthetic Ghidra CI remain integration requirements at exact SHA.
+
+## 2026-12-01 — GA-02/03/11 CALL-source witness completeness and missing-root closure
+
+The public `HardwareCallEffects.Summary` cannot assert that a zero-visit
+call graph has been completely inspected; it must remain unresolved and
+cannot have a truncated frontier with no inspected root. The public
+`Detailed` record now requires an explicit shortest source witness for
+each claimed positive transitive STORE or MOVEC/VBR flag and every claimed
+bounded depth/node cutoff. If no graph node was inspected, the only
+permissible uncertainty route is the root-only `MISSING_TARGET` witness.
+Public clients cannot bypass the decoder by supplying a plausible Boolean
+with no inspectable source route.
+
+This follows the actual bounded BFS behavior without promoting static
+reachability into execution. Deterministic Java21 tests cover forged zero-
+visit complete negatives, unwitnessed STORE/VBR effects, unsourced cutoffs,
+fake zero-visit UNKNOWN_FLOW/deeper routes and positive legitimate missing
+root, observed STORE/VBR and truncated frontiers. Full Java25/Ghidra
+12.1.4 PUBLIC extension and isolated synthetic Ghidra gates are required
+before merging. Actual RESET execution, MM/VBR state, ISR activity and
+physical address-bus wiring remain UNKNOWN. GA-02/03/11 remain PARTIAL.

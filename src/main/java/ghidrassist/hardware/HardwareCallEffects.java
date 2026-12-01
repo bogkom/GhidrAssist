@@ -51,7 +51,10 @@ public final class HardwareCallEffects {
             if(visited<0 || visited>MAX_SOURCE_FUNCTIONS ||
                     recursive && (!unresolved || visited==0) ||
                     truncated && !unresolved ||
-                    visited==0 && (possibleMemoryStore || possibleVbrWrite))
+                    // Missing root: zero visited functions cannot establish
+                    // a closed negative, a source effect or a scan cutoff.
+                    visited==0 && (!unresolved || truncated ||
+                        possibleMemoryStore || possibleVbrWrite))
                 throw new IllegalArgumentException(
                     "Contradictory bounded CALL effect summary");
         }
@@ -107,11 +110,19 @@ public final class HardwareCallEffects {
                         WitnessKind.MISSING_TARGET) ||
                     !valid(root,frontierWitness,WitnessKind.DEPTH_CUTOFF,
                         WitnessKind.NODE_CUTOFF) ||
-                    storeWitness!=null && !summary.possibleMemoryStore() ||
-                    vbrWitness!=null && !summary.possibleVbrWrite() ||
+                    // A positive source flag without its concrete direct-
+                    // CALL witness would publish evidence that downstream
+                    // vector/RESET consumers cannot independently inspect.
+                    summary.possibleMemoryStore()!=(storeWitness!=null) ||
+                    summary.possibleVbrWrite()!=(vbrWitness!=null) ||
                     observedUnknownWitness!=null && !summary.unresolved() ||
-                    frontierWitness!=null &&
-                        (!summary.truncated() || !summary.unresolved()) ||
+                    summary.truncated()!=(frontierWitness!=null) ||
+                    // A zero-visit source can only be an absent root, never
+                    // an inspected UNKNOWN_FLOW or a completed negative.
+                    summary.visited()==0 &&
+                        (observedUnknownWitness==null ||
+                         observedUnknownWitness.kind()!=WitnessKind.MISSING_TARGET ||
+                         observedUnknownWitness.chain().size()!=1) ||
                     !visitedPrefix(storeWitness,summary.visited()) ||
                     !visitedPrefix(vbrWitness,summary.visited()) ||
                     !visitedPrefix(observedUnknownWitness,summary.visited()) ||

@@ -453,6 +453,77 @@ public final class HardwareCallEffectsSelfTest {
             !boundedInspect.summary().truncated() &&
             !boundedInspect.summary().unresolved(),
             "legal at-budget repeated direct calls retain bounded BFS semantics");
+        // GA-02/03/11: public CALL effect reports are also consumed by
+        // vector/RESET source correlation. Neither a complete zero-visit
+        // graph nor a witnessed positive without its typed route is valid.
+        var absentRootSource=HardwareCallEffects.inspect(0x100L,
+            List.of(),0,1);
+        ok(absentRootSource.summary().visited()==0 &&
+            absentRootSource.summary().unresolved() &&
+            !absentRootSource.summary().truncated() &&
+            absentRootSource.observedUnknownWitness().kind()==
+                HardwareCallEffects.WitnessKind.MISSING_TARGET &&
+            absentRootSource.observedUnknownWitness().chain().equals(
+                List.of(0x100L)),
+            "No recognized CALL root has a typed missing-definition witness");
+        var forgedCertificates=List.<Runnable>of(
+            ()->new HardwareCallEffects.Summary(
+                false,false,false,false,false,0),
+            ()->new HardwareCallEffects.Summary(
+                false,false,true,false,true,0),
+            ()->new HardwareCallEffects.Detailed(
+                0L,new HardwareCallEffects.Summary(
+                    true,false,false,false,false,1),
+                null,null,null,null),
+            ()->new HardwareCallEffects.Detailed(
+                0L,new HardwareCallEffects.Summary(
+                    false,true,false,false,false,1),
+                null,null,null,null),
+            ()->new HardwareCallEffects.Detailed(
+                0L,new HardwareCallEffects.Summary(
+                    false,false,true,false,true,1),
+                null,null,null,null),
+            ()->new HardwareCallEffects.Detailed(
+                0L,new HardwareCallEffects.Summary(
+                    false,false,true,false,false,0),
+                null,null,null,null),
+            ()->new HardwareCallEffects.Detailed(
+                0L,new HardwareCallEffects.Summary(
+                    false,false,true,false,false,0),
+                null,null,new HardwareCallEffects.SourceWitness(
+                    HardwareCallEffects.WitnessKind.UNKNOWN_FLOW,
+                    List.of(0L)),null),
+            ()->new HardwareCallEffects.Detailed(
+                0L,new HardwareCallEffects.Summary(
+                    false,false,true,false,false,0),
+                null,null,new HardwareCallEffects.SourceWitness(
+                    HardwareCallEffects.WitnessKind.MISSING_TARGET,
+                    List.of(0L,2L)),null)
+        );
+        for(Runnable forged:forgedCertificates) {
+            boolean denied=false;
+            try {forged.run();}catch(IllegalArgumentException expected){
+                denied=true;
+            }
+            ok(denied,
+                "Unwitnessed effects, cutoff or fabricated closed zero-visit source must fail closed");
+        }
+        var legitimateNoRoot=new HardwareCallEffects.Detailed(
+            0L,new HardwareCallEffects.Summary(
+                false,false,true,false,false,0),
+            null,null,new HardwareCallEffects.SourceWitness(
+                HardwareCallEffects.WitnessKind.MISSING_TARGET,List.of(0L)),
+            null);
+        ok(legitimateNoRoot.summary().visited()==0 &&
+            legitimateNoRoot.observedUnknownWitness().chain().equals(List.of(0L)) &&
+            !legitimateNoRoot.summary().possibleMemoryStore(),
+            "Valid root-only missing-function source remains explicit UNKNOWN");
+        ok(evidenced.storeWitness()!=null && evidenced.vbrWitness()!=null &&
+            evidenced.summary().possibleMemoryStore() &&
+            evidenced.summary().possibleVbrWrite() &&
+            depthEvidence.frontierWitness()!=null &&
+            depthEvidence.summary().truncated(),
+            "Genuine bounded positive and truncated graph receipts still carry witnesses");
         System.out.println("HardwareCallEffectsSelfTest OK");
     }
 }
