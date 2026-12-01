@@ -1483,7 +1483,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--session", default=os.environ.get(
         "GHIDRASSIST_AGENT_SESSION", str(Path.home() / ".local/state/ghidrassist-agent/session.json")))
-    parser.add_argument("action", choices=("status", "snapshot", "analyze", "task", "mmio", "review-preview", "profile-select", "function", "xrefs", "function-xrefs-body", "decompile", "decompile-status", "bundle", "paths", "listing", "listing-range", "goto", "tab-select", "table-select", "program-open", "review-prepare", "review-apply", "review-undo", "cancel", "report", "export", "agentic-findings", "agentic-checkpoint", "agentic-verify", "agentic-read", "agentic-resume-check", "agentic-review-draft", "agentic-lineage-verify", "agentic-lineage-chain-verify", "agentic-binding-create", "source-pairs", "source-pairs-checkpoint", "source-pairs-verify", "source-pairs-read", "source-pairs-compare", "source-pairs-compare-live", "source-pairs-resume-check", "report-checkpoint", "report-checkpoint-verify", "report-set-checkpoint", "report-set-verify"))
+    parser.add_argument("action", choices=("status", "snapshot", "analyze", "task", "mmio", "review-preview", "profile-select", "function", "xrefs", "function-xrefs-body", "decompile", "decompile-status", "bundle", "paths", "listing", "listing-range", "goto", "tab-select", "table-select", "program-open", "review-prepare", "review-apply", "review-undo", "cancel", "report", "export", "agentic-findings", "agentic-history", "agentic-checkpoint", "agentic-verify", "agentic-read", "agentic-resume-check", "agentic-review-draft", "agentic-lineage-verify", "agentic-lineage-chain-verify", "agentic-binding-create", "source-pairs", "source-pairs-checkpoint", "source-pairs-verify", "source-pairs-read", "source-pairs-compare", "source-pairs-compare-live", "source-pairs-resume-check", "report-checkpoint", "report-checkpoint-verify", "report-set-checkpoint", "report-set-verify"))
     parser.add_argument("address", nargs="?")
     parser.add_argument("--filter", default="")
     parser.add_argument("--row", type=int, default=None)
@@ -1699,7 +1699,7 @@ def main():
         except (ValueError, OSError, HTTPError, KeyError) as error:
             print("Agentic checkpoint refused: "+str(error),file=sys.stderr)
             return 1
-    method = {"agentic-findings":"agentic.findings.page", "status": "session.status", "snapshot": "ui.snapshot",
+    method = {"agentic-findings":"agentic.findings.page", "agentic-history":"agentic.history.page", "status": "session.status", "snapshot": "ui.snapshot",
               "analyze": "hardware.analyze", "task": "hardware.task",
               "mmio": "hardware.mmio.rows", "review-preview": "hardware.review.preview", "profile-select": "hardware.profile.select", "function": "function.snapshot", "xrefs": "function.xrefs", "function-xrefs-body": "function.xrefs.body", "decompile": "decompiler.start", "decompile-status": "decompiler.status", "bundle": "analysis.bundle", "paths": "analysis.paths", "listing": "listing.snapshot", "listing-range": "listing.range",
               "goto": "listing.goto", "tab-select": "ui.tab.select", "table-select": "ui.table.select", "program-open": "project.program.open", "review-prepare": "hardware.review.prepare", "review-apply": "hardware.review.apply", "review-undo": "hardware.review.undo", "cancel": "hardware.cancel", "report": "analysis.report", "export": "analysis.export",
@@ -1727,7 +1727,7 @@ def main():
             parser.error("agentic-binding-create requires --input/--output filename, --query, --profile, "
                          "--expected-revision, --expected-import-sha256, --expected-program-path "
                          "and --confirm-local-sidecar")
-    if args.expected_revision is not None and method not in ("listing.range", "function.xrefs.body","agentic.findings.page","hardware.source_pairs.page","agentic.review.binding.create"):
+    if args.expected_revision is not None and method not in ("listing.range", "function.xrefs.body","agentic.findings.page","agentic.history.page","hardware.source_pairs.page","agentic.review.binding.create"):
         parser.error("--expected-revision is only valid with listing-range, function-xrefs-body or agentic-findings")
     if args.expected_generation and method not in (
             "hardware.source_pairs.page","analysis.report","analysis.export"):
@@ -1742,9 +1742,9 @@ def main():
             not 1<=args.page_size<=32 or args.offset<0 or
             (args.offset>0 and (args.expected_revision is None or not args.expected_generation))):
         parser.error("source-pairs requires page-size 1..32 and revision + generation after first page")
-    if (args.expected_run or args.expected_findings_revision is not None) and method!="agentic.findings.page":
-        parser.error("--expected-run and --expected-findings-revision require agentic-findings")
-    if method=="agentic.findings.page" and args.offset>0 and (not args.expected_run or args.expected_findings_revision is None or args.expected_revision is None):
+    if (args.expected_run or args.expected_findings_revision is not None) and method not in ("agentic.findings.page","agentic.history.page"):
+        parser.error("--expected-run and --expected-findings-revision require agentic-findings or agentic-history")
+    if method in ("agentic.findings.page","agentic.history.page") and args.offset>0 and (not args.expected_run or args.expected_findings_revision is None or args.expected_revision is None):
         parser.error("nonzero Agentic offset requires expected run, findings revision and Program revision")
     if method=="listing.range" and args.offset>0 and args.expected_revision is None:
         parser.error("nonzero Listing offset requires an exact Program revision")
@@ -1795,7 +1795,7 @@ def main():
                    **({"expected_run":args.expected_run} if args.expected_run else {}),
                    **({"expected_findings_revision":args.expected_findings_revision} if args.expected_findings_revision is not None else {}),
                    **({"expected_program_revision":args.expected_revision} if args.expected_revision is not None else {})}
-                  if method=="agentic.findings.page" else
+                  if method in ("agentic.findings.page","agentic.history.page") else
                   {"origin": args.origin, "entry": args.address or "", "max_depth": args.max_depth, "offset": args.offset, "limit": args.limit} if method == "analysis.paths" else
                   {"profile": args.address} if method == "hardware.profile.select" else
                   {"address": args.address} if args.address else

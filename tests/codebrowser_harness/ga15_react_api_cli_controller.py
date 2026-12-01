@@ -60,6 +60,16 @@ def main():
     assert r["findings"]["rows"]==[] and not r["findings"]["sourceIncomplete"]
     assert len(r["run"])>=32 and r["programRevision"]>=0
     assert len(r["importSha256"])==64
+    live_history=command(args.session,"agentic-history","--offset",0,"--limit",1)
+    h=live_history["agentic"]
+    assert live_history["read_only"] is True and h["run"]==r["run"]
+    assert h["state"]=="RUNNING" and h["programRevision"]==r["programRevision"]
+    assert h["history"]["revision"]==r["findings"]["revision"]
+    assert h["history"]["retainedCount"]==0 and h["history"]["totalAccepted"]==0
+    assert h["history"]["rows"]==[] and not h["history"]["historyIncomplete"]
+    # A model-history cursor is source-versioned, but has no authority to
+    # declare the investigation complete or restart a model.
+    assert "complete" not in h and "resumable" not in h
 
     # Bearer token enforcement by the *actual* production loopback server.
     payload=json.dumps({"method":"agentic.findings.page","params":{}}).encode()
@@ -71,8 +81,21 @@ def main():
             raise AssertionError("Untrusted HTTP client got ReAct findings")
     except HTTPError as exc:
         assert exc.code==401,exc.code
+    history_payload=json.dumps({"method":"agentic.history.page",
+                                "params":{}}).encode()
+    history_request=Request("http://127.0.0.1:%d/rpc"%session["port"],
+        data=history_payload,headers={
+            "Authorization":"Bearer definitely-wrong-token",
+            "Content-Type":"application/json"},method="POST")
+    try:
+        with urlopen(history_request,timeout=10):
+            raise AssertionError("Untrusted HTTP client got model history")
+    except HTTPError as exc:
+        assert exc.code==401,exc.code
     # Never permit an unknown run or client-supplied revision for page stitching.
     command(args.session,"agentic-findings","--offset",1,"--limit",1,
+            success=False)
+    command(args.session,"agentic-history","--offset",1,"--limit",1,
             success=False)
     command(args.session,"agentic-findings","--offset",1,"--limit",1,
             "--expected-run","wrong-run",
@@ -113,11 +136,15 @@ def main():
             assert active["program"]=="guard-other.bin",active
             command(args.session,"agentic-findings","--offset",0,"--limit",1,
                     success=False)
+            command(args.session,"agentic-history","--offset",0,"--limit",1,
+                    success=False)
             (out/"ga15-react-return").write_text("return-to-first-Program")
             wait_path(out/"ga15-react-returned",60)
             active=command(args.session,"status")
             assert active["program"]=="synthetic-mmio.bin",active
             command(args.session,"agentic-findings","--offset",0,"--limit",1,
+                    success=False)
+            command(args.session,"agentic-history","--offset",0,"--limit",1,
                     success=False)
             # Old run MUST NOT be recoverable by private checkpoint either.
             command(args.session,"agentic-checkpoint","--limit",1,
@@ -173,6 +200,40 @@ def main():
     assert evidence["findings"]["retainedCount"]>=2
     assert evidence["findings"]["hasMore"] and evidence["run"]==r["run"]
     assert evidence["findings"]["revision"]!=r["findings"]["revision"]
+    # This history is from the actual scripted ReAct model callback in
+    # the installed CodeBrowser, not fabricated by the Automation server.
+    history=command(args.session,"agentic-history","--offset",0,"--limit",1)
+    historical=history["agentic"]
+    summaries=historical["history"]
+    assert historical["run"]==evidence["run"]
+    assert historical["state"]=="SUCCESS" and history["read_only"] is True
+    assert summaries["revision"]==evidence["findings"]["revision"]
+    assert summaries["retainedCount"]>=1 and summaries["totalAccepted"]>=1
+    assert summaries["rows"][0]["ordinal"]==summaries["omittedPrior"]+1
+    assert isinstance(summaries["rows"][0]["summary"],str)
+    assert "complete" not in historical and "resumable" not in historical
+    next_summary=command(args.session,"agentic-history","--offset",1,"--limit",1,
+                         "--expected-run",historical["run"],
+                         "--expected-revision",historical["programRevision"],
+                         "--expected-findings-revision",summaries["revision"])
+    assert next_summary["agentic"]["run"]==historical["run"]
+    assert next_summary["agentic"]["history"]["revision"]==summaries["revision"]
+    assert next_summary["agentic"]["history"]["offset"]==1
+    if summaries["retainedCount"]>1:
+        assert next_summary["agentic"]["history"]["rows"][0]["ordinal"]==(
+            summaries["omittedPrior"]+2)
+    else:
+        assert next_summary["agentic"]["history"]["rows"]==[]
+    command(args.session,"agentic-history","--offset",1,"--limit",1,
+            "--expected-run",historical["run"],
+            "--expected-revision",historical["programRevision"],
+            "--expected-findings-revision",r["findings"]["revision"],
+            success=False)
+    command(args.session,"agentic-history","--offset",1,"--limit",1,
+            "--expected-run",historical["run"],
+            "--expected-revision",historical["programRevision"]+1,
+            "--expected-findings-revision",summaries["revision"],
+            success=False)
     second=command(args.session,"agentic-findings","--offset",1,"--limit",1,
                    "--expected-run",evidence["run"],
                    "--expected-revision",evidence["programRevision"],

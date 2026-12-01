@@ -524,6 +524,90 @@ public final class AgenticEvidenceRegistrySelfTest {
         denies(()->registry.page(shortOwner,58L,"a".repeat(64),1,1,
                 shortRun,beforeOmittedShort.findings().revision()),
             "old pagination cursor cannot hide short tool-source omission");
+        // GA-15: Agentic model-iteration history now has the same exact
+        // Program, import SHA, run and source-revision fence as findings.
+        // Its model text is NOT an authorized investigation or Apply action.
+        var chronologicalOwner=new Object();
+        var chronologicalCache=new FindingsCache();
+        chronologicalCache.addFinding("attributed source",
+            "synthetic Listing source","listing",8);
+        chronologicalCache.addIterationSummary("untrusted model turn 1");
+        chronologicalCache.addIterationSummary("untrusted model turn 2");
+        chronologicalCache.addIterationSummary("untrusted model turn 3");
+        String chronologicalRun=registry.begin(chronologicalOwner,67L,
+            "b".repeat(64),chronologicalCache);
+        var firstHistory=registry.historyPage(chronologicalOwner,67L,
+            "b".repeat(64),0,1,null,null);
+        yes(firstHistory.run().equals(chronologicalRun) &&
+            firstHistory.state().equals("RUNNING") &&
+            firstHistory.history().retainedCount()==3 &&
+            firstHistory.history().totalAccepted()==3L &&
+            firstHistory.history().rows().get(0).ordinal()==1L &&
+            firstHistory.history().hasMore(),
+            "Run-scoped chronological page discloses retained and total counts");
+        var nextHistory=registry.historyPage(chronologicalOwner,67L,
+            "b".repeat(64),1,2,chronologicalRun,
+            firstHistory.history().revision());
+        yes(nextHistory.history().rows().size()==2 &&
+            nextHistory.history().rows().get(0).ordinal()==2L &&
+            nextHistory.history().rows().get(1).ordinal()==3L &&
+            !nextHistory.history().hasMore() &&
+            nextHistory.history().revision()==firstHistory.history().revision(),
+            "History pages can be joined only on one immutable source generation");
+        denies(()->registry.historyPage(chronologicalOwner,67L,
+            "b".repeat(64),1,1,null,null),
+            "History offset without an expected run and source revision is denied");
+        denies(()->registry.historyPage(chronologicalOwner,67L,
+            "b".repeat(64),1,1,chronologicalRun,null),
+            "History stitching cannot omit an expected source revision");
+        denies(()->registry.historyPage(chronologicalOwner,67L,
+            "b".repeat(64),1,1,"stale-run",firstHistory.history().revision()),
+            "Foreign or stale run token cannot read a history continuation");
+        denies(()->registry.historyPage(chronologicalOwner,68L,
+            "b".repeat(64),0,1,null,null),
+            "History cannot be read after Program revision changes");
+        denies(()->registry.historyPage(chronologicalOwner,67L,
+            "c".repeat(64),0,1,null,null),
+            "History cannot be relabeled with another imported binary SHA");
+        denies(()->registry.historyPage(null,67L,
+            "b".repeat(64),0,1,null,null),
+            "History requires a bound Program owner");
+        chronologicalCache.addFinding("late evidence",
+            "additional source","listing",5);
+        denies(()->registry.historyPage(chronologicalOwner,67L,
+            "b".repeat(64),1,1,chronologicalRun,
+            firstHistory.history().revision()),
+            "Late tool findings invalidate an earlier model-history cursor");
+        var revisedHistory=registry.historyPage(chronologicalOwner,67L,
+            "b".repeat(64),0,2,null,null);
+        yes(revisedHistory.history().revision()>firstHistory.history().revision() &&
+            revisedHistory.history().totalAccepted()==3L,
+            "New source generation preserves chronological history, not old cursor");
+        registry.finish(chronologicalOwner,chronologicalCache,
+            chronologicalRun,"SUCCESS");
+        var terminalHistory=registry.historyPage(chronologicalOwner,67L,
+            "b".repeat(64),0,2,null,null);
+        yes(terminalHistory.state().equals("SUCCESS") &&
+            terminalHistory.run().equals(chronologicalRun),
+            "Terminal status is reported but history alone grants no resume or Apply");
+        var newerHistoryCache=new FindingsCache();
+        newerHistoryCache.addIterationSummary("independent new analysis turn");
+        String newerHistoryRun=registry.begin(chronologicalOwner,67L,
+            "b".repeat(64),newerHistoryCache);
+        denies(()->registry.historyPage(chronologicalOwner,67L,
+            "b".repeat(64),1,1,chronologicalRun,
+            terminalHistory.history().revision()),
+            "Replaced Agentic run cannot expose another investigation history");
+        var independentHistory=registry.historyPage(chronologicalOwner,67L,
+            "b".repeat(64),0,1,null,null);
+        yes(independentHistory.run().equals(newerHistoryRun) &&
+            independentHistory.history().totalAccepted()==1L &&
+            independentHistory.history().rows().get(0).ordinal()==1L,
+            "New run owns a new chronological source history and token");
+        registry.invalidate(chronologicalOwner);
+        denies(()->registry.historyPage(chronologicalOwner,67L,
+            "b".repeat(64),0,1,null,null),
+            "Program unload removes history together with live findings");
         System.out.println("AGENTIC REGISTRY PASS assertions="+assertions);
     }
 }

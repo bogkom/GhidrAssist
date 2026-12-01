@@ -1,3 +1,51 @@
+## 2026-12-01 — GA-15: revision-pinned model iteration history pages
+
+The process-local `FindingsCache.iterationPage(offset,limit[,revision])` now
+returns bounded, immutable, **chronologically ordered model-summary** pages
+(up to 100 retained entries per page). Each row carries an absolute one-based
+iteration ordinal; after the oldest 100-entry retention window rolls, the
+ordinal continues from the original generation instead of resetting to 1.
+The page explicitly exposes retained count, total accepted iteration count,
+the number of prior summaries evicted, `historyIncomplete`,
+`sourceIncomplete`, `hasMore`, and the same monotone source revision as
+the ranked finding pages. Oversized, missing or negative page budgets fail
+closed; stale revision requests are rejected even if the history text itself
+did not change because later tool findings, score edits, summary additions or
+clear/repopulation altered the run's source.
+
+`AgenticEvidenceRegistry.historyPage` gates these read-only receipts by the
+**same exact Program object identity, Program revision, imported binary SHA,
+run token and required source generation** as the original findings pages.
+A nonzero offset requires the expected run token and version, so two
+different investigations cannot be silently stitched. Program unload
+removes both views, and replacement Agentic runs have independent history
+generations. No model is invoked and original iteration summaries are not
+reinterpreted as trusted hardware observations.
+
+The same read-only history page is available through local **Bearer-protected
+Automation API v3** method `agentic.history.page` and
+`ghidrassist-agent agentic-history`. It accepts `offset` (0..1000) and
+`limit` (1..100); after the first page, callers must pin
+`expected_run`, `expected_findings_revision` and
+`expected_program_revision` received from the first page. The response
+contains the untrusted `agentic.history.rows` plus exact run identity,
+source-loss counters and `read_only=true`; it **never** grants execution,
+Apply or model-state restoration. The existing `agentic.findings.page`
+response and checkpoint contract remain unchanged. The RPC route requires
+the current Program, refuses Program changes during reads and inherits
+the server's loopback/Bearer admission checks.
+
+This is a retained-history view only: no `complete` or `resumable`
+assertion is promoted from an individual page; authoritative completion
+still requires the existing versioned finding evidence, exact terminal run,
+valid source identity and independent Review. Evicted/shortened model text
+remains marked incomplete; raw content is untrusted data and existing
+user-facing Markdown presentation remains escaped. Java21 cache/registry
+regressions and Python CLI source-contract tests cover pagination, loss,
+staleness and run replacement. Exact-head Ghidra 12.1.4 PUBLIC/Java25
+extension build and genuine synthetic integration are required before merge.
+GA-12/15/18 remain PARTIAL.
+
 # GA-15 — bounded agent findings and investigation history
 
 The existing ReAct `FindingsCache` now has deterministic, **local**
