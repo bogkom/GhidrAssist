@@ -145,15 +145,28 @@ public final class HardwareCallEffects {
         // or cutoff endpoint may also appear in an inspected prefix.
         private static boolean consistentInventory(int visited,SourceWitness... witnesses) {
             Set<Long> inspected=new HashSet<>(), absent=new HashSet<>();
+            // A single canonical BFS cannot give one function two distinct
+            // shortest-path parents, even when the union fits visited.
+            Map<Long,Long> parents=new HashMap<>();
             for(SourceWitness w:witnesses) {
                 if(w==null)continue;
                 boolean omitted=w.kind()==WitnessKind.MISSING_TARGET ||
                     w.kind()==WitnessKind.DEPTH_CUTOFF ||
                     w.kind()==WitnessKind.NODE_CUTOFF;
-                int size=w.chain().size();
-                for(int i=0;i<size-(omitted?1:0);i++)
-                    inspected.add(w.chain().get(i));
-                if(omitted)absent.add(w.chain().get(size-1));
+                List<Long> chain=w.chain();
+                int size=chain.size(), prefix=size-(omitted?1:0);
+                if(visited>0 && prefix==0)return false;
+                for(int i=0;i<size;i++) {
+                    Long entry=chain.get(i);
+                    Long parent=i==0?null:chain.get(i-1);
+                    if(parents.containsKey(entry) &&
+                            !java.util.Objects.equals(parents.get(entry),parent))
+                        return false;
+                    parents.put(entry,parent);
+                }
+                for(int i=0;i<prefix;i++)
+                    inspected.add(chain.get(i));
+                if(omitted)absent.add(chain.get(size-1));
             }
             return inspected.size()<=visited &&
                 java.util.Collections.disjoint(inspected,absent);
