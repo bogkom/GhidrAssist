@@ -136,11 +136,15 @@ def main():
             assert active["program"]=="guard-other.bin",active
             command(args.session,"agentic-findings","--offset",0,"--limit",1,
                     success=False)
+            command(args.session,"agentic-history","--offset",0,"--limit",1,
+                    success=False)
             (out/"ga15-react-return").write_text("return-to-first-Program")
             wait_path(out/"ga15-react-returned",60)
             active=command(args.session,"status")
             assert active["program"]=="synthetic-mmio.bin",active
             command(args.session,"agentic-findings","--offset",0,"--limit",1,
+                    success=False)
+            command(args.session,"agentic-history","--offset",0,"--limit",1,
                     success=False)
             # Old run MUST NOT be recoverable by private checkpoint either.
             command(args.session,"agentic-checkpoint","--limit",1,
