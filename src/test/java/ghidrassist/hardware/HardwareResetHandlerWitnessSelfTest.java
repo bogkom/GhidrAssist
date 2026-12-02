@@ -319,6 +319,40 @@ public final class HardwareResetHandlerWitnessSelfTest {
             a.rows().get(1).handler()==a.rows().get(0).handler() &&
             capped.incomplete() && capped.omittedFrontierEdges()==50,
             "Real convergent handler aliases and bounded frontier controls still pass");
+        // All observed source categories share one canonical BFS parent tree.
+        var left=List.of(0x100L,0x130L,0x190L);
+        var right=List.of(0x100L,0x160L,0x190L);
+        bad(()->new HardwareResetHandlerWitness.Report(
+            0x100L,false,false,4,List.of(observed40),List.of(),List.of(),
+            List.of(right),List.of()));
+        bad(()->new HardwareResetHandlerWitness.Report(
+            0x100L,false,false,4,List.of(),List.of(),List.of(),
+            List.of(left),List.of(right)));
+        bad(()->new HardwareResetHandlerWitness.Report(
+            0x100L,true,false,4,List.of(),List.of(),List.of(right),
+            List.of(left),List.of()));
+        bad(()->new HardwareResetHandlerWitness.Report(
+            0x100L,true,false,4,List.of(observed40),
+            List.of(List.of(0x100L,0x160L,0x190L,0x200L)),List.of()));
+        var sharedTree=new HardwareResetHandlerWitness.Report(
+            0x100L,true,false,4,List.of(observed40),
+            List.of(List.of(0x100L,0x130L,0x200L),
+                List.of(0x100L,0x160L,0x200L)),
+            List.of(left),List.of(left),List.of(left));
+        check(sharedTree.frontiers().size()==2 &&
+            sharedTree.memoryStoreSources().equals(sharedTree.vbrWriteSources()),
+            "Shared inspected parents and multiple incoming frontier edges are valid");
+        var convergentEffects=HardwareResetHandlerWitness.inspect(0x100,false,
+            List.of(n(0x100L,0x160L,0x130L),n(0x130L,0x190L,0x200L),
+                n(0x160L,0x190L,0x200L),
+                new HardwareCallEffects.FunctionNode(0x190L,true,true,true,List.of())),
+            List.of(targets.get(0)));
+        check(convergentEffects.rows().get(0).chain().equals(left) &&
+            convergentEffects.memoryStoreSources().equals(List.of(left)) &&
+            convergentEffects.vbrWriteSources().equals(List.of(left)) &&
+            convergentEffects.unresolvedCallSources().equals(List.of(left)) &&
+            convergentEffects.frontiers().equals(sharedTree.frontiers()),
+            "Actual convergent BFS agrees across all source categories");
         System.out.println("RESET_HANDLER_WITNESS_SOURCE_PASS");
     }
 }

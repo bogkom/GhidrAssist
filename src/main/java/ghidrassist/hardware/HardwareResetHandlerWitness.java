@@ -109,6 +109,15 @@ public final class HardwareResetHandlerWitness {
             addSourcePrefixes(unresolvedCallSources,false,jointlyInspected,notInspected);
             addSourcePrefixes(memoryStoreSources,false,jointlyInspected,notInspected);
             addSourcePrefixes(vbrWriteSources,false,jointlyInspected,notInspected);
+            // All inspected prefixes originate in one BFS parent tree.
+            // Frontier endpoints are not enrolled: multiple incoming
+            // frontier edges are legitimate observations.
+            Map<Long,Long> sourceParents=new HashMap<>();
+            for(Row row:rows) verifyParents(row.chain(),false,sourceParents);
+            for(List<Long> chain:frontiers) verifyParents(chain,true,sourceParents);
+            for(List<Long> chain:unresolvedCallSources) verifyParents(chain,false,sourceParents);
+            for(List<Long> chain:memoryStoreSources) verifyParents(chain,false,sourceParents);
+            for(List<Long> chain:vbrWriteSources) verifyParents(chain,false,sourceParents);
             if(jointlyInspected.size()>inspected ||
                     !java.util.Collections.disjoint(jointlyInspected,notInspected))
                 throw new IllegalArgumentException(
@@ -138,6 +147,16 @@ public final class HardwareResetHandlerWitness {
                 int prefix=chain.size()-(frontier?1:0);
                 for(int i=0;i<prefix;i++)inspected.add(chain.get(i));
                 if(frontier)notInspected.add(chain.get(chain.size()-1));
+            }
+        }
+
+        private static void verifyParents(List<Long> chain,boolean frontier,
+                Map<Long,Long> parents) {
+            int end=chain.size()-(frontier?1:0);
+            for(int i=1;i<end;i++) {
+                Long previous=parents.putIfAbsent(chain.get(i),chain.get(i-1));
+                if(previous!=null && !previous.equals(chain.get(i-1)))
+                    throw new IllegalArgumentException("Conflicting RESET BFS source parent");
             }
         }
 
