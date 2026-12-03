@@ -20,7 +20,8 @@ import java.util.Set;
  */
 public final class HardwareGhidraEffectSiteDecoder {
     private HardwareGhidraEffectSiteDecoder() {}
-    public static final int MAX_DECODED_INSTRUCTIONS=200_000;
+    public static final int MAX_DECODED_INSTRUCTIONS=
+        HardwareDecodedEffectSites.MAX_INSPECTED_INSTRUCTIONS;
 
     /**
      * Join instruction sites decoded from this Program with independently
@@ -34,8 +35,21 @@ public final class HardwareGhidraEffectSiteDecoder {
         return decode(program).correlate(witness, functions);
     }
 
+    /** Read-only opt-in for retaining bounded source rows when the entire
+     * underlying Listing scan succeeded. No incomplete decode is accepted.
+     */
+    public static HardwareResetEffectSites.Report correlateRetained(Program program,
+            HardwareResetHandlerWitness.Report witness,
+            List<HardwareCallEffects.FunctionNode> functions,int maxSites) {
+        return decode(program,maxSites).correlateRetained(witness,functions);
+    }
+
     public static HardwareDecodedEffectSites.Result decode(Program program) {
-        if(program==null)throw new IllegalArgumentException("Missing program");
+        return decode(program,HardwareResetEffectSites.MAX_SITES);
+    }
+    public static HardwareDecodedEffectSites.Result decode(Program program,int maxSites) {
+        if(program==null || maxSites<1 || maxSites>HardwareResetEffectSites.MAX_SITES)
+            throw new IllegalArgumentException("Invalid bounded program decode");
         List<HardwareDecodedEffectSites.Decoded> decoded=new ArrayList<>();
         boolean incomplete=false;
         int inspectedInstructions=0;
@@ -160,6 +174,6 @@ public final class HardwareGhidraEffectSiteDecoder {
                     !=function.getBody().getNumAddresses())
                 incomplete=true;
         }
-        return HardwareDecodedEffectSites.collect(decoded,incomplete);
+        return HardwareDecodedEffectSites.collect(decoded,incomplete,maxSites);
     }
 }
