@@ -115,6 +115,8 @@ public final class HardwarePeripheralTableWitness {
         var stop=Pattern.compile("(?m)^\\h*"+Pattern.quote(section)+"\\b").matcher(text);
         if(!stop.find(from))return Map.of();
         String body=text.substring(from,stop.start());
+        var note=Pattern.compile("(?m)^\\h*Y\\s*=\\s*M111\\b").matcher(body);
+        if(note.find())body=body.substring(0,note.start());
         var starts=START.matcher(body);
         var offsets=new ArrayList<Integer>();
         var beginnings=new ArrayList<Integer>();
