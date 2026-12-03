@@ -313,8 +313,9 @@ public final class HardwareProfiles {
             "D-4 (PDF page 218)",Access.CONFIGURABLE_SUPERVISOR_USER,
             WritePolicy.UNKNOWN,null));
         // The upper byte of $YFFA06 is reserved; RSR is a single byte at +7.
-        r.add(new Register("SIM", "RSR", 0x0a07, 8, List.of(), source,
-            "D-4/D-7 (PDF pages 218/221)", Access.SUPERVISOR,
+        r.add(new Register("SIM", "RSR", 0x0a07, 8, List.of(),
+            source+" ; RSR description D-7 (physical PDF 221)",
+            "D-4 (PDF page 218)", Access.SUPERVISOR,
             WritePolicy.READ_ONLY, null));
         // Motorola 1995 MC68332UM, D.2.13/D.2.14, printed D-11,
         // physical PDF 225. PICR[15:11] unimplemented, PITR[15:9]
