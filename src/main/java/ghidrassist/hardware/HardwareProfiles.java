@@ -411,9 +411,15 @@ public final class HardwareProfiles {
             r.add(new Register("QSM","CR"+i,0x0d40+i,8,List.of(),
                 qsmSource,qsmPage,configurable,WritePolicy.UNKNOWN,null));
         }
-        r.add(reg("TPU", "TPUMCR", 0x0e00, 16, MC68332_MANUAL));
-        r.add(reg("TPU", "DSSR", 0x0e06, 16, source));
-        r.add(reg("TPU", "TICR", 0x0e08, 16, source));
+        // MC68332UM Motorola 1995, Table D-5 / D-30 (PDF 244).
+        String tpuSource=MC68332_MANUAL+" ; Appendix D, Table D-5";
+        String tpuPage="D-30 (PDF page 244)";
+        r.add(new Register("TPU","TPUMCR",0x0e00,16,List.of(),
+            tpuSource,tpuPage,sup,WritePolicy.UNKNOWN,null));
+        r.add(new Register("TPU","DSSR",0x0e06,16,List.of(),
+            tpuSource,tpuPage,sup,WritePolicy.UNKNOWN,null));
+        r.add(new Register("TPU","TICR",0x0e08,16,List.of(),
+            tpuSource,tpuPage,sup,WritePolicy.UNKNOWN,null));
         String[] tpuNames={"TCR","DSCR","CIER","CFSR0","CFSR1","CFSR2",
             "CFSR3","HSQR0","HSQR1","HSRR0","HSRR1","CPR0","CPR1","CISR",
             "LR","SGLR","DCNR"};
@@ -421,12 +427,20 @@ public final class HardwareProfiles {
             0x12,0x14,0x16,0x18,0x1a,0x1c,0x1e,0x20,
             0x22,0x24,0x26};
         for(int i=0;i<tpuNames.length;i++)
-            r.add(reg("TPU",tpuNames[i],0x0e00+tpuOffsets[i],16,source));
-        // TPU parameter RAM: 14 channels x 6 words + 2 channels x 8 words.
+            r.add(new Register("TPU",tpuNames[i],0x0e00+tpuOffsets[i],16,
+                List.of(),tpuSource,tpuPage,
+                tpuOffsets[i]>=0x14 && tpuOffsets[i]<=0x1a?configurable:sup,
+                WritePolicy.UNKNOWN,null));
+        // Table D-6 / D-37 (PDF 251) lists the 100 normally used words.
+        // Section 7.2.6 (PDF 157) describes 128 physical RAM words.
+        // Do not infer nonexistent RAM from the 28 unassigned table cells.
+        // Table D-6 has no per-word privilege column.
+        String parameterSource=MC68332_MANUAL+" ; Appendix D, Table D-6";
         for(int ch=0;ch<16;ch++)
             for(int param=0;param<(ch<14?6:8);param++)
-                r.add(reg("TPU","TPU_CH"+ch+"_P"+param,
-                    0x0f00+ch*16+param*2,16,source));
+                r.add(new Register("TPU","TPU_CH"+ch+"_P"+param,
+                    0x0f00+ch*16+param*2,16,List.of(),parameterSource,
+                    "D-37 (PDF page 251)",Access.UNKNOWN,WritePolicy.UNKNOWN,null));
         List<ModuleRegion> modules = List.of(
             module("SIM", "SIM_REGISTERS_MM1", 0x0a00, 128),
             module("TPURAM", "TPURAM_CONTROL_MM1", 0x0b00, 64),

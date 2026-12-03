@@ -16,8 +16,14 @@ public final class HardwareProfileAuditSelfTest {
         var profile=HardwareProfileAudit.inspect(HardwareProfiles.mc68332());
         ok(profile.concreteDevice() && profile.registerCount()>150 &&
             profile.modules()==4,"MC68332 has nontrivial device-specific catalog");
-        ok(profile.paginated()>0 && profile.missingPage()>0,
-            "sourced and ambiguous physical-page metadata are differentiated");
+        ok(profile.registerCount()==237 && profile.paginated()==237 &&
+            profile.missingPage()==0,
+            "All existing MC68332 catalog entries now have physical-page claims");
+        // Source metadata coverage is distinct from independently verified
+        // access, runtime state and full hardware coverage.
+        ok(HardwareProfiles.mc68332().register("TPU_CH0_P0").access==
+            HardwareProfiles.Access.UNKNOWN,
+            "Complete page labels do not imply per-word access certainty");
         ok(profile.fieldCount()>=3 && profile.fieldPagesMissing()==0,
             "current explicitly labeled SIMCR bitfields retain their source refs");
         ok(profile.collisionFree(),
