@@ -197,8 +197,20 @@ public final class HardwareSimChipSelectTableWitness {
         if(!profile.concreteDevice || !"MC68332".equals(profile.id))
             return new Report(profile.id,0,0,0,List.of(),false);
         Map<Integer,Map<String,PdfRow>> pdf=new HashMap<>();
-        for(var e:physicalPageText.entrySet())
-            pdf.put(e.getKey(),parsedPage(e.getValue()));
+        // Table D-2 has one canonical row per register over BOTH folios.
+        // A second occurrence on the other page is ambiguous even if the
+        // expected page still has a correctly spelled/addressed row.
+        Set<String> seen=new HashSet<>();
+        for(int page:List.of(PDF_D4,PDF_D5)) {
+            String source=physicalPageText.get(page);
+            if(source==null)continue;
+            Map<String,PdfRow> parsed=parsedPage(source);
+            for(String name:new java.util.TreeSet<>(parsed.keySet()))
+                if(!seen.add(name))
+                    throw new IllegalArgumentException(
+                        "Duplicate chip-select table row across physical pages "+name);
+            pdf.put(page,parsed);
+        }
         Map<String,List<HardwareProfiles.Register>> registers=new HashMap<>();
         for(var reg:profile.registers)
             registers.computeIfAbsent(reg.name,k->new ArrayList<>()).add(reg);
