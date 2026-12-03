@@ -13,6 +13,7 @@ import java.util.Set;
  */
 public final class HardwareDecodedEffectSites {
     private HardwareDecodedEffectSites() {}
+    public static final int MAX_INSPECTED_INSTRUCTIONS=200_000;
     public record Decoded(long functionEntry, long instructionPc,
             boolean pcodeMemoryStore, boolean movecToVbr) {
         public Decoded {
@@ -23,11 +24,35 @@ public final class HardwareDecodedEffectSites {
         }
     }
     public record Result(List<HardwareResetEffectSites.Site> sites,
-            boolean incomplete, int omitted, int inspected) {
+            boolean incomplete, int omitted, int inspected,
+            boolean sourceIncomplete) {
+        /**
+         * Older callers only know a combined incomplete flag. They must
+         * not silently reclassify an ambiguous source as display-only loss.
+         */
+        public Result(List<HardwareResetEffectSites.Site> sites,
+                boolean incomplete,int omitted,int inspected) {
+            this(sites,incomplete,omitted,inspected,incomplete);
+        }
         public Result {
             if(sites==null || sites.size()>HardwareResetEffectSites.MAX_SITES ||
-                    omitted<0 || inspected<0 || omitted>inspected*2L)
+                    omitted<0 || inspected<0 ||
+                    inspected>MAX_INSPECTED_INSTRUCTIONS ||
+                    sites.size()+(long)omitted>inspected*2L ||
+                    incomplete!=(sourceIncomplete || omitted>0))
                 throw new IllegalArgumentException("Invalid decoded site inventory");
+            var ownerByPc=new java.util.HashMap<Long,Long>();
+            HardwareResetEffectSites.Site prior=null;
+            for(var site:sites) {
+                if(site==null || prior!=null && SITE_ORDER.compare(prior,site)>=0)
+                    throw new IllegalArgumentException("Noncanonical decoded site inventory");
+                Long owner=ownerByPc.putIfAbsent(site.instructionPc(),site.functionEntry());
+                if(owner!=null && owner.longValue()!=site.functionEntry())
+                    throw new IllegalArgumentException("Conflicting decoded PC ownership");
+                prior=site;
+            }
+            if(ownerByPc.size()>inspected)
+                throw new IllegalArgumentException("More decoded PCs than inspected instructions");
             sites=List.copyOf(sites);
         }
         /** A bounded join is allowed only when all decoded source evidence is present. */
@@ -38,9 +63,35 @@ public final class HardwareDecodedEffectSites {
                 throw new IllegalStateException("Incomplete decoded instruction inventory");
             return HardwareResetEffectSites.correlate(witness,functions,sites);
         }
+
+        /**
+         * Explicit retained-source report: only a complete underlying
+         * instruction scan may use this path. Undefined bytes, ambiguous
+         * ownership, malformed p-code and other source gaps still refuse
+         * correlation. Display-only omissions are carried into the report,
+         * never interpreted as an absence of effects.
+         */
+        public HardwareResetEffectSites.Report correlateRetained(
+                HardwareResetHandlerWitness.Report witness,
+                List<HardwareCallEffects.FunctionNode> functions) {
+            if(sourceIncomplete)
+                throw new IllegalStateException("Incomplete decoded instruction source");
+            return HardwareResetEffectSites.correlateRetained(
+                witness,functions,sites,omitted);
+        }
     }
+    private static final Comparator<HardwareResetEffectSites.Site> SITE_ORDER=
+        Comparator.comparingLong(HardwareResetEffectSites.Site::functionEntry)
+            .thenComparingLong(HardwareResetEffectSites.Site::instructionPc)
+            .thenComparing(HardwareResetEffectSites.Site::kind);
+
     public static Result collect(List<Decoded> decoded, boolean sourceIncomplete) {
-        if(decoded==null)throw new IllegalArgumentException("Missing decoded source");
+        return collect(decoded,sourceIncomplete,HardwareResetEffectSites.MAX_SITES);
+    }
+    public static Result collect(List<Decoded> decoded, boolean sourceIncomplete,int maxSites) {
+        if(decoded==null || decoded.size()>MAX_INSPECTED_INSTRUCTIONS ||
+                maxSites<1 || maxSites>HardwareResetEffectSites.MAX_SITES)
+            throw new IllegalArgumentException("Invalid bounded decoded source");
         // Canonicalize before applying the cap: input traversal order must not
         // decide which evidence survives a bounded, incomplete inventory.
         List<HardwareResetEffectSites.Site> candidates=new ArrayList<>();
@@ -55,12 +106,10 @@ public final class HardwareDecodedEffectSites {
                 candidates.add(new HardwareResetEffectSites.Site(d.functionEntry(),
                     d.instructionPc(),HardwareResetEffectSites.Kind.MOVEC_VBR));
         }
-        candidates.sort(Comparator.comparingLong((HardwareResetEffectSites.Site site)->site.functionEntry())
-                .thenComparingLong(HardwareResetEffectSites.Site::instructionPc)
-                .thenComparing(HardwareResetEffectSites.Site::kind));
-        int retained=Math.min(candidates.size(),HardwareResetEffectSites.MAX_SITES);
+        candidates.sort(SITE_ORDER);
+        int retained=Math.min(candidates.size(),maxSites);
         int omitted=candidates.size()-retained;
         List<HardwareResetEffectSites.Site> out=new ArrayList<>(candidates.subList(0,retained));
-        return new Result(out,sourceIncomplete || omitted>0,omitted,decoded.size());
+        return new Result(out,sourceIncomplete || omitted>0,omitted,decoded.size(),sourceIncomplete);
     }
 }
