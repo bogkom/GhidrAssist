@@ -161,3 +161,26 @@ STORE at 0x100, one omitted MOVEC, strict refusal, full-mode equivalence,
 and refusal of retained correlation after clearing an instruction.
 GA01_RETAINED_SOURCE_CORRELATION_PASS is a source-only synthetic gate,
 not proof of an executed RESET or active VBR. GA-01/03/11 remain PARTIAL.
+
+## Hardware Analysis report integration (2026-12-03)
+
+The main CFG report now publishes a bounded RESET decoded instruction-site
+section, only after the existing image-zero vector and exact-entry gate.
+It uses the original observed RESET function subset, then the bounded
+handler witness (at most 100 inspected functions) to select effect-bearing
+function entries. The separate read-only Listing decoder checks those exact
+default-address-space functions, with a 200,000-instruction scan ceiling,
+cancellation checks, and 80 retained effect sites. The retained report
+carries exact display omissions; incomplete or ambiguous selected Listing
+sources and conflicting graph/source identity withhold correlation.
+This is a selected-function source inventory, not a complete firmware
+inventory, not an instruction execution trace and not a new CALL edge.
+The report is inside the existing Program modification/stage-epoch
+publication fence. No extra Apply permission or Program mutation.
+
+Genuine CPU32 fixture controls cover scoped decode equivalence, interior
+function pointer refusal and cancellation; the existing reset-interior
+and indirect-reset headless modes additionally assert that exact direct
+RESET CALLs publish independent leaf STORE PCs, interior RESET and computed
+CALL XREFs cannot publish those leaf sources, and revision replay cannot
+restore stale site correlation. GA-01/03/11 remain PARTIAL.
