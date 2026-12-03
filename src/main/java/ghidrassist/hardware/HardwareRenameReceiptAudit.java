@@ -52,7 +52,7 @@ public final class HardwareRenameReceiptAudit {
             // Include the revision and the two counts even if native Undo
             // has removed every receipt. An empty inventory is not evidence
             // that no changes have ever been approved.
-            append(out,marker("SNAPSHOT","SURVIVING_RECEIPTS_ONLY",
+            boolean metadataLoss=append(out,marker("SNAPSHOT","SURVIVING_RECEIPTS_ONLY",
                 "Function receipts: "+functions.rows().size()+
                 "; pointer receipts: "+variables.rows().size()+
                 "; actor UNKNOWN; native Undo can remove receipts; "+
@@ -87,9 +87,10 @@ public final class HardwareRenameReceiptAudit {
                         Integer.toString(row.liveFirstUseOffset()),"","","",e.origin());
                 if(append(out,cells))loss++;
             }
-            if(loss>0)
+            if(loss>0 || metadataLoss)
                 append(out,marker("INCOMPLETE_AUDIT_SOURCE","EXPORT_INCOMPLETE",
                     loss+" receipt rows contain truncated cells or normalized source text; "+
+                    (metadataLoss?"snapshot metadata lost source text; ":"")+
                     "original typed Options receipts are unchanged"));
             return out.toString();
         }
