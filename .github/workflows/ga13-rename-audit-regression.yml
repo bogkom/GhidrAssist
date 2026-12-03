@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'src/main/java/ghidrassist/hardware/HardwareFunctionRenameAudit.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareRenameReceiptAudit.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareScopedVariableReceipt.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareScopedVariableReview.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareRenameReceiptAuditSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareFunctionRenameReceipt.java'
       - 'src/main/java/ghidrassist/hardware/HardwareChangeProvenance.java'
       - 'src/test/java/ghidrassist/hardware/HardwareFunctionRenameAuditSelfTest.java'
@@ -32,6 +36,10 @@ jobs:
             src/main/java/ghidrassist/hardware/HardwareFunctionRenameReceipt.java \
             src/main/java/ghidrassist/hardware/HardwareFunctionRenameAudit.java \
             src/main/java/ghidrassist/hardware/HardwareAnalysisRevision.java \
+            src/main/java/ghidrassist/hardware/HardwareRenameReceiptAudit.java \
+            src/main/java/ghidrassist/hardware/HardwareScopedVariableReceipt.java \
+            src/main/java/ghidrassist/hardware/HardwareScopedVariableReview.java \
+            src/test/java/ghidrassist/hardware/HardwareRenameReceiptAuditSelfTest.java \
             src/test/java/ghidrassist/hardware/HardwareFunctionRenameAuditSelfTest.java \
             src/test/java/ghidrassist/hardware/HardwareFunctionRenameReceiptSelfTest.java \
             src/test/java/ghidrassist/hardware/HardwareChangeProvenanceSelfTest.java
@@ -41,6 +49,7 @@ jobs:
           set -euo pipefail
           for test in HardwareFunctionRenameReceiptSelfTest \
                       HardwareChangeProvenanceSelfTest \
-                      HardwareFunctionRenameAuditSelfTest; do
+                      HardwareFunctionRenameAuditSelfTest \
+                      HardwareRenameReceiptAuditSelfTest; do
             java -cp "$RUNNER_TEMP/audit" "ghidrassist.hardware.$test"
           done
