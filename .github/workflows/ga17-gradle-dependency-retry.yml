@@ -5,6 +5,18 @@ on:
       - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
       - 'tools/ci/ghidra-gradle-build-extension-retry-selftest.sh'
       - '.github/workflows/ga17-gradle-dependency-retry.yml'
+      - 'tools/ci/ga17-pinned-workflow-batch-selftest.py'
+      - '.github/workflows/ga18-package-a-headless.yml'
+      - '.github/workflows/ga18-package-b-headless.yml'
+      - '.github/workflows/ga18-real-hardware-headless.yml'
+      - '.github/workflows/ga18-four-mmio-boundaries-headless.yml'
+      - '.github/workflows/ga18-seven-hardware-gates-headless.yml'
+      - '.github/workflows/ga18-three-register-ambiguities-headless.yml'
+      - '.github/workflows/ga18-real-mmio-source-headless.yml'
+      - '.github/workflows/ga18-real-source-ambiguity-headless.yml'
+      - '.github/workflows/ga18-real-cfg-revision-headless.yml'
+      - '.github/workflows/ga12-real-function-partial-resume.yml'
+      - '.github/workflows/ga02-real-leaf-returns-headless.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,3 +29,6 @@ jobs:
       - name: Verify bounded HTTP 429 recovery without masking build failures
         shell: bash
         run: bash tools/ci/ghidra-gradle-build-extension-retry-selftest.sh
+
+      - name: Check migrated workflows preserve pinned build and genuine gates
+        run: python3 tools/ci/ga17-pinned-workflow-batch-selftest.py
