@@ -59,3 +59,26 @@ regressions cover forged public reports, invalid row geometry, positive
 incomplete source, and generic CPU32 refusal. A full Ghidra 12.1.4 PUBLIC
 Java25 extension build and applicable isolated CI are required before merge.
 GA-06/10/16 remain PARTIAL.
+
+## 2026-12-03 — expand MC68332 SIM Table D-2 geometry/access coverage
+
+Motorola MC68332UM (1995), Table D-2, printed D-4/D-5, physical PDF
+218/219, publisher SHA-256 pin already checked independently in Actions:
+expand the bounded source witness from 10 to **49 explicitly access-labelled
+implemented SIM register rows**. Sixteen previously unannotated entries
+now have D-4 source-page and S or S/U access metadata; SYNCR gains its
+D-4 access citation alongside the existing D-6/D-7 field sources.
+Existing register offsets, widths, bitfield claims, write policies and
+reset values remain unchanged. CSBAR4 has a blank access cell in Table D-2;
+its address/name is covered separately by the 26-row CS witness, and this
+new access audit does not claim that the blank establishes S.
+The pre-existing CSBAR4 profile access hypothesis is unchanged.
+
+The independent row witness tests the printed access token, aligned word
+row address, unused upper-byte marker for 8-bit registers and bounded
+register-name token. A physical page range must contain the reviewed table
+folio. Synthetic negative controls reject a substituted access token or
+removed upper-byte marker, wrong folio, substring names and neighbouring
+row borrowing. The publisher-byte CI rechecks the same source. This does
+not infer actual bus access, active MM, runtime execution, write permission
+or Review/Apply approval. GA-06/10/16 remain PARTIAL.

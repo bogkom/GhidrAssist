@@ -232,16 +232,32 @@ public final class HardwareProfiles {
                 null,"D-7 (PDF page 221)",false));
         r.add(new Register("SIM","SYNCR",0x0a04,16,syncrFields,
             source+" ; MC68332UM (Motorola 1995)",
-            "D-6/D-7 (PDF pages 220-221)",
-            Access.UNKNOWN,WritePolicy.UNKNOWN,null));
-        r.add(reg("SIM", "SIMTR", 0x0a02, 16, source));
-        r.add(reg("SIM", "SIMTRE", 0x0a08, 16, source));
-        r.add(reg("SIM", "TSTMSRA", 0x0a30, 16, source));
-        r.add(reg("SIM", "TSTMSRB", 0x0a32, 16, source));
-        r.add(reg("SIM", "TSTSC", 0x0a34, 16, source));
-        r.add(reg("SIM", "TSTRC", 0x0a36, 16, source));
-        r.add(reg("SIM", "CREG", 0x0a38, 16, source));
-        r.add(reg("SIM", "DREG", 0x0a3a, 16, source));
+            "D-4/D-6/D-7 (PDF pages 218-221)",
+            Access.SUPERVISOR,WritePolicy.UNKNOWN,null));
+        r.add(new Register("SIM","SIMTR",0x0a02,16,List.of(),source,
+            "D-4 (PDF page 218)",Access.SUPERVISOR,
+            WritePolicy.UNKNOWN,null));
+        r.add(new Register("SIM","SIMTRE",0x0a08,16,List.of(),source,
+            "D-4 (PDF page 218)",Access.SUPERVISOR,
+            WritePolicy.UNKNOWN,null));
+        r.add(new Register("SIM","TSTMSRA",0x0a30,16,List.of(),source,
+            "D-4 (PDF page 218)",Access.SUPERVISOR,
+            WritePolicy.UNKNOWN,null));
+        r.add(new Register("SIM","TSTMSRB",0x0a32,16,List.of(),source,
+            "D-4 (PDF page 218)",Access.SUPERVISOR,
+            WritePolicy.UNKNOWN,null));
+        r.add(new Register("SIM","TSTSC",0x0a34,16,List.of(),source,
+            "D-4 (PDF page 218)",Access.SUPERVISOR,
+            WritePolicy.UNKNOWN,null));
+        r.add(new Register("SIM","TSTRC",0x0a36,16,List.of(),source,
+            "D-4 (PDF page 218)",Access.SUPERVISOR,
+            WritePolicy.UNKNOWN,null));
+        r.add(new Register("SIM","CREG",0x0a38,16,List.of(),source,
+            "D-4 (PDF page 218)",Access.SUPERVISOR,
+            WritePolicy.UNKNOWN,null));
+        r.add(new Register("SIM","DREG",0x0a3a,16,List.of(),source,
+            "D-4 (PDF page 218)",Access.CONFIGURABLE_SUPERVISOR_USER,
+            WritePolicy.UNKNOWN,null));
         // Additional SIM register locations from MC68332UM Table D-2.
         // MC68332UM Motorola 1995, printed D-10 / physical PDF 224.
         // SYPCR is an EIGHT-BIT register; upper 15:8 of the pictured
@@ -272,21 +288,34 @@ public final class HardwareProfiles {
         r.add(new Register("SIM","PORTE0",0x0a11,8,List.of(),source,
             "D-4 (PDF page 218)",Access.CONFIGURABLE_SUPERVISOR_USER,
             WritePolicy.UNKNOWN,null));
-        r.add(reg("SIM", "PORTE1", 0x0a13, 8, source));
+        r.add(new Register("SIM","PORTE1",0x0a13,8,List.of(),source,
+            "D-4 (PDF page 218)",Access.CONFIGURABLE_SUPERVISOR_USER,
+            WritePolicy.UNKNOWN,null));
         r.add(new Register("SIM","DDRE",0x0a15,8,List.of(),source,
             "D-4 (PDF page 218)",Access.CONFIGURABLE_SUPERVISOR_USER,
             WritePolicy.UNKNOWN,null));
-        r.add(reg("SIM", "PEPAR", 0x0a17, 8, source));
-        r.add(reg("SIM", "PORTF0", 0x0a19, 8, source));
-        r.add(reg("SIM", "PORTF1", 0x0a1b, 8, source));
-        r.add(reg("SIM", "DDRF", 0x0a1d, 8, source));
+        r.add(new Register("SIM","PEPAR",0x0a17,8,List.of(),source,
+            "D-4 (PDF page 218)",Access.SUPERVISOR,
+            WritePolicy.UNKNOWN,null));
+        r.add(new Register("SIM","PORTF0",0x0a19,8,List.of(),source,
+            "D-4 (PDF page 218)",Access.CONFIGURABLE_SUPERVISOR_USER,
+            WritePolicy.UNKNOWN,null));
+        r.add(new Register("SIM","PORTF1",0x0a1b,8,List.of(),source,
+            "D-4 (PDF page 218)",Access.CONFIGURABLE_SUPERVISOR_USER,
+            WritePolicy.UNKNOWN,null));
+        r.add(new Register("SIM","DDRF",0x0a1d,8,List.of(),source,
+            "D-4 (PDF page 218)",Access.CONFIGURABLE_SUPERVISOR_USER,
+            WritePolicy.UNKNOWN,null));
         r.add(new Register("SIM","PFPAR",0x0a1f,8,List.of(),source,
             "D-4 (PDF page 218)",Access.SUPERVISOR,
             WritePolicy.UNKNOWN,null));
-        r.add(reg("SIM", "PORTC", 0x0a41, 8, source));
+        r.add(new Register("SIM","PORTC",0x0a41,8,List.of(),source,
+            "D-4 (PDF page 218)",Access.CONFIGURABLE_SUPERVISOR_USER,
+            WritePolicy.UNKNOWN,null));
         // The upper byte of $YFFA06 is reserved; RSR is a single byte at +7.
-        r.add(new Register("SIM", "RSR", 0x0a07, 8, List.of(), source,
-            "D-4/D-7 (PDF pages 218/221)", Access.SUPERVISOR,
+        r.add(new Register("SIM", "RSR", 0x0a07, 8, List.of(),
+            source+" ; RSR description D-7 (physical PDF 221)",
+            "D-4 (PDF page 218)", Access.SUPERVISOR,
             WritePolicy.READ_ONLY, null));
         // Motorola 1995 MC68332UM, D.2.13/D.2.14, printed D-11,
         // physical PDF 225. PICR[15:11] unimplemented, PITR[15:9]
@@ -316,8 +345,12 @@ public final class HardwareProfiles {
         r.add(new Register("SIM","CSPAR1",0x0a46,16,List.of(),source,
             "D-4 (PDF page 218)",Access.SUPERVISOR,
             WritePolicy.UNKNOWN,null));
-        r.add(reg("SIM", "CSBARBT", 0x0a48, 16, source));
-        r.add(reg("SIM", "CSORBT", 0x0a4a, 16, source));
+        r.add(new Register("SIM","CSBARBT",0x0a48,16,List.of(),source,
+            "D-4 (PDF page 218)",Access.SUPERVISOR,
+            WritePolicy.UNKNOWN,null));
+        r.add(new Register("SIM","CSORBT",0x0a4a,16,List.of(),source,
+            "D-4 (PDF page 218)",Access.SUPERVISOR,
+            WritePolicy.UNKNOWN,null));
         // Exact printed/physical folios of the official NXP-hosted
         // MC68332UM (Motorola 1995) Table D-2 continuation:
         // D-4 / PDF 218 ends at CSBAR4 ($YFFA5C);

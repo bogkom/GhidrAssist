@@ -138,9 +138,11 @@ public final class HardwareBitfieldDecoderSelfTest {
         check(syncrMetadata!=null &&
             syncrMetadata.offset==0x0a04 &&
             syncrMetadata.resetValue==null &&
-            syncrMetadata.sourcePage.equals("D-6/D-7 (PDF pages 220-221)") &&
+            syncrMetadata.sourcePage.equals("D-4/D-6/D-7 (PDF pages 218-221)") &&
+            syncrMetadata.access==HardwareProfiles.Access.SUPERVISOR &&
+            syncrMetadata.writePolicy==HardwareProfiles.WritePolicy.UNKNOWN &&
             syncrMetadata.source.contains("Motorola 1995"),
-            "SYNCR must keep exact address, claimed edition/page and UNKNOWN reset");
+            "SYNCR includes D-4 table access and D-6/D-7 descriptions; reset/write policy UNKNOWN");
         check(HardwareBitfieldDecoder.decode(cpu,"SYNCR",0xa5a5,16).status()
                 ==HardwareBitfieldDecoder.Status.DEVICE_NOT_SELECTED &&
             HardwareBitfieldDecoder.decode(mc,"SYNCR",0xa5a5,8).status()
