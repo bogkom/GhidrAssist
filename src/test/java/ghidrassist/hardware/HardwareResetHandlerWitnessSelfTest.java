@@ -353,6 +353,73 @@ public final class HardwareResetHandlerWitnessSelfTest {
             convergentEffects.unresolvedCallSources().equals(List.of(left)) &&
             convergentEffects.frontiers().equals(sharedTree.frontiers()),
             "Actual convergent BFS agrees across all source categories");
+        // A visited function cannot simultaneously be an unknown or
+        // disconnected exact vector handler, even if its path was only
+        // disclosed by a different source category. RESET is implicitly
+        // visited whenever its definition is present.
+        var statuses=HardwareResetHandlerWitness.Status.values();
+        for(var status:statuses) {
+            if(status==HardwareResetHandlerWitness.Status.OBSERVED_STATIC_PATH ||
+                    status==HardwareResetHandlerWitness.Status.INTERIOR_NOT_ENTRY ||
+                    status==HardwareResetHandlerWitness.Status.UNKNOWN_RESET_ROOT)
+                continue;
+            boolean incomplete=status==HardwareResetHandlerWitness.Status.UNKNOWN_FRONTIER;
+            var negativeRoot=new HardwareResetHandlerWitness.Row(40,0x100L,
+                status,List.of());
+            bad(()->new HardwareResetHandlerWitness.Report(
+                0x100L,incomplete,false,1,List.of(negativeRoot),List.of(),List.of()));
+            var negativeHandler=new HardwareResetHandlerWitness.Row(40,0x130L,
+                status,List.of());
+            bad(()->new HardwareResetHandlerWitness.Report(
+                0x100L,incomplete,false,2,List.of(negativeHandler),List.of(),
+                List.of(),List.of(List.of(0x100L,0x130L)),List.of()));
+        }
+        var rootTarget=new HardwareVectorResetCorrelation.Target(
+            40,0x100L,0x100L,true);
+        var effectTarget=new HardwareVectorResetCorrelation.Target(
+            41,0x130L,0x130L,true);
+        var interiorTarget=new HardwareVectorResetCorrelation.Target(
+            42,0x132L,0x130L,false);
+        var visitedTargets=HardwareResetHandlerWitness.inspect(0x100,false,
+            effectGraph,List.of(rootTarget,effectTarget,interiorTarget));
+        check(visitedTargets.rows().get(0).chain().equals(List.of(0x100L)) &&
+            visitedTargets.rows().get(1).chain().equals(
+                visitedTargets.memoryStoreSources().get(0)) &&
+            visitedTargets.rows().get(2).status()==
+                HardwareResetHandlerWitness.Status.INTERIOR_NOT_ENTRY,
+            "Root and STORE handler paths agree; interior remains a separate identity");
+        var repeatedPath=List.of(List.of(0x100L,0x130L),List.of(0x100L,0x130L));
+        bad(()->new HardwareResetHandlerWitness.Report(
+            0x100L,true,false,1,List.of(),repeatedPath,List.of()));
+        bad(()->new HardwareResetHandlerWitness.Report(
+            0x100L,true,false,2,List.of(),List.of(),repeatedPath));
+        bad(()->new HardwareResetHandlerWitness.Report(
+            0x100L,false,false,2,List.of(),List.of(),List.of(),
+            repeatedPath,List.of()));
+        bad(()->new HardwareResetHandlerWitness.Report(
+            0x100L,false,false,2,List.of(),List.of(),List.of(),
+            List.of(),repeatedPath));
+        var duplicateMissing=new java.util.ArrayList<Long>(manyMissing);
+        duplicateMissing.addAll(manyMissing);
+        duplicateMissing.addAll(manyMissing);
+        check(HardwareResetHandlerWitness.inspect(0x100,false,
+            List.of(new HardwareCallEffects.FunctionNode(
+                0x100,false,false,false,duplicateMissing)),
+            List.of(new HardwareVectorResetCorrelation.Target(
+                50,0x200L,0x200L,true))).equals(capped),
+            "Repeated raw references cannot inflate distinct omitted frontier edges");
+        // Generic source graphs can contain a malformed odd target.
+        // Even a node bearing that identity is not a valid CPU32 entry.
+        var odd=HardwareResetHandlerWitness.inspect(0x100,false,
+            List.of(n(0x100L,0x131L,0x131L),
+                new HardwareCallEffects.FunctionNode(
+                    0x131L,true,true,true,List.of())),List.of(rootTarget));
+        check(odd.incomplete() && odd.inspected()==1 &&
+            odd.frontiers().equals(List.of(List.of(0x100L,0x131L))) &&
+            odd.memoryStoreSources().isEmpty() && odd.vbrWriteSources().isEmpty() &&
+            odd.unresolvedCallSources().isEmpty() &&
+            odd.rows().get(0).chain().equals(List.of(0x100L)),
+            "Malformed odd target remains a single uninspected frontier");
         System.out.println("RESET_HANDLER_WITNESS_SOURCE_PASS");
     }
 }
