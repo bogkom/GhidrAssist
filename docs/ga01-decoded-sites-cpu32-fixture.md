@@ -136,3 +136,28 @@ verification of unchanged vs changed inventories. The existing
 `hardware-vector-reset-correlation.yml` workflow also builds the
 Java25 Ghidra 12.1.4 PUBLIC extension and runs the disposable,
 synthetic CPU32 headless integration. GA-01/11 remain PARTIAL.
+
+## Explicit retained-site correlation (GA-01/03/11, 2026-12-03)
+
+A complete underlying Listing scan may exceed the finite site display cap
+(default 5000). Previously the strict RESET site join refused the entire
+result in this case. The new opt-in correlateRetained adapter separates
+source incompleteness (undefined/ambiguous Listing or malformed decode)
+from the exact count of display-only omitted effects. It retains the
+canonical first bounded source sites, rechecks the supplied RESET graph
+witness, carries omittedSites and incomplete into the report and keeps
+any non-positive retained membership conservative. No missing locations
+or effects can be inferred from omissions. The existing correlate method
+still refuses all incomplete inventories. Genuine source decode gaps
+remain a hard refusal even for retained mode. Callers must still provide
+the same Program snapshot graph; no runtime or Apply authorization is
+established.
+
+Pure Java21 regressions exercise explicit small caps, 5000 retained sites,
+permutation, omitted counters, disconnected retained sites, raw scan
+bounds and conflicting PC ownership. The existing isolated real CPU32
+fixture also tests a full four-instruction scan with maxSites=1: retained
+STORE at 0x100, one omitted MOVEC, strict refusal, full-mode equivalence,
+and refusal of retained correlation after clearing an instruction.
+GA01_RETAINED_SOURCE_CORRELATION_PASS is a source-only synthetic gate,
+not proof of an executed RESET or active VBR. GA-01/03/11 remain PARTIAL.
