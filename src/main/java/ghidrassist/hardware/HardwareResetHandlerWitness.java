@@ -61,6 +61,9 @@ public final class HardwareResetHandlerWitness {
             Set<Integer> slots=new HashSet<>();
             Map<Long,Row> exactAliases=new HashMap<>();
             Set<Long> jointlyInspected=new HashSet<>();
+            // A present RESET root is always visited, even without any
+            // reported handler, STORE, MOVEC or unresolved CALL witness.
+            if(!missingRoot)jointlyInspected.add(resetEntry);
             int previousSlot=1;
             for(Row row:rows) {
                 Status status=row.status();
@@ -122,6 +125,17 @@ public final class HardwareResetHandlerWitness {
                     !java.util.Collections.disjoint(jointlyInspected,notInspected))
                 throw new IllegalArgumentException(
                     "RESET/ISR source paths contradict shared inspected function inventory");
+            // Exact vector targets and the shared visited inventory must
+            // agree. A handler known to be visited through another source
+            // category (or the RESET root itself) cannot be published as
+            // disconnected, missing, or an uninspected frontier.
+            for(Row row:rows) {
+                if(row.status()!=Status.INTERIOR_NOT_ENTRY &&
+                        jointlyInspected.contains(row.handler()) &&
+                        row.status()!=Status.OBSERVED_STATIC_PATH)
+                    throw new IllegalArgumentException(
+                        "Inspected RESET handler cannot have a negative/unknown path");
+            }
             if(missingRoot && (!frontiers.isEmpty() ||
                     !unresolvedCallSources.isEmpty() ||
                     !memoryStoreSources.isEmpty() || !vbrWriteSources.isEmpty() ||
@@ -164,6 +178,7 @@ public final class HardwareResetHandlerWitness {
                 int maxLength,boolean frontier,int inspected) {
             if(paths.size()>MAX_NODES)
                 throw new IllegalArgumentException("Oversized RESET path inventory");
+            Set<List<Long>> unique=new HashSet<>();
             for(List<Long> chain:paths) {
                 if(chain==null || chain.isEmpty() ||
                         chain.size()>(frontier?MAX_DEPTH+2:maxLength) ||
@@ -174,8 +189,9 @@ public final class HardwareResetHandlerWitness {
                         // inspected. All STORE/VBR/unknown source nodes
                         // belong to the already visited subset.
                         chain.size()-(frontier?1:0)>inspected ||
-                        new HashSet<>(chain).size()!=chain.size())
-                    throw new IllegalArgumentException("Invalid RESET source chain");
+                        new HashSet<>(chain).size()!=chain.size() ||
+                        !unique.add(chain))
+                    throw new IllegalArgumentException("Invalid or repeated RESET source chain");
                 for(int i=0;i<chain.size();i++) {
                     Long pc=chain.get(i);
                     // An unrecognized frontier endpoint may have a malformed
@@ -308,16 +324,25 @@ public final class HardwareResetHandlerWitness {
             }
             // FunctionNode already canonicalizes adjacency; do not sort
             // and materialize this potentially 200k-edge list a second time.
+            long previousTarget=-1;
             for(long next:node.directCallees()) {
+                // Adjacency is sorted and may contain repeated raw
+                // references. A frontier identifies a function-entry
+                // edge, not an individual CALL PC. Count each distinct
+                // source/target pair once, even after the display cap.
+                if(next==previousTarget)continue;
+                previousTarget=next;
                 if(seen.contains(next))continue;
                 if(s.depth()>=MAX_DEPTH || seen.size()>=MAX_NODES ||
-                        !nodes.containsKey(next)) {
+                        (next&1)!=0 || !nodes.containsKey(next)) {
                     incomplete=true;
-                    var f=new ArrayList<>(path(parents,s.id()));
-                    f.add(next);
-                    // One source witness per observed frontier edge, bounded.
-                    if(frontiers.size()<MAX_NODES)frontiers.add(List.copyOf(f));
-                    else omittedFrontierEdges++;
+                    // One source witness per distinct frontier edge.
+                    // Avoid constructing discarded paths after the cap.
+                    if(frontiers.size()<MAX_NODES) {
+                        var f=new ArrayList<>(path(parents,s.id()));
+                        f.add(next);
+                        frontiers.add(List.copyOf(f));
+                    } else omittedFrontierEdges++;
                     continue;
                 }
                 seen.add(next);
