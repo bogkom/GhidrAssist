@@ -88,6 +88,23 @@ public final class HardwareSimChipSelectTableWitnessSelfTest {
             "S $YFFA5E CHIP-SELECT OPTION 4 (CSOR4)\n");
         rejected(()->HardwareSimChipSelectTableWitness.inspect(catalog,duplicate),
             "Repeated table source row is ambiguous and rejected");
+        var crossPageDuplicate=new HashMap<>(source);
+        crossPageDuplicate.put(218,source.get(218)+
+            "S $YFFA5E CHIP-SELECT OPTION 4 (CSOR4)\n");
+        rejected(()->HardwareSimChipSelectTableWitness.inspect(
+            catalog,crossPageDuplicate),
+            "An exact row duplicated on another physical folio is ambiguous");
+        crossPageDuplicate.put(218,source.get(218)+
+            "S $YFFA60 CHIP-SELECT OPTION 4 (CSOR4)\n");
+        rejected(()->HardwareSimChipSelectTableWitness.inspect(
+            catalog,crossPageDuplicate),
+            "A contradictory off-page row cannot hide behind an exact expected row");
+        var oppositeDuplicate=new HashMap<>(source);
+        oppositeDuplicate.put(219,source.get(219)+
+            "S $YFFA44 CHIP-SELECT PIN ASSIGNMENT (CSPAR0)\n");
+        rejected(()->HardwareSimChipSelectTableWitness.inspect(
+            catalog,oppositeDuplicate),
+            "Cross-folio ambiguity is rejected in both directions");
         check(HardwareSimChipSelectTableWitness.inspect(
                 HardwareProfiles.cpu32Family(),source).rows().isEmpty(),
             "Generic CPU32 inherits no MC68332 chip-select source assertions");
