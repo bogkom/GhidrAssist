@@ -575,3 +575,28 @@ completion. Require exact-head Java 25 full extension build and real
 synthetic Ghidra 12.1.4 PUBLIC CI before merging. GA-12/15 remain
 PARTIAL; this is not a claim of complete Agentic tool evidence or of
 executed MCU instructions.
+
+## Explicit offline iteration history receipts (GA-15/18)
+
+The existing authenticated read-only history page can now be captured
+locally, with all retained chronological summaries and absolute ordinals:
+
+```sh
+tools/ghidrassist-agent agentic-history-checkpoint --output history.json --limit 25
+tools/ghidrassist-agent agentic-history-verify --input history.json
+tools/ghidrassist-agent agentic-history-read --input history.json --offset 0 --limit 25
+```
+
+Capture binds every page and a separate empty terminal page to the exact
+run, Program revision, import SHA, shared findings revision, state and
+history/source loss counters. The separate schema preserves evicted prior
+summary count, incomplete flags and terminal/running state. A bounded
+2 MiB JSON file is created atomically without overwriting an existing
+file, with mode 0600. Verification checks strict JSON syntax, canonical
+payload SHA-256, metadata, absolute contiguous ordinals, UTF-16 bounds
+and exact row count before returning an offline page. These are local
+integrity checks, not authentication of arbitrary files. Verification
+and reading require no session or model. Empty history is supported;
+a cancelled or incomplete run retains its status. A history receipt is
+NOT accepted as a findings/Review checkpoint and does not restore model
+state, execute tools, inherit approvals, or authorize Apply.

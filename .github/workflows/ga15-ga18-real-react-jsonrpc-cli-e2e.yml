@@ -299,6 +299,15 @@ jobs:
               capture_output=True,text=True)
           assert bad.returncode!=0,bad.stdout
           print("GA-12 FULL RESTART -> NEW REVIEW -> REAL NATIVE TOOL -> NEW CHECKPOINT PASS")
+          history=p/"ga15-real-react-e2e"/"ga15-react-local-history.json"
+          history_data=invoke("agentic-history-verify",history)
+          history_rows=invoke("agentic-history-read",history)
+          assert history_data["verified"] and history_data["read_only"],history_data
+          assert history_rows["run"]==old_rows["run"],history_rows
+          assert history_rows["state"]=="SUCCESS" and history_rows["rows"],history_rows
+          assert not history_rows["findings_complete"] and not history_rows["model_state_restored"],history_rows
+          assert not history_rows["authorizes_tools"] and not history_rows["authorizes_apply"],history_rows
+          print("GA-15 OFFLINE ITERATION HISTORY AFTER CODEBROWSER EXIT PASS")
           print("GA-12 OFFLINE CHECKPOINT AFTER CODEBROWSER EXIT PASS")
           print("GA-12/13/15 REAL GHIDRA ROOTED CHAIN PROVENANCE PASS")
           PY
