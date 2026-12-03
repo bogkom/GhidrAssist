@@ -50,7 +50,14 @@ public final class AgenticEvidenceRegistry<K> {
 
     /** A truthful *page of retained findings*, not proof of full analysis. */
     public record EvidencePage(String run,long programRevision,String importSha256,
-            String state,boolean complete,FindingsCache.FindingsPage findings) {}
+            String state,boolean complete,FindingsCache.FindingsPage findings,
+            boolean runSourceComplete) {
+        /** Legacy callers have no terminal whole-source attestation. */
+        public EvidencePage(String run,long programRevision,String importSha256,
+                String state,boolean complete,FindingsCache.FindingsPage findings){
+            this(run,programRevision,importSha256,state,complete,findings,false);
+        }
+    }
 
     /**
      * Chronological untrusted MODEL summaries with absolute ordinal numbers.
@@ -215,14 +222,20 @@ public final class AgenticEvidenceRegistry<K> {
             int offset,int limit,String expectedRun,Long expectedFindingsRevision) {
         Bound<K> bound=checkedPageOwner(owner,revision,importSha,offset,
             expectedRun,expectedFindingsRevision);
-        FindingsCache.FindingsPage page=expectedFindingsRevision==null ?
-            bound.findings.page(offset,limit) :
-            bound.findings.page(offset,limit,expectedFindingsRevision);
-        return new EvidencePage(bound.run,bound.revision,bound.importSha,
-            bound.state,"SUCCESS".equals(bound.state) &&
+        synchronized(bound.findings) {
+            FindingsCache.FindingsPage page=expectedFindingsRevision==null ?
+                bound.findings.page(offset,limit) :
+                bound.findings.page(offset,limit,expectedFindingsRevision);
+            // The run-level flag is not tied to page size or offset. It
+            // attests only the unchanged terminal retained source, never
+            // exhaustive firmware analysis or authenticated authorship.
+            boolean runSourceComplete="SUCCESS".equals(bound.state) &&
                 bound.successfulSourceRevision==page.revision() &&
-                page.complete() && page.retainedCount()>0 &&
-                bound.importSha.matches("(?i)[a-f0-9]{64}"),page);
+                bound.findings.retainedSourceComplete() &&
+                bound.importSha.matches("(?i)[a-f0-9]{64}");
+            return new EvidencePage(bound.run,bound.revision,bound.importSha,
+                bound.state,runSourceComplete && page.complete(),page,runSourceComplete);
+        }
     }
 
     /**
