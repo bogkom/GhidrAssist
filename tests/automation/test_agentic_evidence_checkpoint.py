@@ -796,7 +796,7 @@ class IterationHistoryCheckpoint(unittest.TestCase):
             "programRevision":12,"importSha256":"a"*64,"state":state,
             "history":{"revision":revision,"offset":offset,"limit":limit,
                 "retainedCount":kept,"totalAccepted":total,"omittedPrior":omitted,
-                "sourceIncomplete":False,"historyIncomplete":incomplete,
+                "sourceIncomplete":incomplete,"historyIncomplete":incomplete,
                 "hasMore":offset+len(rows)<kept,"rows":rows}}}
 
     def test_capture_terminal_fence_and_offline_read(self):
@@ -814,6 +814,7 @@ class IterationHistoryCheckpoint(unittest.TestCase):
             self.assertEqual(status["omitted_prior"],3)
             self.assertEqual(status["retained_count"],100)
             self.assertTrue(status["history_incomplete"])
+            self.assertTrue(status["source_incomplete"])
             self.assertFalse(status["findings_complete"])
             self.assertFalse(status["model_state_restored"])
             self.assertFalse(status["authorizes_apply"])
