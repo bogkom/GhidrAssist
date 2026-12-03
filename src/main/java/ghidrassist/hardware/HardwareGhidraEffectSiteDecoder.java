@@ -6,6 +6,9 @@ import ghidra.program.model.listing.InstructionIterator;
 import ghidra.program.model.listing.Program;
 import ghidra.program.model.lang.Register;
 import ghidra.program.model.address.AddressSet;
+import ghidra.util.exception.CancelledException;
+import ghidra.util.task.TaskMonitor;
+import java.util.Iterator;
 import ghidra.program.model.pcode.PcodeOp;
 import ghidra.program.model.pcode.Varnode;
 import java.util.ArrayList;
@@ -50,24 +53,64 @@ public final class HardwareGhidraEffectSiteDecoder {
     public static HardwareDecodedEffectSites.Result decode(Program program,int maxSites) {
         if(program==null || maxSites<1 || maxSites>HardwareResetEffectSites.MAX_SITES)
             throw new IllegalArgumentException("Invalid bounded program decode");
+        try {
+            return decode(program,program.getFunctionManager().getFunctions(true),
+                maxSites,TaskMonitor.DUMMY);
+        } catch(CancelledException impossible) {
+            throw new IllegalStateException("Unexpected dummy monitor cancellation",impossible);
+        }
+    }
+
+    /**
+     * Scan only explicitly named exact default-space function bodies from
+     * the bounded RESET effect witness. Completeness applies to this
+     * selected scope, not the whole Program. No mutation or new CALL edge.
+     */
+    public static HardwareDecodedEffectSites.Result decodeFunctions(Program program,
+            Set<Long> entries,int maxSites,TaskMonitor monitor)throws CancelledException {
+        if(program==null || entries==null || entries.isEmpty() ||
+                entries.size()>HardwareResetHandlerWitness.MAX_NODES ||
+                maxSites<1 || maxSites>HardwareResetEffectSites.MAX_SITES || monitor==null)
+            throw new IllegalArgumentException("Invalid bounded RESET decode scope");
+        for(Long entry:entries)
+            if(entry==null || entry<0 || entry>0xffffffffL || (entry&1)!=0)
+                throw new IllegalArgumentException("Invalid scoped function entry");
+        var selected=new ArrayList<Function>();
+        var space=program.getAddressFactory().getDefaultAddressSpace();
+        for(long entry:entries.stream().sorted().toList()){
+            monitor.checkCancelled();
+            var address=space.getAddress(entry);
+            var function=program.getFunctionManager().getFunctionAt(address);
+            if(function==null || !function.getEntryPoint().equals(address))
+                throw new IllegalArgumentException("Missing exact scoped function");
+            selected.add(function);
+        }
+        return decode(program,selected.iterator(),maxSites,monitor);
+    }
+
+    private static HardwareDecodedEffectSites.Result decode(Program program,
+            Iterator<Function> functions,int maxSites,TaskMonitor monitor)
+            throws CancelledException {
         List<HardwareDecodedEffectSites.Decoded> decoded=new ArrayList<>();
         boolean incomplete=false;
         int inspectedInstructions=0;
         // Overlapping function bodies may expose the same instruction twice.
         // A PC must have one owning function or the source inventory is ambiguous.
         Set<Long> seenPcs=new HashSet<>();
-        var functions=program.getFunctionManager().getFunctions(true);
+        var defaultSpace=program.getAddressFactory().getDefaultAddressSpace();
         // No recognized functions means no negative source evidence. A raw or
         // unanalysed import must never be certified STORE/MOVEC-free.
         if(!functions.hasNext()) incomplete=true;
         while(functions.hasNext()) {
+            monitor.checkCancelled();
             if(inspectedInstructions>=MAX_DECODED_INSTRUCTIONS) {
                 incomplete=true;
                 break;
             }
             Function function=functions.next();
             long entry=function.getEntryPoint().getOffset();
-            if(entry<0 || entry>0xffffffffL || (entry&1)!=0) {
+            if(!function.getEntryPoint().getAddressSpace().equals(defaultSpace) ||
+                    entry<0 || entry>0xffffffffL || (entry&1)!=0) {
                 incomplete=true;
                 continue;
             }
@@ -78,6 +121,7 @@ public final class HardwareGhidraEffectSiteDecoder {
             InstructionIterator instructions=program.getListing()
                     .getInstructions(function.getBody(),true);
             while(instructions.hasNext()) {
+                monitor.checkCancelled();
                 if(inspectedInstructions>=MAX_DECODED_INSTRUCTIONS) {
                     incomplete=true;
                     break;
@@ -96,7 +140,8 @@ public final class HardwareGhidraEffectSiteDecoder {
                 if(!function.getBody().contains(instruction.getMinAddress(),
                         instruction.getMaxAddress())) incomplete=true;
                 long pc=instruction.getAddress().getOffset();
-                if(pc<entry || pc>0xffffffffL || (pc&1)!=0 || !seenPcs.add(pc)) {
+                if(!instruction.getAddress().getAddressSpace().equals(defaultSpace) ||
+                        pc<entry || pc>0xffffffffL || (pc&1)!=0 || !seenPcs.add(pc)) {
                     incomplete=true;
                     continue;
                 }
