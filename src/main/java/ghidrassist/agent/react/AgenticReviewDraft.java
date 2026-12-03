@@ -235,6 +235,11 @@ public final class AgenticReviewDraft {
             throw new IllegalArgumentException("Checkpoint belongs to a different firmware import");
         flag(payload,"complete",true);
         flag(payload,"source_incomplete",false);
+        // New receipts must not contradict their captured terminal proof.
+        // Legacy files remain untrusted historical input, not a live run
+        // attestation or inherited authorization.
+        if(payload.has("run_source_complete"))
+            flag(payload,"run_source_complete",true);
         if(!"SUCCESS".equals(text(payload,"state",40)))
             throw new IllegalArgumentException("Only complete successful evidence can seed review");
         String oldRun=text(payload,"run",128);
