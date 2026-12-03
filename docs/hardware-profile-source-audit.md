@@ -107,3 +107,24 @@ The existing offsets, widths, no-field/unknown-reset and unknown-write
 policy are unchanged. No queue contents, effective access privilege,
 TPURAM RAMDS/STOP, active mapping, IRQ or SPI execution is inferred.
 GA-06/10/16 remain PARTIAL.
+
+## 2026-12-03 — TPU control and conventional parameter RAM coverage
+
+MC68332UM (Motorola 1995), Table D-5 / D-30 (physical PDF 244)
+and Table D-6 / D-37 (physical PDF 251) independently supply source
+geometry for the existing 20 control registers and 100 conventional
+channel parameter entries. The four HSQR/HSRR registers have configurable
+S/U table access, the other sixteen controls S. Parameter words retain
+UNKNOWN access because D-6 has no per-word privilege column.
+Section 7.2.6, printed 7-3 / physical PDF 157, separately describes
+256 bytes (128 words) of physical parameter RAM; the table's 28
+unassigned conventional slots are not proof of absent RAM.
+No new channel functions, parameter roles, reset or write policy inferred.
+Existing 237 profile entries now all have numeric physical page
+claims; this does not authenticate arbitrary local documents or make
+every hardware property known. The independent bounded D-5/D-6 witness
+checks exact access and register name, all sixteen channel rows and
+all eight table columns, including unassigned cells. CI checks the same
+source on the SHA-pinned publisher PDF. Negative controls cover swapped
+folios, wrong access, reordered or invalid word offsets, duplicate rows,
+and generic CPU32 exclusion. GA-06/10/16 remain PARTIAL.
