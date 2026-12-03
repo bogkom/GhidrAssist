@@ -13,6 +13,7 @@ public final class HardwareInterproceduralMmEffects {
             boolean unknownControl,List<Long> calls) {
         public FunctionNode {
             if(!address(entry) || calls==null ||
+                    calls.size()>MAX_FUNCTION_EDGES ||
                     calls.stream().anyMatch(x->x==null || !address(x)))
                 throw new IllegalArgumentException("Invalid function node");
             // A FunctionNode contains target identities, not CALL-PC
@@ -206,14 +207,22 @@ public final class HardwareInterproceduralMmEffects {
     public record Report(List<Row> rows,int omitted){
         public Report {
             if(rows==null || omitted<0 || rows.size()>1000 ||
+                    (long)rows.size()+omitted>MAX_CALL_SITES ||
                     rows.stream().anyMatch(Objects::isNull))
                 throw new IllegalArgumentException("Invalid bounded CALL report");
             CallSite previous=null;
+            Map<Long,Summary> byTarget=new HashMap<>();
             for(Row row:rows) {
                 CallSite site=row.call();
                 if(previous!=null && compareSites(previous,site)>=0)
                     throw new IllegalArgumentException(
                         "Duplicate or unordered CALL source evidence");
+                // A batch reuses one immutable summary per target, even
+                // across different callers and after budget exhaustion.
+                Summary earlier=byTarget.putIfAbsent(site.target(),row.summary());
+                if(earlier!=null && !earlier.equals(row.summary()))
+                    throw new IllegalArgumentException(
+                        "Conflicting summaries for the same CALL target");
                 previous=site;
             }
             rows=List.copyOf(rows);
@@ -289,6 +298,8 @@ public final class HardwareInterproceduralMmEffects {
     public static final int MAX_BATCH_SCHEDULED=16_384;
     /** Guard the source graph, not just the number of functions/CALL PCs. */
     public static final int MAX_FUNCTION_EDGES=200_000;
+    /** Raw input cap also bounds the distinct report inventory. */
+    public static final int MAX_CALL_SITES=200_000;
     private static final class BatchBudget {
         int remaining=MAX_BATCH_SCHEDULED;
     }
@@ -487,10 +498,15 @@ public final class HardwareInterproceduralMmEffects {
         if(functions==null || calls==null || interestingCallers==null ||
                 maxDepth<0 || maxDepth>32 || maxCount<1 || maxCount>10000 ||
                 rowCap<1 || rowCap>1000 || functions.size()>50000 ||
-                calls.size()>200000)
+                calls.size()>MAX_CALL_SITES)
             throw new IllegalArgumentException("Invalid bounded call graph");
         Map<Long,FunctionNode> graph=sourceGraph(functions);
-        List<CallSite> sorted=new ArrayList<>(calls);
+        // Identical caller/PC/target observations can arrive from multiple
+        // reference sources. Normalize before priority, traversal and row
+        // accounting: duplicates must neither cause Report construction to
+        // fail nor masquerade as distinct omitted source rows. Distinct
+        // targets at the same PC remain separate source candidates.
+        List<CallSite> sorted=new ArrayList<>(new HashSet<>(calls));
         if(sorted.contains(null))throw new IllegalArgumentException("Null call");
         sorted.sort(Comparator.comparingLong(CallSite::function)
             .thenComparingLong(CallSite::pc)

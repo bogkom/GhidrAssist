@@ -259,7 +259,32 @@ public final class HardwareInterproceduralMmEffectsSelfTest {
         var capped=run(diamond,calls,4,20,1);
         ok(capped.rows().size()==1 && capped.omitted()==1,
             "row cap reports omitted call sites");
+        // Repeated identical source observations are not additional CALL
+        // candidates. The old implementation either threw for visible
+        // duplicates or silently inflated omitted counts under a row cap.
+        var duplicateSites=List.of(calls.get(1),calls.get(0),
+            calls.get(0),calls.get(1),calls.get(0));
+        ok(run(diamond,duplicateSites,4,20,20).equals(evidence),
+            "duplicate CALL observations normalize before public report validation");
+        ok(run(diamond,duplicateSites,4,20,1).equals(capped),
+            "duplicates cannot inflate omitted CALL rows");
+        var repeatedIndirect=call(0x100,0x128,null);
+        var distinctAtSamePc=call(0x100,0x128,0x130L);
+        var distinctSites=run(diamond,List.of(repeatedIndirect,
+            distinctAtSamePc,repeatedIndirect,distinctAtSamePc),4,20,20);
+        ok(distinctSites.rows().size()==2 &&
+            distinctSites.rows().get(0).call().target()==null &&
+            distinctSites.rows().get(1).call().target()==0x130L &&
+            distinctSites.omitted()==0,
+            "different target candidates at one CALL PC remain distinct");
         boolean fail=false;
+        try {
+            run(diamond,java.util.Collections.nCopies(
+                HardwareInterproceduralMmEffects.MAX_CALL_SITES+1,calls.get(0)),
+                4,20,20);
+        }catch(IllegalArgumentException expected){fail=true;}
+        ok(fail,"raw input cap cannot be bypassed with duplicate observations");
+        fail=false;
         try{call(0x100,0x108,-1L);}
         catch(IllegalArgumentException expected){fail=true;}
         ok(fail,"reject negative target");
@@ -328,6 +353,33 @@ public final class HardwareInterproceduralMmEffectsSelfTest {
                 List.of(evidence.rows().get(0)),-1);
         }catch(IllegalArgumentException expected){invalid=true;}
         ok(invalid,"negative omitted-row count rejected");
+        invalid=false;
+        try {
+            new HardwareInterproceduralMmEffects.Report(
+                List.of(evidence.rows().get(0)),Integer.MAX_VALUE);
+        }catch(IllegalArgumentException expected){invalid=true;}
+        ok(invalid,"visible plus omitted count cannot exceed raw source cap");
+        ok(new HardwareInterproceduralMmEffects.Report(
+            List.of(evidence.rows().get(0)),
+            HardwareInterproceduralMmEffects.MAX_CALL_SITES-1)
+            .omitted()==HardwareInterproceduralMmEffects.MAX_CALL_SITES-1,
+            "exact source inventory cap remains valid");
+        var otherCaller=call(0x200,0x208,0x130L);
+        invalid=false;
+        try {
+            new HardwareInterproceduralMmEffects.Report(List.of(
+                evidence.rows().get(0),
+                new HardwareInterproceduralMmEffects.Row(otherCaller,
+                    closed.rows().get(0).summary())),0);
+        }catch(IllegalArgumentException expected){invalid=true;}
+        ok(invalid,"same target cannot claim conflicting shared batch summaries");
+        var sameTarget=HardwareInterproceduralMmEffects.analyze(diamond,
+            List.of(otherCaller,calls.get(0),otherCaller),List.of(0x100L),
+            4,20,20);
+        ok(sameTarget.rows().size()==2 &&
+            sameTarget.rows().get(0).summary().equals(
+                sameTarget.rows().get(1).summary()),
+            "distinct callers retain one consistent target receipt");
         invalid=false;
         try {
             new HardwareInterproceduralMmEffects.Report(
@@ -496,16 +548,26 @@ public final class HardwareInterproceduralMmEffectsSelfTest {
                 0,1,1).equals(prioritized),
             "selected priority result deterministic across reversed CALL inputs");
         // Even a valid source graph count may hide an unbounded edge set.
-        var tooManyEdges=List.of(new HardwareInterproceduralMmEffects.FunctionNode(
-            0x130L,false,false,false,
-            java.util.Collections.nCopies(
-                HardwareInterproceduralMmEffects.MAX_FUNCTION_EDGES+1,0x160L)));
         fail=false;
         try {
-            HardwareInterproceduralMmEffects.analyze(tooManyEdges,
-                List.of(calls.get(0)),List.of(0x100L),2,20,20);
+            new HardwareInterproceduralMmEffects.FunctionNode(
+                0x130L,false,false,false,
+                java.util.Collections.nCopies(
+                    HardwareInterproceduralMmEffects.MAX_FUNCTION_EDGES+1,0x160L));
         }catch(IllegalArgumentException expected){fail=true;}
-        ok(fail,"oversized direct-call adjacency list rejected before traversal");
+        ok(fail,"oversized direct-call adjacency rejected before copying/sorting");
+        var edgeCap=HardwareInterproceduralMmEffects.MAX_FUNCTION_EDGES;
+        var fullAdjacency=new HardwareInterproceduralMmEffects.FunctionNode(
+            0x130L,false,false,false,
+            java.util.Collections.nCopies(edgeCap,0x160L));
+        ok(fullAdjacency.calls().size()==edgeCap,
+            "exact per-node edge cap accepted");
+        fail=false;
+        try {
+            run(List.of(fullAdjacency,node(0x160,false,false,false,0x190L)),
+                sourceCall,2,20,20);
+        }catch(IllegalArgumentException expected){fail=true;}
+        ok(fail,"aggregate raw graph edge cap still enforced across nodes");
         ok(prioritized.markdown().contains("Selected source callers receive") &&
             prioritized.markdown().contains("UNKNOWN"),
             "human-facing evidence declares priority, incomplete horizon and scope");

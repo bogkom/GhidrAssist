@@ -225,3 +225,23 @@ execution trace, actual RESET/ISR activity, latched SIMCR/MM or hardware
 bus state. Full Java25/Ghidra 12.1.4 PUBLIC extension and isolated synthetic
 headless checks remain required on the exact candidate SHA. GA-02/03/11
 remain PARTIAL.
+
+## 2026-12-03 — canonical CALL-site inventory and shared batch receipts
+
+Identical caller/function-entry, CALL-PC and target observations are
+normalized before priority selection and the display cap. Repeated source
+references cannot inflate omitted-row counts or make a valid bounded
+analysis fail when constructing its report. Distinct target candidates
+(including UNKNOWN) at the same PC remain distinct. The raw input cap
+still applies before normalization, and each individual adjacency is
+bounded before copying or sorting. The aggregate raw graph edge cap is
+unchanged.
+
+A public report cannot claim more visible plus omitted CALL candidates
+than the input cap or publish conflicting summaries for the same target
+within one batch. The existing deterministic Java21 self-test covers
+both capped and uncapped duplicate observations, distinct targets at a
+shared PC, consistent cross-caller receipts and rejected contradictory
+receipts, exact and excessive source bounds. This is static source
+inventory integrity, not execution, latched MM or physical mapping.
+GA-02/03 remain PARTIAL pending the remaining acceptance criteria.
