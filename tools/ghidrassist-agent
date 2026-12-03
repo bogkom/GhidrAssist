@@ -1479,11 +1479,190 @@ def read_agentic_checkpoint_page(source,offset=0,limit=25):
     }
 
 
+
+# Separate historical model-summary receipt: never accepted as a findings
+# checkpoint, Review draft, approval, or resumable LLM session.
+_HISTORY_KIND = "ghidrassist-agentic-iteration-history"
+_HISTORY_MAX_BYTES = 2*1024*1024
+_HISTORY_STATES = ("RUNNING","SUCCESS","CANCELLED","MAX_ITERATIONS","MAX_TOOLS","ERROR")
+_HISTORY_NOTICE = ("Untrusted retained model summaries; NOT executed steps, "
+                   "tool evidence, approval or resumable model state")
+
+
+def _history_uint(value):
+    return type(value) is int and 0 <= value <= 2**63-1
+
+
+def _history_text(value, bound):
+    return (isinstance(value,str) and _utf16_units(value)<=bound and
+            not any(0xd800<=ord(ch)<=0xdfff for ch in value))
+
+
+def _validate_history_identity(meta):
+    if (not _history_text(meta["run"],128) or not meta["run"].strip()
+            or not _history_uint(meta["program_revision"])
+            or not _history_text(meta["import_sha256"],128)
+            or not re.fullmatch(r"[a-fA-F0-9]{64}|UNKNOWN",meta["import_sha256"])
+            or meta["state"] not in _HISTORY_STATES
+            or not _history_uint(meta["findings_revision"])
+            or not _history_uint(meta["retained_count"])
+            or meta["retained_count"]>100
+            or not _history_uint(meta["total_accepted"])
+            or not _history_uint(meta["omitted_prior"])
+            or meta["total_accepted"]!=meta["retained_count"]+meta["omitted_prior"]
+            or type(meta["source_incomplete"]) is not bool
+            or type(meta["history_incomplete"]) is not bool
+            or meta["omitted_prior"]>0 and not meta["history_incomplete"]):
+        raise ValueError("Invalid Agentic iteration history identity")
+    return meta
+
+
+def _validate_history_rows(rows, meta, offset, limit):
+    kept=meta["retained_count"]
+    if (not isinstance(rows,list) or len(rows)!=min(limit,max(0,kept-offset))):
+        raise ValueError("Incorrect iteration history page length")
+    for index,row in enumerate(rows):
+        if (not isinstance(row,dict) or set(row)!={"ordinal","summary"}
+                or not _history_uint(row["ordinal"])
+                or row["ordinal"]!=meta["omitted_prior"]+offset+index+1
+                or not _history_text(row["summary"],2048)):
+            raise ValueError("Invalid or reordered iteration history row")
+
+
+def _capture_history_page(session, offset, limit, expected=None):
+    params={"offset":offset,"limit":limit}
+    if expected is not None:
+        params.update(expected_run=expected["run"],
+            expected_program_revision=expected["program_revision"],
+            expected_findings_revision=expected["findings_revision"])
+    response=rpc(session,"agentic.history.page",params)
+    if not isinstance(response,dict) or response.get("read_only") is not True:
+        raise ValueError("Missing read-only iteration history RPC receipt")
+    current=response["agentic"]
+    h=current["history"]
+    meta=_validate_history_identity({
+        "run":current["run"],"program_revision":current["programRevision"],
+        "import_sha256":current["importSha256"],"state":current["state"],
+        "findings_revision":h["revision"],"retained_count":h["retainedCount"],
+        "total_accepted":h["totalAccepted"],"omitted_prior":h["omittedPrior"],
+        "source_incomplete":h["sourceIncomplete"],
+        "history_incomplete":h["historyIncomplete"]})
+    if (type(h["offset"]) is not int or h["offset"]!=offset
+            or type(h["limit"]) is not int or h["limit"]!=limit
+            or type(h["hasMore"]) is not bool
+            or h["hasMore"]!=(offset+len(h["rows"])<meta["retained_count"])):
+        raise ValueError("Incorrect iteration history cursor")
+    if expected is not None and meta!=expected:
+        raise ValueError("Agentic history changed during capture")
+    _validate_history_rows(h["rows"],meta,offset,limit)
+    return meta,h["rows"]
+
+
+def _history_status(meta, digest):
+    return {"verified":True,"offline":True,"read_only":True,
+            "model_state_restored":False,"authorizes_tools":False,
+            "authorizes_apply":False,"findings_complete":False,
+            "retained_history_captured":True,
+            "history_incomplete":meta["history_incomplete"],
+            "source_incomplete":meta["source_incomplete"],
+            "omitted_prior":meta["omitted_prior"],
+            "retained_count":meta["retained_count"],
+            "total_accepted":meta["total_accepted"],
+            "run":meta["run"],"program_revision":meta["program_revision"],
+            "import_sha256":meta["import_sha256"],
+            "findings_revision":meta["findings_revision"],
+            "state":meta["state"],"payload_sha256":digest}
+
+
+def capture_agentic_history_checkpoint(session, output, page_size=100):
+    """Freeze retained chronological model summaries on one exact revision."""
+    if type(page_size) is not int or not 1<=page_size<=100:
+        raise ValueError("History checkpoint page size must be 1..100")
+    meta,first=_capture_history_page(session,0,page_size)
+    rows=list(first)
+    while len(rows)<meta["retained_count"]:
+        _,chunk=_capture_history_page(session,len(rows),page_size,meta)
+        if not chunk:
+            raise ValueError("History checkpoint made no progress")
+        rows.extend(chunk)
+    # A separate empty page pins the run, state and shared findings revision
+    # AFTER all model summaries have been collected, including empty history.
+    _,terminal=_capture_history_page(session,len(rows),page_size,meta)
+    if terminal:
+        raise ValueError("History checkpoint terminal page was not empty")
+    payload=dict(meta,schema=1,kind=_HISTORY_KIND,rows=rows,notice=_HISTORY_NOTICE)
+    canon=json.dumps(payload,sort_keys=True,separators=(",",":"),
+                     ensure_ascii=False).encode("utf-8")
+    digest=hashlib.sha256(canon).hexdigest()
+    data=(json.dumps({"payload":payload,"payload_sha256":digest},
+                     indent=2,ensure_ascii=False)+"\n").encode("utf-8")
+    if len(data)>_HISTORY_MAX_BYTES:
+        raise ValueError("Oversized iteration history checkpoint")
+    dest=Path(output).expanduser()
+    if not dest.parent.is_dir() or dest.parent.is_symlink():
+        raise ValueError("History checkpoint requires a real existing directory")
+    temp=None
+    try:
+        fd,temp=tempfile.mkstemp(prefix=".ghidrassist-history-",dir=dest.parent)
+        with os.fdopen(fd,"wb") as fp:
+            fp.write(data)
+            fp.flush()
+            os.fsync(fp.fileno())
+        os.link(temp,dest)
+    finally:
+        if temp is not None:
+            os.unlink(temp)
+    result=_history_status(meta,digest)
+    result.update(saved=str(dest),offline=False)
+    return result
+
+
+def _load_history_checkpoint(source):
+    with Path(source).expanduser().open("rb") as fp:
+        raw=fp.read(_HISTORY_MAX_BYTES+1)
+    if len(raw)>_HISTORY_MAX_BYTES:
+        raise ValueError("Oversized iteration history checkpoint")
+    envelope=_decode_checkpoint_json(raw)
+    if not isinstance(envelope,dict) or set(envelope)!={"payload","payload_sha256"}:
+        raise ValueError("Invalid iteration history envelope")
+    p=envelope["payload"]
+    fields={"run","program_revision","import_sha256","state","findings_revision",
+            "retained_count","total_accepted","omitted_prior","source_incomplete",
+            "history_incomplete","schema","kind","rows","notice"}
+    if (not isinstance(p,dict) or set(p)!=fields or type(p["schema"]) is not int
+            or p["schema"]!=1 or p["kind"]!=_HISTORY_KIND or p["notice"]!=_HISTORY_NOTICE):
+        raise ValueError("Invalid iteration history schema")
+    _validate_history_identity(p)
+    _validate_history_rows(p["rows"],p,0,100)
+    canon=json.dumps(p,sort_keys=True,separators=(",",":"),
+                     ensure_ascii=False).encode("utf-8")
+    digest=hashlib.sha256(canon).hexdigest()
+    if digest!=envelope["payload_sha256"]:
+        raise ValueError("Iteration history SHA-256 mismatch")
+    return p,digest
+
+
+def verify_agentic_history_checkpoint(source):
+    p,digest=_load_history_checkpoint(source)
+    return _history_status(p,digest)
+
+
+def read_agentic_history_checkpoint_page(source,offset=0,limit=25):
+    if (type(offset) is not int or not 0<=offset<=100
+            or type(limit) is not int or not 1<=limit<=100):
+        raise ValueError("Invalid bounded offline iteration history page")
+    p,digest=_load_history_checkpoint(source)
+    result=_history_status(p,digest)
+    result.update(offset=offset,limit=limit,rows=p["rows"][offset:offset+limit],
+                  has_more=offset+limit<p["retained_count"])
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--session", default=os.environ.get(
         "GHIDRASSIST_AGENT_SESSION", str(Path.home() / ".local/state/ghidrassist-agent/session.json")))
-    parser.add_argument("action", choices=("status", "snapshot", "analyze", "task", "mmio", "review-preview", "profile-select", "function", "xrefs", "function-xrefs-body", "decompile", "decompile-status", "bundle", "paths", "listing", "listing-range", "goto", "tab-select", "table-select", "program-open", "review-prepare", "review-apply", "review-undo", "cancel", "report", "export", "agentic-findings", "agentic-history", "agentic-checkpoint", "agentic-verify", "agentic-read", "agentic-resume-check", "agentic-review-draft", "agentic-lineage-verify", "agentic-lineage-chain-verify", "agentic-binding-create", "source-pairs", "source-pairs-checkpoint", "source-pairs-verify", "source-pairs-read", "source-pairs-compare", "source-pairs-compare-live", "source-pairs-resume-check", "report-checkpoint", "report-checkpoint-verify", "report-set-checkpoint", "report-set-verify"))
+    parser.add_argument("action", choices=("status", "snapshot", "analyze", "task", "mmio", "review-preview", "profile-select", "function", "xrefs", "function-xrefs-body", "decompile", "decompile-status", "bundle", "paths", "listing", "listing-range", "goto", "tab-select", "table-select", "program-open", "review-prepare", "review-apply", "review-undo", "cancel", "report", "export", "agentic-findings", "agentic-history", "agentic-history-checkpoint", "agentic-history-verify", "agentic-history-read", "agentic-checkpoint", "agentic-verify", "agentic-read", "agentic-resume-check", "agentic-review-draft", "agentic-lineage-verify", "agentic-lineage-chain-verify", "agentic-binding-create", "source-pairs", "source-pairs-checkpoint", "source-pairs-verify", "source-pairs-read", "source-pairs-compare", "source-pairs-compare-live", "source-pairs-resume-check", "report-checkpoint", "report-checkpoint-verify", "report-set-checkpoint", "report-set-verify"))
     parser.add_argument("address", nargs="?")
     parser.add_argument("--filter", default="")
     parser.add_argument("--row", type=int, default=None)
@@ -1654,6 +1833,30 @@ def main():
             return 0
         except (OSError,ValueError,KeyError,TypeError,UnicodeError) as error:
             print("Agentic historical lineage refused: "+str(error),file=sys.stderr)
+            return 1
+    if args.action in ("agentic-history-verify","agentic-history-read"):
+        if not args.input:
+            parser.error(args.action+" requires --input")
+        try:
+            result=(verify_agentic_history_checkpoint(args.input)
+                    if args.action=="agentic-history-verify"
+                    else read_agentic_history_checkpoint_page(
+                        args.input,args.offset,args.limit))
+            print(json.dumps(result,indent=2,ensure_ascii=False))
+            return 0
+        except (OSError,ValueError,KeyError,TypeError,UnicodeError) as error:
+            print("Agentic history refused: "+str(error),file=sys.stderr)
+            return 1
+    if args.action=="agentic-history-checkpoint":
+        if not args.output or not 1<=args.limit<=100:
+            parser.error("agentic-history-checkpoint requires --output and limit 1..100")
+        try:
+            session=load_session(args.session)
+            print(json.dumps(capture_agentic_history_checkpoint(
+                session,args.output,args.limit),indent=2))
+            return 0
+        except (OSError,ValueError,KeyError,TypeError,UnicodeError,HTTPError) as error:
+            print("Agentic history refused: "+str(error),file=sys.stderr)
             return 1
     if args.action in ("agentic-verify","agentic-read"):
         if not args.input:
