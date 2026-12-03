@@ -255,6 +255,12 @@ public final class Ga11VectorHeadlessMain {
                         full.getModificationNumber()==exactRevision,
                         "Exact Ghidra RESET entry must retain direct JSR "+
                         "to synthetic MMIO leaf as static source evidence");
+                    check(exactReport.markdown.contains(
+                            "## RESET decoded instruction-site evidence (bounded subset)") &&
+                        exactReport.markdown.contains(
+                            "MEMORY_STORE at 0x00000500 in 0x00000500: STATIC_CALL_CHAIN via 0x00000620 -> 0x00000500") &&
+                        exactReport.markdown.contains("not a complete firmware inventory"),
+                        "Hardware Analysis must publish independently decoded RESET leaf STORE");
                     int interiorTx=full.startTransaction(
                         "GA01 test-only interior RESET vector");
                     try {
@@ -275,6 +281,11 @@ public final class Ga11VectorHeadlessMain {
                         full.getModificationNumber()==interiorRevision,
                         "Interior RESET source must NOT turn preceding CALL "+
                         "into reachable MMIO/ISR evidence");
+                    check(interiorReport.markdown.contains(
+                            "UNKNOWN: no recognized exact RESET root; no decoded site correlation.") &&
+                        !interiorReport.markdown.contains(
+                            "MEMORY_STORE at 0x00000500 in 0x00000500: STATIC_CALL_CHAIN"),
+                        "Interior RESET must withhold scoped decoded source correlation");
                     var replay=new GhidraHardwareFlowService().analyze(
                         full,TaskMonitor.DUMMY,true);
                     // Process-local stage counters may change on replay:
@@ -290,6 +301,11 @@ public final class Ga11VectorHeadlessMain {
                         full.getModificationNumber()==interiorRevision,
                         "Same-revision replay cannot restore stale exact-entry "+
                         "RESET graph from previous source-vector revision");
+                    check(replay.markdown.contains(
+                            "UNKNOWN: no recognized exact RESET root; no decoded site correlation.") &&
+                        !replay.markdown.contains(
+                            "MEMORY_STORE at 0x00000500 in 0x00000500: STATIC_CALL_CHAIN"),
+                        "Revision replay cannot restore stale decoded RESET STORE");
                     result.addProperty("reset_exact_entry_real_jsr_visible",true);
                     result.addProperty("reset_interior_real_function_not_entry",true);
                     result.addProperty("reset_interior_no_false_mmio_reachability",true);
@@ -1810,6 +1826,9 @@ public final class Ga11VectorHeadlessMain {
                         full.getModificationNumber()==directRevision,
                         "Real direct JSR must remain a static RESET/ISR "+
                         "candidate without any project mutation");
+                    check(exact.markdown.contains(
+                            "MEMORY_STORE at 0x00000700 in 0x00000700: STATIC_CALL_CHAIN via 0x00000600 -> 0x00000700"),
+                        "Exact direct CALL must publish independent decoded leaf STORE");
                     int txComputed=full.startTransaction(
                         "GA02 test-only RESET to unproven computed JSR");
                     try {
@@ -1834,6 +1853,9 @@ public final class Ga11VectorHeadlessMain {
                         full.getModificationNumber()==computedRevision,
                         "Untrusted computed-CALL reference promoted to "+
                         "reachable RESET/MMIO/ISR source candidates");
+                    check(!uncertain.markdown.contains(
+                            "MEMORY_STORE at 0x00000700 in 0x00000700: STATIC_CALL_CHAIN"),
+                        "Untrusted computed CALL cannot publish decoded leaf STORE");
                     check(uncertain.markdown.contains(
                             "caller 0x00000680 PC 0x00000680 -> UNKNOWN") &&
                         uncertain.markdown.contains(

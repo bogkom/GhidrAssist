@@ -165,6 +165,29 @@ public class GA18VerifyDecodedEffectSites extends GhidraScript {
         require(result.correlateRetained(reset,graph).equals(
                 result.correlate(reset,graph)),
                 "full real Listing retained mode differs from strict correlation");
+        var scoped=HardwareGhidraEffectSiteDecoder.decodeFunctions(
+                currentProgram,java.util.Set.of(0x100L),1,
+                ghidra.util.task.TaskMonitor.DUMMY);
+        require(scoped.equals(capped),"exact-function scope differs on single-function fixture");
+        boolean missingScopeRefused=false;
+        try {
+            HardwareGhidraEffectSiteDecoder.decodeFunctions(
+                currentProgram,java.util.Set.of(0x108L),1,
+                ghidra.util.task.TaskMonitor.DUMMY);
+        }catch(IllegalArgumentException expectedFailure){missingScopeRefused=true;}
+        require(missingScopeRefused,"scoped decoder rounded interior PC to function entry");
+        var cancelled=new ghidra.util.task.TaskMonitorAdapter();
+        // TaskMonitorAdapter defaults to cancellation disabled. Enable it
+        // explicitly and verify the precondition before probing the decoder.
+        cancelled.setCancelEnabled(true);
+        cancelled.cancel();
+        require(cancelled.isCancelled(),"test monitor did not enter cancelled state");
+        boolean cancellationObserved=false;
+        try {
+            HardwareGhidraEffectSiteDecoder.decodeFunctions(
+                currentProgram,java.util.Set.of(0x100L),1,cancelled);
+        }catch(ghidra.util.exception.CancelledException expectedFailure){cancellationObserved=true;}
+        require(cancellationObserved,"scoped source scan ignored cancellation");
         // Negative control on this disposable program: an undefined instruction
         // inside an otherwise recognized function is not a complete scan.
         var negativePc = currentProgram.getAddressFactory().getDefaultAddressSpace().getAddress(0x110);
