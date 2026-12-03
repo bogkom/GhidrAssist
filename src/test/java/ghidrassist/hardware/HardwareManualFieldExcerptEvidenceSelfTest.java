@@ -23,6 +23,15 @@ public final class HardwareManualFieldExcerptEvidenceSelfTest {
         try{f.run();}catch(IllegalArgumentException expected){bad=true;}
         check(bad,msg);
     }
+    private static String digest(String text) {
+        try {
+            return java.util.HexFormat.of().formatHex(
+                java.security.MessageDigest.getInstance("SHA-256").digest(
+                    text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch(java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
     private static final String P=HardwareBitfieldSourceLedger.MC68332_PUBLIC_PDF_SHA256;
     private static String page(int n) {
         StringBuilder b=new StringBuilder("MC68332 USER'S MANUAL D-"+(n-214)+"\n");
@@ -212,6 +221,46 @@ public final class HardwareManualFieldExcerptEvidenceSelfTest {
             HardwareManualFieldExcerptEvidence.State.MATCHED_TEXT_CANDIDATE,
             sourceMm.excerpt(),"0".repeat(64)),
             "caller-provided but incorrect digest cannot authenticate excerpt");
+        // Self-consistent SHA-256 is only integrity metadata. It cannot
+        // transform arbitrary text, an excessive distance, or another
+        // field's reviewed excerpt into the required bounded witness.
+        String foreign=find(positive,"SYNCR/W").excerpt();
+        reject(()->new HardwareManualFieldExcerptEvidence.Citation(
+            sourceMm.reviewed(),
+            HardwareManualFieldExcerptEvidence.State.MATCHED_TEXT_CANDIDATE,
+            foreign,digest(foreign)),
+            "A valid digest of a different field cannot establish MM meaning");
+        String tooFar=sourceMm.reviewed().heading().toUpperCase(java.util.Locale.ROOT)+
+            " "+"X".repeat(HardwareManualFieldExcerptEvidence.MAX_NEARBY+1)+" "+
+            sourceMm.reviewed().nearbyText().toUpperCase(java.util.Locale.ROOT);
+        reject(()->new HardwareManualFieldExcerptEvidence.Citation(
+            sourceMm.reviewed(),
+            HardwareManualFieldExcerptEvidence.State.MATCHED_TEXT_CANDIDATE,
+            tooFar,digest(tooFar)),
+            "A rehashed excerpt beyond nearby meaning bound is not a match");
+        String appended=sourceMm.excerpt()+" EXTRA";
+        reject(()->new HardwareManualFieldExcerptEvidence.Citation(
+            sourceMm.reviewed(),
+            HardwareManualFieldExcerptEvidence.State.MATCHED_TEXT_CANDIDATE,
+            appended,digest(appended)),
+            "Positive excerpt must end at the reviewed meaning");
+        String malformed=sourceMm.excerpt().replace(" - "," - "+(char)0xd800);
+        reject(()->new HardwareManualFieldExcerptEvidence.Citation(
+            sourceMm.reviewed(),
+            HardwareManualFieldExcerptEvidence.State.MATCHED_TEXT_CANDIDATE,
+            malformed,digest(malformed)),
+            "Lossy UTF-16 cannot be certified by rehashing");
+        reject(()->new HardwareManualFieldExcerptEvidence.Report(
+            positive.device(),positive.editionClaim(),positive.pdfUrl(),
+            positive.expectedPublisherSha256(),"0".repeat(64),
+            positive.citations(),15,0,0),
+            "Positive rows cannot contradict the report's supplied publisher pin");
+        var badMetadata=HardwareManualFieldExcerptEvidence.inspect(
+            profile,synthetic(),"invalid\n| forged |");
+        check(badMetadata.matches()==0 &&
+            badMetadata.suppliedIndexedSha256().equals("UNKNOWN") &&
+            !badMetadata.markdown().contains("| forged |"),
+            "Malformed digest is unknown, not untrusted report markup");
         reject(()->new HardwareManualFieldExcerptEvidence.Report(
             positive.device(),positive.editionClaim(),positive.pdfUrl(),
             positive.expectedPublisherSha256(),positive.suppliedIndexedSha256(),
