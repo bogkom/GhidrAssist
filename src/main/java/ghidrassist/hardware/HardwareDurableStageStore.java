@@ -96,6 +96,19 @@ public final class HardwareDurableStageStore {
             throw new IOException("Refusing non-regular checkpoint destination");
         rejectSharedWriter(target);
     }
+    /** Exact byte prefix shared by the writer and the strict reader. */
+    private static void writePrefix(DataOutputStream out,Key key)
+            throws IOException {
+        out.writeInt(MAGIC);
+        out.writeUTF(SCHEMA);
+        out.writeUTF(key.programIdSha256());
+        out.writeUTF(key.importedSha256());
+        out.writeUTF(key.inputSha256());
+        out.writeUTF(key.analyzerSha256());
+        out.writeUTF(key.language());
+        out.writeBoolean(key.mc68332());
+    }
+
     public static void save(Path directory,Key key,byte[] stage)
             throws IOException{
         checkDirectory(directory);
@@ -106,14 +119,7 @@ public final class HardwareDurableStageStore {
         checkDestination(target);
         ByteArrayOutputStream body=new ByteArrayOutputStream();
         try(DataOutputStream out=new DataOutputStream(body)){
-            out.writeInt(MAGIC);
-            out.writeUTF(SCHEMA);
-            out.writeUTF(key.programIdSha256());
-            out.writeUTF(key.importedSha256());
-            out.writeUTF(key.inputSha256());
-            out.writeUTF(key.analyzerSha256());
-            out.writeUTF(key.language());
-            out.writeBoolean(key.mc68332());
+            writePrefix(out,key);
             out.writeInt(stage.length);
             out.write(stage);
         }
@@ -189,19 +195,22 @@ public final class HardwareDurableStageStore {
             if(!MessageDigest.isEqual(sha(body),
                     Arrays.copyOfRange(bytes,bytes.length-32,bytes.length)))
                 return Optional.empty();
-            try(DataInputStream in=new DataInputStream(new ByteArrayInputStream(body))){
-                if(in.readInt()!=MAGIC || !SCHEMA.equals(in.readUTF()) ||
-                        !key.programIdSha256().equals(in.readUTF()) ||
-                        !key.importedSha256().equals(in.readUTF()) ||
-                        !key.inputSha256().equals(in.readUTF()) ||
-                        !key.analyzerSha256().equals(in.readUTF()) ||
-                        !key.language().equals(in.readUTF()))
-                    return Optional.empty();
-                // DataInputStream.readBoolean accepts ANY nonzero byte.
-                // The writer emits only 0 or 1; refuse noncanonical
-                // encodings even if a recomputed unkeyed digest matches.
-                if(in.readUnsignedByte()!=(key.mc68332()?1:0))
-                    return Optional.empty();
+            // Compare the actual bytes, not just decoded values. readUTF
+            // accepts alternative modified-UTF encodings of ASCII and NUL;
+            // readBoolean similarly accepts any nonzero byte. The frame
+            // must use exactly the prefix emitted for the requested key.
+            ByteArrayOutputStream prefix=new ByteArrayOutputStream();
+            try(DataOutputStream out=new DataOutputStream(prefix)){
+                writePrefix(out,key);
+            }
+            byte[] expected=prefix.toByteArray();
+            if(body.length<expected.length+4 ||
+                    !Arrays.equals(body,0,expected.length,
+                        expected,0,expected.length))
+                return Optional.empty();
+            try(DataInputStream in=new DataInputStream(
+                    new ByteArrayInputStream(body,expected.length,
+                        body.length-expected.length))){
                 int size=in.readInt();
                 if(size<=0 || size>MAX_PAYLOAD_BYTES ||
                         size!=in.available())return Optional.empty();
