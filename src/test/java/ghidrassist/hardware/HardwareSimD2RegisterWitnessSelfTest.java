@@ -85,6 +85,14 @@ public final class HardwareSimD2RegisterWitnessSelfTest {
         var profile=HardwareProfiles.mc68332();
         var text=Map.of(218,d4(),219,d5());
         var matched=HardwareSimD2RegisterWitness.inspect(profile,text);
+        if(!matched.completeSample()) {
+            System.out.println("SYNTHETIC SIM D-2 ROWS: matched="+
+                matched.matched()+" incomplete="+matched.incomplete());
+            for(var failed:matched.rows())
+                if(failed.state()!=HardwareSimD2RegisterWitness.State.MATCHED_TABLE_AND_PROFILE)
+                    System.out.println("ROW "+failed.reviewed().name()+
+                        " state="+failed.state()+" sourcePage="+failed.profileSourcePage());
+        }
         check(matched.completeSample() && matched.rows().size()==49 &&
                 matched.matched()==49 && matched.incomplete()==0,
             "MC68332 49 access-labelled source-table rows match exact profile addresses/width/access");
@@ -125,6 +133,10 @@ public final class HardwareSimD2RegisterWitnessSelfTest {
         check(row(misleading,"SYPCR").state()==
                 HardwareSimD2RegisterWitness.State.TABLE_ROW_MISSING,
             "Missing register name next to address cannot pass by substring");
+        check(profile.register("RSR").sourcePage.equals("D-4 (PDF page 218)") &&
+            profile.register("RSR").source.contains("D-7 (physical PDF 221)") &&
+            profile.register("RSR").writePolicy==HardwareProfiles.WritePolicy.READ_ONLY,
+            "RSR uses exact table folio, separate description and existing read-only policy");
         check(matched.rows().stream().noneMatch(r->r.reviewed().name().equals("CSBAR4")),
             "Blank CSBAR4 access cell cannot inherit a neighbouring access class");
         check(row(matched,"PORTC").reviewed().offset()==0xa41 &&
