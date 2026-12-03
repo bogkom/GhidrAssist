@@ -91,10 +91,12 @@ public final class HardwareManualFieldExcerptEvidence {
             if(state==State.MATCHED_TEXT_CANDIDATE) {
                 if(excerpt==null || excerptSha256==null ||
                         excerpt.isBlank() || excerpt.length()>MAX_PAGE_CHARS ||
+                        !REVIEWED.contains(reviewed) ||
+                        !matchesExcerptShape(reviewed,excerpt) ||
                         !excerptSha256.matches("[0-9a-f]{64}") ||
                         !sha256(excerpt).equals(excerptSha256))
                     throw new IllegalArgumentException(
-                        "Positive source requires matching bounded excerpt SHA-256");
+                        "Positive source requires a reviewed bounded heading/meaning excerpt and SHA-256");
             }else if(excerpt!=null || excerptSha256!=null)
                 throw new IllegalArgumentException("Failed citation cannot retain positive evidence");
         }
@@ -105,6 +107,8 @@ public final class HardwareManualFieldExcerptEvidence {
         public Report {
             if(device==null || editionClaim==null || pdfUrl==null ||
                     expectedPublisherSha256==null || suppliedIndexedSha256==null ||
+                    !("UNKNOWN".equals(suppliedIndexedSha256) ||
+                        suppliedIndexedSha256.matches("[a-fA-F0-9]{64}")) ||
                     citations==null || citations.size()>REVIEWED.size() ||
                     matches<0 || omitted<0 || unexpected<0 || unexpected>256 ||
                     citations.stream().anyMatch(java.util.Objects::isNull))
@@ -129,6 +133,9 @@ public final class HardwareManualFieldExcerptEvidence {
                 if(counted!=matches)
                     throw new IllegalArgumentException(
                         "Claimed matched excerpt count contradicts source rows");
+                if(counted>0 && !PIN.equals(suppliedIndexedSha256))
+                    throw new IllegalArgumentException(
+                        "Matched text candidates require the exact publisher pin claim");
             }else if(!citations.isEmpty() || matches!=0 ||
                     omitted!=0 || unexpected!=0) {
                 throw new IllegalArgumentException(
@@ -188,6 +195,21 @@ public final class HardwareManualFieldExcerptEvidence {
             .replace('\u00a0',' ')
             .replaceAll("\\s+"," ").strip().toUpperCase(Locale.ROOT);
     }
+    /** A public receipt must represent the same bounded canonical slice
+     * produced by the inspector, not arbitrary self-hashed prose.
+     * This checks internal text shape, NOT independent PDF authentication.
+     */
+    private static boolean matchesExcerptShape(Reviewed reviewed,String excerpt) {
+        String heading=canonical(reviewed.heading());
+        String meaning=canonical(reviewed.nearbyText());
+        int gap=excerpt.length()-heading.length()-meaning.length();
+        return gap>=0 && gap<=MAX_NEARBY &&
+            excerpt.startsWith(heading) && excerpt.endsWith(meaning) &&
+            excerpt.equals(canonical(excerpt)) &&
+            excerpt.codePoints().noneMatch(cp->
+                Character.getType(cp)==Character.SURROGATE);
+    }
+
     private static String sha256(String excerpt){
         try {
             byte[] bytes=MessageDigest.getInstance("SHA-256")
@@ -244,7 +266,12 @@ public final class HardwareManualFieldExcerptEvidence {
         if(!"MC68332".equals(device))
             return new Report(device,"UNKNOWN","UNKNOWN",PIN,"UNKNOWN",
                 List.of(),0,0,0);
-        String declared=indexedSha256==null?"UNKNOWN":indexedSha256;
+        // Preserve valid digest claims verbatim (case matters to the
+        // existing exact pin gate); invalid metadata is UNKNOWN, never
+        // arbitrary untrusted Markdown or a positive source receipt.
+        String declared=indexedSha256!=null &&
+                indexedSha256.matches("[a-fA-F0-9]{64}") ?
+            indexedSha256:"UNKNOWN";
         Map<String,HardwareBitfieldSourceLedger.Entry> fields=new HashMap<>();
         for(var e:claims) {
             if(e==null || fields.putIfAbsent(e.register()+"/"+e.field(),e)!=null)
@@ -292,10 +319,15 @@ public final class HardwareManualFieldExcerptEvidence {
                         state=State.DESCRIPTION_NOT_NEAR_HEADING;
                     else {
                         int end=found+meaning.length();
-                        excerpt=source.substring(at,end);
-                        excerptHash=sha256(excerpt);
-                        state=State.MATCHED_TEXT_CANDIDATE;
-                        matched++;
+                        String candidate=source.substring(at,end);
+                        if(!matchesExcerptShape(r,candidate)) {
+                            state=State.DESCRIPTION_NOT_NEAR_HEADING;
+                        } else {
+                            excerpt=candidate;
+                            excerptHash=sha256(excerpt);
+                            state=State.MATCHED_TEXT_CANDIDATE;
+                            matched++;
+                        }
                     }
                 }
             }
