@@ -177,7 +177,11 @@ public class GA18VerifyDecodedEffectSites extends GhidraScript {
         }catch(IllegalArgumentException expectedFailure){missingScopeRefused=true;}
         require(missingScopeRefused,"scoped decoder rounded interior PC to function entry");
         var cancelled=new ghidra.util.task.TaskMonitorAdapter();
+        // TaskMonitorAdapter defaults to cancellation disabled. Enable it
+        // explicitly and verify the precondition before probing the decoder.
+        cancelled.setCancelEnabled(true);
         cancelled.cancel();
+        require(cancelled.isCancelled(),"test monitor did not enter cancelled state");
         boolean cancellationObserved=false;
         try {
             HardwareGhidraEffectSiteDecoder.decodeFunctions(
