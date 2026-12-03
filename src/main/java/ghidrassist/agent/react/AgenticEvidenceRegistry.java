@@ -55,7 +55,7 @@ public final class AgenticEvidenceRegistry<K> {
         /** Legacy callers have no terminal whole-source attestation. */
         public EvidencePage(String run,long programRevision,String importSha256,
                 String state,boolean complete,FindingsCache.FindingsPage findings){
-            this(run,programRevision,importSha256,state,complete,findings,false);
+            this(run,programRevision,importSha256,state,false,findings,false);
         }
     }
 
