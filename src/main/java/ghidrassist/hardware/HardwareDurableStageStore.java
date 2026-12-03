@@ -2,6 +2,8 @@ package ghidrassist.hardware;
 
 import java.io.*;
 import java.nio.file.*;
+import java.nio.channels.Channels;
+import java.nio.channels.FileChannel;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.charset.StandardCharsets;
@@ -75,6 +77,25 @@ public final class HardwareDurableStageStore {
             throw new IOException("Checkpoint directory missing or unsafe");
         rejectSharedWriter(dir);
     }
+    /**
+     * An existing checkpoint slot must be a regular, non-shared-writable
+     * file. A missing slot is normal. Do not replace directories, devices,
+     * symlinks or an explicitly untrusted checkpoint as a side effect of
+     * recomputing a report. This is a local filesystem safety check, not
+     * authentication against concurrent hostile directory owners.
+     */
+    private static void checkDestination(Path target)throws IOException {
+        BasicFileAttributes attrs;
+        try {
+            attrs=Files.readAttributes(target,BasicFileAttributes.class,
+                NOFOLLOW_LINKS);
+        }catch(NoSuchFileException absent) {
+            return;
+        }
+        if(!attrs.isRegularFile())
+            throw new IOException("Refusing non-regular checkpoint destination");
+        rejectSharedWriter(target);
+    }
     public static void save(Path directory,Key key,byte[] stage)
             throws IOException{
         checkDirectory(directory);
@@ -82,8 +103,7 @@ public final class HardwareDurableStageStore {
                 stage.length>MAX_PAYLOAD_BYTES)
             throw new IllegalArgumentException("Invalid complete-stage payload");
         Path target=checkpointPath(directory,key);
-        if(Files.isSymbolicLink(target))
-            throw new IOException("Refusing symlink checkpoint destination");
+        checkDestination(target);
         ByteArrayOutputStream body=new ByteArrayOutputStream();
         try(DataOutputStream out=new DataOutputStream(body)){
             out.writeInt(MAGIC);
@@ -107,11 +127,23 @@ public final class HardwareDurableStageStore {
                     EnumSet.of(PosixFilePermission.OWNER_READ,
                                PosixFilePermission.OWNER_WRITE));
             }catch(UnsupportedOperationException ignored){}
-            try(OutputStream output=Files.newOutputStream(temp,
-                    StandardOpenOption.WRITE,StandardOpenOption.TRUNCATE_EXISTING)){
+            // Flush the complete framed payload and checksum to storage
+            // before publishing its name. A failed write/force leaves the
+            // previous checkpoint intact. Atomic rename is still required;
+            // this does not promise directory-entry persistence after a
+            // power loss on every filesystem.
+            try(FileChannel channel=FileChannel.open(temp,
+                    StandardOpenOption.WRITE,StandardOpenOption.TRUNCATE_EXISTING,
+                    NOFOLLOW_LINKS)){
+                OutputStream output=Channels.newOutputStream(channel);
                 output.write(headerAndBody);
                 output.write(sha(headerAndBody));
+                channel.force(true);
             }
+            // Recheck the local publication boundary after the potentially
+            // slow write. Do not silently relax the original safety policy.
+            checkDirectory(directory);
+            checkDestination(target);
             Files.move(temp,target,StandardCopyOption.ATOMIC_MOVE,
                 StandardCopyOption.REPLACE_EXISTING);
         }finally{
@@ -163,8 +195,12 @@ public final class HardwareDurableStageStore {
                         !key.importedSha256().equals(in.readUTF()) ||
                         !key.inputSha256().equals(in.readUTF()) ||
                         !key.analyzerSha256().equals(in.readUTF()) ||
-                        !key.language().equals(in.readUTF()) ||
-                        key.mc68332()!=in.readBoolean())
+                        !key.language().equals(in.readUTF()))
+                    return Optional.empty();
+                // DataInputStream.readBoolean accepts ANY nonzero byte.
+                // The writer emits only 0 or 1; refuse noncanonical
+                // encodings even if a recomputed unkeyed digest matches.
+                if(in.readUnsignedByte()!=(key.mc68332()?1:0))
                     return Optional.empty();
                 int size=in.readInt();
                 if(size<=0 || size>MAX_PAYLOAD_BYTES ||

@@ -112,6 +112,35 @@ public final class HardwareDurableStageStoreSelfTest {
                 "OTHER",true)).isEmpty(),"language mismatch fails closed");
             Path file=checkpointPath(dir,identity);
             byte[] correct=Files.readAllBytes(file);
+            // The on-disk boolean is a single canonical byte. Java's
+            // readBoolean would otherwise accept 2 as true, even though
+            // this is not a frame our writer can emit.
+            byte[] noncanonical=correct.clone();
+            try(var header=new java.io.DataInputStream(
+                    new java.io.ByteArrayInputStream(noncanonical))){
+                header.readInt();
+                for(int i=0;i<6;i++)header.readUTF();
+                int flag=noncanonical.length-header.available();
+                ok(noncanonical[flag]==1,"canonical MC68332 flag location");
+                noncanonical[flag]=2;
+            }
+            byte[] recomputed=java.security.MessageDigest.getInstance("SHA-256")
+                .digest(Arrays.copyOf(noncanonical,noncanonical.length-32));
+            System.arraycopy(recomputed,0,noncanonical,
+                noncanonical.length-32,32);
+            Files.write(file,noncanonical);
+            ok(load(dir,identity).isEmpty(),
+                "noncanonical MCU flag rejected even with valid digest");
+            Files.write(file,correct);
+            var generic=new Key(project,original,input,code,
+                "68000:BE:32:CPU32",false);
+            save(dir,generic,otherStage);
+            ok(Arrays.equals(load(dir,generic).orElseThrow(),otherStage) &&
+                load(dir,identity).isEmpty(),
+                "canonical false flag and replacement payload survive disk load");
+            save(dir,identity,data);
+            ok(Arrays.equals(Files.readAllBytes(file),correct),
+                "canonical true frame restored by atomic replacement");
             byte[] damaged=correct.clone();
             damaged[damaged.length-40]^=0x7f;
             Files.write(file,damaged);
@@ -177,6 +206,11 @@ public final class HardwareDurableStageStoreSelfTest {
                     Files.setPosixFilePermissions(file,sharedFile);
                     ok(load(dir,identity).isEmpty(),
                         "group-writable checkpoint file rejected before decode");
+                    refused=false;
+                    try{save(dir,identity,otherStage);}
+                    catch(IOException expected){refused=true;}
+                    ok(refused && Arrays.equals(Files.readAllBytes(file),correct),
+                        "group-writable destination not overwritten by recompute");
                     sharedFile.remove(
                         java.nio.file.attribute.PosixFilePermission.GROUP_WRITE);
                     sharedFile.add(
@@ -184,12 +218,34 @@ public final class HardwareDurableStageStoreSelfTest {
                     Files.setPosixFilePermissions(file,sharedFile);
                     ok(load(dir,identity).isEmpty(),
                         "world-writable checkpoint file rejected");
+                    refused=false;
+                    try{saveIfSameSource(dir,identity,identity,otherStage);}
+                    catch(IOException expected){refused=true;}
+                    ok(refused && Arrays.equals(Files.readAllBytes(file),correct),
+                        "matching source keys cannot bypass unsafe destination");
                 }finally{
                     Files.setPosixFilePermissions(file,restoredMode);
                 }
                 ok(Arrays.equals(load(dir,identity).orElseThrow(),data),
                     "owner-only checkpoint file remains restorable after safety tests");
             }
+            // A non-regular slot must be rejected, even when it is an
+            // empty directory that a platform's rename might replace.
+            Files.delete(file);
+            Files.createDirectory(file);
+            refused=false;
+            try{save(dir,identity,data);}
+            catch(IOException expected){refused=true;}
+            ok(refused && Files.isDirectory(file) && load(dir,identity).isEmpty(),
+                "non-regular checkpoint slot remains untouched");
+            try(var entries=Files.list(dir)){
+                ok(entries.toList().equals(java.util.List.of(file)),
+                    "rejected publication leaves no temporary checkpoint");
+            }
+            Files.delete(file);
+            save(dir,identity,data);
+            ok(Arrays.equals(load(dir,identity).orElseThrow(),data),
+                "normal missing slot permits fresh publication after refusal");
             // A hostile redirect cannot trick checkpoint writes.
             Files.delete(file);
             Path outside=Files.createTempFile("ga12-other",".bin");
