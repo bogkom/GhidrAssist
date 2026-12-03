@@ -248,6 +248,23 @@ public final class HardwareFunctionRenameAuditSelfTest {
         check(audit.csv().lines().count()==3 &&
             !audit.csv().contains("INCOMPLETE_AUDIT_SOURCE"),
             "unaltered real receipt audit does not invent source-loss markers");
+        // Short live names may lose source text even though no cell
+        // clipping was needed. Count the affected audit row only once.
+        for(int control:new int[]{0,10,13,0x2028,0x2029}) {
+            String name="current"+(char)control+"name";
+            var observation=new HardwareFunctionRenameAudit.Observation(
+                original.optionKey(),original.serialized(),name,"USER_DEFINED");
+            var normalized=HardwareFunctionRenameAudit.inspect(
+                List.of(observation,older),43L,"a".repeat(64));
+            String export=normalized.csv();
+            check(normalized.count(HardwareFunctionRenameAudit.State.NAME_CHANGED_AFTER_APPROVAL)==1 &&
+                export.contains("\"current name\"") &&
+                export.contains("1 rows lost source text") &&
+                export.contains("INCOMPLETE_AUDIT_SOURCE") &&
+                export.lines().count()==4 &&
+                !export.contains(" [SOURCE_TRUNCATED]"),
+                "Normalized function-name evidence must be explicitly incomplete");
+        }
         System.out.println("HardwareFunctionRenameAuditSelfTest PASS assertions="+assertions);
     }
 }
