@@ -1512,7 +1512,9 @@ def _validate_history_identity(meta):
             or meta["total_accepted"]!=meta["retained_count"]+meta["omitted_prior"]
             or type(meta["source_incomplete"]) is not bool
             or type(meta["history_incomplete"]) is not bool
-            or meta["omitted_prior"]>0 and not meta["history_incomplete"]):
+            or meta["history_incomplete"] and not meta["source_incomplete"]
+            or meta["omitted_prior"]>0 and (not meta["history_incomplete"] or
+                meta["retained_count"]!=100)):
         raise ValueError("Invalid Agentic iteration history identity")
     return meta
 
