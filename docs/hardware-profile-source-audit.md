@@ -82,3 +82,28 @@ removed upper-byte marker, wrong folio, substring names and neighbouring
 row borrowing. The publisher-byte CI rechecks the same source. This does
 not infer actual bus access, active MM, runtime execution, write permission
 or Review/Apply approval. GA-06/10/16 remain PARTIAL.
+
+## 2026-12-03 — TPURAM and QSM register and queue geometry
+
+MC68332UM (Motorola 1995), Table D-3, printed D-16 / physical PDF 230,
+and Table D-4, D-18 / physical PDF 232, were visually reviewed against
+the publisher-hosted manual. The 3 TPURAM control registers and all
+16 QSM control/status register definitions now carry exact table
+source-page and access-class claims. The 48 existing queue entries
+also carry the D-18 citation and configurable S/U access class:
+16 receive words ($YFFD00–$YFFD1F), 16 transmit words
+($YFFD20–$YFFD3F), 16 command bytes ($YFFD40–$YFFD4F).
+These are 67 profile entries, not 67 separately printed table rows.
+
+The independent bounded table witness checks exact address, S/S/U,
+register tokens and high/low byte order, including QILR/QIVR,
+PQSPAR/DDRQS, SPCR3/SPSR, and unused upper byte at PORTQS.
+Queue endpoints and family names must agree before the corresponding
+16 entries can match. The existing official SHA-pinned PDF CI extracts
+both physical pages and runs the same deterministic positive and
+negative tests. Missing/swapped pages, incorrect privilege, byte order,
+queue range/name and duplicate address are refused or incomplete.
+The existing offsets, widths, no-field/unknown-reset and unknown-write
+policy are unchanged. No queue contents, effective access privilege,
+TPURAM RAMDS/STOP, active mapping, IRQ or SPI execution is inferred.
+GA-06/10/16 remain PARTIAL.
