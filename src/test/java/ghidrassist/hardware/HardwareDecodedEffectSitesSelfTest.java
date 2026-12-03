@@ -70,6 +70,66 @@ public final class HardwareDecodedEffectSitesSelfTest {
         check(HardwareDecodedEffectSites.collect(highPcFirst,false).sites().equals(truncated.sites()),
                 "late lower PCs must survive canonical bounded selection");
 
+        // Complete Listing scan with a smaller reporting cap: retained
+        // positive locations remain useful without granting a global negative.
+        var small=HardwareDecodedEffectSites.collect(decoded,false,2);
+        check(small.incomplete() && !small.sourceIncomplete() &&
+                small.omitted()==2 && small.inspected()==4 &&
+                small.sites().equals(result.sites().subList(0,2)),
+                "display-only cap is distinguished from source decode gaps");
+        reject(()->small.correlate(witness,graph));
+        var retained=small.correlateRetained(witness,graph);
+        check(retained.incomplete() && retained.omittedSites()==2 &&
+                retained.rows().size()==2 &&
+                retained.rows().stream().allMatch(row->
+                    row.status()==HardwareResetEffectSites.Status.STATIC_CALL_CHAIN) &&
+                retained.markdown().contains("RETAINED SITES ONLY") &&
+                retained.markdown().contains("remain UNKNOWN"),
+                "retained positive source chains survive counted omissions");
+        check(result.correlateRetained(witness,graph).equals(report),
+                "complete uncapped report identical to strict correlation");
+        reject(()->unknownSource.correlateRetained(witness,graph));
+        reject(()->HardwareDecodedEffectSites.collect(decoded,true,2)
+                .correlateRetained(witness,graph));
+        reject(()->new HardwareDecodedEffectSites.Result(small.sites(),true,2,4)
+                .correlateRetained(witness,graph));
+        reject(()->new HardwareDecodedEffectSites.Result(small.sites(),false,2,4,false));
+        reject(()->new HardwareDecodedEffectSites.Result(small.sites(),true,2,1,false));
+        reject(()->HardwareDecodedEffectSites.collect(decoded,false,0));
+        reject(()->HardwareDecodedEffectSites.collect(decoded,false,
+            HardwareResetEffectSites.MAX_SITES+1));
+        reject(()->HardwareDecodedEffectSites.collect(
+            java.util.Collections.nCopies(HardwareDecodedEffectSites.MAX_INSPECTED_INSTRUCTIONS+1,
+                decoded.get(0)),false));
+        var largeGraph=List.of(n(0x100,true,false));
+        var largeWitness=HardwareResetHandlerWitness.inspect(0x100,false,largeGraph,List.of());
+        var largeReport=truncated.correlateRetained(largeWitness,largeGraph);
+        check(largeReport.incomplete() && largeReport.omittedSites()==1 &&
+            largeReport.rows().size()==HardwareResetEffectSites.MAX_SITES &&
+            largeReport.rows().stream().allMatch(row->
+                row.status()==HardwareResetEffectSites.Status.STATIC_CALL_CHAIN),
+            "5000 retained sites survive an over-cap complete source scan");
+        check(reverseTruncated.correlateRetained(largeWitness,largeGraph).equals(largeReport),
+            "retained site report stable under source permutation");
+        // A retained effect outside the recognized root subset remains
+        // UNKNOWN in an incomplete report, not a global negative claim.
+        var disconnected=HardwareDecodedEffectSites.collect(List.of(
+            new HardwareDecodedEffectSites.Decoded(0x100,0x100,false,false),
+            new HardwareDecodedEffectSites.Decoded(0x130,0x134,true,false),
+            new HardwareDecodedEffectSites.Decoded(0x160,0x166,false,true)),false,1);
+        var disconnectedGraph=List.of(n(0x100,false,false),n(0x130,true,false),
+            n(0x160,false,true));
+        var disconnectedWitness=HardwareResetHandlerWitness.inspect(
+            0x100,false,disconnectedGraph,List.of());
+        var retainedDisconnected=disconnected.correlateRetained(
+            disconnectedWitness,disconnectedGraph);
+        check(retainedDisconnected.rows().get(0).status()==HardwareResetEffectSites.Status.UNKNOWN_FRONTIER &&
+            retainedDisconnected.omittedSites()==1,
+            "cap prevents negative conclusion outside retained root sources");
+        reject(()->new HardwareDecodedEffectSites.Result(List.of(
+            new HardwareResetEffectSites.Site(0x100,0x160,HardwareResetEffectSites.Kind.MEMORY_STORE),
+            new HardwareResetEffectSites.Site(0x130,0x160,HardwareResetEffectSites.Kind.MOVEC_VBR)),
+            false,0,2,false));
         try {result.sites().clear();throw new AssertionError("mutable sites");}
         catch(UnsupportedOperationException expected) {}
         System.out.println("DECODED_EFFECT_SITES_SOURCE_PASS");
