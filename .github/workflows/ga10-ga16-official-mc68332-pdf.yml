@@ -4,6 +4,8 @@ on:
     paths:
       - '.github/workflows/ga10-ga16-official-mc68332-pdf.yml'
       - 'src/main/java/ghidrassist/hardware/HardwareProfiles.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareTpuTableWitness.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareTpuTableWitnessSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwarePeripheralTableWitness.java'
       - 'src/test/java/ghidrassist/hardware/HardwarePeripheralTableWitnessSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareSimProtectionTimerWitness.java'
@@ -73,7 +75,7 @@ jobs:
           pdf="$MC68332_PDF"
           pages="$(pdfinfo "$pdf" | awk '/^Pages:/ {print $2}')"
           test "$pages" = 265
-          for page in 218 219 220 221 224 225 230 232; do
+          for page in 218 219 220 221 224 225 230 232 244 251; do
             pdftotext -f "$page" -l "$page" -layout "$pdf" "$RUNNER_TEMP/page-$page.txt"
             test -s "$RUNNER_TEMP/page-$page.txt"
           done
@@ -98,6 +100,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/mc68332-field-witness"
           javac --release 21 -d "$RUNNER_TEMP/mc68332-field-witness" \
             src/main/java/ghidrassist/hardware/HardwareProfiles.java \
+            src/main/java/ghidrassist/hardware/HardwareTpuTableWitness.java \
+            src/test/java/ghidrassist/hardware/HardwareTpuTableWitnessSelfTest.java \
             src/main/java/ghidrassist/hardware/HardwarePeripheralTableWitness.java \
             src/test/java/ghidrassist/hardware/HardwarePeripheralTableWitnessSelfTest.java \
             src/main/java/ghidrassist/hardware/ManualPdfPageClaim.java \
@@ -171,3 +175,10 @@ jobs:
           java -cp "$RUNNER_TEMP/mc68332-field-witness" \
             ghidrassist.hardware.HardwarePeripheralTableWitnessSelfTest \
             "$RUNNER_TEMP/page-230.txt" "$RUNNER_TEMP/page-232.txt"
+
+
+          # D-30/D-37: exact control register geometry and 100 conventional
+          # parameter words, not the complete 128-word physical RAM.
+          java -cp "$RUNNER_TEMP/mc68332-field-witness" \
+            ghidrassist.hardware.HardwareTpuTableWitnessSelfTest \
+            "$RUNNER_TEMP/page-244.txt" "$RUNNER_TEMP/page-251.txt"
