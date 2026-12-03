@@ -139,6 +139,32 @@ public class GA18VerifyDecodedEffectSites extends GhidraScript {
                 "missing MOVEC-to-VBR site");
         require(sites.stream().noneMatch(s -> s.instructionPc() == 0x10c || s.instructionPc() == 0x110),
                 "negative MOVEC-from-VBR/register-only site included");
+        // A complete real Listing with a deliberately small retained-site
+        // budget must not lose the positive STORE or certify absent MOVEC.
+        var graph=List.of(new ghidrassist.hardware.HardwareCallEffects.FunctionNode(
+                0x100L,true,true,false,List.of()));
+        var reset=ghidrassist.hardware.HardwareResetHandlerWitness.inspect(
+                0x100L,false,graph,List.of());
+        var capped=HardwareGhidraEffectSiteDecoder.decode(currentProgram,1);
+        require(capped.incomplete() && !capped.sourceIncomplete() &&
+                capped.omitted()==1 && capped.inspected()==4,
+                "complete Listing and display omission must remain distinct");
+        boolean strictRefused=false;
+        try {capped.correlate(reset,graph);}
+        catch(IllegalStateException expectedFailure){strictRefused=true;}
+        require(strictRefused,"strict correlation accepted omitted source sites");
+        var retained=HardwareGhidraEffectSiteDecoder.correlateRetained(
+                currentProgram,reset,graph,1);
+        require(retained.incomplete() && retained.omittedSites()==1 &&
+                retained.rows().size()==1 &&
+                retained.rows().get(0).site().instructionPc()==0x100L &&
+                retained.rows().get(0).status()==
+                    ghidrassist.hardware.HardwareResetEffectSites.Status.STATIC_CALL_CHAIN &&
+                retained.markdown().contains("RETAINED SITES ONLY"),
+                "retained STORE correlation and exact omitted MOVEC count");
+        require(result.correlateRetained(reset,graph).equals(
+                result.correlate(reset,graph)),
+                "full real Listing retained mode differs from strict correlation");
         // Negative control on this disposable program: an undefined instruction
         // inside an otherwise recognized function is not a complete scan.
         var negativePc = currentProgram.getAddressFactory().getDefaultAddressSpace().getAddress(0x110);
@@ -147,6 +173,12 @@ public class GA18VerifyDecodedEffectSites extends GhidraScript {
                 "negative control did not clear instruction");
         HardwareDecodedEffectSites.Result partial = HardwareGhidraEffectSiteDecoder.decode(currentProgram);
         require(partial.incomplete(), "undefined function bytes must be UNKNOWN, not complete");
+        require(partial.sourceIncomplete(),"undefined bytes are source uncertainty, not display loss");
+        boolean partialRefused=false;
+        try {partial.correlateRetained(reset,graph);}
+        catch(IllegalStateException expectedFailure){partialRefused=true;}
+        require(partialRefused,"retained mode must refuse actual incomplete source scan");
+        println("GA01_RETAINED_SOURCE_CORRELATION_PASS retained=1 omitted=1 source_gap_refused=true");
         require(partial.sites().stream().anyMatch(s -> s.instructionPc() == 0x100),
                 "negative control lost independently decoded STORE evidence");
         // Second negative: removing a positive MOVEC must not manufacture
