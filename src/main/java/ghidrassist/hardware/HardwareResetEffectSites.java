@@ -41,7 +41,15 @@ public final class HardwareResetEffectSites {
             int omittedSites) {
         public Report {
             if(!address(resetEntry) || rows==null || omittedSites<0 ||
-                    rows.size()>MAX_SITES)throw new IllegalArgumentException("Invalid site report");
+                    rows.size()>MAX_SITES ||
+                    omittedSites>2L*HardwareDecodedEffectSites.MAX_INSPECTED_INSTRUCTIONS ||
+                    omittedSites>0 && !incomplete)
+                throw new IllegalArgumentException("Invalid site report");
+            for(Row row:rows) {
+                if(row==null || !row.chain().isEmpty() && row.chain().get(0)!=resetEntry ||
+                        incomplete && row.status()==Status.NOT_OBSERVED_WITHIN_BOUND)
+                    throw new IllegalArgumentException("Contradictory site report");
+            }
             rows=List.copyOf(rows);
         }
         public String markdown() {
@@ -50,6 +58,10 @@ public final class HardwareResetEffectSites {
                 .append("; incomplete ").append(incomplete)
                 .append("; omitted sites ").append(omittedSites)
                 .append(". STATIC ONLY: no executed STORE, active VBR/ISR or physical mapping.\n\n");
+            if(omittedSites>0)
+                b.append("**RETAINED SITES ONLY:** complete decoded source exceeded the ")
+                    .append("site limit. Omitted effect locations and their RESET relation ")
+                    .append("remain UNKNOWN; no global negative inference.\n\n");
             for(Row row:rows) {
                 b.append("- ").append(row.site().kind()).append(" at ")
                     .append(hex(row.site().instructionPc())).append(" in ")
@@ -68,7 +80,16 @@ public final class HardwareResetEffectSites {
     private static String hex(long x){return String.format(java.util.Locale.ROOT,"0x%08X",x);}
     public static Report correlate(HardwareResetHandlerWitness.Report witness,
             List<HardwareCallEffects.FunctionNode> inventory,List<Site> sites) {
+        return correlateRetained(witness,inventory,sites,0);
+    }
+
+    /** Package-local: only the decoded inventory may supply omission counts. */
+    static Report correlateRetained(HardwareResetHandlerWitness.Report witness,
+            List<HardwareCallEffects.FunctionNode> inventory,List<Site> sites,
+            int omittedSites) {
         if(witness==null || inventory==null || sites==null ||
+                omittedSites<0 ||
+                omittedSites>2L*HardwareDecodedEffectSites.MAX_INSPECTED_INSTRUCTIONS ||
                 inventory.size()>HardwareCallEffects.MAX_SOURCE_FUNCTIONS ||
                 sites.size()>MAX_SITES)
             throw new IllegalArgumentException("Unbounded source inventory");
@@ -103,6 +124,8 @@ public final class HardwareResetEffectSites {
         if(sites.stream().anyMatch(s->s==null))
             throw new IllegalArgumentException("Null effect site");
         Set<Site> unique=new HashSet<>();
+        Map<Long,Long> ownerByPc=new HashMap<>();
+        boolean incomplete=witness.incomplete() || omittedSites>0;
         List<Row> rows=new ArrayList<>();
         for(Site site:sites.stream().sorted(Comparator
                 .comparingLong(Site::functionEntry)
@@ -110,6 +133,9 @@ public final class HardwareResetEffectSites {
                 .thenComparing(Site::kind)).toList()) {
             if(site==null || !unique.add(site))
                 throw new IllegalArgumentException("Duplicate or null effect site");
+            Long owner=ownerByPc.putIfAbsent(site.instructionPc(),site.functionEntry());
+            if(owner!=null && owner.longValue()!=site.functionEntry())
+                throw new IllegalArgumentException("Effect PC has conflicting function ownership");
             var function=functions.get(site.functionEntry());
             Map<Long,List<Long>> chains=site.kind()==Kind.MEMORY_STORE?stores:vbr;
             // Site evidence and node classification must agree: a source
@@ -122,11 +148,11 @@ public final class HardwareResetEffectSites {
             if(chain!=null && function!=null)status=Status.STATIC_CALL_CHAIN;
             else if(!functions.containsKey(site.functionEntry()))
                 status=Status.UNKNOWN_FUNCTION_INVENTORY;
-            else if(witness.incomplete())status=Status.UNKNOWN_FRONTIER;
+            else if(incomplete)status=Status.UNKNOWN_FRONTIER;
             else status=Status.NOT_OBSERVED_WITHIN_BOUND;
             rows.add(new Row(site,status,chain!=null && function!=null?chain:List.of()));
         }
-        return new Report(witness.resetEntry(),witness.incomplete(),rows,0);
+        return new Report(witness.resetEntry(),incomplete,rows,omittedSites);
     }
     private static void put(Map<Long,List<Long>> paths,List<Long> chain,long root) {
         if(chain==null || chain.isEmpty() || chain.get(0)!=root ||
