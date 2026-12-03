@@ -464,3 +464,33 @@ independent whole-PDF SHA-256, physical-page and excerpt checks still
 define the bounded external evidence. No firmware execution,
 SIMCR/MM latch, physical chip select or Review/Apply inference follows.
 GA-06/10/16 remain PARTIAL until their separate criteria are accepted.
+
+## 2026-12-03 — consistent public field-excerpt and chip-select source receipts
+
+The public GA-06/10/16 field citation constructor now accepts positive
+candidate text only when it is a canonical, bounded slice starting with
+the corresponding reviewed heading, ending with its reviewed nearby
+meaning, containing at most the existing 410-character intervening text,
+and carrying a matching SHA-256 without malformed UTF-16. A different
+field's self-hashed excerpt or excessive span does not become a positive
+citation. The MC68332 report also refuses positive rows with a conflicting
+supplied index-time digest. Invalid digest metadata is rendered UNKNOWN,
+never injected into report markup. This retains the exact publisher
+excerpt pins and the existing explicit selected-device gate.
+
+The Table D-2 address witness now refuses duplicated register rows across
+physical PDF pages 218 and 219 as well as within a page. An otherwise
+matching expected row cannot hide a contradictory or repeated off-page
+entry. Existing 26 canonical register names, offsets and folios are
+unchanged.
+
+Deterministic Java21 tests check rehashed foreign/oversize/malformed
+excerpts, inconsistent source claims, invalid digest metadata, and exact
+or contradictory duplicates in both cross-folio directions. The existing
+publisher-byte and 15 excerpt SHA-256 verification / 26 table-row CI
+remain independent acceptance gates. These are source consistency checks,
+NOT evidence of authenticity of arbitrary caller-supplied text, MCU
+identity, active chip-select wiring, latched MM or firmware execution.
+No new profile is imported and no Program edits are authorized.
+GA-06/10/16 remain PARTIAL pending the remaining verified profile and
+bitfield coverage.
