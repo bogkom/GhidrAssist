@@ -130,6 +130,13 @@ def main():
             offline=command(out/"no-live-session.json","agentic-read",
                             "--input",canceled,"--offset",0,"--limit",1)
             assert not offline["source_complete"] and offline["rows"]==[]
+            canceled_history=out/"ga15-react-cancelled-history.json"
+            receipt=command(args.session,"agentic-history-checkpoint","--limit",1,
+                            "--output",canceled_history)
+            assert receipt["state"]=="CANCELLED" and receipt["retained_count"]==0
+            offline_history=command(out/"no-live-session.json","agentic-history-read",
+                                    "--input",canceled_history,"--offset",0,"--limit",1)
+            assert offline_history["rows"]==[] and not offline_history["authorizes_apply"]
         else:
             # Program B has no Agentic evidence and must not see A's cache.
             active=command(args.session,"status")
@@ -150,6 +157,9 @@ def main():
             command(args.session,"agentic-checkpoint","--limit",1,
                     "--output",out/"ga15-switch-stale-evidence.json",success=False)
             assert not (out/"ga15-switch-stale-evidence.json").exists()
+            command(args.session,"agentic-history-checkpoint","--limit",1,
+                    "--output",out/"ga15-switch-stale-history.json",success=False)
+            assert not (out/"ga15-switch-stale-history.json").exists()
         # Deliver the provider's **delayed** model callback after the
         # result is terminal. It must not modify UI or resurrect source.
         (out/"ga15-react-release").write_text("send-delayed-model-callback")
@@ -318,6 +328,25 @@ def main():
 
     # The CLI must fetch *all* real ReAct pages from HTTP and create one
     # private no-overwrite checkpoint, then verify/read it with no session.
+    history_checkpoint=out/"ga15-react-local-history.json"
+    saved_history=command(args.session,"agentic-history-checkpoint","--limit",1,
+                          "--output",history_checkpoint)
+    assert saved_history["run"]==historical["run"]
+    assert saved_history["findings_revision"]==summaries["revision"]
+    assert saved_history["retained_count"]==summaries["retainedCount"]
+    assert saved_history["omitted_prior"]==summaries["omittedPrior"]
+    assert saved_history["state"]=="SUCCESS" and not saved_history["findings_complete"]
+    assert history_checkpoint.stat().st_mode & 0o777==0o600
+    command(args.session,"agentic-history-checkpoint","--limit",1,
+            "--output",history_checkpoint,success=False)
+    history_offline=command(out/"no-live-session.json","agentic-history-read",
+                            "--input",history_checkpoint,"--offset",0,"--limit",1)
+    assert history_offline["offline"] and history_offline["read_only"]
+    assert history_offline["rows"]==summaries["rows"]
+    assert not history_offline["authorizes_tools"] and not history_offline["authorizes_apply"]
+    command(out/"no-live-session.json","agentic-verify",
+            "--input",history_checkpoint,success=False)
+    print("GA15_REAL_HISTORY_CHECKPOINT_PASS")
     checkpoint=out/"ga15-react-local-evidence.json"
     saved=command(args.session,"agentic-checkpoint","--limit",1,
                   "--output",checkpoint)
