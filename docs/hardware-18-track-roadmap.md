@@ -1,3 +1,15 @@
+## GA-11 — 2026-12-03: RESET handler and distinct frontier receipts MERGED (#431)
+
+**[PR #431](https://github.com/bogkom/GhidrAssist/pull/431) MERGED:** exact HEAD `3458e4842d03ae0313292300cd81a53f64107879`, **26/26 workflow runs SUCCESS** on this SHA; squash `c43c63928588b62cf6189815bdbe07f63485fab9`. The first NOP/MOVEQ indirect JSR genuine-Ghidra job failed during Maven dependency HTTP 429 before product tests; only that failed job was retried on unchanged HEAD and passed. Java21 RESET witness and Java25 full build/genuine synthetic integration gates passed. RESET root and jointly inspected handlers cannot be reported negative or unknown, repeated paths are refused, repeated raw adjacency counts distinct frontier edges only, and malformed odd CPU32 targets remain explicit uninspected frontiers. Static source integrity only, not executed RESET, active IRQ/VBR or physical MCU mapping. **GA-11 remains PARTIAL.**
+
+## GA-02/03 — 2026-12-03: canonical CALL-site inventory and shared batch receipts MERGED (#429)
+
+**[PR #429](https://github.com/bogkom/GhidrAssist/pull/429) MERGED:** exact verified HEAD `d44836ec0f48c8aff5c7e16db534eb86f76426f9`, **27/27 workflow runs SUCCESS** as confirmed from GitHub Actions; squash `bf8c579b46b4a1762c88070c5d9bd4693b176bf7`. Canonical caller/PC/target observations no longer duplicate source rows or inflated omissions; distinct candidate targets and selected-caller priority are preserved. Inconsistent target summaries and impossible source totals are refused, raw adjacency cap precedes copying/sorting. Existing Java21 source and Java25 genuine Ghidra gates apply. **GA-02/03 remain PARTIAL.**
+
+## GA-11 — 2026-12-02: shared RESET BFS parent integrity MERGED (#428)
+
+**[PR #428](https://github.com/bogkom/GhidrAssist/pull/428) MERGED:** exact verified HEAD `eb89494889b0a3a896885f86778f0c17f3f4151b`, **26/26 workflow runs SUCCESS** confirmed from GitHub Actions; merge `6aef06cf189a0e3da9193f528a0b97b6704114ef`. Shared inspected RESET BFS parent paths agree across ISR, STORE, MOVEC/VBR, unresolved CALL and frontier prefixes, while distinct incoming frontier edges remain visible. Deterministic convergent BFS and conflicting-parent negative cases. **GA-11 remains PARTIAL.** No manual GUI or Supervisor PASS is claimed by these checkpoints.
+
 ## GA-06 — 2026-12-01: deterministic unverified cross-manifest register aliases MERGED (#427)
 
 **[PR #427](https://github.com/bogkom/GhidrAssist/pull/427) MERGED:** exact candidate source HEAD `5aac11a66817822c2a7454e8aae51cf7582a81c2` passed **25/25 GitHub Actions workflow runs SUCCESS** on that SHA, including Java21 strict external profile comparison/manifest source regressions, complete Java25 Ghidra 12.1.4 PUBLIC extension integration and isolated genuine synthetic Ghidra headless/MMIO/CSBAR/ISR/CFG suites. Squash on `master` `22500488e054fb09994e3be75ee8d136cfd4ccc0`. Three files changed: production `HardwareProfileManifestComparison.java`, deterministic `HardwareProfileManifestComparisonSelfTest.java`, and the existing GA-06 manifest documentation.
