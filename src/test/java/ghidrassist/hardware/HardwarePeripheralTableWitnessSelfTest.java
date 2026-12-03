@@ -95,7 +95,7 @@ public final class HardwarePeripheralTableWitnessSelfTest {
             Map.of(230,TP)).matched()==3,"Missing QSM folio remains unverified");
         ok(HardwarePeripheralTableWitness.inspect(HardwareProfiles.cpu32Family(),
             Map.of(230,TP,232,QS)).rows().isEmpty(),"Generic CPU32 has no device sources");
-        refuses(()->inspect(TP,QS.replace("D.4.1 QSMCR","S $YFFC00 (QSMCR)\nD.4.1 QSMCR")),
+        refuses(()->inspect(TP,QS.replace("Y = M111","S $YFFC00 (QSMCR)\nY = M111")),
             "Duplicate source row refused");
         refuses(()->HardwarePeripheralTableWitness.inspect(HardwareProfiles.mc68332(),
             Map.of(231,QS)),"Physical page 231 is not D-18");
