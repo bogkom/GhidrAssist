@@ -600,3 +600,26 @@ and reading require no session or model. Empty history is supported;
 a cancelled or incomplete run retains its status. A history receipt is
 NOT accepted as a findings/Review checkpoint and does not restore model
 state, execute tools, inherit approvals, or authorize Apply.
+
+## Exact terminal retained-source completeness across pages (GA-15/18)
+
+The read-only findings page exposes `runSourceComplete` in addition to
+the page-specific `complete`. It is true only for the unchanged terminal
+SUCCESS generation with nonempty, fully attributed, untruncated retained
+findings and valid import SHA metadata. It is independent of page size
+and remains true on the empty terminal cursor. The registry takes the
+page and whole-source flag under the same cache monitor. Late lossless
+summaries, findings, relevance edits, clear/repopulation and duplicate
+completion callbacks cannot re-certify an older terminal source.
+
+The CLI pins this flag along with its existing exact identity tuple and
+counters on all data pages and terminal fence; it may not reconstruct
+complete evidence merely from SUCCESS plus clean counters. New local
+checkpoints record `run_source_complete`. Legacy servers lacking this
+flag may provide incomplete read-only archives, not new complete
+checkpoints. An old saved checkpoint remains historical untrusted data,
+but a live complete-source preflight requires explicit live confirmation.
+The Java live Review importer also checks this whole-source receipt and
+a final empty page. A new saved file explicitly contradicting its
+terminal receipt is rejected for Review. No change to new-review
+requirements, no model resume or inherited authorization.
