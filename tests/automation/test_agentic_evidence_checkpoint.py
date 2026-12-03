@@ -781,3 +781,144 @@ class LocalAgenticCheckpoint(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+
+class IterationHistoryCheckpoint(unittest.TestCase):
+    """History receipts are independent from findings and review authority."""
+
+    def history(self, params, *, revision=17, state="CANCELLED",
+                total=103, kept=100, incomplete=True):
+        offset,limit=params["offset"],params["limit"]
+        omitted=total-kept
+        rows=[{"ordinal":omitted+i+1,"summary":"iteration "+str(omitted+i+1)}
+              for i in range(offset,min(offset+limit,kept))]
+        return {"read_only":True,"agentic":{"run":"history-run",
+            "programRevision":12,"importSha256":"a"*64,"state":state,
+            "history":{"revision":revision,"offset":offset,"limit":limit,
+                "retainedCount":kept,"totalAccepted":total,"omittedPrior":omitted,
+                "sourceIncomplete":False,"historyIncomplete":incomplete,
+                "hasMore":offset+len(rows)<kept,"rows":rows}}}
+
+    def test_capture_terminal_fence_and_offline_read(self):
+        import subprocess
+        calls=[]
+        def rpc(_session,method,args):
+            self.assertEqual(method,"agentic.history.page")
+            calls.append(dict(args))
+            return self.history(args)
+        with tempfile.TemporaryDirectory() as work,patch.object(cli,"rpc",rpc):
+            target=Path(work)/"history.json"
+            status=cli.capture_agentic_history_checkpoint(
+                {"token":"never-export-secret"},target,32)
+            self.assertTrue(status["retained_history_captured"])
+            self.assertEqual(status["omitted_prior"],3)
+            self.assertEqual(status["retained_count"],100)
+            self.assertTrue(status["history_incomplete"])
+            self.assertFalse(status["findings_complete"])
+            self.assertFalse(status["model_state_restored"])
+            self.assertFalse(status["authorizes_apply"])
+            self.assertEqual([x["offset"] for x in calls],[0,32,64,96,100])
+            for args in calls[1:]:
+                self.assertEqual(args["expected_run"],"history-run")
+                self.assertEqual(args["expected_program_revision"],12)
+                self.assertEqual(args["expected_findings_revision"],17)
+            self.assertEqual(target.stat().st_mode & 0o777,0o600)
+            original=target.read_bytes()
+            self.assertNotIn(b"never-export-secret",original)
+            with self.assertRaises(FileExistsError):
+                cli.capture_agentic_history_checkpoint({},target,100)
+            self.assertEqual(target.read_bytes(),original)
+            self.assertTrue(cli.verify_agentic_history_checkpoint(target)["verified"])
+            first=cli.read_agentic_history_checkpoint_page(target,0,2)
+            self.assertEqual([r["ordinal"] for r in first["rows"]],[4,5])
+            self.assertTrue(first["has_more"])
+            self.assertFalse(cli.read_agentic_history_checkpoint_page(target,99,2)["has_more"])
+            self.assertEqual(cli.read_agentic_history_checkpoint_page(target,100,2)["rows"],[])
+            result=subprocess.run(["python3",str(AGENT),"--session",
+                str(Path(work)/"absent.json"),"agentic-history-read",
+                "--input",str(target),"--offset","99","--limit","1"],
+                text=True,capture_output=True,check=True)
+            self.assertEqual(json.loads(result.stdout)["rows"][0]["ordinal"],103)
+            # Even digest-valid history is not a findings/Review checkpoint.
+            with self.assertRaises(ValueError):
+                cli.load_verified_agentic_payload(target)
+
+    def test_empty_history_and_terminal_identity(self):
+        calls=[]
+        def rpc(_session,method,args):
+            calls.append(dict(args))
+            return self.history(args,total=0,kept=0,incomplete=False,state="SUCCESS")
+        with tempfile.TemporaryDirectory() as work,patch.object(cli,"rpc",rpc):
+            target=Path(work)/"empty.json"
+            status=cli.capture_agentic_history_checkpoint({},target,100)
+            self.assertEqual(status["retained_count"],0)
+            self.assertFalse(status["findings_complete"])
+            self.assertEqual(len(calls),2)
+            self.assertEqual(calls[-1]["expected_findings_revision"],17)
+            self.assertEqual(cli.read_agentic_history_checkpoint_page(target)["rows"],[])
+
+    def test_reject_live_malformed_pages_and_generation_changes(self):
+        def changed(args,kind):
+            response=self.history(args)
+            h=response["agentic"]["history"]
+            if kind=="terminal-revision" and args["offset"]==100:
+                h["revision"]+=1
+            if kind=="terminal-state" and args["offset"]==100:
+                response["agentic"]["state"]="SUCCESS"
+            if kind=="replay" and args["offset"]>0:
+                response=self.history(dict(args,offset=0))
+            if kind=="ordinal" and h["rows"]:
+                h["rows"][0]["ordinal"]+=1
+            if kind=="missing-row" and h["rows"]:
+                h["rows"].pop()
+            if kind=="wrong-counter":
+                h["omittedPrior"]+=1
+            if kind=="hidden-loss":
+                h["historyIncomplete"]=False
+            if kind=="non-read-only":
+                response["read_only"]=False
+            if kind=="bad-text" and h["rows"]:
+                h["rows"][0]["summary"]="\ud800"
+            if kind=="utf16-cap" and h["rows"]:
+                h["rows"][0]["summary"]="😀"*1025
+            return response
+        with tempfile.TemporaryDirectory() as work:
+            for kind in ("terminal-revision","terminal-state","replay","ordinal",
+                         "missing-row","wrong-counter","hidden-loss","non-read-only",
+                         "bad-text","utf16-cap"):
+                with self.subTest(kind=kind),patch.object(cli,"rpc",
+                        lambda _s,_m,args:changed(args,kind)):
+                    target=Path(work)/(kind+".json")
+                    with self.assertRaises((ValueError,TypeError)):
+                        cli.capture_agentic_history_checkpoint({},target,32)
+                    self.assertFalse(target.exists())
+
+    def test_rehashed_forgery_and_offline_bounds(self):
+        with tempfile.TemporaryDirectory() as work,patch.object(cli,"rpc",
+                lambda _s,_m,args:self.history(args)):
+            target=Path(work)/"history.json"
+            cli.capture_agentic_history_checkpoint({},target,100)
+            original=json.loads(target.read_text())
+            for key,value in (("schema",True),("omitted_prior",0),
+                    ("history_incomplete",False),("retained_count",101),
+                    ("authorizes_apply",True),("kind","ghidrassist-agentic-retained-evidence"),
+                    ("findings_revision",True),("rows",[{"ordinal":4,"summary":"wrong"}])):
+                with self.subTest(key=key):
+                    obj=json.loads(json.dumps(original))
+                    obj["payload"][key]=value
+                    raw=json.dumps(obj["payload"],sort_keys=True,separators=(",",":"),
+                                   ensure_ascii=False).encode("utf-8")
+                    obj["payload_sha256"]=hashlib.sha256(raw).hexdigest()
+                    target.write_text(json.dumps(obj))
+                    with self.assertRaises(ValueError):
+                        cli.verify_agentic_history_checkpoint(target)
+            target.write_text(json.dumps(original))
+            for offset,limit in ((-1,1),(101,1),(0,0),(0,101),(True,1)):
+                with self.assertRaises(ValueError):
+                    cli.read_agentic_history_checkpoint_page(target,offset,limit)
+            target.write_text('{"payload":{},"payload":{},"payload_sha256":"a"}')
+            with self.assertRaises(ValueError):
+                cli.verify_agentic_history_checkpoint(target)
+            target.write_bytes(b"x"*(2*1024*1024+1))
+            with self.assertRaises(ValueError):
+                cli.verify_agentic_history_checkpoint(target)
