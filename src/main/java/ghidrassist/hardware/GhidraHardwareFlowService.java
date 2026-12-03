@@ -652,7 +652,59 @@ public final class GhidraHardwareFlowService {
      * static edges and MMIO sightings are NOT evidence that code ran.
      */
     private record ResetCandidates(String markdown,java.util.Set<Long> visited,
-            boolean recognized,boolean incomplete) {}
+            boolean recognized,boolean incomplete,Long rootEntry) {
+        ResetCandidates(String markdown,java.util.Set<Long> visited,
+                boolean recognized,boolean incomplete) {
+            this(markdown,visited,recognized,incomplete,null);
+        }
+    }
+    private static final int MAX_REPORTED_RESET_SITES=80;
+
+    /**
+     * Independent decoded PC witnesses for effect-bearing functions in
+     * the already observed RESET subset. Never expand the original graph
+     * or assert absence of effects in other functions. The caller fences
+     * the complete rendered report against the same Program revision.
+     */
+    private static String resetEffectSiteMarkdown(Program program,
+            ResetCandidates reset,List<HardwareCallEffects.FunctionNode> graph,
+            TaskMonitor monitor)throws CancelledException {
+        String heading="## RESET decoded instruction-site evidence (bounded subset)\n\n";
+        if(!reset.recognized() || reset.rootEntry()==null)
+            return heading+"UNKNOWN: no recognized exact RESET root; no decoded site correlation.\n\n";
+        monitor.checkCancelled();
+        try {
+            // Restrict to original observed function identities. Edges
+            // beyond that horizon stay unknown, even when a wider graph
+            // contains their destinations.
+            var subset=graph.stream().filter(n->reset.visited().contains(n.entry())).toList();
+            var witness=HardwareResetHandlerWitness.inspect(reset.rootEntry(),
+                reset.incomplete(),subset,List.of());
+            var selected=new java.util.TreeSet<Long>();
+            for(var chain:witness.memoryStoreSources())
+                selected.add(chain.get(chain.size()-1));
+            for(var chain:witness.vbrWriteSources())
+                selected.add(chain.get(chain.size()-1));
+            if(selected.isEmpty())
+                return heading+"No selected effect-bearing functions in the bounded RESET subset; "+
+                    "UNKNOWN outside this source scope, not proof of no STORE or MOVEC.\n\n";
+            var decoded=HardwareGhidraEffectSiteDecoder.decodeFunctions(
+                program,selected,MAX_REPORTED_RESET_SITES,monitor);
+            monitor.checkCancelled();
+            if(decoded.sourceIncomplete())
+                return heading+"UNKNOWN: incomplete or ambiguous Listing in selected effect-bearing functions; "+
+                    "decoded correlation WITHHELD. Not evidence of absent effects.\n\n";
+            var report=decoded.correlateRetained(witness,subset);
+            return heading+"- Scope: "+selected.size()+" selected effect-bearing functions; "+
+                "inspected decoded instructions: "+decoded.inspected()+
+                "; maximum retained sites: "+MAX_REPORTED_RESET_SITES+
+                ". Independent source check limited to the bounded RESET direct-CALL subset; "+
+                "not a complete firmware inventory.\n\n"+report.markdown()+"\n";
+        }catch(IllegalArgumentException | IllegalStateException incompatible) {
+            return heading+"UNKNOWN: inconsistent bounded graph or decoded source identity; "+
+                "decoded correlation WITHHELD. Not evidence of absent effects.\n\n";
+        }
+    }
     private static ResetCandidates resetStaticCandidates(Program program,
             List<HardwareCallEffects.FunctionNode> graph,
             List<Long> evidencedFunctions,boolean mc68332Selected) {
@@ -746,7 +798,8 @@ public final class GhidraHardwareFlowService {
         md.append(candidate.markdown(vector.resetPc(),
             root.getEntryPoint().getOffset())).append("\n");
         return new ResetCandidates(md.toString(),candidate.visitedEntries(),
-            candidate.rootRecognized(),candidate.unresolved()||candidate.truncated());
+            candidate.rootRecognized(),candidate.unresolved()||candidate.truncated(),
+            candidate.rootRecognized()?root.getEntryPoint().getOffset():null);
     }
 
     public Report analyze(Program program,TaskMonitor monitor)throws CancelledException{
@@ -1643,6 +1696,9 @@ public final class GhidraHardwareFlowService {
         ResetCandidates reset=resetStaticCandidates(program,staticCalls,evidencedFunctions,mc68332Selected);
         HardwareJointSourcePublication.requireCurrent(
             publicationRevision,liveRevision,liveStages);
+        String resetDecodedSites=resetEffectSiteMarkdown(program,reset,staticCalls,monitor);
+        HardwareJointSourcePublication.requireCurrent(
+            publicationRevision,liveRevision,liveStages);
         // Correlate only sources already collected in this SAME bounded
         // Program analysis. This creates NO indirect graph edge and NO
         // SIMCR/MM -> MOVEC chronological or ISR execution inference.
@@ -1754,6 +1810,7 @@ public final class GhidraHardwareFlowService {
                .append("; stored: ").append(savedMidFunctionWorklists)
                .append(" (bounded unfinished computation only).\n\n")
            .append(reset.markdown())
+           .append(resetDecodedSites)
            .append(GhidraInterruptVectorService.analyze(program,monitor,
                reset.recognized(),reset.incomplete(),reset.visited(),staticCalls,
                mc68332Selected,mmEffectNodes))
