@@ -371,30 +371,45 @@ public final class HardwareProfiles {
         }
         // Distinct internal modules; these register-address entries are
         // MC68332-only hypotheses and are NOT CPU32 family-wide guarantees.
-        r.add(reg("TPURAM", "TRAMMCR", 0x0b00, 16, MC68332_MANUAL));
-        r.add(reg("TPURAM", "TRAMTST", 0x0b02, 16, source));
-        r.add(reg("TPURAM", "TRAMBAR", 0x0b04, 16, MC68332_MANUAL));
-        r.add(reg("QSM", "QSMCR", 0x0c00, 16, MC68332_MANUAL));
-        r.add(reg("QSM", "QILR", 0x0c04, 8, source));
-        r.add(reg("QSM", "QIVR", 0x0c05, 8, source));
-        r.add(reg("QSM", "SPCR0", 0x0c18, 16, source));
-        r.add(reg("QSM", "QTEST", 0x0c02, 16, source));
-        for (int off=0x08; off<=0x0e; off+=2) {
-            String[] sci={"SCCR0","SCCR1","SCSR","SCDR"};
-            r.add(reg("QSM",sci[(off-0x08)/2],0x0c00+off,16,source));
-        }
-        r.add(reg("QSM","PORTQS",0x0c15,8,source));
-        r.add(reg("QSM","PQSPAR",0x0c16,8,source));
-        r.add(reg("QSM","DDRQS",0x0c17,8,source));
-        r.add(reg("QSM","SPCR1",0x0c1a,16,source));
-        r.add(reg("QSM","SPCR2",0x0c1c,16,source));
-        r.add(reg("QSM","SPCR3",0x0c1e,8,source));
-        r.add(reg("QSM","SPSR",0x0c1f,8,source));
-        // Queued receive/transmit RAM is 16 words per queue. Command RAM is 16 bytes.
+        // MC68332UM Motorola 1995: D-16/Table D-3 and D-18/Table D-4.
+        // Source-class metadata only: no inferred reset, write policy,
+        // queue contents, selected MM or actual access privilege.
+        String tpSource=MC68332_MANUAL+" ; Appendix D, Table D-3";
+        String qsmSource=MC68332_MANUAL+" ; Appendix D, Table D-4";
+        String tpPage="D-16 (PDF page 230)";
+        String qsmPage="D-18 (PDF page 232)";
+        Access sup=Access.SUPERVISOR;
+        Access configurable=Access.CONFIGURABLE_SUPERVISOR_USER;
+        String[] tpNames={"TRAMMCR","TRAMTST","TRAMBAR"};
+        for(int i=0;i<tpNames.length;i++)
+            r.add(new Register("TPURAM",tpNames[i],0x0b00+2*i,
+                16,List.of(),tpSource,tpPage,sup,WritePolicy.UNKNOWN,null));
+        r.add(new Register("QSM","QSMCR",0x0c00,16,List.of(),
+            qsmSource,qsmPage,sup,WritePolicy.UNKNOWN,null));
+        r.add(new Register("QSM","QTEST",0x0c02,16,List.of(),
+            qsmSource,qsmPage,sup,WritePolicy.UNKNOWN,null));
+        r.add(new Register("QSM","QILR",0x0c04,8,List.of(),
+            qsmSource,qsmPage,sup,WritePolicy.UNKNOWN,null));
+        r.add(new Register("QSM","QIVR",0x0c05,8,List.of(),
+            qsmSource,qsmPage,sup,WritePolicy.UNKNOWN,null));
+        String[] sci={"SCCR0","SCCR1","SCSR","SCDR"};
+        for(int i=0;i<sci.length;i++)
+            r.add(new Register("QSM",sci[i],0x0c08+2*i,16,List.of(),
+                qsmSource,qsmPage,configurable,WritePolicy.UNKNOWN,null));
+        String[] spi={"PORTQS","PQSPAR","DDRQS","SPCR0","SPCR1","SPCR2","SPCR3","SPSR"};
+        int[] offsets={0x15,0x16,0x17,0x18,0x1a,0x1c,0x1e,0x1f};
+        int[] widths={8,8,8,16,16,16,8,8};
+        for(int i=0;i<spi.length;i++)
+            r.add(new Register("QSM",spi[i],0x0c00+offsets[i],widths[i],List.of(),
+                qsmSource,qsmPage,configurable,WritePolicy.UNKNOWN,null));
+        // D-18: RR and TR each contain 16 words, CR contains 16 bytes.
         for(int i=0;i<16;i++){
-            r.add(reg("QSM","RR"+i,0x0d00+2*i,16,source));
-            r.add(reg("QSM","TR"+i,0x0d20+2*i,16,source));
-            r.add(reg("QSM","CR"+i,0x0d40+i,8,source));
+            r.add(new Register("QSM","RR"+i,0x0d00+2*i,16,List.of(),
+                qsmSource,qsmPage,configurable,WritePolicy.UNKNOWN,null));
+            r.add(new Register("QSM","TR"+i,0x0d20+2*i,16,List.of(),
+                qsmSource,qsmPage,configurable,WritePolicy.UNKNOWN,null));
+            r.add(new Register("QSM","CR"+i,0x0d40+i,8,List.of(),
+                qsmSource,qsmPage,configurable,WritePolicy.UNKNOWN,null));
         }
         r.add(reg("TPU", "TPUMCR", 0x0e00, 16, MC68332_MANUAL));
         r.add(reg("TPU", "DSSR", 0x0e06, 16, source));
