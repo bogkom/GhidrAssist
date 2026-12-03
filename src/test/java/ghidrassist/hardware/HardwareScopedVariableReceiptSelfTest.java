@@ -420,6 +420,32 @@ public final class HardwareScopedVariableReceiptSelfTest {
         ok(audit.csv().lines().count()==3 &&
             !audit.csv().contains("INCOMPLETE_AUDIT_SOURCE"),
             "short typed source rows must not invent a false source-loss record");
+        // Short stored/live storage or name source may be normalized
+        // in CSV; a current live match is not a lossless export receipt.
+        for(int control:new int[]{0,10,13,0x2028,0x2029}) {
+            String separator=String.valueOf((char)control);
+            var withSeparator=new HardwareScopedVariableReceipt.Entry(
+                original.function(),original.kind(),original.ordinal(),
+                original.storage()+separator+"tail",
+                original.beforeName(),original.afterName(),
+                original.reviewedModification(),original.importSha256(),
+                original.dataTypeIdentity(),original.firstUseOffset());
+            var observation=new HardwareScopedVariableReceipt.Observation(
+                withSeparator.optionKey(),
+                HardwareScopedVariableReceipt.encode(withSeparator),
+                withSeparator.afterName(),withSeparator.storage(),true,true,false,
+                withSeparator.dataTypeIdentity(),withSeparator.firstUseOffset());
+            var normalized=HardwareScopedVariableReceipt.inspect(
+                List.of(observation,rows.get(1)),5,original.importSha256());
+            String export=normalized.csv();
+            ok(normalized.count(HardwareScopedVariableReceipt.State.CURRENT_APPROVED_NAME)==2 &&
+                export.contains(withSeparator.storage().replace(separator," ")) &&
+                export.contains("1 rows lost source text") &&
+                export.contains("INCOMPLETE_AUDIT_SOURCE") &&
+                export.lines().count()==4 &&
+                !export.contains(" [SOURCE_TRUNCATED]"),
+                "Normalized stored and live storage count as one incomplete audit row");
+        }
         System.out.println("GA08/13 POINTER TRANSACTION RECEIPT PASS checks="+checks);
     }
 }

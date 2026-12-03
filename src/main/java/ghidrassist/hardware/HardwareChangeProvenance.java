@@ -70,10 +70,20 @@ public final class HardwareChangeProvenance {
         return false;
     }
 
-    /** Used by both static Review and saved-rename audit CSVs. */
-    static boolean losesSource(String text) {
+    /** Distinguish clipping/Unicode repair from one-line CSV normalization.
+     * Both lose source information; normalization alone need not clip text
+     * or append the per-cell SOURCE_TRUNCATED suffix.
+     */
+    private static boolean needsClipping(String text) {
         return text!=null && (text.length()>MAX_CSV_CELL_CHARS ||
             malformedUtf16(text));
+    }
+
+    /** Used by static Review and both transactional rename audit CSVs. */
+    static boolean losesSource(String text) {
+        return needsClipping(text) || text!=null &&
+            text.codePoints().anyMatch(cp->cp=='\r' || cp=='\n' ||
+                cp==0 || cp==0x2028 || cp==0x2029);
     }
 
     /** Shared RFC-safe read-only CSV cell for the GA-13 receipt audit. */
@@ -82,7 +92,7 @@ public final class HardwareChangeProvenance {
         // Bound before replacement/quoting to prevent amplification. Build
         // the prefix in whole UTF-16 scalar values: never emit a half pair
         // and never silently replace malformed evidence with '?'.
-        if(losesSource(value)) {
+        if(needsClipping(value)) {
             int limit=MAX_CSV_CELL_CHARS-CELL_TRUNCATION.length();
             StringBuilder prefix=new StringBuilder(limit+CELL_TRUNCATION.length());
             for(int i=0;i<value.length() && i<limit;i++) {
@@ -121,8 +131,9 @@ public final class HardwareChangeProvenance {
         return "\"" + normalized.replace("\"","\"\"") + "\"";
     }
 
-    /** A bounded cell can hide source material even if all review rows
-     * fit the export limit. A separate receipt must carry that loss. */
+    /** A clipped or one-line-normalized cell can hide source material
+     * even if all review rows fit the export limit. A separate receipt
+     * must carry that loss. */
     private static boolean truncated(ReviewRow row) {
         return losesSource(row.kind()) || losesSource(row.range()) ||
             losesSource(row.proposedName()) ||
@@ -161,7 +172,7 @@ public final class HardwareChangeProvenance {
                 .append(',').append(cell("LOCAL_READ_ONLY_CSV"))
                 .append(',').append(cell("INCOMPLETE_EXPORT_NEVER_AUTO_APPLY"))
                 .append(',').append("false").append(',')
-                .append(cell(truncatedRows+" source rows contain truncated cells"))
+                .append(cell(truncatedRows+" source rows contain truncated cells or normalized source text"))
                 .append('\n');
         }
         if(rows.size()>retained){

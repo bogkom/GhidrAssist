@@ -173,3 +173,24 @@ This prevents cross-snapshot contradictory source rows from reaching the
 existing Review/Apply transaction gate; the live name, Program identity,
 modification number, MC68332 selection, symbol collisions and receipt
 persistence continue to be rechecked inside the undoable transaction.
+
+## 2026-12-03 — explicit source loss in one-line CSV projections (GA-13)
+
+Review provenance, saved function rename audit and typed pointer rename
+audit share the same bounded CSV renderer. It intentionally replaces
+CR, LF, NUL, U+2028 and U+2029 with spaces. Even short cells can thereby
+lose original source spelling. The shared source-loss predicate now
+counts these transformations independently of cell clipping or malformed
+UTF-16 repair. Normalization alone leaves the existing safe one-line
+cell content and does not append a misleading per-cell SOURCE_TRUNCATED
+suffix. Each affected row is counted once in TRUNCATED_SOURCE_ROWS
+(Review) or INCOMPLETE_AUDIT_SOURCE (saved rename audit), alongside
+any separate row-omission marker. Stored Options receipt bytes and the
+live correlation state are unchanged; a CURRENT-approved variable can
+still have an incomplete CSV projection. Formula protection is unchanged.
+
+Java21 regressions exercise all five normalized characters across
+Review and both transactional audit types, exact retained-row counts,
+separate capped omissions and positive intact supplementary Unicode.
+This is a read-only evidence export, never authorization to Apply or
+an append-only authorship/Undo journal. GA-13 remains PARTIAL.

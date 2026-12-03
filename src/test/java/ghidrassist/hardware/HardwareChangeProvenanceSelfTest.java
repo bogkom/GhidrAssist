@@ -96,7 +96,9 @@ public final class HardwareChangeProvenanceSelfTest {
         check(capped.contains("\"OMITTED_ROWS\"") &&
             capped.contains("7 rows omitted by cap") &&
             capped.contains("INCOMPLETE_EXPORT_NEVER_AUTO_APPLY") &&
-            capped.lines().count()==HardwareChangeProvenance.MAX_CSV_ROWS+2,
+            capped.lines().count()==HardwareChangeProvenance.MAX_CSV_ROWS+3 &&
+            capped.contains(HardwareChangeProvenance.MAX_CSV_ROWS+
+                " source rows contain truncated cells or normalized source text"),
             "bounded output with counted omission record");
         boolean nullRow=false;
         var withNull=new java.util.ArrayList<HardwareChangeProvenance.ReviewRow>();
@@ -130,13 +132,17 @@ public final class HardwareChangeProvenanceSelfTest {
                     " source rows contain truncated cells") &&
             cappedFields.contains("\"OMITTED_ROWS\""),
             "simultaneous omitted and truncated evidence losses must be recorded independently");
-        check(!csv.contains("TRUNCATED_SOURCE_ROWS") &&
-            !safe.contains("TRUNCATED_SOURCE_ROWS"),
-            "complete source records do not fabricate an incompleteness marker");
+        check(csv.contains("TRUNCATED_SOURCE_ROWS") &&
+            safe.contains("TRUNCATED_SOURCE_ROWS") &&
+            safeUnicode.contains("TRUNCATED_SOURCE_ROWS"),
+            "Normalized line separators must disclose source loss");
+        check(!HardwareChangeProvenance.csv(List.of(b)).contains("TRUNCATED_SOURCE_ROWS") &&
+            !safeFormat.contains("TRUNCATED_SOURCE_ROWS"),
+            "Complete source rows do not fabricate a loss marker");
         var twoLarge=new HardwareChangeProvenance.ReviewRow(
             "REGISTER","0x00","NAME",null,"ANALYSIS",
             "MANUAL_REVIEW",false,"X".repeat(600));
-        String mixed=HardwareChangeProvenance.csv(List.of(twoLarge,a,twoLarge));
+        String mixed=HardwareChangeProvenance.csv(List.of(twoLarge,b,twoLarge));
         check(mixed.contains("2 source rows contain truncated cells") &&
             mixed.lines().count()==5 &&
             mixed.contains("INCOMPLETE_EXPORT_NEVER_AUTO_APPLY"),
@@ -174,6 +180,26 @@ public final class HardwareChangeProvenanceSelfTest {
         String exactCsv=HardwareChangeProvenance.csv(List.of(exactPair));
         check(exactCsv.contains(emoji) && !exactCsv.contains("TRUNCATED_SOURCE_ROWS"),
             "complete Unicode pair exactly at cell cap remains unchanged");
+        // The one-line CSV projection is deliberately not lossless.
+        // Count each affected row once even when several fields normalize.
+        for(int control:new int[]{0,10,13,0x2028,0x2029}) {
+            String character=String.valueOf((char)control);
+            var normalized=new HardwareChangeProvenance.ReviewRow(
+                "REGISTER","0x0","name"+character+"suffix",null,null,
+                "MANUAL_REVIEW",false,"before"+character+"after");
+            String projected=HardwareChangeProvenance.csv(List.of(normalized));
+            check(HardwareChangeProvenance.losesSource("name"+character+"suffix") &&
+                projected.contains("\"name suffix\"") &&
+                projected.contains("\"before after\"") &&
+                projected.contains("1 source rows contain truncated cells or normalized source text") &&
+                !projected.contains(" [SOURCE_TRUNCATED]") &&
+                projected.lines().count()==3,
+                "Normalization of U+"+Integer.toHexString(control)+" is counted without clipping");
+        }
+        check(!HardwareChangeProvenance.losesSource("name suffix") &&
+            !HardwareChangeProvenance.losesSource("name\tvalue") &&
+            !HardwareChangeProvenance.losesSource(emoji),
+            "Preserved spaces, interior tabs and supplementary scalar values are not source loss");
         System.out.println("HardwareChangeProvenanceSelfTest OK");
     }
 }
