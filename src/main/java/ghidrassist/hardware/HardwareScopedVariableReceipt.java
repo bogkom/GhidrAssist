@@ -135,6 +135,7 @@ public final class HardwareScopedVariableReceipt {
     }
     public static Entry decode(String encodedReceipt) {
         if(encodedReceipt==null || encodedReceipt.isEmpty() ||
+                encodedReceipt.length()>MAX_BYTES ||
                 encodedReceipt.getBytes(StandardCharsets.UTF_8).length>MAX_BYTES)
             throw new IllegalArgumentException("Missing/oversized variable receipt");
         String[] p=encodedReceipt.split("\t",-1);
@@ -196,7 +197,7 @@ public final class HardwareScopedVariableReceipt {
         }
         public Observation {
             if(optionKey==null || serialized==null ||
-                    optionKey.length()>64 ||
+                    optionKey.length()>64 || serialized.length()>MAX_BYTES ||
                     (liveName!=null && liveName.length()>512) ||
                     (liveStorage!=null && liveStorage.length()>512) ||
                     (liveTypeIdentity!=null && liveTypeIdentity.length()>1024) ||
@@ -220,6 +221,8 @@ public final class HardwareScopedVariableReceipt {
         }
         public Row {
             if(receipt==null || state==null ||
+                    (currentName!=null && currentName.length()>512) ||
+                    (currentStorage!=null && currentStorage.length()>512) ||
                     (liveTypeIdentity!=null && liveTypeIdentity.length()>1024) ||
                     (currentName!=null && malformedUtf16(currentName)) ||
                     (currentStorage!=null && malformedUtf16(currentStorage)) ||
