@@ -31,6 +31,7 @@ public final class HardwareFunctionRenameAudit {
         public Observation {
             if(optionKey==null || serialized==null ||
                     optionKey.length()>64 ||
+                    serialized.length()>HardwareFunctionRenameReceipt.MAX_RECEIPT_BYTES ||
                     (currentName!=null && currentName.length()>512) ||
                     (sourceType!=null && sourceType.length()>64))
                 throw new IllegalArgumentException("Malformed rename audit observation");
@@ -40,7 +41,9 @@ public final class HardwareFunctionRenameAudit {
     public record Row(HardwareFunctionRenameReceipt.Entry receipt,
                       String currentName,String sourceType,State state) {
         public Row {
-            if(receipt==null || sourceType==null || state==null)
+            if(receipt==null || sourceType==null || state==null ||
+                    (currentName!=null && currentName.length()>512) ||
+                    sourceType.length()>64)
                 throw new IllegalArgumentException("Incomplete rename audit row");
         }
         public String origin() { return receipt.operationOrigin(); }
