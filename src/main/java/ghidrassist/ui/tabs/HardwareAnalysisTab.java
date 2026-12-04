@@ -1338,17 +1338,17 @@ public final class HardwareAnalysisTab extends JPanel {
             status.setText("Open a Ghidra Program before exporting rename audit.");
             return;
         }
-        final ghidrassist.hardware.HardwareFunctionRenameAudit.Snapshot source;
+        final ghidrassist.hardware.HardwareRenameReceiptAuditService.BoundSnapshot source;
         try{
-            source=HardwareFunctionRenameService.audit(program);
+            source=ghidrassist.hardware.HardwareRenameReceiptAuditService.capture(program);
         }catch(Exception invalid){
             status.setText("Rename audit unavailable: stored evidence invalid or stale.");
             ghidra.util.Msg.error(this,"GA-13 audit refused",invalid);
             return;
         }
         JFileChooser chooser=new JFileChooser();
-        chooser.setDialogTitle("Export current Ghidra Program rename receipt audit (read only)");
-        chooser.setSelectedFile(new File("ghidrassist-function-rename-audit.csv"));
+        chooser.setDialogTitle("Export function and pointer rename receipt audit (read only)");
+        chooser.setSelectedFile(new File("ghidrassist-combined-rename-audit.csv"));
         chooser.setFileFilter(new FileNameExtensionFilter("CSV audit (*.csv)","csv"));
         if(chooser.showSaveDialog(this)!=JFileChooser.APPROVE_OPTION)return;
         File dest=chooser.getSelectedFile();
@@ -1360,15 +1360,14 @@ public final class HardwareAnalysisTab extends JPanel {
                 "Confirm read-only export",JOptionPane.YES_NO_OPTION)
                     !=JOptionPane.YES_OPTION)return;
         try {
-            // The chooser and overwrite question are modal. Any external
-            // Program edit, Undo/Redo or Program switch invalidates export.
-            if(program!=plugin.getCurrentProgram() ||
-                    !source.equals(HardwareFunctionRenameService.audit(program)))
-                throw new IllegalStateException(
-                    "Program or stored receipts changed during audit export");
-            Files.writeString(dest.toPath(),source.csv(),StandardCharsets.UTF_8);
-            status.setText("Exported "+source.rows().size()+
-                " saved function rename receipt(s), read-only. Actor UNKNOWN.");
+            // Modal chooser and overwrite confirmation may allow a Program
+            // switch or Undo/Redo. Render both inventories only if the
+            // captured owner and revision still match before AND after CSV.
+            String csv=source.csv(plugin::getCurrentProgram);
+            Files.writeString(dest.toPath(),csv,StandardCharsets.UTF_8);
+            status.setText("Exported "+source.snapshot().functions().rows().size()+
+                " function and "+source.snapshot().variables().rows().size()+
+                " pointer rename receipt(s), read-only. Actor UNKNOWN.");
         }catch(Exception invalid){
             status.setText("Rename audit export refused: stale or invalid evidence.");
             ghidra.util.Msg.error(this,"GA-13 audit export refused",invalid);

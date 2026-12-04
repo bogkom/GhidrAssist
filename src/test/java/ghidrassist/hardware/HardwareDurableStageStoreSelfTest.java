@@ -21,6 +21,42 @@ public final class HardwareDurableStageStoreSelfTest {
             return length;
         }
     }
+    private static byte[] rehash(byte[] body)throws Exception {
+        byte[] frame=Arrays.copyOf(body,body.length+32);
+        byte[] digest=java.security.MessageDigest.getInstance("SHA-256")
+            .digest(body);
+        System.arraycopy(digest,0,frame,body.length,32);
+        return frame;
+    }
+
+    /** Overlong two-byte modified UTF spelling of an ASCII character. */
+    private static byte[] overlongAscii(byte[] frame,int field)throws Exception {
+        byte[] body=Arrays.copyOf(frame,frame.length-32);
+        int start=4;
+        for(int i=0;i<field;i++)
+            start+=2+((body[start]&255)<<8)+(body[start+1]&255);
+        int size=((body[start]&255)<<8)+(body[start+1]&255);
+        int ascii=body[start+2]&255;
+        ok(size>0 && ascii>0 && ascii<128,"ASCII header fixture");
+        byte[] changed=new byte[body.length+1];
+        System.arraycopy(body,0,changed,0,start);
+        changed[start]=(byte)((size+1)>>>8);
+        changed[start+1]=(byte)(size+1);
+        changed[start+2]=(byte)(0xc0|(ascii>>>6));
+        changed[start+3]=(byte)(0x80|(ascii&63));
+        System.arraycopy(body,start+3,changed,start+4,body.length-start-3);
+        // Verify that the former readUTF-based decoder saw identical values.
+        try(var oldIn=new java.io.DataInputStream(new java.io.ByteArrayInputStream(body));
+            var newIn=new java.io.DataInputStream(new java.io.ByteArrayInputStream(changed))){
+            ok(oldIn.readInt()==newIn.readInt(),"same magic");
+            for(int i=0;i<6;i++)ok(oldIn.readUTF().equals(newIn.readUTF()),
+                "same decoded header field "+i);
+            ok(Arrays.equals(oldIn.readAllBytes(),newIn.readAllBytes()),
+                "same flag, length and payload");
+        }
+        return rehash(changed);
+    }
+
     public static void main(String[] args)throws Exception {
         Path dir=Files.createTempDirectory("ga12-durable-synthetic-");
         try{
@@ -131,7 +167,25 @@ public final class HardwareDurableStageStoreSelfTest {
             Files.write(file,noncanonical);
             ok(load(dir,identity).isEmpty(),
                 "noncanonical MCU flag rejected even with valid digest");
+            // All six UTF fields must match the writer's exact byte spelling,
+            // not merely decode to the same String with a valid checksum.
+            for(int field=0;field<6;field++){
+                Files.write(file,overlongAscii(correct,field));
+                ok(load(dir,identity).isEmpty(),
+                    "overlong modified UTF in header field "+field+" refused");
+            }
             Files.write(file,correct);
+            ok(Arrays.equals(load(dir,identity).orElseThrow(),data),
+                "canonical frame still accepted after all malformed headers");
+            // Modified UTF has its own canonical representation of NUL,
+            // supplementary characters and non-ASCII BMP characters.
+            var unicodeKey=new Key(project,original,input,code,
+                "CPU32-"+(char)0+"-\u03a9-\ud83d\ude00",true);
+            save(dir,unicodeKey,data);
+            ok(Arrays.equals(load(dir,unicodeKey).orElseThrow(),data) &&
+                load(dir,identity).isEmpty(),
+                "canonical modified UTF survives exact-key comparison");
+            save(dir,identity,data);
             var generic=new Key(project,original,input,code,
                 "68000:BE:32:CPU32",false);
             save(dir,generic,otherStage);
@@ -154,6 +208,22 @@ public final class HardwareDurableStageStoreSelfTest {
             try{save(dir,identity,new byte[MAX_PAYLOAD_BYTES+1]);}
             catch(IllegalArgumentException e){refused=true;}
             ok(refused,"oversized stage rejected");
+            ok(Arrays.equals(Files.readAllBytes(file),correct),
+                "oversized save preserves previous canonical checkpoint");
+            refused=false;
+            try{save(dir,identity,new byte[0]);}
+            catch(IllegalArgumentException e){refused=true;}
+            ok(refused && Arrays.equals(Files.readAllBytes(file),correct),
+                "empty save preserves previous checkpoint");
+            byte[] max=new byte[MAX_PAYLOAD_BYTES];
+            max[0]=42;
+            max[max.length-1]=99;
+            save(dir,identity,max);
+            ok(Arrays.equals(load(dir,identity).orElseThrow(),max),
+                "maximum legal payload accepted without truncation");
+            save(dir,identity,data);
+            ok(Arrays.equals(Files.readAllBytes(file),correct),
+                "canonical small payload restored after maximum-size save");
             refused=false;
             try{new Key(project,original,original,code,"",true);}
             catch(IllegalArgumentException e){refused=true;}

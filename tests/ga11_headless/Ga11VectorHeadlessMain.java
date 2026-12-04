@@ -3530,8 +3530,46 @@ public final class Ga11VectorHeadlessMain {
                     result.addProperty("ga13_pointer_restart_first_jvm_saved",true);
                     result.addProperty("ga13_pointer_restart_source",
                         pointerAudit.rows().get(0).receipt().importSha256());
-                    // The prior test only checked Undo/Redo in one JVM.
-                    // This explicitly saves a genuine Ghidra Program DB.
+                    // Both independent receipt categories belong to one
+                    // live Program and one exact modification revision.
+                    final Program combinedProgram=full;
+                    long combinedRevision=full.getModificationNumber();
+                    var combined=ghidrassist.hardware.HardwareRenameReceiptAuditService.capture(full);
+                    String combinedCsv=combined.csv(()->combinedProgram);
+                    check(combined.snapshot().functions().rows().size()==1 &&
+                          combined.snapshot().variables().rows().size()==2 &&
+                          combinedCsv.lines().count()==5 &&
+                          combinedCsv.contains("Function receipts: 1; pointer receipts: 2") &&
+                          combinedCsv.contains("FN_000005A0") &&
+                          combinedCsv.contains("PV_000005A0_P_0000") &&
+                          combinedCsv.contains("PV_000005A0_L_0000") &&
+                          full.getModificationNumber()==combinedRevision,
+                        "Combined live audit must retain all three typed receipts without mutation");
+                    check(full.canUndo(),"Pointer receipt transaction must be undoable");
+                    full.undo();
+                    var undone=ghidrassist.hardware.HardwareRenameReceiptAuditService.capture(full);
+                    check(undone.snapshot().functions().rows().size()==1 &&
+                          undone.snapshot().variables().rows().isEmpty() &&
+                          undone.csv(()->combinedProgram).contains(
+                            "Function receipts: 1; pointer receipts: 0"),
+                        "Undo pointer receipts must not erase unrelated function receipt");
+                    boolean combinedStale=false;
+                    try{combined.csv(()->combinedProgram);}
+                    catch(IllegalStateException expected){combinedStale=true;}
+                    check(combinedStale,"Combined CSV captured before Undo was accepted");
+                    check(full.canRedo(),"Pointer receipt transaction must be redoable");
+                    full.redo();
+                    var redone=ghidrassist.hardware.HardwareRenameReceiptAuditService.capture(full);
+                    check(redone.snapshot().functions().rows().equals(combined.snapshot().functions().rows()) &&
+                          redone.snapshot().variables().rows().equals(combined.snapshot().variables().rows()) &&
+                          redone.csv(()->combinedProgram).lines().count()==5,
+                        "Redo restores exact function and pointer receipt rows");
+                    boolean noActiveRefused=false;
+                    try{redone.csv(()->null);}
+                    catch(IllegalStateException expected){noActiveRefused=true;}
+                    check(noActiveRefused,"Closed/switched active Program must refuse combined export");
+                    result.addProperty("ga13_combined_first_jvm_undo_redo",true);
+                    // Explicitly save the genuine Ghidra Program DB.
                     full.save("GA-13 function + pointer receipts cross-JVM",
                         TaskMonitor.DUMMY);
                     result.addProperty("rename_receipt_first_jvm_saved",true);
@@ -3616,6 +3654,17 @@ public final class Ga11VectorHeadlessMain {
                         String.join("|",reloadPointers.rows().stream().map(r->
                             r.receipt().dataTypeIdentity()+"@"+
                                 r.receipt().firstUseOffset()).toList()));
+                    final Program reopenedAuditProgram=full;
+                    var combinedReload=ghidrassist.hardware.HardwareRenameReceiptAuditService.capture(full);
+                    String reopenedCsv=combinedReload.csv(()->reopenedAuditProgram);
+                    check(combinedReload.snapshot().functions().rows().equals(reloadedAudit.rows()) &&
+                          combinedReload.snapshot().variables().rows().equals(reloadPointers.rows()) &&
+                          reopenedCsv.lines().count()==5 &&
+                          reopenedCsv.contains("Function receipts: 1; pointer receipts: 2") &&
+                          reopenedCsv.lines().filter(line->line.contains(
+                            "CURRENT_APPROVED_NAME")).count()==3,
+                        "Second JVM combined audit lost one of the persisted receipt categories");
+                    result.addProperty("ga13_combined_second_jvm_verified",true);
                     result.addProperty("ga13_pointer_restart_second_jvm_verified",true);
                     result.addProperty("ga13_pointer_restart_source",
                         reloadPointers.rows().get(0).receipt().importSha256());

@@ -194,3 +194,37 @@ Review and both transactional audit types, exact retained-row counts,
 separate capped omissions and positive intact supplementary Unicode.
 This is a read-only evidence export, never authorization to Apply or
 an append-only authorship/Undo journal. GA-13 remains PARTIAL.
+
+## Combined current receipt audit (GA-13, 2026-12-03)
+
+The existing Hardware Analysis **Rename audit CSV...** action now defaults
+to `ghidrassist-combined-rename-audit.csv`, combining surviving saved
+function-name approvals and pointer-variable approvals in a single
+26-column CSV. A snapshot row carries both counts, Program modification
+and import SHA, including the empty inventory. Each category retains its
+own receipt identity, reviewed/current name and source classification;
+typed pointer rows additionally retain variable kind/ordinal/storage,
+type and first-use identity. Function rows retain role/register/write-site
+evidence. The previous separate function and pointer audit service APIs
+are unchanged. This is a new combined CSV schema, not a backwards
+compatible replacement for consumers of the former function-only schema.
+
+The two inventories must agree on one live Program revision/import SHA.
+A Ghidra adapter captures the exact Program object before scanning both
+categories, and checks active owner/revision/language/import identity
+before and after CSV rendering, including after the modal save chooser.
+No fresh Analyze, profile selection or Apply permission is required for
+this read-only audit. Malformed or stale categories refuse the whole
+combined export. Existing CSV quoting/formula protection and counted
+source-text loss markers apply; original typed Options receipts are
+unchanged. Native Undo can erase a receipt; Redo can restore it. This is
+NOT an append-only event journal, authenticated human/AI attribution or
+authorization to replay Apply.
+
+Deterministic Java21 tests cover mixed revisions, owner mismatch,
+mid-render race, empty receipts, distinct keys for the same function,
+typed identity divergence, CSV schema/quoting/source-loss. The existing
+isolated two-JVM test saves one function and two typed pointer approvals,
+checks pointer Undo/Redo and stale export refusal, and reopens the same
+saved Program to verify all three receipt rows without mutation. No
+manual GUI PASS is claimed. GA-13 remains PARTIAL.
