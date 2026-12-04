@@ -56,6 +56,7 @@ def main():
     r=live["agentic"]
     assert live["read_only"] is True and live["program"]=="synthetic-mmio.bin"
     assert r["state"]=="RUNNING" and not r["complete"]
+    assert r["runSourceComplete"] is False
     assert r["findings"]["retainedCount"]==0
     assert r["findings"]["rows"]==[] and not r["findings"]["sourceIncomplete"]
     assert len(r["run"])>=32 and r["programRevision"]>=0
@@ -207,6 +208,7 @@ def main():
     first=command(args.session,"agentic-findings","--offset",0,"--limit",1)
     evidence=first["agentic"]
     assert evidence["state"]=="SUCCESS" and not evidence["complete"]
+    assert evidence["runSourceComplete"] is True
     assert evidence["findings"]["retainedCount"]>=2
     assert evidence["findings"]["hasMore"] and evidence["run"]==r["run"]
     assert evidence["findings"]["revision"]!=r["findings"]["revision"]
@@ -250,6 +252,15 @@ def main():
                    "--expected-findings-revision",evidence["findings"]["revision"])
     assert second["agentic"]["findings"]["rows"],second
     assert second["agentic"]["run"]==evidence["run"]
+    assert second["agentic"]["runSourceComplete"] is True
+    terminal_source=command(args.session,"agentic-findings",
+        "--offset",evidence["findings"]["retainedCount"],"--limit",1,
+        "--expected-run",evidence["run"],
+        "--expected-revision",evidence["programRevision"],
+        "--expected-findings-revision",evidence["findings"]["revision"])
+    assert terminal_source["agentic"]["runSourceComplete"] is True
+    assert not terminal_source["agentic"]["complete"]
+    assert terminal_source["agentic"]["findings"]["rows"]==[]
     command(args.session,"agentic-findings","--offset",1,"--limit",1,
             "--expected-run",evidence["run"],
             "--expected-revision",evidence["programRevision"]+1,
@@ -351,6 +362,7 @@ def main():
     saved=command(args.session,"agentic-checkpoint","--limit",1,
                   "--output",checkpoint)
     assert saved["complete"] is True and saved["retained_count"]>=2,saved
+    assert json.loads(checkpoint.read_text())["payload"]["run_source_complete"] is True
     assert checkpoint.stat().st_mode & 0o777==0o600
     command(args.session,"agentic-checkpoint","--limit",1,
             "--output",checkpoint,success=False)

@@ -1010,6 +1010,9 @@ def _agentic_capture_page(session, offset, limit, expected=None):
             current["state"], findings["revision"], findings["retainedCount"],
             findings["acceptedCount"], findings["evictedCount"],
             findings["sourceIncomplete"],
+            # Older API v3 servers lack the terminal whole-source flag.
+            # Their retained data may be archived, never certified complete.
+            current.get("runSourceComplete",False),
         )
         rows = findings["rows"]
     except KeyError as exc:
@@ -1025,6 +1028,10 @@ def _agentic_capture_page(session, offset, limit, expected=None):
             or type(identity[7]) is not int
             or identity[7] != identity[6]-identity[5]
             or type(identity[8]) is not bool
+            or type(identity[9]) is not bool
+            or identity[9] and (identity[3]!="SUCCESS" or identity[5]==0 or
+                identity[7]!=0 or identity[8] or
+                not re.fullmatch(r"[a-fA-F0-9]{64}",identity[2]))
             or type(findings.get("offset")) is not int
             or findings["offset"] != offset
             or type(findings.get("limit")) is not int
@@ -1032,6 +1039,8 @@ def _agentic_capture_page(session, offset, limit, expected=None):
             or type(findings.get("hasMore")) is not bool
             or type(findings.get("complete")) is not bool
             or type(current.get("complete")) is not bool
+            or "runSourceComplete" in current and
+                current["complete"]!=(identity[9] and findings["complete"])
             or not isinstance(rows, list)
             or len(rows) > limit
             or offset + len(rows) > identity[5]
@@ -1087,7 +1096,7 @@ def capture_agentic_checkpoint(session, output, page_size=100, parent=None):
             isinstance(row.get(field), str) and row[field].strip()
             for field in ("fact", "evidence", "toolUsed"))
         for row in rows)
-    complete = bool(all_attributed and
+    complete = bool(all_attributed and expected[9] and
                     expected[3]=="SUCCESS" and expected[5]>0 and
                     len(expected[2])==64 and
                     all(c in "0123456789abcdefABCDEF" for c in expected[2]) and
@@ -1099,6 +1108,7 @@ def capture_agentic_checkpoint(session, output, page_size=100, parent=None):
         "findings_revision": expected[4], "retained_count": expected[5],
         "accepted_count": expected[6], "evicted_count": expected[7],
         "source_incomplete": expected[8], "complete": complete,
+        "run_source_complete": expected[9],
         "rows": rows,
         "notice": "Read-only retained evidence, NOT an AI session, approval, runtime ISR or exhaustive firmware proof",
     }
@@ -1177,6 +1187,14 @@ def load_verified_agentic_payload(source):
             not isinstance(payload.get("run"),str) or not payload["run"] or
             not isinstance(payload.get("import_sha256"),str)):
         raise ValueError("Invalid Agentic checkpoint metadata")
+    if "run_source_complete" in payload and (
+            type(payload["run_source_complete"]) is not bool or
+            payload["complete"] and not payload["run_source_complete"] or
+            payload["run_source_complete"] and (
+                payload["state"]!="SUCCESS" or kept==0 or evicted>0 or
+                payload["source_incomplete"] or
+                not re.fullmatch(r"[a-fA-F0-9]{64}",payload["import_sha256"]))):
+        raise ValueError("Contradictory terminal Agentic source receipt")
     sha=payload["import_sha256"]
     has_identity=(len(sha)==64 and all(c in "0123456789abcdefABCDEF" for c in sha))
     if payload["complete"] and (payload["state"]!="SUCCESS" or kept==0 or
@@ -1245,8 +1263,11 @@ def check_agentic_resume_preflight(session, source):
                 current["retainedCount"] != payload["retained_count"] or
                 current["acceptedCount"] != payload["accepted_count"] or
                 current["evictedCount"] != payload["evicted_count"] or
-                current["sourceIncomplete"] != payload["source_incomplete"]):
-            raise ValueError("Active Agentic evidence generation changed")
+                current["sourceIncomplete"] != payload["source_incomplete"] or
+                payload["complete"] and live.get("runSourceComplete") is not True or
+                "run_source_complete" in payload and
+                    live.get("runSourceComplete",False) is not payload["run_source_complete"]):
+            raise ValueError("Active Agentic evidence generation or terminal source receipt changed")
         chunk = current["rows"]
         if (not isinstance(chunk, list) or len(chunk) > page_limit or
                 len(observed) + len(chunk) > payload["retained_count"] or
@@ -1260,6 +1281,16 @@ def check_agentic_resume_preflight(session, source):
             break
     if len(observed) != payload["retained_count"]:
         raise ValueError("Active Agentic findings missing retained rows")
+    # Recheck the terminal cursor after the final data page. Even when
+    # every retained row matched, a late source callback must not let
+    # the caller use a stale successful-generation receipt.
+    terminal,identity,tail=_agentic_capture_page(session,len(observed),page_limit,(
+        payload["run"],payload["program_revision"],payload["import_sha256"],
+        payload["state"],payload["findings_revision"],payload["retained_count"],
+        payload["accepted_count"],payload["evicted_count"],payload["source_incomplete"],
+        payload.get("run_source_complete",payload["complete"])))
+    if tail or terminal["findings"]["hasMore"]:
+        raise ValueError("Active Agentic terminal source changed")
     # A match only permits a human to review source evidence. No tools,
     # LLM state or Apply authorizations are copied into the new task.
     return {

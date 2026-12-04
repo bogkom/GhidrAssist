@@ -114,6 +114,16 @@ public class FindingsCache {
     /** Current source generation without sorting or copying retained rows. */
     synchronized long currentRevision() { return findingsRevision; }
 
+    /** Whole retained source, independent of the requested page window.
+     * The registry holds this same cache monitor while taking its page
+     * snapshot and consulting this flag, so no late source edit can split
+     * the two observations across revisions.
+     */
+    synchronized boolean retainedSourceComplete() {
+        return !findings.isEmpty() && !sourceIncomplete &&
+            evictedFindings==0 && unattributedFindings==0;
+    }
+
     /** Immutable evidence copies, not mutable references to cache Findings. */
     public record FindingView(String fact,String evidence,String toolUsed,
                               int relevance,long timestamp) {}

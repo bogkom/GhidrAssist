@@ -524,6 +524,39 @@ public final class AgenticEvidenceRegistrySelfTest {
         denies(()->registry.page(shortOwner,58L,"a".repeat(64),1,1,
                 shortRun,beforeOmittedShort.findings().revision()),
             "old pagination cursor cannot hide short tool-source omission");
+        // A whole-source receipt remains true on every page, including
+        // an empty terminal cursor, when the exact terminal generation is
+        // complete. It never follows a later lossless cache edit.
+        var multiOwner=new Object();
+        var multiCache=new FindingsCache(200);
+        for(int i=0;i<105;i++)
+            multiCache.addFinding("fact "+i,"attributed source "+i,"listing",8);
+        String multiRun=registry.begin(multiOwner,69L,"a".repeat(64),multiCache);
+        var runningMulti=registry.page(multiOwner,69L,"a".repeat(64),0,100,null,null);
+        yes(!runningMulti.runSourceComplete() && !runningMulti.complete(),
+            "RUNNING full retained inventory is not terminal");
+        registry.finish(multiOwner,multiCache,multiRun,"SUCCESS");
+        var firstMulti=registry.page(multiOwner,69L,"a".repeat(64),0,100,null,null);
+        var lastMulti=registry.page(multiOwner,69L,"a".repeat(64),100,100,
+            multiRun,firstMulti.findings().revision());
+        var terminalMulti=registry.page(multiOwner,69L,"a".repeat(64),105,100,
+            multiRun,firstMulti.findings().revision());
+        yes(firstMulti.runSourceComplete() && lastMulti.runSourceComplete() &&
+            terminalMulti.runSourceComplete() &&
+            !firstMulti.complete() && !lastMulti.complete() && !terminalMulti.complete() &&
+            terminalMulti.findings().rows().isEmpty(),
+            "whole terminal source receipt is independent of page window");
+        multiCache.addIterationSummary("late but uncropped summary");
+        var afterMulti=registry.page(multiOwner,69L,"a".repeat(64),0,100,null,null);
+        yes(!afterMulti.runSourceComplete() && afterMulti.state().equals("SUCCESS") &&
+            afterMulti.findings().retainedCount()==105 &&
+            !afterMulti.findings().sourceIncomplete(),
+            "lossless late history cannot certify terminal whole source");
+        denies(()->registry.page(multiOwner,69L,"a".repeat(64),105,100,
+            multiRun,firstMulti.findings().revision()),"old terminal receipt denied after mutation");
+        yes(!lateSummaryPage.runSourceComplete() && !lateRowPage.runSourceComplete() &&
+            terminalSnapshot.runSourceComplete(),
+            "whole-source flag respects single-page terminal and late callbacks");
         // GA-15: Agentic model-iteration history now has the same exact
         // Program, import SHA, run and source-revision fence as findings.
         // Its model text is NOT an authorized investigation or Apply action.

@@ -166,7 +166,7 @@ public final class AgenticReviewDraft {
         for(int n=0;n<retained;n+=100) {
             var page=registry.page(program,revision,program.getExecutableSHA256(),
                 n,100,sourceRun,findingsRevision);
-            if(!"SUCCESS".equals(page.state()) ||
+            if(!"SUCCESS".equals(page.state()) || !page.runSourceComplete() ||
                     page.findings().retainedCount()!=retained ||
                     page.findings().sourceIncomplete() ||
                     page.findings().evictedCount()!=0 ||
@@ -189,6 +189,12 @@ public final class AgenticReviewDraft {
         }
         if(offset!=retained)
             throw new IllegalArgumentException("Incomplete live review comparison");
+        var terminal=registry.page(program,revision,program.getExecutableSHA256(),
+            offset,100,sourceRun,findingsRevision);
+        if(!terminal.runSourceComplete() || terminal.findings().retainedCount()!=retained ||
+                terminal.findings().hasMore() || !terminal.findings().rows().isEmpty() ||
+                program.getModificationNumber()!=revision)
+            throw new IllegalArgumentException("Review terminal source revision changed");
         return new AgenticReviewDraft(objective,sourceHash,sourceRows);
     }
 
@@ -229,6 +235,11 @@ public final class AgenticReviewDraft {
             throw new IllegalArgumentException("Checkpoint belongs to a different firmware import");
         flag(payload,"complete",true);
         flag(payload,"source_incomplete",false);
+        // New receipts must not contradict their captured terminal proof.
+        // Legacy files remain untrusted historical input, not a live run
+        // attestation or inherited authorization.
+        if(payload.has("run_source_complete"))
+            flag(payload,"run_source_complete",true);
         if(!"SUCCESS".equals(text(payload,"state",40)))
             throw new IllegalArgumentException("Only complete successful evidence can seed review");
         String oldRun=text(payload,"run",128);

@@ -16,7 +16,7 @@ loader.exec_module(cli)
 
 
 def page(offset, limit, *, state="SUCCESS", incomplete=False, evicted=0,
-         revision=7, run="test-opaque-run"):
+         revision=7, run="test-opaque-run", terminal_source=True):
     rows = [
         {"fact": "first fact", "evidence": "source 0x100",
          "toolUsed": "listing", "relevance": 9, "timestamp": 1},
@@ -26,10 +26,11 @@ def page(offset, limit, *, state="SUCCESS", incomplete=False, evicted=0,
          "toolUsed": "xrefs", "relevance": 3, "timestamp": 3},
     ]
     subset=rows[offset:offset+limit]
+    run_complete=terminal_source and state=="SUCCESS" and not incomplete and evicted==0
     return {"read_only": True, "agentic": {
         "run": run, "programRevision": 12, "importSha256":"a"*64,
-        "state":state,"complete": offset==0 and offset+limit>=3
-            and state=="SUCCESS" and not incomplete and evicted==0,
+        "state":state,"complete": offset==0 and offset+limit>=3 and run_complete,
+        "runSourceComplete":run_complete,
         "findings":{
             "revision":revision,"offset":offset,"limit":limit,
             "retainedCount":3,"acceptedCount":3+evicted,
@@ -562,6 +563,7 @@ class LocalAgenticCheckpoint(unittest.TestCase):
                 f["hasMore"]=False
                 f["complete"]=True
                 response["agentic"]["complete"]=False
+                response["agentic"]["runSourceComplete"]=False
                 return response
             with patch.object(cli,"rpc",empty):
                 target=Path(work)/"empty.json"
@@ -579,6 +581,56 @@ class LocalAgenticCheckpoint(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cli.capture_agentic_checkpoint({},target,2)
             self.assertFalse(target.exists())
+
+    def test_terminal_success_not_reconstructed_from_clean_counters(self):
+        for limit in (1,100):
+            for legacy in (False,True):
+                with self.subTest(limit=limit,legacy=legacy),tempfile.TemporaryDirectory() as work:
+                    target=Path(work)/"late.json"
+                    def late(_s,_m,args):
+                        reply=page(args["offset"],args["limit"],terminal_source=False)
+                        if legacy:
+                            reply["agentic"].pop("runSourceComplete")
+                        return reply
+                    with patch.object(cli,"rpc",late):
+                        status=cli.capture_agentic_checkpoint({},target,limit)
+                        self.assertFalse(status["complete"])
+                        payload=json.loads(target.read_text())["payload"]
+                        self.assertFalse(payload["run_source_complete"])
+                        self.assertFalse(payload["complete"])
+                        self.assertEqual(payload["state"],"SUCCESS")
+                        self.assertEqual(payload["retained_count"],3)
+                        self.assertFalse(payload["source_incomplete"])
+        # A previously complete local file cannot seed new review using
+        # only matching retained rows and an old terminal SUCCESS state.
+        with tempfile.TemporaryDirectory() as work:
+            target=Path(work)/"valid.json"
+            with patch.object(cli,"rpc",lambda _s,_m,args:page(args["offset"],args["limit"])):
+                cli.capture_agentic_checkpoint({},target,1)
+            for legacy in (False,True):
+                def refused(_s,_m,args):
+                    reply=page(args["offset"],args["limit"],terminal_source=False)
+                    if legacy:
+                        reply["agentic"].pop("runSourceComplete")
+                    return reply
+                with patch.object(cli,"rpc",refused),self.assertRaises(ValueError):
+                    cli.check_agentic_resume_preflight({},target)
+            def changed_terminal(_s,_m,args):
+                return page(args["offset"],args["limit"],
+                    terminal_source=args["offset"]!=3)
+            with patch.object(cli,"rpc",changed_terminal),self.assertRaises(ValueError):
+                cli.check_agentic_resume_preflight({},target)
+            with patch.object(cli,"rpc",changed_terminal),self.assertRaises(ValueError):
+                cli.capture_agentic_checkpoint({},Path(work)/"changed.json",1)
+            self.assertFalse((Path(work)/"changed.json").exists())
+            data=json.loads(target.read_text())
+            data["payload"]["run_source_complete"]=False
+            canonical=json.dumps(data["payload"],sort_keys=True,separators=(",",":"),
+                                 ensure_ascii=False).encode()
+            data["payload_sha256"]=hashlib.sha256(canonical).hexdigest()
+            target.write_text(json.dumps(data))
+            with self.assertRaises(ValueError):
+                cli.verify_agentic_checkpoint(target)
 
     def test_missing_or_evicted_source_and_running_state_stay_incomplete(self):
         for kw in ({"evicted":1},{"incomplete":True},{"state":"RUNNING"},
@@ -616,7 +668,10 @@ class LocalAgenticCheckpoint(unittest.TestCase):
             self.assertFalse(result["apply_authorized"])
             self.assertEqual(result["next_action"],"NEW_REVIEW_REQUIRED")
             self.assertEqual(calls,[("agentic.findings.page",
-                {"offset":0,"limit":100,"expected_program_revision":12})])
+                {"offset":0,"limit":100,"expected_program_revision":12}),
+                ("agentic.findings.page",{"offset":3,"limit":100,
+                    "expected_program_revision":12,"expected_run":"test-opaque-run",
+                    "expected_findings_revision":7})])
             for mutation in (
                 lambda p:p["agentic"].update(run="replacement"),
                 lambda p:p["agentic"].update(state="CANCELLED"),
@@ -656,6 +711,7 @@ class LocalAgenticCheckpoint(unittest.TestCase):
                 self.assertEqual(method,"agentic.findings.page")
                 seen.append(dict(args))
                 reply=page(args["offset"],1)
+                reply["agentic"]["findings"]["limit"]=args["limit"]
                 reply["read_only"]=True
                 return reply
             # Force a one-row-per-page live transport even though requested
@@ -663,7 +719,7 @@ class LocalAgenticCheckpoint(unittest.TestCase):
             with patch.object(cli,"rpc",paginated):
                 verified=cli.check_agentic_resume_preflight({},target)
             self.assertTrue(verified["evidence_matches"])
-            self.assertEqual(len(seen),3)
+            self.assertEqual(len(seen),4)
             self.assertEqual(seen[1]["expected_run"],"test-opaque-run")
             self.assertEqual(seen[1]["expected_findings_revision"],7)
             def changed_later(_session,method,args):
