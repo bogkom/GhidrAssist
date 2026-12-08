@@ -1,3 +1,18 @@
+## GA-15 — formalny odbiór bounded Agentic evidence + policy DONE (2026-12-08)
+
+**GA-15: DONE według jawnego kryterium roadmapy „Don't duplicate existing tools; budget/policy evidence regression”.** Formalny pakiet [PR #467](https://github.com/bogkom/GhidrAssist/pull/467) został squash-merged jako `796649db386c50c8d8a0aeabae67f691b10e3ff3` z exact HEAD `cd2bb9b1f4d09a7330413714e3c4216bcde07bfe`; **7/7 wymaganych GitHub Actions workflow runs SUCCESS**, bez nierozwiązanych wątków review.
+
+Exact-head acceptance set:
+- `GA-15 bounded agent findings and context regressions` run `48087526804` SUCCESS — bounded findings/tool text/UTF-16, relevance budget i jawne loss receipts.
+- `GA-12/15 complete checkpoints and versioned Agentic findings pages` run `48087526841` SUCCESS — revision-pinned pages, stale stitching refusal i kompletność źródła oddzielona od kompletności strony.
+- `GA-12/15 real ReAct evidence pages and explicit local checkpoint` run `48087527295` SUCCESS — run/Program/import/source identity, terminal completion policy oraz bounded local checkpoint/CLI contracts.
+- `GA-12/15 real Ghidra Program Agentic read-only evidence bridge` run `48087527188` SUCCESS — rzeczywisty izolowany Program Ghidry 12.1.4, niezmieniona revision i jawna source incompleteness bez model calls.
+- `GA-15/18 running ReAct cancel, Program switch and late callback E2E` run `48087526805` SUCCESS — rzeczywisty CodeBrowser/ReAct, exact-run cancellation, Program switch oraz odmowa late callback resurrection.
+- `GA-15/18 real ReAct Ghidra tool through JSON-RPC and CLI` run `48087527245` SUCCESS — istniejące natywne read-only narzędzie Ghidry przez ReAct → Bearer Automation JSON-RPC → osobny CLI, fresh policy/budget, stale-run refusal, offline evidence/history bez dziedziczenia tool/Apply authority.
+- `Hardware Analysis extension integration build` run `48087527118` SUCCESS — pełny Java25/Ghidra 12.1.4 PUBLIC build oraz szeroki izolowany zestaw regresji.
+
+**Granice DONE:** GA-15 nie tworzy drugiego zestawu semantyki narzędzi ani automatycznego Apply. Offline checkpoint/history nie odtwarza ukrytego/model state, nie dziedziczy approval/tool policy i nie uwierzytelnia człowieka/AI. Odbiór jest dowodem bounded/source-honest Agentic orchestration na syntetycznej/izolowanej Ghidrze, nie wykonania prywatnego firmware ECU411, poprawności dowolnego zewnętrznego modelu, manualnego GUI ani Supervisor PASS.
+
 ## GA-08 / GA-13 — formalny odbiór safe naming + provenance DONE (2026-12-08)
 
 **GA-08 i GA-13: DONE wyłącznie według jawnych kryteriów roadmapy.** Formalny pakiet [PR #465](https://github.com/bogkom/GhidrAssist/pull/465) został squash-merged jako `9f608a234f662294b00e6b78a064f5f9592da282` z exact HEAD `e87bea52140af88c1dcdde6beddc5d972127eef6`; **10/10 wymaganych GitHub Actions workflow runs SUCCESS**, bez nierozwiązanych wątków review.
@@ -5563,7 +5578,7 @@ The originating document has 18 *sections*, not 18 independent feature checkboxe
 | GA-12 | 13.4 | Resumable, version-aware incremental analysis | **DONE (2026-12-08): formal exact-head acceptance; Program/source identity, durable input fingerprint, invalidation and partial/completed resume/restart verified** | **ACCEPTED:** Program identity, input hash, invalidation and resume regressions |
 | GA-13 | 13.5 | Human/analysis/AI origin of changes | **DONE (2026-12-08): formal exact-head acceptance; actual Ghidra SourceType classification, bounded durable rationale receipts, fail-closed audit and cross-JVM persistence verified** | **ACCEPTED:** check actual Ghidra 12.1.4 SourceType API; retain rationale and Undo |
 | GA-14 | 13.6 | Firmware configuration comparison | DEFERRED by source priorities | Assess Ghidra Version Tracking first; later CS/VBR/peripheral diff |
-| GA-15 | 13.7 | Agentic planning, indirect calls, context, pagination, stale cache | PARTIAL: draft PR #49/#50 overlap and existing Agentic work | Don't duplicate existing tools; budget/policy evidence regression |
+| GA-15 | 13.7 | Agentic planning, indirect calls, context, pagination, stale cache | **DONE (2026-12-08): formal exact-head acceptance; bounded loss-aware evidence, revision-pinned pagination/history, run-local budgets/policy, cancellation/Program-switch guards and real ReAct→Automation API→CLI handoff verified in isolated Ghidra 12.1.4** | **ACCEPTED:** don't duplicate existing tools; budget/policy evidence regression |
 | GA-16 | 15 | Physical PDF page/printed label, register tables, sourced RAG | **DONE (2026-12-08): formal exact-head acceptance; physical-page/printed-folio ambiguity stays fail-closed and publisher/index provenance is retained** | **ACCEPTED:** no auto-promotion of ambiguous PDF rows; page/edition evidence |
 | GA-17 | 16 | CI, synthetic tests, isolated ECU411 project acceptance and rollback | **DONE (2026-12-08): formal exact-head acceptance; SHA-pinned Ghidra 12.1.4 build, artifact hashes and reversible real-Ghidra synthetic tests verified** | **ACCEPTED:** compile 12.1.4, record artifacts/hashes, reversible actual-Ghidra test |
 | GA-18 | 17 + new decision | GitHub-controlled multi-stage local Supervisor tests | OPERATIONALLY ACTIVE on Wyse as of 2026-10-29; PR #9 GitHub integration still open; real tests PR #53/#54/#55 PASSED | Pinned JSON, active standing authorization, quota safeguards, verified private reports |
