@@ -15,26 +15,26 @@ public final class HardwareSimPortFieldWitnessSelfTest {
     private static String e(){
         return "MC68332 USER'S MANUAL D-8\n"+
             "D.2.6 PORTE0/PORTE1 - Port E Data Register $YFFA11, $YFFA13\n"+
-            "PE7 PE6 PE5 PE4 PE3 PE2 PE1 PE0\n"+
+            "NOT USED PE7 PE6 PE5 PE4 PE3 PE2 PE1 PE0\n"+
             "PORTE is an internal data latch that can be read or written at any time.\n"+
             "D.2.7 DDRE - Port E Data Direction Register $YFFA15\n"+
-            "DDE7 DDE6 DDE5 DDE4 DDE3 DDE2 DDE1 DDE0\n"+
+            "NOT USED DDE7 DDE6 DDE5 DDE4 DDE3 DDE2 DDE1 DDE0\n"+
             "Bits in this register control the direction. Setting a bit configures output; clearing a bit configures input.\n"+
             "D.2.8 PEPAR - Port E Pin Assignment Register $YFFA17\n"+
-            "PEPA7 PEPA6 PEPA5 PEPA4 PEPA3 PEPA2 PEPA1 PEPA0\n"+
+            "NOT USED PEPA7 PEPA6 PEPA5 PEPA4 PEPA3 PEPA2 PEPA1 PEPA0\n"+
             "Bits determine pin function. Port E Pin Assignments "+
             "SIZ1 SIZ0 AS DS RMC AVEC DSACK1 DSACK0";
     }
     private static String f(){
         return "MC68332 USER'S MANUAL D-9\n"+
             "D.2.9 PORTF0/PORTF1 - Port F Data Register $YFFA19, $YFFA1B\n"+
-            "PF7 PF6 PF5 PF4 PF3 PF2 PF1 PF0\n"+
+            "NOT USED PF7 PF6 PF5 PF4 PF3 PF2 PF1 PF0\n"+
             "PORTF is an internal data latch that can be read or written at any time.\n"+
             "D.2.10 DDRF - Port F Data Direction Register $YFFA1D\n"+
-            "DDF7 DDF6 DDF5 DDF4 DDF3 DDF2 DDF1 DDF0\n"+
+            "NOT USED DDF7 DDF6 DDF5 DDF4 DDF3 DDF2 DDF1 DDF0\n"+
             "Bits in this register control the direction. Setting a bit configures output; clearing a bit configures input.\n"+
             "D.2.11 PFPAR - Port F Pin Assignment Register $YFFA1F\n"+
-            "PFPA7 PFPA6 PFPA5 PFPA4 PFPA3 PFPA2 PFPA1 PFPA0\n"+
+            "NOT USED PFPA7 PFPA6 PFPA5 PFPA4 PFPA3 PFPA2 PFPA1 PFPA0\n"+
             "Bits determine pin function. Port F Pin Assignments "+
             "IRQ7 IRQ6 IRQ5 IRQ4 IRQ3 IRQ2 IRQ1 MODCLK";
     }
@@ -56,8 +56,8 @@ public final class HardwareSimPortFieldWitnessSelfTest {
                 x.state()==HardwareSimPortFieldWitness.State.PAGE_TEXT_MISSING),
             "missing D-8 cannot be borrowed from D-9");
         var badLabels=HardwareSimPortFieldWitness.inspect(profile,
-            Map.of(222,e().replace("PE7 PE6 PE5 PE4 PE3 PE2 PE1 PE0",
-                    "PE7 PE5 PE6 PE4 PE3 PE2 PE1 PE0"),223,f()));
+            Map.of(222,e().replace("NOT USED PE7 PE6 PE5 PE4 PE3 PE2 PE1 PE0",
+                    "NOT USED PE7 PE5 PE6 PE4 PE3 PE2 PE1 PE0"),223,f()));
         ok(badLabels.rows().stream().anyMatch(x->
                 x.reviewed().register().equals("PORTE0") &&
                 x.state()==HardwareSimPortFieldWitness.State.DIAGRAM_LABELS_MISSING),

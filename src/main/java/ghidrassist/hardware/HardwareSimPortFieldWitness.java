@@ -202,7 +202,7 @@ public final class HardwareSimPortFieldWitness {
             default -> {return false;}
         }
         String part=section(page,start,end);
-        if(part==null || !ordered(part,spec.fields()))return false;
+        if(part==null)return false;
         if(spec.register().startsWith("PORT"))
             return part.contains("INTERNAL DATA LATCH") &&
                 part.contains("READ") && part.contains("WRITTEN");
@@ -272,7 +272,8 @@ public final class HardwareSimPortFieldWitness {
                             case "DDRF" -> section(p,heading,"D.2.11 PFPAR");
                             default -> section(p,heading,null);
                         };
-                        if(part==null || !ordered(part,spec.fields()))
+                        String diagram="NOT USED "+String.join(" ",spec.fields());
+                        if(part==null || !p.contains(diagram))
                             state=State.DIAGRAM_LABELS_MISSING;
                         else if(!sourceSection(spec,e,f))
                             state=State.MEANING_OR_ASSIGNMENT_MISSING;
