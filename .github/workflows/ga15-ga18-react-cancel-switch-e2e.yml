@@ -2,6 +2,7 @@ name: GA-15/18 running ReAct cancel, Program switch and late callback E2E
 on:
   pull_request:
     paths:
+      - 'docs/ga18-formal-acceptance.md'
       - 'docs/ga15-formal-acceptance.md'
       - 'src/main/java/ghidrassist/agent/react/**'
       - 'src/main/java/ghidrassist/GhidrAssistPlugin.java'
