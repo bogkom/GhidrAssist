@@ -77,6 +77,8 @@ public final class HardwareSimPortPublisherEvidenceSelfTest {
         ok(report.assignmentExcerpts().get(0).text().equals("PEPA7 PE7 SIZ1") &&
             report.assignmentExcerpts().get(15).text().equals("PFPA0 PF0 MODCLK"),
             "assignment source rows retain field/pin/control association");
+        ok(!HardwareSimPortPublisherPins.all22Match(report),
+            "synthetic source shape cannot inherit frozen publisher excerpt equality");
         var missingMeaning=HardwareSimPortPublisherEvidence.inspect(profile,
             Map.of(222,e().replace("the pin to I/O port E.","different text"),
                    223,f()));
@@ -104,6 +106,10 @@ public final class HardwareSimPortPublisherEvidenceSelfTest {
             ok(publisher.structuralMatch() && publisher.complete() &&
                     publisher.sourceUnits()==22,
                 "SHA-pinned publisher D-8/D-9 has all 22 honest source units");
+            ok(HardwareSimPortPublisherPins.all22Match(publisher) &&
+                    HardwareSimPortPublisherPins.semanticMatches(publisher)==6 &&
+                    HardwareSimPortPublisherPins.assignmentMatches(publisher)==16,
+                "all 22 frozen publisher excerpt pins match");
             for(var ex:publisher.semanticExcerpts())
                 System.out.println("PORT_SEMANTIC_PIN_CANDIDATE "+ex.key()+
                     " PDF"+ex.physicalPage()+" "+ex.sha256()+" :: "+ex.text());
@@ -111,7 +117,7 @@ public final class HardwareSimPortPublisherEvidenceSelfTest {
                 System.out.println("PORT_ASSIGN_PIN_CANDIDATE "+ex.key()+
                     " PDF"+ex.physicalPage()+" "+ex.sha256()+" :: "+ex.text());
             System.out.println(
-                "PINNED MC68332UM PORT PUBLISHER CANDIDATES PASS semantics=6 assignments=16");
+                "PINNED MC68332UM PORT PUBLISHER EXCERPTS PASS semantics=6 assignments=16");
         }
         System.out.println("HardwareSimPortPublisherEvidenceSelfTest PASS checks="+checks);
     }
