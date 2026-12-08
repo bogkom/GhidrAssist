@@ -1,8 +1,10 @@
-name: GA-12/15/18 Listing page start and revision fence
+name: GA-12/15/18 bounded Listing and XREF/API evidence fences
 on:
   pull_request:
     paths:
       - 'src/main/java/ghidrassist/automation/AutomationListing.java'
+      - 'src/main/java/ghidrassist/automation/AutomationEntryXrefs.java'
+      - 'src/main/java/ghidrassist/automation/AutomationAnalysisBundle.java'
       - 'src/main/java/ghidrassist/automation/AutomationServer.java'
       - 'tools/ghidrassist-agent'
       - 'tests/automation/test_api_completion_surface.py'
@@ -11,6 +13,8 @@ on:
     branches: [master]
     paths:
       - 'src/main/java/ghidrassist/automation/AutomationListing.java'
+      - 'src/main/java/ghidrassist/automation/AutomationEntryXrefs.java'
+      - 'src/main/java/ghidrassist/automation/AutomationAnalysisBundle.java'
       - 'src/main/java/ghidrassist/automation/AutomationServer.java'
       - 'tools/ghidrassist-agent'
       - 'tests/automation/test_api_completion_surface.py'
@@ -23,7 +27,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Validate CLI source and explicit page-anchor refusals
+      - name: Validate CLI source, bounded collectors and explicit page-anchor refusals
         run: |
           set -euo pipefail
           python3 -m unittest discover -s tests/automation -p 'test_api_completion_surface.py' -v
@@ -31,5 +35,5 @@ jobs:
           import ast
           from pathlib import Path
           ast.parse(Path("tools/ghidrassist-agent").read_text())
-          print("GA-12/15/18 Listing anchor CLI syntax PASS")
+          print("GA-12/15/18 bounded Listing/XREF/API CLI syntax PASS")
           PY
