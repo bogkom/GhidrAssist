@@ -50,6 +50,39 @@ public final class HardwareRenameReceiptAuditSelfTest {
     public static void main(String[] args){
         var f=functions(10,SHA,"SIM_INIT");
         var v=variables(10,SHA,"ptr_arg_0","/byte *#length=4");
+        // Public Row constructors must enforce the same input budgets
+        // as Observation, including when a caller bypasses inspect().
+        var fr=f.rows().get(0);
+        var vr=v.rows().get(0);
+        refuses(()->new HardwareFunctionRenameAudit.Row(fr.receipt(),
+            "x".repeat(513),fr.sourceType(),fr.state()),"direct function name bound");
+        refuses(()->new HardwareFunctionRenameAudit.Row(fr.receipt(),
+            fr.currentName(),"x".repeat(65),fr.state()),"direct source type bound");
+        refuses(()->new HardwareScopedVariableReceipt.Row(vr.receipt(),
+            "x".repeat(513),vr.currentStorage(),true,true,false,
+            vr.liveTypeIdentity(),vr.liveFirstUseOffset(),vr.state()),"direct variable name bound");
+        refuses(()->new HardwareScopedVariableReceipt.Row(vr.receipt(),
+            vr.currentName(),"x".repeat(513),true,true,false,
+            vr.liveTypeIdentity(),vr.liveFirstUseOffset(),vr.state()),"direct variable storage bound");
+        String huge="x".repeat(8192);
+        refuses(()->new HardwareFunctionRenameAudit.Observation("FN_00000100",
+            huge,null,null),"oversized function observation");
+        refuses(()->new HardwareScopedVariableReceipt.Observation("PV_00000100_P_0000",
+            huge,null,null,false,false),"oversized variable observation");
+        refuses(()->HardwareFunctionRenameReceipt.decode(huge),"oversized function decode");
+        refuses(()->HardwareScopedVariableReceipt.decode(huge),"oversized variable decode");
+        // Character prechecks must not substitute for the UTF-8 byte limit.
+        refuses(()->HardwareFunctionRenameReceipt.decode("\u03a9".repeat(
+            HardwareFunctionRenameReceipt.MAX_RECEIPT_BYTES)),"function byte budget");
+        refuses(()->HardwareScopedVariableReceipt.decode("\u03a9".repeat(
+            HardwareScopedVariableReceipt.MAX_BYTES)),"variable byte budget");
+        ok(new HardwareFunctionRenameAudit.Row(fr.receipt(),"x".repeat(512),
+            "x".repeat(64),fr.state()).currentName().length()==512,
+            "exact function row budget allowed");
+        ok(new HardwareScopedVariableReceipt.Row(vr.receipt(),"x".repeat(512),
+            "x".repeat(512),true,true,false,vr.liveTypeIdentity(),
+            vr.liveFirstUseOffset(),vr.state()).currentStorage().length()==512,
+            "exact variable row budget allowed");
         var both=new HardwareRenameReceiptAudit.Snapshot(f,v);
         String csv=both.csv();
         ok(both.receiptCount()==2 && both.programRevision()==10 && SHA.equals(both.importSha256()),

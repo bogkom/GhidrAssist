@@ -113,6 +113,7 @@ public final class HardwareFunctionRenameReceipt {
      */
     public static Entry decode(String serialized) {
         if (serialized == null || serialized.isEmpty() ||
+                serialized.length() > MAX_RECEIPT_BYTES ||
                 serialized.getBytes(StandardCharsets.UTF_8).length > MAX_RECEIPT_BYTES)
             throw new IllegalArgumentException("Missing or oversized stored receipt");
         String[] parts = serialized.split("\t", -1);
