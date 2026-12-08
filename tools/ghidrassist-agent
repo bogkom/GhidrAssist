@@ -1698,6 +1698,8 @@ def main():
     parser.add_argument("action", choices=("status", "snapshot", "analyze", "task", "mmio", "review-preview", "profile-select", "function", "xrefs", "function-xrefs-body", "function-mmio-refs", "decompile", "decompile-status", "bundle", "paths", "listing", "listing-range", "goto", "tab-select", "table-select", "program-open", "review-prepare", "review-apply", "review-undo", "cancel", "report", "export", "agentic-findings", "agentic-history", "agentic-history-checkpoint", "agentic-history-verify", "agentic-history-read", "agentic-checkpoint", "agentic-verify", "agentic-read", "agentic-resume-check", "agentic-review-draft", "agentic-lineage-verify", "agentic-lineage-chain-verify", "agentic-binding-create", "source-pairs", "source-pairs-checkpoint", "source-pairs-verify", "source-pairs-read", "source-pairs-compare", "source-pairs-compare-live", "source-pairs-resume-check", "report-checkpoint", "report-checkpoint-verify", "report-set-checkpoint", "report-set-verify"))
     parser.add_argument("address", nargs="?")
     parser.add_argument("--filter", default="")
+    parser.add_argument("--expected-filter", default=None,
+                        help="Canonical filter receipt from first MMIO page")
     parser.add_argument("--row", type=int, default=None)
     parser.add_argument("--token", default="")
     parser.add_argument("--task-id", default="")
@@ -1751,6 +1753,15 @@ def main():
         parser.error("paths: nonzero offset requires --expected-revision, "
                      "--expected-root, --expected-origin and --expected-max-depth "
                      "from the first page")
+    if args.action=="mmio" and args.offset>0 and (
+            args.expected_revision is None or not args.expected_generation
+            or args.expected_filter is None):
+        parser.error("mmio: nonzero offset requires --expected-revision, "
+                     "--expected-generation and --expected-filter from the first page")
+    if args.action=="review-preview" and args.offset>0 and (
+            args.expected_revision is None or not args.expected_generation):
+        parser.error("review-preview: nonzero offset requires --expected-revision "
+                     "and --expected-generation from the first page")
     if args.action=="report-set-verify":
         if not args.input:
             parser.error("report-set-verify requires --input")
@@ -1976,13 +1987,20 @@ def main():
             parser.error("agentic-binding-create requires --input/--output filename, --query, --profile, "
                          "--expected-revision, --expected-import-sha256, --expected-program-path "
                          "and --confirm-local-sidecar")
-    if args.expected_revision is not None and method not in ("listing.range", "function.xrefs", "function.xrefs.body","function.mmio.refs","analysis.paths","agentic.findings.page","agentic.history.page","hardware.source_pairs.page","agentic.review.binding.create"):
-        parser.error("--expected-revision is only valid with listing-range, xrefs, function-xrefs-body, function-mmio-refs, paths or agentic-findings")
+    if args.expected_revision is not None and method not in ("listing.range", "function.xrefs", "function.xrefs.body","function.mmio.refs","analysis.paths","hardware.mmio.rows","hardware.review.preview","agentic.findings.page","agentic.history.page","hardware.source_pairs.page","agentic.review.binding.create"):
+        parser.error("--expected-revision is only valid with listing-range, xrefs, function-xrefs-body, function-mmio-refs, paths, mmio, review-preview or agentic-findings")
     if args.expected_generation and method not in (
-            "hardware.source_pairs.page","analysis.report","analysis.export"):
-        parser.error("--expected-generation requires source-pairs, report or export")
+            "hardware.source_pairs.page","hardware.mmio.rows",
+            "hardware.review.preview","analysis.report","analysis.export"):
+        parser.error("--expected-generation requires source-pairs, mmio, review-preview, report or export")
     if args.expected_report_revision and method not in ("analysis.report","analysis.export"):
         parser.error("--expected-report-revision requires report or export")
+    if args.expected_filter is not None and method!="hardware.mmio.rows":
+        parser.error("--expected-filter is only valid with mmio")
+    if method=="hardware.mmio.rows" and (
+            len(args.filter)>256 or
+            (args.expected_filter is not None and len(args.expected_filter)>256)):
+        parser.error("mmio filters are bounded to 256 characters")
     if method in ("analysis.report","analysis.export") and args.offset>0 and (
             not args.expected_report_revision or not args.expected_generation):
         parser.error("nonzero report/export page requires --expected-report-revision "
@@ -2073,8 +2091,20 @@ def main():
                   {"address": args.address} if args.address else
                   {"offset": args.offset, "limit": args.limit, "task_id": args.task_id}
                   if method == "decompiler.status" else
-                  {"filter": args.filter, "offset": args.offset, "limit": args.limit}
-                  if method in ("hardware.mmio.rows", "hardware.review.preview") else {})
+                  {"filter":args.filter,"offset":args.offset,"limit":args.limit,
+                   **({"expected_revision":args.expected_revision}
+                      if args.expected_revision is not None else {}),
+                   **({"expected_generation":args.expected_generation}
+                      if args.expected_generation else {}),
+                   **({"expected_filter":args.expected_filter}
+                      if args.expected_filter is not None else {})}
+                  if method=="hardware.mmio.rows" else
+                  {"offset":args.offset,"limit":args.limit,
+                   **({"expected_revision":args.expected_revision}
+                      if args.expected_revision is not None else {}),
+                   **({"expected_generation":args.expected_generation}
+                      if args.expected_generation else {})}
+                  if method=="hardware.review.preview" else {})
         reply = rpc(session, method, params)
         print(json.dumps(reply, indent=2))
     except HTTPError as error:
