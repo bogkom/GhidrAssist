@@ -740,6 +740,48 @@ public final class CodeBrowserMmioMain {
             result.addProperty("ga1518_bounded_analysis_bundle_verified",true);
             result.addProperty("ga1518_analysis_bundle_read_only",true);
 
+            // GA-12/15/18: analysis.paths pages are recomputed
+            // read-only, so a continuation must bind the exact Program,
+            // revision, root/origin and max_depth from page one.
+            long pathRevision=first.getModificationNumber();
+            JsonObject pathFirst=ghidrassist.automation.AutomationCallPaths.query(
+                first,"entry",site.toString(),8,0,1,null);
+            String pathCursor=pathFirst.get("page_cursor").getAsString();
+            require(pathCursor.matches("[0-9a-f]{64}") &&
+                    pathFirst.get("revision").getAsLong()==pathRevision &&
+                    pathFirst.get("total_paths").getAsInt()==1 &&
+                    pathFirst.get("total_paths_known").getAsBoolean() &&
+                    !pathFirst.get("total_paths_is_lower_bound").getAsBoolean() &&
+                    pathFirst.get("returned").getAsInt()==1 &&
+                    pathFirst.get("next_offset").getAsInt()==1 &&
+                    !pathFirst.get("has_more").getAsBoolean(),
+                "Real CodeBrowser path first-page cursor/completeness missing");
+            JsonObject pathEnd=ghidrassist.automation.AutomationCallPaths.query(
+                first,"entry",site.toString(),8,1,1,pathCursor);
+            require(pathEnd.getAsJsonArray("paths").isEmpty() &&
+                    pathEnd.get("page_cursor").getAsString().equals(pathCursor),
+                "Anchored real CodeBrowser path continuation changed snapshot");
+            boolean wrongPathCursorRefused=false;
+            try {
+                ghidrassist.automation.AutomationCallPaths.query(
+                    first,"entry",site.toString(),8,1,1,"0".repeat(64));
+            } catch(IllegalStateException expected) {
+                wrongPathCursorRefused=true;
+            }
+            require(wrongPathCursorRefused,
+                "Path continuation accepted a wrong snapshot cursor");
+            boolean changedPathDepthRefused=false;
+            try {
+                ghidrassist.automation.AutomationCallPaths.query(
+                    first,"entry",site.toString(),7,1,1,pathCursor);
+            } catch(IllegalStateException expected) {
+                changedPathDepthRefused=true;
+            }
+            require(changedPathDepthRefused &&
+                    first.getModificationNumber()==pathRevision,
+                "Path continuation accepted changed depth or mutated Program");
+            result.addProperty("ga121518_analysis_paths_page_cursor_verified",true);
+
             // Decode a separate real synthetic Program for the HTTP source
             // page probe, never modify the existing MMIO fixture or firmware.
             if(sourceProgram!=null) {
