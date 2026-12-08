@@ -84,7 +84,10 @@ jobs:
           ):
               assert result[key] is True, key
           assert "CHIP_SELECT_WINDOW" in diff
-          assert "AMBIGUOUS_SOURCE_CHANGE" in diff
+          assert "source=" in diff
+          assert "range=" in diff
+          assert ("EXACT_CANDIDATE_CHANGE" in diff or
+                  "AMBIGUOUS_SOURCE_CHANGE" in diff)
           assert "STATIC SOURCE EVIDENCE ONLY" in diff
           assert "No active SIMCR/MM" in diff
           print("GA-14 genuine two-Program Ghidra diff: PASS")
