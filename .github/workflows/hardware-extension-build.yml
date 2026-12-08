@@ -390,7 +390,7 @@ jobs:
               tail -n 120 "$RUNNER_TEMP/ga18-convergent.log"; exit 1;
             }
           grep -q 'GA18 CONVERGENT BOOTSTRAP PASS: functions=4' "$RUNNER_TEMP/ga18-convergent.log"
-          grep -q 'GA18 CONVERGENT PATHS PASS: assertions=31 paths=2 shared_mmio_writes=1' "$RUNNER_TEMP/ga18-convergent.log"
+          grep -q 'GA18 CONVERGENT PATHS PASS: assertions=40 paths=2 shared_mmio_writes=1' "$RUNNER_TEMP/ga18-convergent.log"
       - name: Real Ghidra 12.1.4 unknown indirect CALL regression (synthetic only)
         shell: bash
         run: |
