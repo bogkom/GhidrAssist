@@ -1,3 +1,17 @@
+## GA-12 — formalny odbiór resumable/version-aware analysis DONE (2026-12-08)
+
+**GA-12: DONE wyłącznie według jawnego kryterium roadmapy** „Program identity, input hash, invalidation and resume regressions”. Formalny pakiet [PR #459](https://github.com/bogkom/GhidrAssist/pull/459) wymusił sześć wymaganych bramek na **jednym dokładnym HEAD** `d8625ab0951bc2f9514ff7052ed5d0c3a1f28564`; wszystkie przeszły SUCCESS. Dodatkowy współdzielony GA-17 negative-control również był SUCCESS. Squash: `9b4aa9b63ab9da5ab3aa7e10a42a96132a6a98fc`.
+
+- `GA-02/03 plus GA-12 verified CALL checkpoint signature integration` run `48030761447` SUCCESS: zmiana post-CALL outputs / partial worklist unieważnia podpis checkpointu zamiast odziedziczyć stary stan.
+- `Hardware completed-stage checkpoint regressions` run `48030761463` SUCCESS: immutable completed-stage checkpoint i stage epochs nie pozwalają opublikować starego/in-flight wyniku po zmianie generacji.
+- `GA-12 durable completed-stage checkpoint safety` run `48030761458` SUCCESS: canonical bounded frame/checksum, bezpieczny slot/permissions, atomic replacement i fail-closed corrupt/noncanonical source.
+- `GA-12 real Ghidra partial-function CFG resume and explicit invalidate` run `48030761353` SUCCESS: rzeczywista izolowana Ghidra 12.1.4 potwierdziła wznowienie częściowego fixed-point i jawne invalidation.
+- `GA-12 real Ghidra durable CFG checkpoint across fresh JVMs` run `48030761599` SUCCESS: exact Program identity + fingerprint fields oraz świeże JVM-y potwierdziły cold compute, persisted reuse, edit-triggered recompute i explicit-clear recompute.
+- `Hardware Analysis extension integration build` run `48030761560` SUCCESS: pełny Java25 build na SHA-pinned Ghidra 12.1.4 PUBLIC i istniejące genuine synthetic safety regressions przeszły na tym samym HEAD.
+- Dodatkowy `GA-17 isolated Gradle dependency retry negative controls` run `48030761437` SUCCESS nie jest potrzebny do kryterium GA-12, ale potwierdził zachowanie wspólnego build-helpera.
+
+**Granice DONE:** trwały checkpoint pozostaje opt-in i source-keyed. Odbiór nie uwierzytelnia złośliwego same-owner lokalnego writer'a, nie gwarantuje fsync/rename directory-entry persistence po utracie zasilania, nie odtwarza stanu modelu/LLM, nie dowodzi wykonania firmware ani fizycznego MM/CS/VBR/ISR, nie daje Apply authority i nie jest manualnym GUI/Supervisor PASS.
+
 ## GA-04 — formalny odbiór 12-row conditional chip-select table DONE (2026-12-08)
 
 **GA-04: DONE wyłącznie według jawnego kryterium roadmapy** „12 separate rows, start/end/size, missing values UNKNOWN, model scope”. Formalny pakiet [PR #458](https://github.com/bogkom/GhidrAssist/pull/458) wymusił trzy istniejące bramki na **jednym dokładnym HEAD** `d9253d64c9e9667a59bead845da16bdf34e7b836`; **3/3 GitHub Actions workflow runs SUCCESS**, squash `ad12955e69ab287e47b9582499d3fd98fd238c92`.
@@ -5455,7 +5469,7 @@ The originating document has 18 *sections*, not 18 independent feature checkboxe
 | GA-09 | 13.1 | MMIO accesses explorer with navigation | **DONE (2026-11-27): formal synthetic CodeBrowser/Xvfb + Automation acceptance already recorded; read-only filter/page/navigation behavior verified** | **ACCEPTED:** filterable function/instruction/value/access/confidence with Go To |
 | GA-10 | 13.2 | Verified bitfield decode with provenance | **DONE (2026-12-08): formal exact-head acceptance; reviewed MC68332 fields decode only under explicit complete source conditions, all unsupported/unknown fields stay UNKNOWN** | **ACCEPTED:** unknown fields UNKNOWN; model- and edition-specific source |
 | GA-11 | 13.3 | Interrupt / exception analysis including VBR and ISR paths | PARTIAL INTEGRATED: reset-based vector candidate inventory; actual VBR/ISR execution UNKNOWN | Static candidates not treated as active IRQs |
-| GA-12 | 13.4 | Resumable, version-aware incremental analysis | PARTIAL INTEGRATED: revision-aware invalidation, cancelable Analyze and in-memory complete CFG-stage checkpoint | Program identity, input hash, invalidation and resume regressions |
+| GA-12 | 13.4 | Resumable, version-aware incremental analysis | **DONE (2026-12-08): formal exact-head acceptance; Program/source identity, durable input fingerprint, invalidation and partial/completed resume/restart verified** | **ACCEPTED:** Program identity, input hash, invalidation and resume regressions |
 | GA-13 | 13.5 | Human/analysis/AI origin of changes | PARTIAL INTEGRATED: read-only SourceType audit and local CSV; human/AI authorship UNKNOWN | Check actual Ghidra 12.1.4 SourceType API; retain rationale and Undo |
 | GA-14 | 13.6 | Firmware configuration comparison | DEFERRED by source priorities | Assess Ghidra Version Tracking first; later CS/VBR/peripheral diff |
 | GA-15 | 13.7 | Agentic planning, indirect calls, context, pagination, stale cache | PARTIAL: draft PR #49/#50 overlap and existing Agentic work | Don't duplicate existing tools; budget/policy evidence regression |
