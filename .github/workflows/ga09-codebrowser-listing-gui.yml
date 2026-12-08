@@ -14,6 +14,8 @@ on:
       - 'src/main/java/ghidrassist/automation/AutomationEntryXrefs.java'
       - 'src/main/java/ghidrassist/automation/AutomationAnalysisBundle.java'
       - 'src/main/java/ghidrassist/automation/AutomationServer.java'
+      - 'src/main/java/ghidrassist/automation/AutomationCallPaths.java'
+      - 'tests/automation/test_call_paths.py'
       - 'tools/ghidrassist-agent'
       - 'tests/automation/test_api_completion_surface.py'
       - 'extension.properties'
