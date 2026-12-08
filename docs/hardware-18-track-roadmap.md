@@ -1,3 +1,15 @@
+## GA-01 — formalny odbiór RESET vector/entry + bounded static flow DONE (2026-12-08)
+
+**GA-01: DONE wyłącznie według jawnego kryterium roadmapy** „Validate vector bytes / entry, distinguish reachable/candidate/unknown”. Formalny pakiet [PR #463](https://github.com/bogkom/GhidrAssist/pull/463) został squash-merged jako `22775ecd669b0679d94221b07c545d932c91d2d0` z exact HEAD `8bfbcd1547ac58ceee214b7bdd50fcf9a28c9b3b`; **5/5 GitHub Actions workflow runs SUCCESS**.
+
+- `Hardware RESET static flow tests` run `48079262258` SUCCESS — bounded direct-CALL RESET graph zachowuje recognized/reachable/unknown, cycles/missing targets i limity bez fałszywych negatywów.
+- `GA-01/11 real Ghidra RESET interior entry refusal` run `48079262548` SUCCESS — rzeczywista izolowana Ghidra 12.1.4 odróżnia exact function entry od interior pointer; interior nie jest automatycznie promowany do RESET root.
+- `GA-01/02/03/11 static vector/RESET correlation regressions` run `48079262368` SUCCESS — deterministyczny fixture CPU32 ma jawnie sprawdzane bajty/SHA, runtime decoder pochodzi z exact installed extension, a vector/RESET source evidence nie tworzy syntetycznej CALL edge ani execution proof.
+- `Hardware exception vector candidates tests` run `48079262624` SUCCESS — pointer candidates pozostają exact/interior/unmapped/invalid/unknown zamiast dynamicznego ISR/VBR claim.
+- `Hardware Analysis extension integration build` run `48079262357` SUCCESS — pełny Java25/Ghidra 12.1.4 PUBLIC build i istniejące genuine synthetic RESET/CALL/vector safety regressions przeszły na tym samym HEAD.
+
+**Granice DONE:** „reachable” oznacza wyłącznie bounded static direct-CALL source reachability z rozpoznanego RESET entry. Odbiór nie dowodzi rzeczywistego przebiegu ECU411, branch feasibility, pierwszego/latched SIMCR/MM write, fizycznej mapy CS, active VBR/ISR/IRQ ani peryferiów. Nie daje Review/Apply authority i nie jest manualnym GUI/Supervisor PASS.
+
 ## GA-11 — formalny odbiór static vector/VBR/ISR candidates DONE (2026-12-08)
 
 **GA-11: DONE wyłącznie według jawnego kryterium roadmapy** „Static candidates not treated as active IRQs”. Formalny pakiet [PR #462](https://github.com/bogkom/GhidrAssist/pull/462) został squash-merged jako `68ece8599df3ea7ff137c5ec1efafd2ad2de14c2` z exact HEAD `3f7fd7876cc3319f36b7be63bd03db3a674353c6`, na którym zakończyło się **9/9 GitHub Actions workflow runs SUCCESS**.
@@ -5502,7 +5514,7 @@ The originating document has 18 *sections*, not 18 independent feature checkboxe
 
 | ID | Source | Deliverable | Audited baseline 2026-10-28 | Acceptance / evidence |
 |---|---|---|---|---|
-| GA-01 | A | Reset vector / entry evidence and reachable initialization flow | PARTIAL INTEGRATED: image-zero RESET candidate, bounded direct-call graph and statically recognized function set; no dynamic path proof | Validate vector bytes / entry, distinguish reachable/candidate/unknown |
+| GA-01 | A | Reset vector / entry evidence and reachable initialization flow | **DONE (2026-12-08): formal exact-head acceptance; deterministic vector bytes, exact RESET entry policy and bounded static reachable/candidate/unknown states verified in source and genuine Ghidra** | **ACCEPTED:** validate vector bytes / entry, distinguish reachable/candidate/unknown |
 | GA-02 | B | Path-conditional SIMCR/MM (write-once), TRAMBAR, CSBAR/CSOR/CSPAR and VBR epochs | PARTIAL INTEGRATED: per-function SIMCR/MM, TRAMBAR, CSBAR/CSOR alternative words and unknown writes; no first-executed write or latched MM proof | Branch/alias/call uncertainty preserved, addresses and source paths |
 | GA-03 | C | Indirect MMIO via A/D registers, indexed modes, P-code LOAD/STORE, aliases | PARTIAL INTEGRATED: conditional CSBOOT–CS10 table and source-local CS register alternatives; no physical bus map | Synthetic alias joins, call barriers, no invented constants |
 | GA-04 | D | Per-select CSBOOT, CS0..CS10 table in Analyze | **DONE (2026-12-08): formal exact-head acceptance; exactly 12 model-scoped rows with conditional start/end/size and explicit UNKNOWN/PARTIAL evidence** | **ACCEPTED:** 12 separate rows, start/end/size, missing values UNKNOWN, model scope |
