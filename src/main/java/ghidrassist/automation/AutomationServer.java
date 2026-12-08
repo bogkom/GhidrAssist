@@ -232,53 +232,18 @@ public final class AutomationServer implements AutoCloseable {
                     if(program==null) throw new IllegalStateException("No active program");
                     var viewer=plugin.getTool().getService(ghidra.app.services.CodeViewerService.class);
                     ProgramLocation location=viewer==null ? null : viewer.getCurrentLocation();
+                    if(location!=null && location.getProgram()!=program)
+                        throw new IllegalStateException(
+                            "Stale analysis bundle location belongs to another program");
                     var function=location==null || location.getAddress()==null ? null :
                         program.getFunctionManager().getFunctionContaining(location.getAddress());
-                    if(function==null) throw new IllegalStateException("No function at Listing location");
-                    JsonObject bundle=new JsonObject();
-                    bundle.addProperty("entry",function.getEntryPoint().toString());
-                    bundle.addProperty("name",function.getName());
-                    bundle.addProperty("body_addresses",function.getBody().getNumAddresses());
-                    bundle.addProperty("revision",program.getModificationNumber());
-                    com.google.gson.JsonArray incoming=new com.google.gson.JsonArray();
-                    int incomingCount=0;
-                    for(var ref:program.getReferenceManager().getReferencesTo(function.getEntryPoint())) {
-                        if(incomingCount<100) {
-                            JsonObject row=new JsonObject();
-                            row.addProperty("from",ref.getFromAddress().toString());
-                            row.addProperty("type",ref.getReferenceType().toString());
-                            incoming.add(row);
-                        }
-                        incomingCount++;
-                    }
-                    bundle.add("incoming_entry_xrefs",incoming);
-                    bundle.addProperty("incoming_total",incomingCount);
-                    com.google.gson.JsonArray mmio=new com.google.gson.JsonArray();
-                    int scanned=0;
-                    int candidates=0;
-                    var instructions=program.getListing().getInstructions(function.getBody(),true);
-                    while(instructions.hasNext() && scanned<4096) {
-                        var instruction=instructions.next();
-                        scanned++;
-                        for(var ref:instruction.getReferencesFrom()) {
-                            long address=ref.getToAddress().getOffset();
-                            if(Long.compareUnsigned(address,0xFFF000L)<0 ||
-                               Long.compareUnsigned(address,0xFFFFFFL)>0) continue;
-                            candidates++;
-                            if(mmio.size()>=100)continue;
-                            JsonObject row=new JsonObject();
-                            row.addProperty("site",instruction.getAddress().toString());
-                            row.addProperty("target",ref.getToAddress().toString());
-                            row.addProperty("kind",ref.getReferenceType().toString());
-                            row.addProperty("write_candidate",ref.getReferenceType().isWrite());
-                            mmio.add(row);
-                        }
-                    }
-                    bundle.add("mmio_reference_candidates",mmio);
-                    bundle.addProperty("mmio_candidates_total_scanned",candidates);
-                    bundle.addProperty("instructions_scanned",scanned);
-                    bundle.addProperty("instruction_scan_truncated",instructions.hasNext());
-                    bundle.addProperty("evidence","Static Ghidra references only; no runtime access or physical mapping confirmed");
+                    if(function==null)
+                        throw new IllegalStateException("No function at Listing location");
+                    JsonObject bundle=AutomationAnalysisBundle.capture(program,function);
+                    long bundleRevision=bundle.get("revision").getAsLong();
+                    if(program.getModificationNumber()!=bundleRevision)
+                        throw new IllegalStateException(
+                            "STALE_REVISION: Program changed before Decompiler task start");
                     bundle.add("decompiler",decompiler.start(program,function));
                     result.add("analysis",bundle);
                 } else if ("function.snapshot".equals(method)) {
@@ -312,35 +277,28 @@ public final class AutomationServer implements AutoCloseable {
                     result.add("body_xrefs",AutomationFunctionXrefs.body(
                         program,function,direction,offset,limit,revision,entry));
                 } else if ("function.xrefs".equals(method)) {
+                    if(program==null) throw new IllegalStateException("No active program");
                     var viewer=plugin.getTool().getService(ghidra.app.services.CodeViewerService.class);
                     ProgramLocation activeLocation=viewer==null ? null : viewer.getCurrentLocation();
+                    if(activeLocation!=null && activeLocation.getProgram()!=program)
+                        throw new IllegalStateException(
+                            "Stale function location belongs to another program");
                     var function=activeLocation==null || activeLocation.getAddress()==null
-                        ? null : program.getFunctionManager().getFunctionContaining(activeLocation.getAddress());
-                    if(function==null) throw new IllegalStateException("No active function");
-                    int offset=AutomationRpcPagination.pageInt(args,"offset",0,0,1000000);
-                    int limit=AutomationRpcPagination.pageInt(args,"limit",100,1,200);
-                    if(offset<0 || limit<1 || limit>200)
-                        throw new IllegalArgumentException("Invalid XREF pagination");
-                    com.google.gson.JsonArray refs=new com.google.gson.JsonArray();
-                    int total=0;
-                    var iterator=program.getReferenceManager().getReferencesTo(function.getEntryPoint());
-                    for(var ref:iterator) {
-                        if(total>=offset && total-offset<limit) {
-                            JsonObject row=new JsonObject();
-                            row.addProperty("from",ref.getFromAddress().toString());
-                            row.addProperty("to",ref.getToAddress().toString());
-                            row.addProperty("type",ref.getReferenceType().toString());
-                            refs.add(row);
-                        }
-                        total++;
-                    }
-                    JsonObject xrefs=new JsonObject();
-                    xrefs.addProperty("entry",function.getEntryPoint().toString());
-                    xrefs.addProperty("total",total);
-                    xrefs.addProperty("offset",offset);
-                    xrefs.addProperty("limit",limit);
-                    xrefs.add("rows",refs);
-                    result.add("xrefs",xrefs);
+                        ? null : program.getFunctionManager().getFunctionContaining(
+                            activeLocation.getAddress());
+                    int offset=AutomationRpcPagination.pageInt(args,"offset",0,0,
+                        AutomationEntryXrefs.MAX_OFFSET);
+                    int limit=AutomationRpcPagination.pageInt(args,"limit",100,1,
+                        AutomationEntryXrefs.MAX_LIMIT);
+                    Long revision=AutomationRpcPagination.optionalRevision(
+                        args,"expected_revision");
+                    String entry=args.has("expected_entry") ?
+                        args.get("expected_entry").getAsString() : "";
+                    if(offset>0 && (revision==null || entry.isBlank()))
+                        throw new IllegalArgumentException(
+                            "Subsequent entry XREF page requires revision and function entry");
+                    result.add("xrefs",AutomationEntryXrefs.query(
+                        program,function,offset,limit,revision,entry));
                 } else if ("hardware.review.prepare".equals(method) ||
                            "hardware.review.apply".equals(method) ||
                            "hardware.review.undo".equals(method)) {
