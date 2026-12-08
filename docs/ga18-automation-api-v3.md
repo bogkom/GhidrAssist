@@ -170,7 +170,7 @@ not blanket authorization for automated edits to arbitrary projects.
 `function.snapshot` returns the current Ghidra Function containing the
 active CodeBrowser location, including name, entry and body address count.
 `function.xrefs` returns only references **to that function entry**,
-with bounded `offset`/`limit` (limit 1..200, offset 0..4096), type and
+with bounded `offset`/`limit` (limit 1..200, offset 0..8000), type and
 source/destination addresses. Neither endpoint mutates the database or
 consults an LLM. They return an error when CodeBrowser has no active function.
 
