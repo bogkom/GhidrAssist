@@ -1,3 +1,19 @@
+## GA-11 — formalny odbiór static vector/VBR/ISR candidates DONE (2026-12-08)
+
+**GA-11: DONE wyłącznie według jawnego kryterium roadmapy** „Static candidates not treated as active IRQs”. Formalny pakiet [PR #462](https://github.com/bogkom/GhidrAssist/pull/462) został squash-merged jako `68ece8599df3ea7ff137c5ec1efafd2ad2de14c2` z exact HEAD `3f7fd7876cc3319f36b7be63bd03db3a674353c6`, na którym zakończyło się **9/9 GitHub Actions workflow runs SUCCESS**.
+
+**Macierz przyjętych kryteriów GA-11:**
+- `Hardware exception vector candidates tests` run `48078042847` SUCCESS — niezależny model rozróżnia exact-entry/interior/unmapped/invalid/unknown i jawnie odrzuca dynamiczne ISR/VBR claims.
+- `GA-01/02/03/11 static vector/RESET correlation regressions` run `48078043271` SUCCESS — RESET membership, frontiers i source paths pozostają bounded static evidence; pointer wektora nie staje się direct CALL ani dowodem wykonania.
+- `GA-11 bounded relocated VBR source-table evidence` run `48078043236` SUCCESS — MOVEC/VBR daje tylko source-scoped relocated-table candidate.
+- `GA-02/03/11 exact vector-handler SIMCR MM source roots` run `48078042979` SUCCESS — handler MM/alias/UNKNOWN pozostaje MAY/UNKNOWN, bez aktywnego IRQ.
+- `GA-01/02/03/11 RESET indirect SIMCR MM and MOVEC source correlation` run `48078043127` SUCCESS — retained indirect-JSR/MOVEC source identities nie tworzą syntetycznych IRQ/ISR ani direct CALL edges.
+- `GA-06/11 MC68332 profile-bound VBR pointer evidence` run `48078042885` SUCCESS — model-specific VBR constraints wymagają jawnego MC68332; generic CPU32 ich nie dziedziczy.
+- `GA-11 real Ghidra 12.1.4 headless synthetic vectors` run `48078042835` SUCCESS oraz `GA-11 real Ghidra MOVEC relocated VBR vector-table candidates` run `48078042759` SUCCESS — rzeczywiste izolowane syntetyczne Ghidra potwierdziły image-zero i relocated-VBR behavior na zbudowanym rozszerzeniu.
+- `Hardware Analysis extension integration build` run `48078043596` SUCCESS — pełny Java25/Ghidra 12.1.4 PUBLIC build, installable ZIP i istniejące genuine synthetic safety regressions przeszły na tym samym HEAD.
+
+**Granice DONE:** GA-11 potwierdza wyłącznie, że statyczne kandydaty exception/interrupt/VBR/ISR nie są automatycznie promowane do aktywnych przerwań. Nie dowodzi rzeczywistego wykonania ECU411, aktywnego VBR, enable/mask stanu przerwań, peryferyjnego IRQ, branch feasibility, latched SIMCR/MM, fizycznej mapy magistrali ani okablowania. Nie jest manualnym GUI ani Supervisor PASS i nie daje Review/Apply authority.
+
 ## GA-06 — formalny odbiór sourced profiles + SVD/RDL feasibility DONE (2026-12-08)
 
 **GA-06: DONE wyłącznie według jawnego kryterium roadmapy** „Explicit model/version/page/bitfields/reset source; SVD/RDL feasibility”. [PR #461](https://github.com/bogkom/GhidrAssist/pull/461) został squash-merged jako `f7ee2c42fe834f45520434b26e26d0c632443845` z poprawionego exact HEAD `8ab14695118fddddf2744a17d17675fb3174da0a`, na którym zakończyło się **29/29 GitHub Actions workflow runs SUCCESS**.
@@ -5496,7 +5512,7 @@ The originating document has 18 *sections*, not 18 independent feature checkboxe
 | GA-08 | H | Function, pointer and variable naming proposals | PARTIAL INTEGRATED: function naming Review; explicitly approved, transactional Ghidra parameter/local pointer rename with typed durable receipts; source-only A-register role hints | Collision-safe preview, preserve user labels/types/storage, stale/conflict refusal, explicit consent, native Undo/Redo; A-register activity does not identify a decompiler HighVariable |
 | GA-09 | 13.1 | MMIO accesses explorer with navigation | **DONE (2026-11-27): formal synthetic CodeBrowser/Xvfb + Automation acceptance already recorded; read-only filter/page/navigation behavior verified** | **ACCEPTED:** filterable function/instruction/value/access/confidence with Go To |
 | GA-10 | 13.2 | Verified bitfield decode with provenance | **DONE (2026-12-08): formal exact-head acceptance; reviewed MC68332 fields decode only under explicit complete source conditions, all unsupported/unknown fields stay UNKNOWN** | **ACCEPTED:** unknown fields UNKNOWN; model- and edition-specific source |
-| GA-11 | 13.3 | Interrupt / exception analysis including VBR and ISR paths | PARTIAL INTEGRATED: reset-based vector candidate inventory; actual VBR/ISR execution UNKNOWN | Static candidates not treated as active IRQs |
+| GA-11 | 13.3 | Interrupt / exception analysis including VBR and ISR paths | **DONE (2026-12-08): formal exact-head acceptance; image-zero/RESET/VBR/ISR/MM candidates remain bounded static evidence and are never promoted to active IRQ/ISR execution** | **ACCEPTED:** static candidates not treated as active IRQs |
 | GA-12 | 13.4 | Resumable, version-aware incremental analysis | **DONE (2026-12-08): formal exact-head acceptance; Program/source identity, durable input fingerprint, invalidation and partial/completed resume/restart verified** | **ACCEPTED:** Program identity, input hash, invalidation and resume regressions |
 | GA-13 | 13.5 | Human/analysis/AI origin of changes | PARTIAL INTEGRATED: read-only SourceType audit and local CSV; human/AI authorship UNKNOWN | Check actual Ghidra 12.1.4 SourceType API; retain rationale and Undo |
 | GA-14 | 13.6 | Firmware configuration comparison | DEFERRED by source priorities | Assess Ghidra Version Tracking first; later CS/VBR/peripheral diff |
