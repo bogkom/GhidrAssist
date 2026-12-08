@@ -43,11 +43,6 @@ public final class HardwareResetIndirectVbrCorrelation {
         }
     }
     /**
-     * Bounded immutable input inventory for revision-scoped on-demand pages.
-     * This is deliberately NOT serialized by the completed CFG disk cache.
-     * Callers must refuse pagination of a restored report without inventory.
-     */
-    /**
      * A receipt can only be created after graph/root validation below.
      * Its constructor is private and it is tied to the exact immutable
      * inventory plus canonical source-function entry set. Reusing a receipt
@@ -99,6 +94,11 @@ public final class HardwareResetIndirectVbrCorrelation {
         }
     }
 
+    /**
+     * Bounded immutable input inventory for revision-scoped on-demand pages.
+     * This is deliberately NOT serialized by the completed CFG disk cache.
+     * Callers must refuse pagination of a restored report without inventory.
+     */
     public record SourceInventory(List<Indirect> indirect,List<Vbr> vbr,
             Set<Long> resetVisited,boolean resetRecognized,
             boolean resetIncomplete,int omittedIndirect,int omittedVbr,
