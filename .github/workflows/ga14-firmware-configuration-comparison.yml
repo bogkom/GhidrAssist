@@ -125,6 +125,8 @@ jobs:
               "HardwareFirmwareSnapshotCodec.encode(",
               "HardwareFirmwareSnapshotFileIO",
               "compareFirmwareSnapshotFiles()",
+              "transportSha256()",
+              "pair.render()",
               "HardwareFirmwareComparison.compare(",
               "Read-only static evidence.",
           ]:
@@ -143,6 +145,8 @@ jobs:
               "readNBytes(",
               "HardwareFirmwareSnapshotCodec.decode(",
               "HardwareFirmwareComparison.compare(",
+              'MessageDigest.getInstance("SHA-256")',
+              "portable snapshot transport receipt",
           ]:
               assert token in fileio, token
           for forbidden in ["ghidra.", "Files.write", "startTransaction(", "setName("]:
