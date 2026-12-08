@@ -91,6 +91,33 @@ final class AutomationRpcPagination {
         }
     }
 
+    static String boundedString(JsonObject args,String field,
+            String defaultValue,int maxLength,boolean allowBlank) {
+        if(maxLength<1)
+            throw new IllegalArgumentException("Invalid string bound");
+        if(!args.has(field))return defaultValue;
+        JsonPrimitive primitive;
+        try { primitive=args.get(field).getAsJsonPrimitive(); }
+        catch(RuntimeException invalid) {
+            throw new IllegalArgumentException(
+                "Invalid JSON string field: "+field,invalid);
+        }
+        if(!primitive.isString())
+            throw new IllegalArgumentException(
+                "Expected JSON string field: "+field);
+        String value=primitive.getAsString();
+        if(value.length()>maxLength || !allowBlank && value.isBlank())
+            throw new IllegalArgumentException(
+                "Invalid bounded string field: "+field);
+        return value;
+    }
+
+    static String optionalString(JsonObject args,String field,
+            int maxLength,boolean allowBlank) {
+        return args.has(field)?
+            boundedString(args,field,null,maxLength,allowBlank):null;
+    }
+
     static String optionalUuid(JsonObject args,String field){
         if(!args.has(field))return null;
         JsonPrimitive primitive;
