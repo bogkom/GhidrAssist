@@ -424,10 +424,55 @@ def main():
                                 raise RuntimeError("HTTP hardware task did not complete: "+str(state))
                             time.sleep(0.08)
                         rows=http_call("hardware.mmio.rows",
-                                       {"filter":"SIMCR","offset":0,"limit":10})
+                                       {"filter":"  SIMCR  ","offset":0,"limit":1})
                         table=rows.get("table",{})
-                        if table.get("total")!=1 or len(table.get("rows",[]))!=1:
-                            raise RuntimeError("Expected one source-only SIMCR MMIO site: "+str(table))
+                        if (table.get("total")!=1 or len(table.get("rows",[]))!=1 or
+                                table.get("returned")!=1 or
+                                table.get("next_offset")!=1 or
+                                table.get("has_more") is not False or
+                                table.get("filter")!="simcr" or
+                                not isinstance(table.get("program_revision"),int) or
+                                not isinstance(table.get("generation"),str)):
+                            raise RuntimeError("Expected one fenced source-only SIMCR MMIO site: "+str(table))
+                        mmio_revision=table["program_revision"]
+                        mmio_generation=table["generation"]
+                        mmio_filter=table["filter"]
+                        mmio_end=http_call("hardware.mmio.rows",{
+                            "filter":"SIMCR","offset":1,"limit":1,
+                            "expected_revision":mmio_revision,
+                            "expected_generation":mmio_generation,
+                            "expected_filter":mmio_filter}).get("table",{})
+                        if (mmio_end.get("rows")!=[] or
+                                mmio_end.get("program_revision")!=mmio_revision or
+                                mmio_end.get("generation")!=mmio_generation or
+                                mmio_end.get("filter")!=mmio_filter or
+                                mmio_end.get("next_offset")!=1 or
+                                mmio_end.get("has_more") is not False):
+                            raise RuntimeError("Anchored MMIO terminal page invalid: "+str(mmio_end))
+                        for invalid in (
+                            {"filter":"SIMCR","offset":1,"limit":1,
+                             "expected_revision":mmio_revision,
+                             "expected_generation":mmio_generation},
+                            {"filter":"SYNCR","offset":1,"limit":1,
+                             "expected_revision":mmio_revision,
+                             "expected_generation":mmio_generation,
+                             "expected_filter":mmio_filter},
+                            {"filter":"SIMCR","offset":1,"limit":1,
+                             "expected_revision":mmio_revision+1,
+                             "expected_generation":mmio_generation,
+                             "expected_filter":mmio_filter},
+                            {"filter":"SIMCR","offset":1,"limit":1,
+                             "expected_revision":mmio_revision,
+                             "expected_generation":
+                                "00000000-0000-0000-0000-000000000001",
+                             "expected_filter":mmio_filter}):
+                            try:
+                                http_call("hardware.mmio.rows",invalid)
+                            except HTTPError as error:
+                                if error.code!=400: raise
+                            else:
+                                raise RuntimeError(
+                                    "Unbound/stale MMIO continuation accepted: "+str(invalid))
                         site=table["rows"][0]
                         if site.get("register")!="SIMCR":
                             raise RuntimeError("Wrong MMIO register in HTTP table")
@@ -597,6 +642,17 @@ def main():
                             if review_task.get("state")!="RUNNING" or time.monotonic()>deadline:
                                 raise RuntimeError("MC68332 Review prerequisite analysis incomplete")
                             time.sleep(0.08)
+                        try:
+                            http_call("hardware.mmio.rows",{
+                                "filter":"SIMCR","offset":1,"limit":1,
+                                "expected_revision":mmio_revision,
+                                "expected_generation":mmio_generation,
+                                "expected_filter":mmio_filter})
+                        except HTTPError as error:
+                            if error.code!=400: raise
+                        else:
+                            raise RuntimeError(
+                                "New Analyze revived an old CPU32 MMIO generation")
                         if args.source_pairs_probe:
                             # A THIRD isolated real CPU32 Program (not the GUI
                             # MMIO baseline) supplies two disassembled JSR/MOVEC
@@ -1090,8 +1146,42 @@ def main():
                         reviewed=http_call("hardware.review.preview",{"offset":0,"limit":10})
                         proposals=reviewed.get("review",{})
                         if (not proposals.get("total") or not proposals.get("rows") or
-                                "PREVIEW ONLY" not in proposals.get("scope","")):
-                            raise RuntimeError("Concrete read-only Review failed: "+str(proposals))
+                                "PREVIEW ONLY" not in proposals.get("scope","") or
+                                not isinstance(proposals.get("program_revision"),int) or
+                                not isinstance(proposals.get("generation"),str) or
+                                proposals.get("returned")!=len(proposals.get("rows",[])) or
+                                proposals.get("next_offset")!=len(proposals.get("rows",[]))):
+                            raise RuntimeError("Concrete fenced read-only Review failed: "+str(proposals))
+                        review_revision=proposals["program_revision"]
+                        review_generation=proposals["generation"]
+                        review_page=http_call("hardware.review.preview",{
+                            "offset":1,"limit":1,
+                            "expected_revision":review_revision,
+                            "expected_generation":review_generation}).get("review",{})
+                        if (review_page.get("program_revision")!=review_revision or
+                                review_page.get("generation")!=review_generation or
+                                review_page.get("offset")!=1 or
+                                review_page.get("returned")!=len(review_page.get("rows",[])) or
+                                review_page.get("next_offset")!=
+                                    1+len(review_page.get("rows",[]))):
+                            raise RuntimeError("Anchored Review continuation invalid: "+str(review_page))
+                        for invalid in (
+                            {"offset":1,"limit":1,
+                             "expected_revision":review_revision},
+                            {"offset":1,"limit":1,
+                             "expected_revision":review_revision+1,
+                             "expected_generation":review_generation},
+                            {"offset":1,"limit":1,
+                             "expected_revision":review_revision,
+                             "expected_generation":
+                                "00000000-0000-0000-0000-000000000001"}):
+                            try:
+                                http_call("hardware.review.preview",invalid)
+                            except HTTPError as error:
+                                if error.code!=400: raise
+                            else:
+                                raise RuntimeError(
+                                    "Unbound/stale Review continuation accepted: "+str(invalid))
                         selected_row=http_call("ui.table.select",
                             {"table":"hardware.mmio","row":0}).get("selection",{})
                         if (selected_row.get("table")!="hardware.mmio" or
