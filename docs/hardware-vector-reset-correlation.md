@@ -357,3 +357,12 @@ shared-root sibling STORE/MOVEC witnesses and distinct observed-vs-frontier
 siblings remain accepted. These are consistency checks over static function
 entry candidates, not proof of executed RESET/CALL/ISR, active VBR, MM latch,
 physical mapping or Review/Apply authority.
+
+
+## 2026-12-08 — production RESET visited-set source binding
+
+The production image-zero and relocated-VBR vector reports no longer accept the RESET membership set as an independent trusted parameter. Before vector or ISR correlation, HardwareResetFlow.requireSourceBound replays the configured RESET root against the same immutable direct-CALL graph using the same 6-depth / 128-node Ghidra integration bounds. The exact visited function set must match the captured set. If replay observes unresolved or truncated control flow, the caller cannot publish incomplete=false.
+
+An additional incomplete=true remains legal when the graph replay itself is complete, because the original RESET report can also be conservatively incomplete due to the independent evidence-display cap. A missing root is represented only as root=null, recognized=false, empty visited set and incomplete=true. The legacy lower-level vector APIs remain available for isolated/source-only consumers; GhidraHardwareFlowService uses the strict source-bound lanes for both image-zero and relocated table publication.
+
+This binds static source identities, not CPU execution. It does not prove a feasible branch path, actual RESET, active VBR/ISR, MM state or physical mapping.

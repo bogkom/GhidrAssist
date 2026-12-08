@@ -23,6 +23,10 @@ public final class HardwareResetFlow {
     public static final int MAX_EVIDENCE=1_000;
     public static final int MAX_INPUT_NODES=50_000;
     public static final int MAX_INPUT_EDGES=200_000;
+    /** Production Ghidra RESET/vector join policy; keep replay and capture identical. */
+    public static final int GHIDRA_JOIN_MAX_DEPTH=6;
+    public static final int GHIDRA_JOIN_MAX_NODES=128;
+    public static final int GHIDRA_JOIN_MAX_EVIDENCE=30;
 
     public record Vector(long initialSp, long resetPc, boolean valid, String reason) {
         public Vector {
@@ -275,6 +279,42 @@ public final class HardwareResetFlow {
      * This method does not infer reachability via gaps or indirect branches.
      * Cycles, missing direct targets and budget ceilings remain explicit.
      */
+    /**
+     * Rebind a public RESET visited-set to the same immutable direct-CALL
+     * graph before vector/ISR correlation. Evidence-function display caps
+     * can conservatively make the original report incomplete, so an extra
+     * true incomplete flag is allowed. What cannot be relaxed is the exact
+     * visited function identity set or an unresolved graph presented as
+     * complete.
+     *
+     * A null root is only the explicit no-recognized-root state:
+     * zero visited functions and incomplete=true. This validates static
+     * source identity only, never RESET execution or branch feasibility.
+     */
+    public static void requireSourceBound(Long root,boolean rootRecognized,
+            boolean incomplete,Set<Long> visited,
+            Collection<HardwareCallEffects.FunctionNode> nodes) {
+        if(visited==null || nodes==null)
+            throw new IllegalArgumentException("Missing RESET source-bound inputs");
+        if(root==null) {
+            if(rootRecognized || !incomplete || !visited.isEmpty())
+                throw new IllegalArgumentException(
+                    "Unrecognized RESET root has contradictory visited evidence");
+            return;
+        }
+        if(!rootRecognized)
+            throw new IllegalArgumentException(
+                "RESET source root supplied without recognized identity");
+        Summary replay=trace(root,nodes,List.of(),
+            GHIDRA_JOIN_MAX_DEPTH,GHIDRA_JOIN_MAX_NODES,1);
+        boolean replayIncomplete=replay.unresolved() || replay.truncated();
+        if(!replay.rootRecognized() ||
+                !replay.visitedEntries().equals(visited) ||
+                replayIncomplete && !incomplete)
+            throw new IllegalArgumentException(
+                "RESET visited set does not match source CALL graph");
+    }
+
     public static Summary trace(long root,Collection<HardwareCallEffects.FunctionNode> nodes,
             Collection<Long> evidenceFunctions,int maxDepth,int maxNodes,int maxEvidence) {
         if(root<0 || root>HardwareCallEffects.MAX_CPU32_ADDRESS ||

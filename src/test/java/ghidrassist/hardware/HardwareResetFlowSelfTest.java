@@ -7,6 +7,11 @@ public final class HardwareResetFlowSelfTest {
     private static void ok(boolean value,String why){
         if(!value)throw new AssertionError(why);
     }
+    private static void denied(Runnable task,String why){
+        boolean refused=false;
+        try{task.run();}catch(IllegalArgumentException expected){refused=true;}
+        ok(refused,why);
+    }
     private static HardwareCallEffects.FunctionNode fn(long entry,boolean store,
             boolean vbr,boolean unknown,Long... calls){
         return new HardwareCallEffects.FunctionNode(entry,store,vbr,unknown,List.of(calls));
@@ -418,6 +423,53 @@ public final class HardwareResetFlowSelfTest {
         ok(!rootAbsent.rootRecognized() && rootAbsent.visitedFunctions()==0 &&
             rootAbsent.evidence().isEmpty(),
             "missing RESET root preserves an explicit zero-visit unknown report");
+        // GA-01/11 production vector joins must not accept a caller-supplied
+        // visited set that differs from replaying the same RESET root/graph.
+        var boundGraph=List.of(
+            fn(0x100L,false,false,false,0x120L,0x140L),
+            fn(0x120L,false,false,false,0x160L),
+            fn(0x140L,false,false,false),
+            fn(0x160L,true,false,false));
+        var boundReplay=HardwareResetFlow.trace(0x100L,boundGraph,List.of(),
+            HardwareResetFlow.GHIDRA_JOIN_MAX_DEPTH,
+            HardwareResetFlow.GHIDRA_JOIN_MAX_NODES,1);
+        HardwareResetFlow.requireSourceBound(0x100L,true,false,
+            boundReplay.visitedEntries(),boundGraph);
+        HardwareResetFlow.requireSourceBound(0x100L,true,true,
+            boundReplay.visitedEntries(),boundGraph);
+        denied(()->HardwareResetFlow.requireSourceBound(0x100L,true,false,
+            Set.of(0x100L,0x120L,0x140L),boundGraph),
+            "missing visited descendant cannot be hidden from vector correlation");
+        denied(()->HardwareResetFlow.requireSourceBound(0x100L,true,false,
+            Set.of(0x100L,0x120L,0x140L,0x160L,0x180L),boundGraph),
+            "foreign visited function cannot be injected into RESET relation");
+        denied(()->HardwareResetFlow.requireSourceBound(0x120L,true,false,
+            boundReplay.visitedEntries(),boundGraph),
+            "different RESET root cannot borrow another root's visited set");
+        denied(()->HardwareResetFlow.requireSourceBound(0x100L,false,true,
+            boundReplay.visitedEntries(),boundGraph),
+            "source root identity and recognized flag must agree");
+        var unresolvedGraph=List.of(fn(0x100L,false,false,false,0x120L));
+        var unresolvedReplay=HardwareResetFlow.trace(0x100L,unresolvedGraph,
+            List.of(),HardwareResetFlow.GHIDRA_JOIN_MAX_DEPTH,
+            HardwareResetFlow.GHIDRA_JOIN_MAX_NODES,1);
+        ok(unresolvedReplay.unresolved() &&
+            unresolvedReplay.visitedEntries().equals(Set.of(0x100L)),
+            "source-bound unresolved fixture");
+        denied(()->HardwareResetFlow.requireSourceBound(0x100L,true,false,
+            unresolvedReplay.visitedEntries(),unresolvedGraph),
+            "unresolved graph cannot be published as complete");
+        HardwareResetFlow.requireSourceBound(0x100L,true,true,
+            unresolvedReplay.visitedEntries(),unresolvedGraph);
+        HardwareResetFlow.requireSourceBound(null,false,true,Set.of(),boundGraph);
+        denied(()->HardwareResetFlow.requireSourceBound(null,true,true,
+            Set.of(),boundGraph),"null RESET root cannot be recognized");
+        denied(()->HardwareResetFlow.requireSourceBound(null,false,false,
+            Set.of(),boundGraph),"missing RESET root must remain incomplete");
+        denied(()->HardwareResetFlow.requireSourceBound(null,false,true,
+            Set.of(0x100L),boundGraph),
+            "missing RESET root cannot carry visited function identities");
+
         System.out.println("HardwareResetFlowSelfTest OK");
     }
 }
