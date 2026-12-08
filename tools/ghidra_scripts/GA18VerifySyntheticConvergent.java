@@ -22,8 +22,15 @@ public class GA18VerifySyntheticConvergent extends GhidraScript {
         if(jar.isBlank())throw new IllegalStateException("ga18.test.jar required");
         try(URLClassLoader loader=new URLClassLoader(new URL[]{Path.of(jar).toUri().toURL()},
                                                      getClass().getClassLoader())) {
-            Method query=Class.forName("ghidrassist.automation.AutomationCallPaths",true,loader)
-                .getMethod("query",Program.class,String.class,String.class,int.class,int.class,int.class);
+            Class<?> callPaths=Class.forName(
+                "ghidrassist.automation.AutomationCallPaths",true,loader);
+            Method query=callPaths.getMethod("query",
+                Program.class,String.class,String.class,
+                int.class,int.class,int.class);
+            Method queryPage=callPaths.getMethod("queryPage",
+                Program.class,String.class,String.class,
+                int.class,int.class,int.class,
+                Long.class,String.class,String.class,Integer.class);
             JsonObject result=(JsonObject)query.invoke(null,currentProgram,"reset","",8,0,10);
             check(result.get("total_functions").getAsInt()==4,"4 function entries");
             check(result.get("reachable_count").getAsInt()==4,"all functions reachable");
@@ -50,10 +57,55 @@ public class GA18VerifySyntheticConvergent extends GhidraScript {
                 check(row.get("write_site").getAsString().equalsIgnoreCase("00000190"),"shared write site");
                 check(row.get("mmio_target").getAsString().equalsIgnoreCase("00fffa00"),"shared MMIO address");
             }
-            JsonObject page=(JsonObject)query.invoke(null,currentProgram,"reset","",8,1,1);
+            long revision=result.get("revision").getAsLong();
+            String root=result.get("root").getAsString();
+            JsonObject page=(JsonObject)queryPage.invoke(null,currentProgram,
+                "reset","",8,1,1,Long.valueOf(revision),root,
+                "reset",Integer.valueOf(8));
             check(page.get("total_paths").getAsInt()==2,"pagination total");
+            check(page.get("total_paths_known").getAsBoolean(),
+                "bounded traversal total is exact");
+            check(!page.get("total_paths_is_lower_bound").getAsBoolean(),
+                "exact traversal is not a lower bound");
+            check(page.get("returned").getAsInt()==1,"pagination returned count");
+            check(page.get("next_offset").getAsInt()==2,"pagination next offset");
+            check(!page.get("has_more").getAsBoolean(),"pagination terminal page");
+            check(!page.get("scan_truncated").getAsBoolean(),
+                "pagination scan not truncated");
             check(page.getAsJsonArray("paths").size()==1,"pagination size");
-            check(page.getAsJsonArray("paths").get(0).equals(paths.get(1)),"pagination preserves second path");
+            check(page.getAsJsonArray("paths").get(0).equals(paths.get(1)),
+                "pagination preserves second path");
+
+            boolean missingFenceRefused=false;
+            try {
+                queryPage.invoke(null,currentProgram,"reset","",8,1,1,
+                    null,"","",null);
+            } catch(java.lang.reflect.InvocationTargetException expected) {
+                missingFenceRefused=expected.getCause() instanceof
+                    IllegalArgumentException;
+            }
+            check(missingFenceRefused,
+                "continuation without first-page anchors refused");
+
+            boolean wrongRevisionRefused=false;
+            try {
+                queryPage.invoke(null,currentProgram,"reset","",8,1,1,
+                    Long.valueOf(revision+1),root,"reset",Integer.valueOf(8));
+            } catch(java.lang.reflect.InvocationTargetException expected) {
+                wrongRevisionRefused=expected.getCause() instanceof
+                    IllegalStateException;
+            }
+            check(wrongRevisionRefused,"wrong Program revision refused");
+
+            boolean wrongDepthRefused=false;
+            try {
+                queryPage.invoke(null,currentProgram,"reset","",7,1,1,
+                    Long.valueOf(revision),root,"reset",Integer.valueOf(8));
+            } catch(java.lang.reflect.InvocationTargetException expected) {
+                wrongDepthRefused=expected.getCause() instanceof
+                    IllegalStateException;
+            }
+            check(wrongDepthRefused,"changed traversal depth refused");
             JsonObject shallow=(JsonObject)query.invoke(null,currentProgram,"reset","",1,0,10);
             check(shallow.get("total_paths").getAsInt()==0,"depth excludes shared write");
             check(shallow.get("depth_cut").getAsInt()==2,"both branch paths cut");
