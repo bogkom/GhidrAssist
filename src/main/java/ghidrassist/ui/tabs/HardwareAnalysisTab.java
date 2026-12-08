@@ -93,6 +93,7 @@ public final class HardwareAnalysisTab extends JPanel {
     private final JButton setCompareBaseline=new JButton("Set diff baseline");
     private final JButton exportCompareSnapshot=new JButton("Export diff snapshot...");
     private final JButton loadCompareBaseline=new JButton("Load diff baseline...");
+    private final JButton compareSnapshotFiles=new JButton("Compare snapshots...");
     private final JButton compareFirmware=new JButton("Compare firmware...");
     private final JTextArea report=new JTextArea();
     private final JTextArea overview=new JTextArea();
@@ -653,6 +654,7 @@ public final class HardwareAnalysisTab extends JPanel {
         setCompareBaseline.setName("hardware.compare.baseline");
         exportCompareSnapshot.setName("hardware.compare.snapshot.export");
         loadCompareBaseline.setName("hardware.compare.snapshot.load");
+        compareSnapshotFiles.setName("hardware.compare.snapshot.files");
         compareFirmware.setName("hardware.compare.current");
         reportSearch.setName("hardware.search");
         status.setName("hardware.status");
@@ -676,6 +678,7 @@ public final class HardwareAnalysisTab extends JPanel {
         actionRow.add(setCompareBaseline);
         actionRow.add(exportCompareSnapshot);
         actionRow.add(loadCompareBaseline);
+        actionRow.add(compareSnapshotFiles);
         actionRow.add(compareFirmware);
         actionRow.add(export);
         actionRow.add(namePreview);
@@ -723,6 +726,8 @@ public final class HardwareAnalysisTab extends JPanel {
             "Save the current detached MC68332 source-evidence snapshot with a transport checksum");
         loadCompareBaseline.setToolTipText(
             "Load a bounded, checksummed detached snapshot as comparison baseline; checksum is not authenticity");
+        compareSnapshotFiles.setToolTipText(
+            "Compare two local .ghfs snapshots read-only without opening or analyzing a Ghidra Program");
         compareFirmware.setToolTipText(
             "Compare the current completed MC68332 source evidence with the detached baseline; never Apply");
         setCompareBaseline.setEnabled(false);
@@ -785,6 +790,7 @@ public final class HardwareAnalysisTab extends JPanel {
         setCompareBaseline.addActionListener(e->setFirmwareComparisonBaseline());
         exportCompareSnapshot.addActionListener(e->exportFirmwareComparisonSnapshot());
         loadCompareBaseline.addActionListener(e->loadFirmwareComparisonBaseline());
+        compareSnapshotFiles.addActionListener(e->compareFirmwareSnapshotFiles());
         compareFirmware.addActionListener(e->compareFirmwareToBaseline());
         selection.addActionListener(e->{
             if(latestRevision!=null && !currentScan())
