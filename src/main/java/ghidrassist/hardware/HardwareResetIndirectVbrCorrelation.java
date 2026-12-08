@@ -47,9 +47,69 @@ public final class HardwareResetIndirectVbrCorrelation {
      * This is deliberately NOT serialized by the completed CFG disk cache.
      * Callers must refuse pagination of a restored report without inventory.
      */
+    /**
+     * A receipt can only be created after graph/root validation below.
+     * Its constructor is private and it is tied to the exact immutable
+     * inventory plus canonical source-function entry set. Reusing a receipt
+     * with altered rows/reset flags/omission counts fails in SourceInventory.
+     */
+    public static final class SourceBinding {
+        private final List<Indirect> indirect;
+        private final List<Vbr> vbr;
+        private final Set<Long> resetVisited;
+        private final boolean resetRecognized,resetIncomplete;
+        private final int omittedIndirect,omittedVbr;
+        private final Set<Long> functionEntries;
+        private final Long resetRoot;
+        private SourceBinding(List<Indirect> indirect,List<Vbr> vbr,
+                Set<Long> resetVisited,boolean resetRecognized,
+                boolean resetIncomplete,int omittedIndirect,int omittedVbr,
+                Set<Long> functionEntries,Long resetRoot) {
+            this.indirect=List.copyOf(indirect);
+            this.vbr=List.copyOf(vbr);
+            this.resetVisited=Set.copyOf(resetVisited);
+            this.resetRecognized=resetRecognized;
+            this.resetIncomplete=resetIncomplete;
+            this.omittedIndirect=omittedIndirect;
+            this.omittedVbr=omittedVbr;
+            this.functionEntries=Set.copyOf(functionEntries);
+            this.resetRoot=resetRoot;
+        }
+        private boolean matches(List<Indirect> indirect,List<Vbr> vbr,
+                Set<Long> resetVisited,boolean resetRecognized,
+                boolean resetIncomplete,int omittedIndirect,int omittedVbr) {
+            if(!this.indirect.equals(indirect) || !this.vbr.equals(vbr) ||
+                    !this.resetVisited.equals(resetVisited) ||
+                    this.resetRecognized!=resetRecognized ||
+                    this.resetIncomplete!=resetIncomplete ||
+                    this.omittedIndirect!=omittedIndirect ||
+                    this.omittedVbr!=omittedVbr)
+                return false;
+            if(resetRoot!=null && !functionEntries.contains(resetRoot) ||
+                    !functionEntries.containsAll(resetVisited))
+                return false;
+            for(Indirect item:indirect)
+                if(!functionEntries.contains(item.caller()) ||
+                        !functionEntries.contains(item.target()))
+                    return false;
+            for(Vbr item:vbr)
+                if(!functionEntries.contains(item.function()))
+                    return false;
+            return true;
+        }
+    }
+
     public record SourceInventory(List<Indirect> indirect,List<Vbr> vbr,
             Set<Long> resetVisited,boolean resetRecognized,
-            boolean resetIncomplete,int omittedIndirect,int omittedVbr) {
+            boolean resetIncomplete,int omittedIndirect,int omittedVbr,
+            SourceBinding binding) {
+        /** Legacy/source-only construction: structurally valid but not source-bound. */
+        public SourceInventory(List<Indirect> indirect,List<Vbr> vbr,
+                Set<Long> resetVisited,boolean resetRecognized,
+                boolean resetIncomplete,int omittedIndirect,int omittedVbr) {
+            this(indirect,vbr,resetVisited,resetRecognized,resetIncomplete,
+                omittedIndirect,omittedVbr,null);
+        }
         public SourceInventory {
             if(indirect==null || vbr==null || resetVisited==null ||
                     indirect.size()>MAX_INDIRECT_SOURCES ||
@@ -63,12 +123,86 @@ public final class HardwareResetIndirectVbrCorrelation {
             HardwareResetIndirectVbrCorrelation.page(indirect,vbr,
                 resetVisited,resetRecognized,resetIncomplete,
                 omittedIndirect,omittedVbr,0,MAX_DISPLAY);
+            if(binding!=null && !binding.matches(indirect,vbr,resetVisited,
+                    resetRecognized,resetIncomplete,omittedIndirect,omittedVbr))
+                throw new IllegalArgumentException(
+                    "Source binding does not match retained inventory");
         }
+        public boolean sourceBound() { return binding!=null; }
         public Result page(int offset,int limit) {
             return HardwareResetIndirectVbrCorrelation.page(indirect,vbr,
                 resetVisited,resetRecognized,resetIncomplete,
                 omittedIndirect,omittedVbr,offset,limit);
         }
+        /** Production/Automation page: legacy manually assembled inventory is refused. */
+        public Result sourceBoundPage(int offset,int limit) {
+            if(!sourceBound())
+                throw new IllegalStateException(
+                    "SOURCE_INVENTORY_NOT_SOURCE_BOUND");
+            return page(offset,limit);
+        }
+    }
+
+    private static Set<Long> callEntries(
+            List<HardwareCallEffects.FunctionNode> graph) {
+        if(graph==null || graph.size()>HardwareCallEffects.MAX_SOURCE_FUNCTIONS)
+            throw new IllegalArgumentException("Invalid source CALL graph");
+        Set<Long> entries=new HashSet<>();
+        for(var node:graph)
+            if(node==null || !entries.add(node.entry()))
+                throw new IllegalArgumentException(
+                    "Duplicate/null source CALL function");
+        return Set.copyOf(entries);
+    }
+
+    private static Set<Long> mmEntries(
+            List<HardwareInterproceduralMmEffects.FunctionNode> graph) {
+        if(graph==null || graph.size()>HardwareCallEffects.MAX_SOURCE_FUNCTIONS)
+            throw new IllegalArgumentException("Invalid source MM graph");
+        Set<Long> entries=new HashSet<>();
+        for(var node:graph)
+            if(node==null || !entries.add(node.entry()))
+                throw new IllegalArgumentException(
+                    "Duplicate/null source MM function");
+        return Set.copyOf(entries);
+    }
+
+    /**
+     * Production retained snapshot. The RESET set is replayed from the same
+     * direct-CALL graph, the CALL and MM graphs must describe the exact same
+     * function-entry universe, every indirect caller+target must belong to it,
+     * and every MOVEC owner must belong to it. An indirect target is NOT
+     * required to be a direct callee; no direct edge is invented.
+     */
+    public static SourceInventory sourceBound(
+            List<Indirect> indirect,List<Vbr> vbr,Long resetRoot,
+            Set<Long> resetVisited,boolean resetRecognized,
+            boolean resetIncomplete,int omittedIndirect,int omittedVbr,
+            List<HardwareCallEffects.FunctionNode> callGraph,
+            List<HardwareInterproceduralMmEffects.FunctionNode> mmGraph) {
+        if(indirect==null || vbr==null || resetVisited==null)
+            throw new IllegalArgumentException("Missing source inventory");
+        Set<Long> calls=callEntries(callGraph);
+        Set<Long> mm=mmEntries(mmGraph);
+        if(!calls.equals(mm))
+            throw new IllegalArgumentException(
+                "CALL/MM source graphs describe different function inventories");
+        HardwareResetFlow.requireSourceBound(resetRoot,resetRecognized,
+            resetIncomplete,resetVisited,callGraph);
+        for(Indirect item:indirect)
+            if(item==null || !calls.contains(item.caller()) ||
+                    !calls.contains(item.target()))
+                throw new IllegalArgumentException(
+                    "Indirect caller/target missing from source graph");
+        for(Vbr item:vbr)
+            if(item==null || !calls.contains(item.function()))
+                throw new IllegalArgumentException(
+                    "MOVEC owner missing from source graph");
+        SourceBinding receipt=new SourceBinding(indirect,vbr,resetVisited,
+            resetRecognized,resetIncomplete,omittedIndirect,omittedVbr,
+            calls,resetRoot);
+        return new SourceInventory(indirect,vbr,resetVisited,resetRecognized,
+            resetIncomplete,omittedIndirect,omittedVbr,receipt);
     }
 
     /**

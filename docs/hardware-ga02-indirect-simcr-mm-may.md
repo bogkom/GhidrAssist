@@ -71,3 +71,35 @@ legacy Supervisor, stopped timers, AI model or unauthorized write used.
 The production SIMCR/MM MAY report now uses HardwareIndirectMmMay.analyzeSourceBound. Caller and byte-verified exact target must both occur in the same HardwareInterproceduralMmEffects function inventory before any target-rooted MM/alias/UNKNOWN subtree is reported. All supplied witnesses are checked even when the display cap later omits them.
 
 No direct edge is required or created: a positive regression explicitly uses a caller whose canonical calls() list is empty. The indirect witness remains separate from direct CALL, RESET visitation, vector/ISR membership and branch feasibility. Missing caller/target identities are rejected only by the strict production lane; legacy analyze continues to expose generic bounded missing-target UNKNOWN behavior for source-only tests and callers.
+
+
+## 2026-12-08 — retained joint-source inventory is source-bound
+
+The in-memory RESET / indirect-JSR / MOVEC inventory used by Automation
+pagination now distinguishes legacy structural snapshots from a production
+source-bound snapshot. Production creation uses
+HardwareResetIndirectVbrCorrelation.sourceBound and requires:
+
+- exact replay of resetVisited from resetRoot over the same bounded direct-CALL
+  graph used by Analyze;
+- identical function-entry universes for the direct-CALL and SIMCR/MM graphs;
+- every byte-witnessed indirect caller and exact target in that universe;
+- every retained MOVEC owner in that universe.
+
+The factory deliberately does not require an indirect target to appear in the
+caller's directCallees/calls list. The indirect JSR remains separate evidence,
+not a new direct CALL/RESET/ISR edge.
+
+A private-constructor SourceBinding receipt is tied to the exact immutable
+inventory, RESET flags, omission counts and source-function entry set.
+Legacy seven-argument SourceInventory construction remains available for
+source-only tests, but sourceBoundPage and the Hardware Analysis Automation
+API refuse it. Production GhidraHardwareFlowService refuses to publish a
+non-null unbound inventory in Report, and the API rechecks sourceBound before
+every page as well as the existing Program revision, generation and stage
+epoch fences.
+
+This receipt is process-local source consistency, not authentication or
+execution proof. It is not serialized by the durable CFG checkpoint and does
+not establish actual JSR execution, active MM/VBR/ISR, physical MCU mapping,
+branch feasibility or Apply authority.

@@ -189,7 +189,11 @@ public class GA18VerifyResetIndirectVbrJointSource extends GhidraScript {
                 .invoke(coverage);
             check(both==2 && jsrOnly==0 && vbrOnly==0 && incomplete,
                 "real native JSR/MOVEC inventory coverage preserves omitted computed JSR");
-            Method page=inventory.getClass().getMethod("page",int.class,int.class);
+            Method sourceBound=inventory.getClass().getMethod("sourceBound");
+            check((Boolean)sourceBound.invoke(inventory),
+                "production retained source inventory carries graph/root binding");
+            Method page=inventory.getClass().getMethod(
+                "sourceBoundPage",int.class,int.class);
             Object firstPage=page.invoke(inventory,0,1);
             Method total=firstPage.getClass().getMethod("colocatedPairs");
             Method rows=firstPage.getClass().getMethod("rows");
