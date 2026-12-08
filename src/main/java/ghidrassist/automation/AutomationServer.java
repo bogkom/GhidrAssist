@@ -221,13 +221,33 @@ public final class AutomationServer implements AutoCloseable {
                     String taskId=args.has("task_id") ? args.get("task_id").getAsString() : "";
                     result.add("decompiler",decompiler.status(program,taskId,offset,limit));
                 } else if ("analysis.paths".equals(method)) {
-                    if (program == null) throw new IllegalStateException("No active program");
-                    String origin = args.has("origin") ? args.get("origin").getAsString() : "reset";
-                    String entry = args.has("entry") ? args.get("entry").getAsString() : "";
-                    int depth=AutomationRpcPagination.pageInt(args,"max_depth",8,0,32);
-                    int offset=AutomationRpcPagination.pageInt(args,"offset",0,0,50000);
-                    int limit=AutomationRpcPagination.pageInt(args,"limit",50,1,100);
-                    result.add("paths", AutomationCallPaths.query(program, origin, entry, depth, offset, limit));
+                    if(program==null) throw new IllegalStateException("No active program");
+                    String origin=args.has("origin") ?
+                        args.get("origin").getAsString() : "reset";
+                    String entry=args.has("entry") ?
+                        args.get("entry").getAsString() : "";
+                    int depth=AutomationRpcPagination.pageInt(
+                        args,"max_depth",8,0,32);
+                    int offset=AutomationRpcPagination.pageInt(
+                        args,"offset",0,0,50000);
+                    int limit=AutomationRpcPagination.pageInt(
+                        args,"limit",50,1,100);
+                    Long revision=AutomationRpcPagination.optionalRevision(
+                        args,"expected_revision");
+                    String expectedRoot=args.has("expected_root") ?
+                        args.get("expected_root").getAsString() : "";
+                    String expectedOrigin=args.has("expected_origin") ?
+                        args.get("expected_origin").getAsString() : "";
+                    Integer expectedDepth=args.has("expected_max_depth") ?
+                        AutomationRpcPagination.pageInt(
+                            args,"expected_max_depth",0,0,32) : null;
+                    if(offset>0 && (revision==null || expectedRoot.isBlank() ||
+                            expectedOrigin.isBlank() || expectedDepth==null))
+                        throw new IllegalArgumentException(
+                            "Subsequent paths page requires revision, root, origin and max_depth");
+                    result.add("paths",AutomationCallPaths.queryPage(
+                        program,origin,entry,depth,offset,limit,
+                        revision,expectedRoot,expectedOrigin,expectedDepth));
                 } else if ("analysis.bundle".equals(method)) {
                     if(program==null) throw new IllegalStateException("No active program");
                     var viewer=plugin.getTool().getService(ghidra.app.services.CodeViewerService.class);
