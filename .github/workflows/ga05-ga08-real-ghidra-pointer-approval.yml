@@ -2,6 +2,7 @@ name: GA-05/08 real Ghidra pointer variables Review Apply Undo Redo
 on:
   pull_request:
     paths:
+      - 'docs/ga05-formal-acceptance.md'
       - '.github/workflows/ga05-ga08-real-ghidra-pointer-approval.yml'
       - 'src/main/java/ghidrassist/hardware/HardwareScopedVariableReview.java'
       - 'src/main/java/ghidrassist/hardware/HardwareScopedVariableService.java'

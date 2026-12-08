@@ -54,6 +54,7 @@ on:
       - '.github/workflows/hardware-profile-tests.yml'
   pull_request:
     paths:
+      - 'docs/ga05-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareProfiles.java'
       - 'src/main/java/ghidrassist/hardware/ChipSelectModel.java'
       - 'src/main/java/ghidrassist/hardware/FirmwarePatternScanner.java'
