@@ -9,6 +9,7 @@ on:
       - '.github/workflows/hardware-profile-pdf-hash-tests.yml'
   pull_request:
     paths:
+      - 'docs/ga06-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareProfilePdfHashCheck.java'
       - 'src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java'
       - 'src/test/java/ghidrassist/hardware/HardwareProfilePdfHashCheckSelfTest.java'

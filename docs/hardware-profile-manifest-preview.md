@@ -1,4 +1,4 @@
-# GA-06 — External profile manifest preview (version 1)
+# GA-06 — External profile manifest preview (versions 1 and 2)
 
 This is a **preview-only** input format. It never registers a new device,
 edits a Ghidra Program, creates MCU registers, renames symbols, or adds data
@@ -16,11 +16,13 @@ requests are made from this feature.
 Format (tabs between fields):
 
 ```text
-GHIDRASSIST_PROFILE	1
-DOCUMENT	MC68332	MC68332UM	https://www.nxp.com/docs/en/user-guide/MC68332UM.pdf	UNKNOWN	UNKNOWN
+GHIDRASSIST_PROFILE	2
+DOCUMENT	MC68332	MC68332UM	https://www.nxp.com/docs/en/user-guide/MC68332UM.pdf	Motorola-1995	UNKNOWN
 MODULE	SIM	0x0A00	0x0080	D-1 PDF page 215
-REGISTER	SIM	SIMCR	0x0A00	16	D-6 PDF page 220
-FIELD	SIMCR	MM	0x0040	D-6 PDF page 220
+REGISTER	SIM	SIMCR	0x0A00	16	D-4 PDF page 218
+FIELD	SIMCR	MM	0x0040	D-5 PDF page 219
+FIELD	SIMCR	IARB	0x000F	D-6 PDF page 220
+RESET	SIMCR	0x000F	0x000F	D-6 PDF page 220
 ```
 
 The `DOCUMENT` line provides a **claimed** device ID, manual ID, HTTPS
@@ -141,3 +143,42 @@ MC68332 identity, PDF authenticity or authorization to change Ghidra.
 Complete Java25 Ghidra 12.1.4 PUBLIC extension and applicable isolated CI
 must pass on the exact candidate SHA before integration. **GA-06 remains
 PARTIAL**; no external profile import is performed.
+
+
+## 2026-12-08 — schema v2 reset source and SVD/SystemRDL feasibility
+
+Schema **version 1 remains accepted unchanged**. Version 2 adds exactly one
+new preview-only row:
+
+`RESET <register> <value> <mask> <source-page>`
+
+The row is a **claim**, not an observed power-on state. The register must
+already exist, value and mask must fit its declared 8/16/32-bit width, mask
+must be nonzero, value cannot set undefined-mask bits, and only one RESET row
+is accepted per register. Missing RESET rows mean **UNKNOWN**, never zero.
+RESET page labels participate in the same ambiguity accounting and the
+two-manifest comparator independently reports reset value/mask and reset-page
+differences. Version 1 cannot silently accept RESET rows.
+
+### Exchange-format feasibility
+
+GhidrAssist now exposes an explicit read-only feasibility contract instead of
+the vague statement that SVD/RDL support might be added later:
+
+- **CMSIS-SVD 1.3** is structurally representable for device version,
+  peripherals/registers/fields and resetValue/resetMask. Arm's schema
+  documentation is the reviewed reference:
+  https://arm-software.github.io/CMSIS_5/SVD/html/elem_device.html and
+  https://arm-software.github.io/CMSIS_5/SVD/html/elem_registers.html .
+- **SystemRDL 2.0** is structurally representable for register/field hierarchy,
+  byte addressing and reset properties. The reviewed public standard is
+  https://www.accellera.org/downloads/standards/systemrdl .
+
+Neither standard is treated as a standardized manufacturer-manual citation
+scheme for GhidrAssist. Raw exchange data therefore remains
+`VERIFIED_IMPORT=false`. A future verified adapter must provide explicit
+device model/version where the format does not standardize it, manual ID and
+edition, publisher PDF SHA-256, physical/printed page mapping, and
+register/field/reset source pages. Until that separate provenance is verified,
+SVD/SystemRDL can only feed a structural preview/translation stage and **must
+not register a device profile or obtain Review/Apply authority**.

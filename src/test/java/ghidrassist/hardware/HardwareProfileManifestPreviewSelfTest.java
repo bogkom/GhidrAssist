@@ -13,6 +13,15 @@ public final class HardwareProfileManifestPreviewSelfTest {
         try{task.run();}catch(IllegalArgumentException expected){refused=true;}
         check(refused,reason);
     }
+    private static final String SAMPLE_V2="""
+        GHIDRASSIST_PROFILE	2
+        DOCUMENT	MC68332	MC68332UM	https://www.nxp.com/docs/en/user-guide/MC68332UM.pdf	Motorola-1995	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        MODULE	SIM	0x0A00	0x0080	D-1 PDF page 215
+        REGISTER	SIM	SIMCR	0x0A00	16	D-4 PDF page 218
+        FIELD	SIMCR	MM	0x0040	D-5 PDF page 219
+        FIELD	SIMCR	IARB	0x000F	D-6 PDF page 220
+        RESET	SIMCR	0x000F	0x000F	D-6 PDF page 220
+        """;
     private static final String SAMPLE="""
         GHIDRASSIST_PROFILE\t1
         DOCUMENT\tMC68332\tMC68332UM\thttps://www.nxp.com/docs/en/user-guide/MC68332UM.pdf\tUNKNOWN\tUNKNOWN
@@ -32,6 +41,35 @@ public final class HardwareProfileManifestPreviewSelfTest {
     }
     public static void main(String[] args){
         var result=HardwareProfileManifestPreview.parse(SAMPLE);
+        var v2=HardwareProfileManifestPreview.parse(SAMPLE_V2);
+        check(v2.resets().size()==1 &&
+            v2.resets().get(0).register().equals("SIMCR") &&
+            v2.resets().get(0).value()==0x000f &&
+            v2.resets().get(0).mask()==0x000f &&
+            v2.ambiguousPages()==0,
+            "schema v2 retains bounded sourced register reset value/mask");
+        check(v2.report().contains("sourced reset claims: 1") &&
+            v2.report().contains("absent rows mean UNKNOWN, never zero") &&
+            v2.report().contains("CMSIS_SVD_1_3") &&
+            v2.report().contains("SYSTEMRDL_2_0") &&
+            v2.report().contains("VERIFIED_IMPORT=false"),
+            "preview exposes reset and exchange feasibility without promotion");
+        bad(SAMPLE.replace("GHIDRASSIST_PROFILE	1",
+                "GHIDRASSIST_PROFILE	1")+
+                "RESET	SIMCR	0x000F	0x000F	D-6 PDF page 220\n",
+            "legacy v1 cannot silently acquire RESET semantics");
+        bad(SAMPLE_V2.replace("RESET	SIMCR	0x000F	0x000F",
+                              "RESET	UNKNOWN	0x000F	0x000F"),
+            "reset owner must be an exact declared register");
+        bad(SAMPLE_V2.replace("0x000F	0x000F	D-6 PDF page 220",
+                              "0x001F	0x000F	D-6 PDF page 220"),
+            "reset value cannot claim bits outside defined reset mask");
+        bad(SAMPLE_V2.replace("RESET	SIMCR	0x000F	0x000F",
+                              "RESET	SIMCR	0x000F	0x0000"),
+            "zero reset mask is not reset evidence");
+        bad(SAMPLE_V2+"RESET	SIMCR	0x000F	0x000F	D-6 PDF page 220\n",
+            "duplicate register reset source refused");
+
         check(result.source().device().equals("MC68332") &&
             result.modules().size()==2 && result.registers().size()==3 &&
             result.fields().size()==2,"valid structure read without Ghidra APIs");
@@ -42,7 +80,7 @@ public final class HardwareProfileManifestPreviewSelfTest {
             "reports may not promote provided metadata to verified facts");
         check(result.registers().get(0).offset()==0xA00 &&
             result.fields().get(0).mask()==0x40,"hex and bitfields preserved");
-        bad(SAMPLE.replace("GHIDRASSIST_PROFILE\t1","GHIDRASSIST_PROFILE\t2"),
+        bad(SAMPLE.replace("GHIDRASSIST_PROFILE\t1","GHIDRASSIST_PROFILE\t3"),
             "reject unsupported future schema");
         bad(SAMPLE.replace("https://www.nxp.com","http://www.nxp.com"),
             "reject untrusted HTTP manual references");
@@ -246,6 +284,24 @@ public final class HardwareProfileManifestPreviewSelfTest {
         refusesPreview(()->new HardwareProfileManifestPreview.Preview(
             source,modules,registers,fields,99999),
             "Unbounded public page-gap count cannot be forged");
+        var resetRows=new ArrayList<>(v2.resets());
+        boolean resetsImmutable=false;
+        try{v2.resets().clear();}
+        catch(UnsupportedOperationException expected){resetsImmutable=true;}
+        check(resetsImmutable,"schema-v2 reset claims immutable");
+        resetRows.add(new HardwareProfileManifestPreview.Reset(
+            "SIMCR",0x0001,0x0001,"D-6 PDF page 220"));
+        refusesPreview(()->new HardwareProfileManifestPreview.Preview(
+            v2.source(),v2.modules(),v2.registers(),v2.fields(),
+            resetRows,v2.ambiguousPages()),
+            "public Preview refuses duplicate reset identities");
+        var foreignReset=List.of(new HardwareProfileManifestPreview.Reset(
+            "MISSING",0,1,"D-6 PDF page 220"));
+        refusesPreview(()->new HardwareProfileManifestPreview.Preview(
+            v2.source(),v2.modules(),v2.registers(),v2.fields(),
+            foreignReset,v2.ambiguousPages()),
+            "public Preview refuses reset without exact register owner");
+        HardwareProfileExchangeFeasibilitySelfTest.main(new String[0]);
         System.out.println("HardwareProfileManifestPreviewSelfTest OK");
     }
 }

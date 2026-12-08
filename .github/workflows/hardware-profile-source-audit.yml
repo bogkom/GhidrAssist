@@ -11,6 +11,7 @@ on:
       - '.github/workflows/hardware-profile-source-audit.yml'
   pull_request:
     paths:
+      - 'docs/ga06-formal-acceptance.md'
       - 'docs/ga10-ga16-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareProfileAudit.java'
       - 'src/main/java/ghidrassist/hardware/ManualPdfPageClaim.java'

@@ -54,6 +54,7 @@ on:
       - '.github/workflows/hardware-profile-tests.yml'
   pull_request:
     paths:
+      - 'docs/ga06-formal-acceptance.md'
       - 'docs/ga04-formal-acceptance.md'
       - 'docs/ga10-ga16-formal-acceptance.md'
       - 'docs/ga05-formal-acceptance.md'
