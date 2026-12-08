@@ -34,6 +34,7 @@ on:
       - 'tools/ci/ghidra-gradle-ci-network.sh'
   pull_request:
     paths:
+      - 'docs/ga18-formal-acceptance.md'
       - 'docs/ga15-formal-acceptance.md'
       - 'docs/ga08-ga13-formal-acceptance.md'
       - 'docs/ga02-ga03-formal-acceptance.md'
