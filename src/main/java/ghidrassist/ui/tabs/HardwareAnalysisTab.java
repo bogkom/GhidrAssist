@@ -1094,21 +1094,22 @@ public final class HardwareAnalysisTab extends JPanel {
         }
     }
 
-    private void loadFirmwareComparisonBaseline(){
+    private File chooseFirmwareSnapshot(String title){
         JFileChooser chooser=new JFileChooser();
-        chooser.setDialogTitle("Load detached firmware comparison baseline");
+        chooser.setDialogTitle(title);
         chooser.setFileFilter(new FileNameExtensionFilter(
             "GhidrAssist firmware snapshot (*.ghfs)","ghfs"));
-        if(chooser.showOpenDialog(this)!=JFileChooser.APPROVE_OPTION)return;
-        File selected=chooser.getSelectedFile();
+        return chooser.showOpenDialog(this)==JFileChooser.APPROVE_OPTION?
+            chooser.getSelectedFile():null;
+    }
+
+    private void loadFirmwareComparisonBaseline(){
+        File selected=chooseFirmwareSnapshot(
+            "Load detached firmware comparison baseline");
+        if(selected==null)return;
         try {
-            if(!selected.isFile() || Files.size(selected.toPath())>
-                    ghidrassist.hardware.HardwareFirmwareSnapshotCodec.MAX_FILE_BYTES)
-                throw new IllegalArgumentException(
-                    "Snapshot must be a local file no larger than 32 MiB");
-            String encoded=Files.readString(selected.toPath(),StandardCharsets.UTF_8);
-            var baseline=
-                ghidrassist.hardware.HardwareFirmwareSnapshotCodec.decode(encoded);
+            var baseline=ghidrassist.hardware.HardwareFirmwareSnapshotFileIO
+                .load(selected.toPath());
             firmwareComparisonBaseline=baseline;
             compareFirmware.setEnabled(currentScan() &&
                 latestFirmwareSnapshot!=null);
@@ -1120,6 +1121,30 @@ public final class HardwareAnalysisTab extends JPanel {
             JOptionPane.showMessageDialog(this,
                 "Snapshot rejected; previous baseline unchanged.\n"+unsafe.getMessage(),
                 "Invalid firmware comparison snapshot",JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    private void compareFirmwareSnapshotFiles(){
+        File leftFile=chooseFirmwareSnapshot(
+            "Select LEFT detached firmware snapshot");
+        if(leftFile==null)return;
+        File rightFile=chooseFirmwareSnapshot(
+            "Select RIGHT detached firmware snapshot");
+        if(rightFile==null)return;
+
+        try {
+            var pair=ghidrassist.hardware.HardwareFirmwareSnapshotFileIO.compare(
+                leftFile.toPath(),rightFile.toPath());
+            showFirmwareComparison(pair.report(),
+                "Offline firmware snapshot diff — "+
+                    shortSha(pair.left().executableSha256())+" → "+
+                    shortSha(pair.right().executableSha256()),
+                "GA-14 offline snapshot diff; no Ghidra Program opened or modified");
+        } catch(Exception unsafe) {
+            JOptionPane.showMessageDialog(this,
+                "Snapshot comparison refused.\n"+unsafe.getMessage(),
+                "Invalid offline firmware comparison",
+                JOptionPane.WARNING_MESSAGE);
         }
     }
 
@@ -1147,20 +1172,27 @@ public final class HardwareAnalysisTab extends JPanel {
                 "Firmware comparison refused",JOptionPane.WARNING_MESSAGE);
             return;
         }
+        showFirmwareComparison(comparison,
+            "Firmware source diff — "+
+                shortSha(firmwareComparisonBaseline.executableSha256())+" → "+
+                shortSha(latestFirmwareSnapshot.executableSha256()),
+            "GA-14 read-only source diff");
+    }
 
+    private void showFirmwareComparison(
+            ghidrassist.hardware.HardwareFirmwareComparison.Report comparison,
+            String title,String statusPrefix){
         JTextArea text=new JTextArea(comparison.render());
         text.setEditable(false);
         text.setCaretPosition(0);
         text.setLineWrap(false);
         Window owner=SwingUtilities.getWindowAncestor(this);
-        JDialog dialog=new JDialog(owner,
-            "Firmware source diff — "+shortSha(firmwareComparisonBaseline.executableSha256())+
-            " → "+shortSha(latestFirmwareSnapshot.executableSha256()),
-            Dialog.ModalityType.MODELESS);
+        JDialog dialog=new JDialog(owner,title,Dialog.ModalityType.MODELESS);
         dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         JLabel warning=new JLabel(
             "<html><b>Read-only static evidence.</b> Changed candidate words are not "+
-            "proof of execution, active MM/VBR/ISR or a physical chip-select map.</html>");
+            "proof of execution, active MM/VBR/ISR or a physical chip-select map. "+
+            "Portable-file checksums, when present, protect transport integrity only.</html>");
         warning.setBorder(BorderFactory.createEmptyBorder(7,8,6,8));
         JButton close=new JButton("Close");
         close.addActionListener(e->dialog.dispose());
@@ -1179,7 +1211,7 @@ public final class HardwareAnalysisTab extends JPanel {
         dialog.setLocationRelativeTo(this);
         dialog.setResizable(true);
         dialog.setVisible(true);
-        status.setText("GA-14 read-only source diff: "+
+        status.setText(statusPrefix+": "+
             (comparison.evidenceChanged()?
                 comparison.deltas().size()+" displayed candidate delta(s).":
                 "no candidate configuration delta."));
