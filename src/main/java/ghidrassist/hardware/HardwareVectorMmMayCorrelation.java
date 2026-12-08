@@ -63,6 +63,8 @@ public final class HardwareVectorMmMayCorrelation {
                     !visitBound(aliasSource,examined,false) ||
                     !visitBound(observedUnknownSource,examined,true) ||
                     !visitBound(frontierSource,examined,true) ||
+                    !consistentWitnessInventory(examined,functionEntry,
+                        mmSource,aliasSource,observedUnknownSource,frontierSource) ||
                     cycle && examined==0)
                 throw new IllegalArgumentException(
                     "Contradictory or unbounded vector MM evidence");
@@ -217,6 +219,56 @@ public final class HardwareVectorMmMayCorrelation {
              parts[0].equals("NODE_CUTOFF") ||
              parts[0].equals("BATCH_CUTOFF"));
         return examined>=parts.length-1-(uninspected?1:0);
+    }
+
+    /**
+     * All typed paths in one vector row must be compatible with one bounded
+     * per-root BFS inventory. Individually short paths are insufficient:
+     * their inspected union must fit examined, a skipped/missing endpoint
+     * cannot also be observed, and one function cannot acquire two parents.
+     */
+    private static boolean consistentWitnessInventory(int examined,long root,
+            String... paths) {
+        Set<Long> inspected=new HashSet<>(),uninspected=new HashSet<>();
+        Map<Long,Long> parents=new java.util.HashMap<>();
+        for(String path:paths) {
+            if("NONE".equals(path))continue;
+            String[] parts=path.split(" -> ",-1);
+            if(parts.length<2)return false; // validWitness already rejects this.
+            String kind=parts[0];
+            boolean skipped=kind.equals("MISSING_TARGET") ||
+                kind.equals("DEPTH_CUTOFF") ||
+                kind.equals("NODE_CUTOFF") ||
+                kind.equals("BATCH_CUTOFF");
+            List<Long> chain=new ArrayList<>(parts.length-1);
+            Set<Long> local=new HashSet<>();
+            for(int i=1;i<parts.length;i++) {
+                long id;
+                try {
+                    id=Long.parseUnsignedLong(parts[i].substring(2),16);
+                } catch(RuntimeException malformed) {
+                    return false;
+                }
+                if(id>MCU_MAX || (id&1)!=0 || !local.add(id))
+                    return false;
+                chain.add(id);
+            }
+            if(chain.isEmpty() || chain.get(0)!=root)return false;
+            int prefix=chain.size()-(skipped?1:0);
+            if(examined>0 && prefix==0)return false;
+            for(int i=0;i<chain.size();i++) {
+                long id=chain.get(i);
+                Long parent=i==0?null:chain.get(i-1);
+                if(parents.containsKey(id) &&
+                        !java.util.Objects.equals(parents.get(id),parent))
+                    return false;
+                parents.put(id,parent);
+            }
+            for(int i=0;i<prefix;i++)inspected.add(chain.get(i));
+            if(skipped)uninspected.add(chain.get(chain.size()-1));
+        }
+        return inspected.size()<=examined &&
+            java.util.Collections.disjoint(inspected,uninspected);
     }
 
     private static boolean sameHandlerEvidence(Row a,Row b) {
