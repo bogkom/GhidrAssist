@@ -23,9 +23,10 @@ public final class HardwareResetIndirectVbrCorrelationSelfTest {
             java.util.Arrays.stream(calls).boxed().toList());
     }
     private static HardwareInterproceduralMmEffects.FunctionNode mmNode(
-            long entry) {
+            long entry,long... calls) {
         return new HardwareInterproceduralMmEffects.FunctionNode(
-            entry,false,false,false,List.of());
+            entry,false,false,false,
+            java.util.Arrays.stream(calls).boxed().toList());
     }
     private static HardwareResetIndirectVbrCorrelation.Result republish(
             HardwareResetIndirectVbrCorrelation.Result r,
@@ -310,7 +311,8 @@ public final class HardwareResetIndirectVbrCorrelationSelfTest {
             callNode(0x130L),callNode(0x300L),callNode(0x380L),
             callNode(0x500L),callNode(0x520L),callNode(0x600L));
         var mmGraph=List.of(
-            mmNode(0x100L),mmNode(0x130L),mmNode(0x300L),mmNode(0x380L),
+            mmNode(0x100L,0x130L),
+            mmNode(0x130L),mmNode(0x300L),mmNode(0x380L),
             mmNode(0x500L),mmNode(0x520L),mmNode(0x600L));
         var bound=HardwareResetIndirectVbrCorrelation.sourceBound(
             List.of(j1,j2,j3),List.of(v1,v2,v3,v4),0x100L,
@@ -336,6 +338,14 @@ public final class HardwareResetIndirectVbrCorrelationSelfTest {
             Set.of(0x100L,0x130L),true,false,0,0,callGraph,
             mmGraph.stream().filter(n->n.entry()!=0x600L).toList()),
             "CALL/MM graph entry universes must be identical");
+        var mismatchedAdjacency=List.of(
+            mmNode(0x100L,0x300L),
+            mmNode(0x130L),mmNode(0x300L),mmNode(0x380L),
+            mmNode(0x500L),mmNode(0x520L),mmNode(0x600L));
+        reject(()->HardwareResetIndirectVbrCorrelation.sourceBound(
+            List.of(j1,j2,j3),List.of(v1,v2,v3,v4),0x100L,
+            Set.of(0x100L,0x130L),true,false,0,0,callGraph,mismatchedAdjacency),
+            "same function universe with different direct adjacency is refused");
         var foreignTarget=new HardwareResetIndirectVbrCorrelation.Indirect(
             0x130L,0x138L,0x700L,true,false);
         reject(()->HardwareResetIndirectVbrCorrelation.sourceBound(
