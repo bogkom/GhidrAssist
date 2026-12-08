@@ -3,6 +3,7 @@ name: GA-02/03/11 exact vector-handler SIMCR MM source roots
 on:
   pull_request:
     paths:
+      - 'docs/ga11-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareVectorMmMayCorrelation.java'
       - 'src/main/java/ghidrassist/hardware/HardwareInterproceduralMmEffects.java'
       - 'src/main/java/ghidrassist/hardware/HardwareVectorResetCorrelation.java'
