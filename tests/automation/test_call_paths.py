@@ -76,7 +76,8 @@ class Traversal(unittest.TestCase):
         java=(ROOT/"src/main/java/ghidrassist/automation/AutomationCallPaths.java").read_text()
         server=(ROOT/"src/main/java/ghidrassist/automation/AutomationServer.java").read_text()
         cli=(ROOT/"tools/ghidrassist-agent").read_text()
-        self.assertIn('AutomationCallPaths.query(program',server)
+        self.assertIn('AutomationCallPaths.query(',server)
+        self.assertIn('program,origin,entry,depth,offset,limit,cursor',server)
         self.assertIn('"analysis.paths".equals(method)',server)
         self.assertIn('"paths": "analysis.paths"',cli)
         for token in ('isCall()', 'isWrite()', 'MAX_FUNCTIONS', 'MAX_STEPS',
