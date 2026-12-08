@@ -123,10 +123,12 @@ public final class HardwareBitfieldSourceLedger {
         List<Entry> rows=new ArrayList<>();
         int missing=0;
         for(HardwareProfiles.Register register:profile.registers) {
-            // D-10/D-11 protection/timer fields have their own audit;
-            // don't silently recast them as D-5/D-7 SIMCR/SYNCR citations.
+            // D-10/D-11 protection/timer fields have their own audit.
+            // RSR D-7 has its own content witness but belongs in this general
+            // page-claim ledger alongside SIMCR/SYNCR.
             if(!register.name.equals("SIMCR") &&
-                    !register.name.equals("SYNCR"))continue;
+                    !register.name.equals("SYNCR") &&
+                    !register.name.equals("RSR"))continue;
             for(HardwareProfiles.BitField field:register.fields) {
                 var range=ManualPdfPageClaim.physicalRange(field.sourcePage);
                 if(range==null){missing++;continue;}
