@@ -32,6 +32,7 @@ on:
       - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
   pull_request:
     paths:
+      - 'docs/ga01-formal-acceptance.md'
       - 'docs/ga11-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareVectorResetCorrelation.java'
       - 'src/main/java/ghidrassist/hardware/HardwareResetHandlerWitness.java'

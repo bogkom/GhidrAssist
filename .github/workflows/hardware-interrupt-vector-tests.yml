@@ -10,6 +10,7 @@ on:
       - '.github/workflows/hardware-interrupt-vector-tests.yml'
   pull_request:
     paths:
+      - 'docs/ga01-formal-acceptance.md'
       - 'docs/ga11-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareInterruptVectors.java'
       - 'src/main/java/ghidrassist/hardware/GhidraInterruptVectorService.java'
