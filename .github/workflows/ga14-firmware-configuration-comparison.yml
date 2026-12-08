@@ -86,6 +86,9 @@ jobs:
               "HardwareChipSelectSourceEvidence.from(",
               "Function-local CS source snapshots retained:",
               "chipSelectSourceInventory",
+              "for(HardwareDataflow.Snapshot hit:result.snapshots)",
+              "presentation-only and",
+              "structurally complete CSBAR/CSOR/CSPAR context impossible",
           ]:
               assert token in flow, token
           for token in [
