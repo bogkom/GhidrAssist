@@ -72,6 +72,29 @@ def main():
     # declare the investigation complete or restart a model.
     assert "complete" not in h and "resumable" not in h
 
+    # GA-15/18: exercise the new paged static-MMIO endpoint through the
+    # actual external production CLI -> Bearer JSON-RPC -> live CodeBrowser.
+    command(args.session,"goto","00000020")
+    mmio_reply=command(args.session,"function-mmio-refs",
+                       "--offset",0,"--limit",1)
+    mmio=mmio_reply["mmio_refs"]
+    assert mmio_reply["program"]=="synthetic-mmio.bin",mmio_reply
+    assert mmio["entry"]=="00000020" and mmio["returned"]==1,mmio
+    assert mmio["total_known"] is True and mmio["total"]==1,mmio
+    assert mmio["scan_truncated"] is False and mmio["has_more"] is False,mmio
+    assert mmio["rows"][0]["target"].lower()=="00fffa00",mmio
+    mmio_end=command(args.session,"function-mmio-refs",
+        "--offset",1,"--limit",1,
+        "--expected-revision",mmio["revision"],
+        "--expected-entry",mmio["entry"])["mmio_refs"]
+    assert mmio_end["rows"]==[] and mmio_end["next_offset"]==1,mmio_end
+    assert mmio_end["entry"]==mmio["entry"] and mmio_end["revision"]==mmio["revision"]
+    command(args.session,"function-mmio-refs","--offset",1,"--limit",1,
+            success=False)
+    command(args.session,"function-mmio-refs","--offset",0,"--limit",1,
+            "--expected-revision",mmio["revision"]+1,
+            "--expected-entry",mmio["entry"],success=False)
+
     # Bearer token enforcement by the *actual* production loopback server.
     payload=json.dumps({"method":"agentic.findings.page","params":{}}).encode()
     req=Request("http://127.0.0.1:%d/rpc"%session["port"],data=payload,
