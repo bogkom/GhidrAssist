@@ -533,3 +533,35 @@ state per-field indexed-vs-publisher excerpt equality without treating that
 comparison as current-file authentication or runtime reset evidence. The
 publisher workflow must continue to match all seven pins; they are not
 auto-updated on source drift.
+
+
+## 2026-12-08 — MC68332 Port E/F D-8/D-9 sourced fields (candidate package)
+
+The publisher-hosted MC68332UM (Motorola 1995) was visually reviewed at
+printed D-8/D-9, physical PDF pages 222/223. Existing profile register
+geometry is unchanged. Eight 8-bit registers gain complete source-page field
+inventories: PORTE0/PORTE1 (PE7..PE0), DDRE (DDE7..DDE0), PEPAR
+(PEPA7..PEPA0), PORTF0/PORTF1 (PF7..PF0), DDRF (DDF7..DDF0) and PFPAR
+(PFPA7..PFPA0). All 64 masks are single bits 0x80..0x01.
+
+PEPAR assignment meanings follow the D-8 Port E table:
+SIZ1, SIZ0, AS, DS, RMC, AVEC, DSACK1, DSACK0 for bits 7..0. PFPAR follows
+the D-9 Port F table: IRQ7..IRQ1 and MODCLK. Register address/access citations
+remain the independently verified Table D-2 D-4/PDF218 metadata; each new
+field carries its own D-8/PDF222 or D-9/PDF223 source folio.
+
+Reset values are deliberately not promoted in this package: PORT latch reset
+is U and PEPAR/PFPAR depend on DATA8/DATA9; even DDRE/DDRF zero diagrams are
+left as source prose rather than automatic runtime state. A complete observed
+byte may be decoded only for explicitly selected MC68332. Decoder summaries
+label data, direction and assignment values as static candidates and do not
+establish physical pin logic, active output direction, bus-control assertion,
+IRQ activity or MODCLK.
+
+HardwareSimPortFieldWitness independently checks eight register offsets,
+widths, exact eight-field masks/names/pages, ordered D-8/D-9 diagram labels,
+data-latch and direction semantics, and both assignment tables. The official
+publisher workflow first authenticates the complete 265-page PDF SHA-256,
+then extracts physical pages 222/223 and runs the same witness. Caller-supplied
+text alone remains unauthenticated. GA-10/16 remain PARTIAL pending exact-head
+CI and later citation/RAG expansion.

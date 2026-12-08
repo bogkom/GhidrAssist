@@ -108,6 +108,20 @@ public final class HardwareProfilesSelfTest {
             "new field descriptions anchored to exact printed/physical PDF folios");
         check(m.register("PEPAR").offset==0x0a17, "byte-oriented PEPAR");
         check(m.register("PFPAR").offset==0x0a1f, "byte-oriented PFPAR");
+        for(String regName:java.util.List.of(
+                "PORTE0","PORTE1","DDRE","PEPAR",
+                "PORTF0","PORTF1","DDRF","PFPAR")){
+            var port=m.register(regName);
+            check(port!=null && port.widthBits==8 && port.fields.size()==8 &&
+                    port.fields.stream().mapToInt(f->f.mask).reduce(0,(a,b)->a|b)==0xff &&
+                    port.resetValue==null,
+                regName+" complete D-8/D-9 bit coverage without reset-state promotion");
+        }
+        check(m.register("PEPAR").fields.get(0).name.equals("PEPA7") &&
+              m.register("PEPAR").fields.get(7).name.equals("PEPA0") &&
+              m.register("PFPAR").fields.get(0).name.equals("PFPA7") &&
+              m.register("PFPAR").fields.get(7).name.equals("PFPA0"),
+            "Port assignment field order follows bits 7..0");
         check(m.register("QILR").offset==0x0c04 &&
             m.register("QIVR").offset==0x0c05,"QSM IRQ byte registers");
         check(m.register("TPU_CH15_P7").offset==0x0ffe,

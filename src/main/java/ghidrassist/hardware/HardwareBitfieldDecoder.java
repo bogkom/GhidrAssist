@@ -116,6 +116,16 @@ public final class HardwareBitfieldDecoder {
                 b.append("; reset-cause STATUS only; a static byte does not "+
                     "establish the MCU's current or previous reset cause; "+
                     "writes have no effect");
+            if(register.equals("PORTE0") || register.equals("PORTE1") ||
+                    register.equals("PORTF0") || register.equals("PORTF1"))
+                b.append("; static data-latch candidate only; physical pin "+
+                    "logic depends on pin direction and is NOT established");
+            if(register.equals("DDRE") || register.equals("DDRF"))
+                b.append("; static direction-bit candidate only; active pin "+
+                    "direction and external electrical state are NOT established");
+            if(register.equals("PEPAR") || register.equals("PFPAR"))
+                b.append("; static pin-assignment candidate only; no active "+
+                    "bus-control, IRQ or MODCLK signal is established");
             return b.toString();
         }
     }

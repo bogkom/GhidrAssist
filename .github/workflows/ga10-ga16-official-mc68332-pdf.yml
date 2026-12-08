@@ -14,6 +14,8 @@ on:
       - 'src/main/java/ghidrassist/hardware/HardwareSimResetStatusWitness.java'
       - 'src/main/java/ghidrassist/hardware/HardwareSimResetStatusPublisherPins.java'
       - 'src/test/java/ghidrassist/hardware/HardwareSimResetStatusWitnessSelfTest.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareSimPortFieldWitness.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareSimPortFieldWitnessSelfTest.java'
       - 'src/main/java/ghidrassist/core/RAGSimProtectionTimerCitationView.java'
       - 'src/test/java/ghidrassist/core/RAGSimProtectionTimerCitationViewSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareBitfieldSourceLedger.java'
@@ -78,7 +80,7 @@ jobs:
           pdf="$MC68332_PDF"
           pages="$(pdfinfo "$pdf" | awk '/^Pages:/ {print $2}')"
           test "$pages" = 265
-          for page in 218 219 220 221 224 225 230 232 244 251; do
+          for page in 218 219 220 221 222 223 224 225 230 232 244 251; do
             pdftotext -f "$page" -l "$page" -layout "$pdf" "$RUNNER_TEMP/page-$page.txt"
             test -s "$RUNNER_TEMP/page-$page.txt"
           done
@@ -88,6 +90,12 @@ jobs:
           grep -Fq 'SYNCR' "$RUNNER_TEMP/page-220.txt"
           grep -Fq 'STEXT' "$RUNNER_TEMP/page-221.txt"
           grep -Fq 'RSR' "$RUNNER_TEMP/page-221.txt"
+          grep -Fq 'PORTE0' "$RUNNER_TEMP/page-222.txt"
+          grep -Fq 'DDRE' "$RUNNER_TEMP/page-222.txt"
+          grep -Fq 'PEPAR' "$RUNNER_TEMP/page-222.txt"
+          grep -Fq 'PORTF0' "$RUNNER_TEMP/page-223.txt"
+          grep -Fq 'DDRF' "$RUNNER_TEMP/page-223.txt"
+          grep -Fq 'PFPAR' "$RUNNER_TEMP/page-223.txt"
           grep -Fq 'SYPCR' "$RUNNER_TEMP/page-224.txt"
           grep -Fq 'SWE' "$RUNNER_TEMP/page-224.txt"
           grep -Fq 'SWT' "$RUNNER_TEMP/page-224.txt"
@@ -114,6 +122,7 @@ jobs:
             src/main/java/ghidrassist/hardware/HardwareSimProtectionTimerPublisherPins.java \
             src/main/java/ghidrassist/hardware/HardwareSimResetStatusWitness.java \
             src/main/java/ghidrassist/hardware/HardwareSimResetStatusPublisherPins.java \
+            src/main/java/ghidrassist/hardware/HardwareSimPortFieldWitness.java \
             src/main/java/ghidrassist/hardware/HardwareBitfieldPageWitness.java \
             src/main/java/ghidrassist/hardware/HardwareBitfieldLayoutWitness.java \
             src/main/java/ghidrassist/hardware/HardwareManualFieldExcerptEvidence.java \
@@ -127,6 +136,7 @@ jobs:
             src/test/java/ghidrassist/hardware/HardwareManualFieldExcerptEvidenceSelfTest.java \
             src/test/java/ghidrassist/hardware/HardwareSimProtectionTimerWitnessSelfTest.java \
             src/test/java/ghidrassist/hardware/HardwareSimResetStatusWitnessSelfTest.java \
+            src/test/java/ghidrassist/hardware/HardwareSimPortFieldWitnessSelfTest.java \
             src/test/java/ghidrassist/hardware/HardwareBitfieldPageWitnessSelfTest.java
           java -cp "$RUNNER_TEMP/mc68332-field-witness" \
             ghidrassist.hardware.HardwareBitfieldPageWitnessSelfTest \
@@ -179,6 +189,11 @@ jobs:
             ghidrassist.hardware.HardwareSimResetStatusWitnessSelfTest \
             "$RUNNER_TEMP/page-221.txt"
           echo 'PUBLISHER RSR D-7 7-FIELD SOURCE PASS; reset status only'
+
+          java -cp "$RUNNER_TEMP/mc68332-field-witness" \
+            ghidrassist.hardware.HardwareSimPortFieldWitnessSelfTest \
+            "$RUNNER_TEMP/page-222.txt" "$RUNNER_TEMP/page-223.txt"
+          echo 'PUBLISHER PORT E/F D-8/D-9 8-REGISTER 64-FIELD SOURCE PASS; static pins only'
 
           # D-16 and D-18 independently reviewed register/queue table
           # geometry, with byte order and exact inclusive queue endpoints.
