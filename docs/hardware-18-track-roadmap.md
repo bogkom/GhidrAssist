@@ -1,3 +1,13 @@
+## GA-17 — formalny odbiór isolated Ghidra CI + rollback DONE (2026-12-08)
+
+**GA-17: DONE wyłącznie według jawnego kryterium roadmapy** „Compile 12.1.4, record artifacts/hashes, reversible actual-Ghidra test”. Formalny pakiet [PR #460](https://github.com/bogkom/GhidrAssist/pull/460) wymusił trzy istniejące bramki na **jednym dokładnym HEAD** `d983e366d1d6eab62e6ebfa229ec275ee9ad1aae`; **3/3 GitHub Actions workflow runs SUCCESS**, squash `548e7c385bd54535d5e867d93a1a9ac946960bc7`.
+
+- `Hardware Analysis extension integration build` run `48031795500` SUCCESS: SHA-pinned official Ghidra 12.1.4 PUBLIC, Java25 `buildExtension`, verified installable ZIP + `SHA256SUMS.txt`, Actions artifact, genuine disposable CPU32 production Apply/rollback, late rollback, collision refusal, idempotent positive Apply i niezależne reopen/persistence oraz istniejące real-Ghidra source-analysis regressions.
+- `GA-05/08 real Ghidra pointer variables Review Apply Undo Redo` run `48031795660` SUCCESS: exact extension SHA, jawny Review/Apply, natywne Undo/Redo i stale-identity guards w izolowanym rzeczywistym Ghidra 12.1.4 Program.
+- `GA-17 isolated Gradle dependency retry negative controls` run `48031795537` SUCCESS: retry jest skończony i ograniczony do dependency-resolution HTTP 429; compiler/mixed/arbitrary failures nie mogą zostać ukryte przez retry.
+
+**Granice DONE:** odbiór dotyczy publicznej ścieżki GitHub Actions na syntetycznych/izolowanych projektach. Nie uruchamia ani nie certyfikuje prywatnego firmware ECU411, produkcyjnego projektu Ghidry, Wyse/Precision ani zatrzymanych workerów Supervisora; nie gwarantuje dostępności zewnętrznych Maven/GitHub serwisów i nie jest manualnym GUI/Supervisor PASS ani dowodem wykonania MCU.
+
 ## GA-12 — formalny odbiór resumable/version-aware analysis DONE (2026-12-08)
 
 **GA-12: DONE wyłącznie według jawnego kryterium roadmapy** „Program identity, input hash, invalidation and resume regressions”. Formalny pakiet [PR #459](https://github.com/bogkom/GhidrAssist/pull/459) wymusił sześć wymaganych bramek na **jednym dokładnym HEAD** `d8625ab0951bc2f9514ff7052ed5d0c3a1f28564`; wszystkie przeszły SUCCESS. Dodatkowy współdzielony GA-17 negative-control również był SUCCESS. Squash: `9b4aa9b63ab9da5ab3aa7e10a42a96132a6a98fc`.
@@ -5474,7 +5484,7 @@ The originating document has 18 *sections*, not 18 independent feature checkboxe
 | GA-14 | 13.6 | Firmware configuration comparison | DEFERRED by source priorities | Assess Ghidra Version Tracking first; later CS/VBR/peripheral diff |
 | GA-15 | 13.7 | Agentic planning, indirect calls, context, pagination, stale cache | PARTIAL: draft PR #49/#50 overlap and existing Agentic work | Don't duplicate existing tools; budget/policy evidence regression |
 | GA-16 | 15 | Physical PDF page/printed label, register tables, sourced RAG | **DONE (2026-12-08): formal exact-head acceptance; physical-page/printed-folio ambiguity stays fail-closed and publisher/index provenance is retained** | **ACCEPTED:** no auto-promotion of ambiguous PDF rows; page/edition evidence |
-| GA-17 | 16 | CI, synthetic tests, isolated ECU411 project acceptance and rollback | PARTIAL: pure-Java Actions and private firmware tests exist | Compile 12.1.4, record artifacts/hashes, reversible actual-Ghidra test |
+| GA-17 | 16 | CI, synthetic tests, isolated ECU411 project acceptance and rollback | **DONE (2026-12-08): formal exact-head acceptance; SHA-pinned Ghidra 12.1.4 build, artifact hashes and reversible real-Ghidra synthetic tests verified** | **ACCEPTED:** compile 12.1.4, record artifacts/hashes, reversible actual-Ghidra test |
 | GA-18 | 17 + new decision | GitHub-controlled multi-stage local Supervisor tests | OPERATIONALLY ACTIVE on Wyse as of 2026-10-29; PR #9 GitHub integration still open; real tests PR #53/#54/#55 PASSED | Pinned JSON, active standing authorization, quota safeguards, verified private reports |
 
 ## Dependency order and milestones
