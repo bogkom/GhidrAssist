@@ -1,3 +1,12 @@
+# FINAL CHECKPOINT — GA-01–GA-18 COMPLETE (2026-12-08)
+
+**18/18 tracked areas are formally DONE according to their explicit acceptance criteria.**
+Final report: [`docs/hardware-18-track-final-report.md`](hardware-18-track-final-report.md).
+
+This checkpoint does not convert static evidence into runtime MCU proof and does
+not reactivate historical Wyse/Precision/Supervisor workers. Detailed exact-head
+evidence remains in the formal acceptance sections below.
+
 ## GA-14 — formalny odbiór source-safe firmware configuration comparison DONE (2026-12-08)
 
 **GA-14: DONE według kryterium roadmapy „Assess Ghidra Version Tracking first; later CS/VBR/peripheral diff”.** Pakiet funkcjonalny [PR #471](https://github.com/bogkom/GhidrAssist/pull/471) ustanowił niezależny, bounded, read-only schemat porównania dwóch jawnie wybranych MC68332 Analyze results i decyzję, że Ghidra Version Tracking może służyć wyłącznie jako opcjonalna korelacja kodu, nie jako źródło prawdy o konfiguracji sprzętu. Pakiet domykający [PR #472](https://github.com/bogkom/GhidrAssist/pull/472) został squash-merged jako `d035a74f9ae2062e813d84737b59507c84092544` z exact HEAD `1f967d129839d02660ef2bcf88537d9cb8c44068`; **71/71 pull-request workflow runs SUCCESS**, bez nierozwiązanych wątków review.
