@@ -3,6 +3,7 @@ name: Hardware PDF physical/printed folio sequence regression
 on:
   pull_request:
     paths:
+      - 'docs/ga10-ga16-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/ManualPaginationAudit.java'
       - 'src/main/java/ghidrassist/core/RAGPdfExtractor.java'
       - 'src/test/java/ghidrassist/hardware/ManualPaginationAuditSelfTest.java'

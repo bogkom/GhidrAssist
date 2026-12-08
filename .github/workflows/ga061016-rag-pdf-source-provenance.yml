@@ -2,6 +2,7 @@ name: GA-06/10/16 RAG PDF index digest and source integrity
 on:
   pull_request:
     paths:
+      - 'docs/ga10-ga16-formal-acceptance.md'
       - 'src/main/java/ghidrassist/core/RAGSourceProvenance.java'
       - 'src/main/java/ghidrassist/core/RAGIndexedPdfPageEvidence.java'
       - 'src/main/java/ghidrassist/core/RAGSimResetStatusCitationView.java'
