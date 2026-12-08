@@ -115,7 +115,7 @@ public final class HardwareResetIndirectVbrCorrelation {
             if(indirect==null || vbr==null || resetVisited==null ||
                     indirect.size()>MAX_INDIRECT_SOURCES ||
                     vbr.size()>MAX_VBR_SOURCES ||
-                    resetVisited.size()>HardwareCallEffects.MAX_SOURCE_FUNCTIONS ||
+                    resetVisited.size()>MAX_SOURCE_FUNCTIONS ||
                     omittedIndirect<0 || omittedVbr<0)
                 throw new IllegalArgumentException("Unbounded source inventory");
             indirect=List.copyOf(indirect);
