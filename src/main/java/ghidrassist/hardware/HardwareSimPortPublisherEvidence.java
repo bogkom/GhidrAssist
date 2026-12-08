@@ -27,10 +27,10 @@ public final class HardwareSimPortPublisherEvidence {
         HardwareBitfieldSourceLedger.MC68332_EDITION_CLAIM;
 
     public record SemanticSpec(String key,int physicalPage,
-            String heading,String terminalPhrase) {
+            String startPhrase,String terminalPhrase) {
         public SemanticSpec {
             if(key==null || !key.matches("[A-Z0-9_/]{3,24}") ||
-                    physicalPage<1 || heading==null || heading.isBlank() ||
+                    physicalPage<1 || startPhrase==null || startPhrase.isBlank() ||
                     terminalPhrase==null || terminalPhrase.isBlank())
                 throw new IllegalArgumentException("Invalid Port semantic source spec");
         }
@@ -49,17 +49,21 @@ public final class HardwareSimPortPublisherEvidence {
         }
     }
     private static final List<SemanticSpec> SEMANTICS=List.of(
-        new SemanticSpec("PORTE",222,"D.2.6 PORTE0/PORTE1",
-            "PIN LOGIC LEVEL"),
-        new SemanticSpec("DDRE",222,"D.2.7 DDRE",
+        new SemanticSpec("PORTE",222,
+            "PORTE IS AN INTERNAL DATA LATCH","PIN LOGIC LEVEL"),
+        new SemanticSpec("DDRE",222,
+            "BITS IN THIS REGISTER CONTROL THE DIRECTION OF THE PORT E PIN DRIVERS",
             "ANY TIME"),
-        new SemanticSpec("PEPAR",222,"D.2.8 PEPAR",
+        new SemanticSpec("PEPAR",222,
+            "BITS IN THIS REGISTER DETERMINE THE FUNCTION OF PORT E PINS",
             "PIN TO I/O PORT E"),
-        new SemanticSpec("PORTF",223,"D.2.9 PORTF0/PORTF1",
-            "PIN LOGIC LEVEL"),
-        new SemanticSpec("DDRF",223,"D.2.10 DDRF",
+        new SemanticSpec("PORTF",223,
+            "PORTF IS AN INTERNAL DATA LATCH","PIN LOGIC LEVEL"),
+        new SemanticSpec("DDRF",223,
+            "BITS IN THIS REGISTER CONTROL THE DIRECTION OF THE PORT F PIN DRIVERS",
             "ANY TIME"),
-        new SemanticSpec("PFPAR",223,"D.2.11 PFPAR",
+        new SemanticSpec("PFPAR",223,
+            "BITS IN THIS REGISTER DETERMINE THE FUNCTION OF PORT F PINS",
             "PIN TO PORT F")
     );
     private static final String[] E_CONTROL=
@@ -214,7 +218,8 @@ public final class HardwareSimPortPublisherEvidence {
         List<Excerpt> semantics=new ArrayList<>();
         for(var ref:SEMANTICS) {
             String p=ref.physicalPage()==222?e:f;
-            String text=p==null?null:bounded(p,ref.heading(),ref.terminalPhrase());
+            String text=p==null?null:
+                bounded(p,ref.startPhrase(),ref.terminalPhrase());
             if(text==null)break;
             semantics.add(new Excerpt(ref.key(),ref.physicalPage(),
                 text,sha256(text)));
