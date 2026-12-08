@@ -287,6 +287,49 @@ public final class HardwareVectorMmMayCorrelationSelfTest {
         bad(()->new HardwareVectorMmMayCorrelation.Row(
             2,0x130L,0x130L,
             HardwareVectorResetCorrelation.Relation.IN_RESET_STATIC_CALL_SUBSET,
+            false,"UNKNOWN",true,true,false,false,2,
+            "NONE",
+            "STORE_ALIAS -> 0x00000130 -> 0x00000140",
+            "UNKNOWN_FLOW -> 0x00000130 -> 0x00000150",
+            "NONE"),
+            "union of independently valid paths cannot exceed examined inventory");
+        bad(()->new HardwareVectorMmMayCorrelation.Row(
+            2,0x130L,0x130L,
+            HardwareVectorResetCorrelation.Relation.IN_RESET_STATIC_CALL_SUBSET,
+            false,"UNKNOWN",true,true,false,false,4,
+            "NONE",
+            "STORE_ALIAS -> 0x00000130 -> 0x00000140 -> 0x00000180",
+            "UNKNOWN_FLOW -> 0x00000130 -> 0x00000150 -> 0x00000180",
+            "NONE"),
+            "one shared source node cannot have conflicting BFS parents");
+        bad(()->new HardwareVectorMmMayCorrelation.Row(
+            2,0x130L,0x130L,
+            HardwareVectorResetCorrelation.Relation.IN_RESET_STATIC_CALL_SUBSET,
+            false,"UNKNOWN",true,true,false,true,2,
+            "NONE",
+            "STORE_ALIAS -> 0x00000130 -> 0x00000140",
+            "NONE",
+            "DEPTH_CUTOFF -> 0x00000130 -> 0x00000140"),
+            "frontier endpoint cannot simultaneously be an inspected source");
+        bad(()->new HardwareVectorMmMayCorrelation.Row(
+            2,0x130L,0x130L,
+            HardwareVectorResetCorrelation.Relation.IN_RESET_STATIC_CALL_SUBSET,
+            false,"STATIC_MAY_MM_LOW_BYTE",false,false,false,false,3,
+            "MM_SOURCE -> 0x00000130 -> 0x00000140 -> 0x00000130",
+            "NONE","NONE","NONE"),
+            "typed source path cannot contain a repeated function identity");
+        ok(new HardwareVectorMmMayCorrelation.Row(
+            2,0x130L,0x130L,
+            HardwareVectorResetCorrelation.Relation.IN_RESET_STATIC_CALL_SUBSET,
+            false,"UNKNOWN",true,true,false,false,3,
+            "NONE",
+            "STORE_ALIAS -> 0x00000130 -> 0x00000140",
+            "UNKNOWN_FLOW -> 0x00000130 -> 0x00000150",
+            "NONE").examined()==3,
+            "shared-prefix source siblings fit one three-function inventory");
+        bad(()->new HardwareVectorMmMayCorrelation.Row(
+            2,0x130L,0x130L,
+            HardwareVectorResetCorrelation.Relation.IN_RESET_STATIC_CALL_SUBSET,
             false,"STATIC_MAY_MM_LOW_BYTE",false,false,false,false,1,
             "MM_SOURCE -> 0x00000140","NONE","NONE","NONE"),
             "forged MM witness rooted at another handler must be refused");
