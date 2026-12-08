@@ -72,6 +72,49 @@ public final class HardwareResetIndirectVbrCorrelation {
     }
 
     /**
+     * Strict production snapshot factory. Retained pagination sources must
+     * remain bound to the same direct-CALL function inventory that produced
+     * RESET membership and the byte/MOVEC source observations.
+     *
+     * Every indirect caller and exact target must exist in the graph, and
+     * every MOVEC source function must exist there. The target is NOT
+     * required to be a caller direct-callee: an indirect JSR witness never
+     * becomes a direct CALL/RESET/ISR edge. RESET visited identities are
+     * independently replayed through HardwareResetFlow.requireSourceBound.
+     */
+    public static SourceInventory sourceBound(List<Indirect> indirect,
+            List<Vbr> vbr,Set<Long> resetVisited,boolean resetRecognized,
+            boolean resetIncomplete,int omittedIndirect,int omittedVbr,
+            Long resetRootEntry,
+            List<HardwareCallEffects.FunctionNode> sourceGraph) {
+        if(indirect==null || vbr==null || resetVisited==null ||
+                sourceGraph==null ||
+                indirect.size()>MAX_INDIRECT_SOURCES ||
+                vbr.size()>MAX_VBR_SOURCES ||
+                sourceGraph.size()>HardwareCallEffects.MAX_SOURCE_FUNCTIONS)
+            throw new IllegalArgumentException(
+                "Invalid source-bound retained inventory");
+        HardwareResetFlow.requireSourceBound(resetRootEntry,resetRecognized,
+            resetIncomplete,resetVisited,sourceGraph);
+        Set<Long> entries=new HashSet<>();
+        for(var node:sourceGraph)
+            if(node==null || !entries.add(node.entry()))
+                throw new IllegalArgumentException(
+                    "Duplicate/null retained source graph function");
+        for(var item:indirect)
+            if(item==null || !entries.contains(item.caller()) ||
+                    !entries.contains(item.target()))
+                throw new IllegalArgumentException(
+                    "Retained indirect caller/target missing from source graph");
+        for(var item:vbr)
+            if(item==null || !entries.contains(item.function()))
+                throw new IllegalArgumentException(
+                    "Retained MOVEC function missing from source graph");
+        return new SourceInventory(indirect,vbr,resetVisited,resetRecognized,
+            resetIncomplete,omittedIndirect,omittedVbr);
+    }
+
+    /**
      * GA-01/11: function-level coverage of the retained, bounded source
      * inventory, including source sites that have NO same-function partner.
      * These counts describe decoded source locations, never absence of

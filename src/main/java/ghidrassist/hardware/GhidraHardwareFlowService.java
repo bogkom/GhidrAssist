@@ -1737,13 +1737,14 @@ public final class GhidraHardwareFlowService {
                     row.tableState()!=
                         HardwareVbrRelocationEvidence.TableState.TABLE_BYTES_CANDIDATE))
                 .toList();
-            publicationSources=new HardwareResetIndirectVbrCorrelation.SourceInventory(
+            publicationSources=HardwareResetIndirectVbrCorrelation.sourceBound(
                 indirectSources,movecSources,reset.visited(),
                 reset.recognized(),reset.incomplete(),
                 indirectMmEvidence.omittedWitnesses()+indirectCandidatesOmitted+
                     indirectUnknownCalls+
                     indirectMmEvidence.rows().size()-joinEligible.size(),
-                vbrSourceSitesOmitted+vbrSourceSites.size()-vbrPlan.rows().size());
+                vbrSourceSitesOmitted+vbrSourceSites.size()-vbrPlan.rows().size(),
+                reset.rootEntry(),staticCalls);
             var correlation=publicationSources.page(
                 0,HardwareResetIndirectVbrCorrelation.MAX_DISPLAY);
             StringBuilder cfgRoutes=new StringBuilder(correlation.markdown())

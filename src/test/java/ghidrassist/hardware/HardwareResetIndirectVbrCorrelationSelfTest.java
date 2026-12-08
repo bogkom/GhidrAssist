@@ -17,6 +17,11 @@ public final class HardwareResetIndirectVbrCorrelationSelfTest {
         try{action.run();}catch(IllegalArgumentException expected){refused=true;}
         check(refused,reason);
     }
+    private static HardwareCallEffects.FunctionNode node(long entry,
+            Long... calls) {
+        return new HardwareCallEffects.FunctionNode(entry,false,false,false,
+            List.of(calls));
+    }
     private static HardwareResetIndirectVbrCorrelation.Result republish(
             HardwareResetIndirectVbrCorrelation.Result r,
             List<HardwareResetIndirectVbrCorrelation.Pair> rows) {
@@ -120,6 +125,50 @@ public final class HardwareResetIndirectVbrCorrelationSelfTest {
             "No match never becomes a negative hardware conclusion");
         check(r.equals(join(List.of(j1,j2,j3),List.of(v1,v2,v3,v4),
             true,false,0,0,12)), "Deterministic pair order independent of input ordering");
+        // Retained pagination snapshots used by production must bind every
+        // caller/target/MOVEC source and RESET membership to one graph. The
+        // indirect target is intentionally NOT a direct edge of caller 0x130.
+        var sourceGraph=List.of(
+            node(0x100L,0x130L),
+            node(0x130L),
+            node(0x500L),
+            node(0x520L));
+        var boundInventory=HardwareResetIndirectVbrCorrelation.sourceBound(
+            List.of(j1,j2),List.of(v1,v2),Set.of(0x100L,0x130L),
+            true,false,0,0,0x100L,sourceGraph);
+        check(boundInventory.indirect().size()==2 &&
+            boundInventory.vbr().size()==2 &&
+            sourceGraph.stream().filter(n->n.entry()==0x130L)
+                .findFirst().orElseThrow().directCallees().isEmpty(),
+            "retained source binding accepts indirect targets without inventing direct edges");
+        reject(()->HardwareResetIndirectVbrCorrelation.sourceBound(
+            List.of(j1),List.of(v1),Set.of(0x100L,0x130L),
+            true,false,0,0,0x100L,
+            sourceGraph.stream().filter(n->n.entry()!=j1.caller()).toList()),
+            "retained source inventory rejects missing indirect caller");
+        reject(()->HardwareResetIndirectVbrCorrelation.sourceBound(
+            List.of(j1),List.of(v1),Set.of(0x100L,0x130L),
+            true,false,0,0,0x100L,
+            sourceGraph.stream().filter(n->n.entry()!=j1.target()).toList()),
+            "retained source inventory rejects missing exact indirect target");
+        reject(()->HardwareResetIndirectVbrCorrelation.sourceBound(
+            List.of(j1),List.of(v1),Set.of(0x100L,0x130L),
+            true,false,0,0,0x100L,
+            sourceGraph.stream().filter(n->n.entry()!=v1.function()).toList()),
+            "retained source inventory rejects missing MOVEC source function");
+        reject(()->HardwareResetIndirectVbrCorrelation.sourceBound(
+            List.of(j1),List.of(v1),Set.of(0x100L),
+            true,false,0,0,0x100L,sourceGraph),
+            "retained source inventory rejects forged RESET visited subset");
+        var unknownBound=HardwareResetIndirectVbrCorrelation.sourceBound(
+            List.of(),List.of(),Set.of(),false,true,0,0,null,sourceGraph);
+        check(!unknownBound.resetRecognized() && unknownBound.resetIncomplete(),
+            "unknown RESET root retained only as explicit incomplete empty membership");
+        var unknownWithSources=HardwareResetIndirectVbrCorrelation.sourceBound(
+            List.of(j1),List.of(v1),Set.of(),false,true,0,0,null,sourceGraph);
+        check(unknownWithSources.page(0,1).rows().get(0).resetRelation()==
+            HardwareResetIndirectVbrCorrelation.ResetRelation.RESET_ROOT_UNKNOWN,
+            "unknown RESET root retains sources without inventing membership");
         reject(()->join(List.of(j1,j1),List.of(v1),true,false,0,0,10),
             "Same indirect instruction PC cannot be double counted");
         reject(()->join(List.of(j1),List.of(v1,v1),true,false,0,0,10),
