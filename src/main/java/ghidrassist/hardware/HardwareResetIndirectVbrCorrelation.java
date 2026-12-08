@@ -114,6 +114,7 @@ public final class HardwareResetIndirectVbrCorrelation {
             if(indirect==null || vbr==null || resetVisited==null ||
                     indirect.size()>MAX_INDIRECT_SOURCES ||
                     vbr.size()>MAX_VBR_SOURCES ||
+                    resetVisited.size()>HardwareCallEffects.MAX_SOURCE_FUNCTIONS ||
                     omittedIndirect<0 || omittedVbr<0)
                 throw new IllegalArgumentException("Unbounded source inventory");
             indirect=List.copyOf(indirect);
@@ -180,8 +181,13 @@ public final class HardwareResetIndirectVbrCorrelation {
             boolean resetIncomplete,int omittedIndirect,int omittedVbr,
             List<HardwareCallEffects.FunctionNode> callGraph,
             List<HardwareInterproceduralMmEffects.FunctionNode> mmGraph) {
-        if(indirect==null || vbr==null || resetVisited==null)
-            throw new IllegalArgumentException("Missing source inventory");
+        if(indirect==null || vbr==null || resetVisited==null ||
+                indirect.size()>MAX_INDIRECT_SOURCES ||
+                vbr.size()>MAX_VBR_SOURCES ||
+                resetVisited.size()>HardwareCallEffects.MAX_SOURCE_FUNCTIONS ||
+                omittedIndirect<0 || omittedVbr<0)
+            throw new IllegalArgumentException(
+                "Missing or unbounded source inventory");
         Set<Long> calls=callEntries(callGraph);
         Set<Long> mm=mmEntries(mmGraph);
         if(!calls.equals(mm))
