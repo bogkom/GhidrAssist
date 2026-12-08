@@ -90,6 +90,8 @@ public final class HardwareAnalysisTab extends JPanel {
     private final JButton reviewVariables=new JButton("Review pointers...");
     private final JButton renameAudit=new JButton("Rename audit CSV...");
     private final JButton previewProfile=new JButton("Preview profile...");
+    private final JButton setCompareBaseline=new JButton("Set diff baseline");
+    private final JButton compareFirmware=new JButton("Compare firmware...");
     private final JTextArea report=new JTextArea();
     private final JTextArea overview=new JTextArea();
     private final JTabbedPane reportTabs=new JTabbedPane();
@@ -119,6 +121,13 @@ public final class HardwareAnalysisTab extends JPanel {
     private volatile List<HardwareFunctionNamingReview.Proposal> latestFunctionProposals=List.of();
     private volatile List<HardwareInventoryService.Site> latestSites=List.of();
     private volatile ghidrassist.hardware.HardwareCsbarUnifiedReview.Review latestCsbarReview;
+    private volatile ghidrassist.hardware.HardwareFirmwareComparison.Snapshot
+        latestFirmwareSnapshot;
+    /** Detached immutable evidence survives switching to a second Program. */
+    private volatile ghidrassist.hardware.HardwareFirmwareComparison.Snapshot
+        firmwareComparisonBaseline;
+    private volatile String firmwareComparisonUnavailable=
+        "Run Analyze with the explicit MC68332 profile first.";
 
     /** Explicit device selection; invokes the existing Swing selection listeners. */
     public void automationSelectProfile(String profile) {
@@ -639,6 +648,8 @@ public final class HardwareAnalysisTab extends JPanel {
         cancelScan.setName("hardware.cancel");
         approve.setName("hardware.review");
         exploreMmio.setName("hardware.mmio");
+        setCompareBaseline.setName("hardware.compare.baseline");
+        compareFirmware.setName("hardware.compare.current");
         reportSearch.setName("hardware.search");
         status.setName("hardware.status");
         overview.setName("hardware.overview");
@@ -658,6 +669,8 @@ public final class HardwareAnalysisTab extends JPanel {
         actionRow.add(cancelScan);
         actionRow.add(approve);
         actionRow.add(exploreMmio);
+        actionRow.add(setCompareBaseline);
+        actionRow.add(compareFirmware);
         actionRow.add(export);
         actionRow.add(namePreview);
         controls.add(profileRow,BorderLayout.NORTH);
@@ -698,6 +711,12 @@ public final class HardwareAnalysisTab extends JPanel {
         export.setToolTipText("Export Hardware Evidence as Markdown for RAG");
         namePreview.setToolTipText("Export review-only hardware label suggestions as CSV");
         exportConfigCsv.setToolTipText("Source-only CFG MMIO receipts, never naming/Apply commands");
+        setCompareBaseline.setToolTipText(
+            "Detach this completed MC68332 source-evidence snapshot as the read-only comparison baseline");
+        compareFirmware.setToolTipText(
+            "Compare the current completed MC68332 source evidence with the detached baseline; never Apply");
+        setCompareBaseline.setEnabled(false);
+        compareFirmware.setEnabled(false);
         approve.setEnabled(false);
         cancelScan.setEnabled(false);
         reviewNames.setEnabled(false);
@@ -751,6 +770,8 @@ public final class HardwareAnalysisTab extends JPanel {
         reviewVariables.addActionListener(e->reviewTypedPointerVariables());
         renameAudit.addActionListener(e->exportPersistedNameAudit());
         previewProfile.addActionListener(e->previewExternalProfile());
+        setCompareBaseline.addActionListener(e->setFirmwareComparisonBaseline());
+        compareFirmware.addActionListener(e->compareFirmwareToBaseline());
         selection.addActionListener(e->{
             if(latestRevision!=null && !currentScan())
                 discardStale("MCU profile selection changed; previous evidence invalidated.");
@@ -971,12 +992,100 @@ public final class HardwareAnalysisTab extends JPanel {
         latestFunctionProposals=List.of();
         latestSites=List.of();
         latestCsbarReview=null;
+        latestFirmwareSnapshot=null;
+        firmwareComparisonUnavailable=
+            "Current analysis became stale; rerun Analyze before comparing.";
+        setCompareBaseline.setEnabled(false);
+        compareFirmware.setEnabled(false);
         approve.setEnabled(false);
         reviewNames.setEnabled(false);
         export.setEnabled(false);exportConfigCsv.setEnabled(false);
         namePreview.setEnabled(false);
         report.setText(reason+"\nNo results were published to AI/RAG. Rerun Analyze.");
         status.setText(reason);
+    }
+
+    private void setFirmwareComparisonBaseline(){
+        if(!currentScan() || latestFirmwareSnapshot==null){
+            String reason=firmwareComparisonUnavailable==null?
+                "Run a current MC68332 Analyze before setting a baseline.":
+                firmwareComparisonUnavailable;
+            JOptionPane.showMessageDialog(this,reason,
+                "Firmware comparison baseline",JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        firmwareComparisonBaseline=latestFirmwareSnapshot;
+        compareFirmware.setEnabled(true);
+        status.setText("GA-14 baseline captured: "+
+            shortSha(firmwareComparisonBaseline.executableSha256())+
+            " at Program revision "+firmwareComparisonBaseline.modificationNumber()+
+            ". Open/analyze the second firmware to compare.");
+    }
+
+    private void compareFirmwareToBaseline(){
+        if(firmwareComparisonBaseline==null){
+            JOptionPane.showMessageDialog(this,
+                "Set a comparison baseline from a completed MC68332 Analyze first.",
+                "Firmware comparison",JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        if(!currentScan() || latestFirmwareSnapshot==null){
+            String reason=firmwareComparisonUnavailable==null?
+                "Analyze the current Program with the explicit MC68332 profile first.":
+                firmwareComparisonUnavailable;
+            JOptionPane.showMessageDialog(this,reason,
+                "Firmware comparison",JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        final ghidrassist.hardware.HardwareFirmwareComparison.Report comparison;
+        try {
+            comparison=ghidrassist.hardware.HardwareFirmwareComparison.compare(
+                firmwareComparisonBaseline,latestFirmwareSnapshot);
+        } catch(IllegalArgumentException unsafe) {
+            JOptionPane.showMessageDialog(this,unsafe.getMessage(),
+                "Firmware comparison refused",JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        JTextArea text=new JTextArea(comparison.render());
+        text.setEditable(false);
+        text.setCaretPosition(0);
+        text.setLineWrap(false);
+        Window owner=SwingUtilities.getWindowAncestor(this);
+        JDialog dialog=new JDialog(owner,
+            "Firmware source diff — "+shortSha(firmwareComparisonBaseline.executableSha256())+
+            " → "+shortSha(latestFirmwareSnapshot.executableSha256()),
+            Dialog.ModalityType.MODELESS);
+        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        JLabel warning=new JLabel(
+            "<html><b>Read-only static evidence.</b> Changed candidate words are not "+
+            "proof of execution, active MM/VBR/ISR or a physical chip-select map.</html>");
+        warning.setBorder(BorderFactory.createEmptyBorder(7,8,6,8));
+        JButton close=new JButton("Close");
+        close.addActionListener(e->dialog.dispose());
+        JPanel footer=new JPanel(new FlowLayout(FlowLayout.RIGHT,8,4));
+        footer.add(close);
+        JPanel panel=new JPanel(new BorderLayout(5,5));
+        panel.add(warning,BorderLayout.NORTH);
+        panel.add(new JScrollPane(text),BorderLayout.CENTER);
+        panel.add(footer,BorderLayout.SOUTH);
+        panel.setBorder(BorderFactory.createEmptyBorder(5,5,5,5));
+        dialog.setContentPane(panel);
+        dialog.setMinimumSize(new Dimension(700,420));
+        Dimension screen=Toolkit.getDefaultToolkit().getScreenSize();
+        dialog.setSize(Math.min(1250,screen.width-70),
+            Math.min(760,screen.height-90));
+        dialog.setLocationRelativeTo(this);
+        dialog.setResizable(true);
+        dialog.setVisible(true);
+        status.setText("GA-14 read-only source diff: "+
+            (comparison.evidenceChanged()?
+                comparison.deltas().size()+" displayed candidate delta(s).":
+                "no candidate configuration delta."));
+    }
+
+    private static String shortSha(String sha){
+        return sha==null?"UNKNOWN":sha.substring(0,Math.min(12,sha.length()));
     }
 
     private void showMmioExplorer(){
@@ -1136,6 +1245,11 @@ public final class HardwareAnalysisTab extends JPanel {
         latestFunctionProposals=List.of();
         latestSites=List.of();
         latestCsbarReview=null;
+        latestFirmwareSnapshot=null;
+        firmwareComparisonUnavailable=
+            "Analysis is running; wait for a completed exact-revision result.";
+        setCompareBaseline.setEnabled(false);
+        compareFirmware.setEnabled(false);
         latestMarkdown=null;latestConfigCsv=null;latestNameCsv=null;latestProgram=null;
         latestRevision=null;
         latestJointInventory=null;
@@ -1194,6 +1308,20 @@ public final class HardwareAnalysisTab extends JPanel {
                     latestFunctionProposals=finished.functionProposals;
                     latestSites=finished.sites;
                     latestCsbarReview=finished.csbarReview;
+                    try {
+                        latestFirmwareSnapshot=
+                            ghidrassist.hardware.HardwareFirmwareSnapshotFactory.capture(
+                                program.getDomainFile()==null?program.getName():
+                                    program.getDomainFile().getPathname(),
+                                started,finished);
+                        firmwareComparisonUnavailable=null;
+                    } catch(IllegalArgumentException unavailable) {
+                        latestFirmwareSnapshot=null;
+                        firmwareComparisonUnavailable=unavailable.getMessage();
+                    }
+                    setCompareBaseline.setEnabled(latestFirmwareSnapshot!=null);
+                    compareFirmware.setEnabled(latestFirmwareSnapshot!=null &&
+                        firmwareComparisonBaseline!=null);
                     exploreMmio.setEnabled(!latestSites.isEmpty());
                     approve.setEnabled(true);
                     reviewNames.setEnabled(concrete && latestFunctionProposals.stream()
