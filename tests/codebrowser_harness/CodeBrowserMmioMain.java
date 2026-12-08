@@ -754,7 +754,8 @@ public final class CodeBrowserMmioMain {
                     !pathFirst.get("total_paths_is_lower_bound").getAsBoolean() &&
                     pathFirst.get("returned").getAsInt()==1 &&
                     pathFirst.get("next_offset").getAsInt()==1 &&
-                    !pathFirst.get("has_more").getAsBoolean(),
+                    !pathFirst.get("has_more").getAsBoolean() &&
+                    !pathFirst.get("may_have_undiscovered_paths").getAsBoolean(),
                 "Real CodeBrowser path first-page cursor/completeness missing");
             JsonObject pathEnd=ghidrassist.automation.AutomationCallPaths.query(
                 first,"entry",site.toString(),8,1,1,pathCursor);
