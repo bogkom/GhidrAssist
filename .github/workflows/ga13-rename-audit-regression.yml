@@ -2,6 +2,7 @@ name: GA-13 saved function rename receipt read-only audit
 on:
   pull_request:
     paths:
+      - 'docs/ga08-ga13-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareFunctionRenameAudit.java'
       - 'src/main/java/ghidrassist/hardware/HardwareRenameReceiptAudit.java'
       - 'src/main/java/ghidrassist/hardware/HardwareScopedVariableReceipt.java'

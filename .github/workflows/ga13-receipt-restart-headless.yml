@@ -3,6 +3,7 @@ name: GA-13 real Ghidra saved rename receipt across distinct JVMs
 on:
   pull_request:
     paths:
+      - 'docs/ga08-ga13-formal-acceptance.md'
       - 'tests/ga11_headless/run.py'
       - 'tests/ga11_headless/Ga11VectorHeadlessMain.java'
       - 'src/main/java/ghidrassist/hardware/HardwareFunctionRenameReceipt.java'

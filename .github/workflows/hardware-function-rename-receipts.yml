@@ -3,6 +3,7 @@ name: GA-13 transactional function rename receipt integrity
 on:
   pull_request:
     paths:
+      - 'docs/ga08-ga13-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareFunctionRenameReceipt.java'
       - 'src/main/java/ghidrassist/hardware/HardwareFunctionRenameService.java'
       - 'src/test/java/ghidrassist/hardware/HardwareFunctionRenameReceiptSelfTest.java'

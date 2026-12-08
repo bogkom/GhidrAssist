@@ -3,6 +3,7 @@ name: Hardware pointer role proposals
 on:
   pull_request:
     paths:
+      - 'docs/ga08-ga13-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwarePointerRoleReview.java'
       - 'src/main/java/ghidrassist/hardware/HardwareNamingReview.java'
       - 'src/main/java/ghidrassist/hardware/ChipSelectModel.java'

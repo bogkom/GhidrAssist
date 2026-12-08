@@ -3,6 +3,7 @@ name: GA-08/13 legacy naming and pointer CSV safety
 on:
   pull_request:
     paths:
+      - 'docs/ga08-ga13-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareNamingReview.java'
       - 'src/main/java/ghidrassist/hardware/HardwareFunctionNamingReview.java'
       - 'src/test/java/ghidrassist/hardware/HardwareNamingReviewSelfTest.java'

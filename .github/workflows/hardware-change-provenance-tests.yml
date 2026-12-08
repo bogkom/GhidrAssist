@@ -9,6 +9,7 @@ on:
       - '.github/workflows/hardware-change-provenance-tests.yml'
   pull_request:
     paths:
+      - 'docs/ga08-ga13-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareChangeProvenance.java'
       - 'src/test/java/ghidrassist/hardware/HardwareChangeProvenanceSelfTest.java'
       - 'src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java'
