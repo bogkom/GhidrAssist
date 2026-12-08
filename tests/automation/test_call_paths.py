@@ -2,6 +2,8 @@
 """Golden model of traversal rules, plus read-only production wiring contracts."""
 import importlib.util
 from pathlib import Path
+import subprocess
+import sys
 import unittest
 
 ROOT=Path(__file__).resolve().parents[2]
