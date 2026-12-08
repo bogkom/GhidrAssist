@@ -794,7 +794,10 @@ public final class GhidraHardwareFlowService {
                 false,true);
         }
         HardwareResetFlow.Summary candidate=HardwareResetFlow.trace(
-            root.getEntryPoint().getOffset(),graph,evidencedFunctions,6,128,30);
+            root.getEntryPoint().getOffset(),graph,evidencedFunctions,
+            HardwareResetFlow.GHIDRA_JOIN_MAX_DEPTH,
+            HardwareResetFlow.GHIDRA_JOIN_MAX_NODES,
+            HardwareResetFlow.GHIDRA_JOIN_MAX_EVIDENCE);
         md.append(candidate.markdown(vector.resetPc(),
             root.getEntryPoint().getOffset())).append("\n");
         return new ResetCandidates(md.toString(),candidate.visitedEntries(),
@@ -1769,9 +1772,9 @@ public final class GhidraHardwareFlowService {
                 "Not evaluated: explicit MC68332 profile required. "+
                 "Generic CPU32 cannot infer device MMIO or VBR.\n\n";
         String relocatedVbr=mc68332Selected?
-            GhidraInterruptVectorService.analyzeRelocatedSourceTables(
+            GhidraInterruptVectorService.analyzeRelocatedSourceTablesSourceBound(
                 program,HardwareProfiles.mc68332(),monitor,
-                vbrSourceSites,vbrSourceSitesOmitted,
+                vbrSourceSites,vbrSourceSitesOmitted,reset.rootEntry(),
                 reset.recognized(),reset.incomplete(),reset.visited(),
                 staticCalls,mmEffectNodes):
             "## Relocated VBR source-table candidates (GA-11)\n\n"+
@@ -1811,9 +1814,9 @@ public final class GhidraHardwareFlowService {
                .append(" (bounded unfinished computation only).\n\n")
            .append(reset.markdown())
            .append(resetDecodedSites)
-           .append(GhidraInterruptVectorService.analyze(program,monitor,
-               reset.recognized(),reset.incomplete(),reset.visited(),staticCalls,
-               mc68332Selected,mmEffectNodes))
+           .append(GhidraInterruptVectorService.analyzeSourceBound(program,monitor,
+               reset.rootEntry(),reset.recognized(),reset.incomplete(),
+               reset.visited(),staticCalls,mc68332Selected,mmEffectNodes))
            .append(relocatedVbr)
            .append(detail).append(effects).append(interproceduralMm)
            .append(indirectCallEvidence)

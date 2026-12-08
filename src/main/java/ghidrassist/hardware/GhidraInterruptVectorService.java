@@ -51,6 +51,23 @@ public final class GhidraInterruptVectorService {
             resetVisited,callGraph,mc68332Selected,null);
     }
 
+    /**
+     * Strict production lane: the RESET visited set is replayed from the
+     * same root and CALL graph before any vector relation is rendered.
+     */
+    public static String analyzeSourceBound(Program program,TaskMonitor monitor,
+            Long resetRootEntry,boolean resetRootRecognized,
+            boolean resetGraphIncomplete,Set<Long> resetVisited,
+            List<HardwareCallEffects.FunctionNode> callGraph,
+            boolean mc68332Selected,
+            List<HardwareInterproceduralMmEffects.FunctionNode> mmGraph)
+            throws CancelledException {
+        HardwareResetFlow.requireSourceBound(resetRootEntry,
+            resetRootRecognized,resetGraphIncomplete,resetVisited,callGraph);
+        return analyze(program,monitor,resetRootRecognized,resetGraphIncomplete,
+            resetVisited,callGraph,mc68332Selected,mmGraph);
+    }
+
     /** Optional source-only SIMCR/MM lane for a manually selected MC68332. */
     public static String analyze(Program program,TaskMonitor monitor,
             boolean resetRootRecognized,boolean resetGraphIncomplete,
@@ -145,6 +162,27 @@ public final class GhidraInterruptVectorService {
         return analyzeRelocatedSourceTables(program,selectedDevice,monitor,
             sites,sourceSitesOmitted,resetRootRecognized,resetGraphIncomplete,
             resetVisited,callGraph,null);
+    }
+
+    /**
+     * Strict production relocated-table lane. The MOVEC/VBR table remains a
+     * source candidate, but its RESET membership set must first replay from
+     * the same root and direct-CALL graph.
+     */
+    public static String analyzeRelocatedSourceTablesSourceBound(Program program,
+            HardwareProfiles.Profile selectedDevice,TaskMonitor monitor,
+            List<HardwareVbrRelocationEvidence.Site> sites,
+            int sourceSitesOmitted,Long resetRootEntry,
+            boolean resetRootRecognized,boolean resetGraphIncomplete,
+            Set<Long> resetVisited,
+            List<HardwareCallEffects.FunctionNode> callGraph,
+            List<HardwareInterproceduralMmEffects.FunctionNode> mmGraph)
+            throws CancelledException {
+        HardwareResetFlow.requireSourceBound(resetRootEntry,
+            resetRootRecognized,resetGraphIncomplete,resetVisited,callGraph);
+        return analyzeRelocatedSourceTables(program,selectedDevice,monitor,
+            sites,sourceSitesOmitted,resetRootRecognized,resetGraphIncomplete,
+            resetVisited,callGraph,mmGraph);
     }
 
     /** Optional vector MM lane: no synthetic direct-CALL/IRQ edge. */
