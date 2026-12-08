@@ -1,3 +1,21 @@
+## GA-14 — formalny odbiór source-safe firmware configuration comparison DONE (2026-12-08)
+
+**GA-14: DONE według kryterium roadmapy „Assess Ghidra Version Tracking first; later CS/VBR/peripheral diff”.** Pakiet funkcjonalny [PR #471](https://github.com/bogkom/GhidrAssist/pull/471) ustanowił niezależny, bounded, read-only schemat porównania dwóch jawnie wybranych MC68332 Analyze results i decyzję, że Ghidra Version Tracking może służyć wyłącznie jako opcjonalna korelacja kodu, nie jako źródło prawdy o konfiguracji sprzętu. Pakiet domykający [PR #472](https://github.com/bogkom/GhidrAssist/pull/472) został squash-merged jako `d035a74f9ae2062e813d84737b59507c84092544` z exact HEAD `1f967d129839d02660ef2bcf88537d9cb8c44068`; **71/71 pull-request workflow runs SUCCESS**, bez nierozwiązanych wątków review.
+
+Exact-head acceptance evidence:
+- `GA-14 source-safe firmware configuration diff` run `48097149803` SUCCESS — bounded pure-Java diff, complete/incomplete evidence rules, exact vs ambiguous source changes, explicit original-import SHA semantics i brak write authority.
+- `GA-14 real two-Program Ghidra configuration diff` run `48097149041` SUCCESS — dwie odrębne syntetyczne CPU32/MC68332 Programs w izolowanej Ghidrze 12.1.4, production `HardwareInventoryService.scan(..., true, ...)`, niezależne SIMCR/CSBAR/VBR evidence, detached snapshots i porównanie bez modyfikacji Program DB.
+- `Hardware Analysis extension integration build` run `48097149280` SUCCESS — pełny Java25/Ghidra 12.1.4 PUBLIC build na tym samym HEAD.
+- Pozostałe **68** wywołanych workflow na exact HEAD również SUCCESS, w tym istniejące RESET/MMIO/VBR/CS/Review/Apply/Undo/cache/GUI regresje; brak regresji w zaakceptowanych GA-01–GA-13/15–GA-18.
+
+Source-scoped CS acceptance:
+- function-local CSBAR/CSOR/CSPAR contexts są zbierane jako strukturalne bounded evidence przed limitami prezentacji Markdown;
+- każdy context zachowuje jeden function/source PC/SIM MM0 lub MM1 i nie jest łączony z inną funkcją, gałęzią ani mapą MM;
+- exact CS-window delta wymaga pojedynczego kompletnego, niepewnościowo czystego contextu po obu stronach; alternatywy, omissions, unknown aliases i konflikty pozostają AMBIGUOUS/UNKNOWN;
+- porównanie dekoduje kandydackie okna istniejącym `ChipSelectModel`, ale nie promuje ich do aktywnej mapy magistrali.
+
+**Granice DONE:** GA-14 porównuje statyczne, source-bound kandydaty konfiguracji dwóch firmware. Nie dowodzi wykonania instrukcji, pierwszego skutecznego SIMCR/MM write, aktywnego VBR/ISR, fizycznych CS windows/urządzeń, poprawności dowolnego VT association ani zgodności edytowanych Program DB wyłącznie z powodu równego import SHA. GA-14 nie dodaje prawa Review/Apply ani automatycznego Auto Version Tracking.
+
 ## GA-18 — formalny odbiór Automation API v3 + exact-head CI DONE (2026-12-08)
 
 **GA-18: DONE według bieżącej decyzji projektowej: Automation API v3 + izolowane GitHub Actions, bez reaktywacji historycznych workerów/timerów Wyse/Precision/Supervisora.** Formalny pakiet [PR #469](https://github.com/bogkom/GhidrAssist/pull/469) został squash-merged jako `182dad7e4a18a1d787b105a7ce8a2bcfa440bfb4` z exact HEAD `433298b80c7ef083a69004710ba94048ed3a3df8`; **7/7 wymaganych GitHub Actions workflow runs SUCCESS**, bez nierozwiązanych wątków review.
@@ -5592,7 +5610,7 @@ The originating document has 18 *sections*, not 18 independent feature checkboxe
 | GA-11 | 13.3 | Interrupt / exception analysis including VBR and ISR paths | **DONE (2026-12-08): formal exact-head acceptance; image-zero/RESET/VBR/ISR/MM candidates remain bounded static evidence and are never promoted to active IRQ/ISR execution** | **ACCEPTED:** static candidates not treated as active IRQs |
 | GA-12 | 13.4 | Resumable, version-aware incremental analysis | **DONE (2026-12-08): formal exact-head acceptance; Program/source identity, durable input fingerprint, invalidation and partial/completed resume/restart verified** | **ACCEPTED:** Program identity, input hash, invalidation and resume regressions |
 | GA-13 | 13.5 | Human/analysis/AI origin of changes | **DONE (2026-12-08): formal exact-head acceptance; actual Ghidra SourceType classification, bounded durable rationale receipts, fail-closed audit and cross-JVM persistence verified** | **ACCEPTED:** check actual Ghidra 12.1.4 SourceType API; retain rationale and Undo |
-| GA-14 | 13.6 | Firmware configuration comparison | DEFERRED by source priorities | Assess Ghidra Version Tracking first; later CS/VBR/peripheral diff |
+| GA-14 | 13.6 | Firmware configuration comparison | **DONE (2026-12-08): formal exact-head acceptance; Version Tracking assessed as optional code-correlation aid, independent bounded MC68332 source evidence compared across two Programs, including source-scoped CS windows and VBR/peripheral candidates** | **ACCEPTED:** assess Ghidra Version Tracking first; source-safe CS/VBR/peripheral diff verified in real isolated two-Program Ghidra 12.1.4 |
 | GA-15 | 13.7 | Agentic planning, indirect calls, context, pagination, stale cache | **DONE (2026-12-08): formal exact-head acceptance; bounded loss-aware evidence, revision-pinned pagination/history, run-local budgets/policy, cancellation/Program-switch guards and real ReAct→Automation API→CLI handoff verified in isolated Ghidra 12.1.4** | **ACCEPTED:** don't duplicate existing tools; budget/policy evidence regression |
 | GA-16 | 15 | Physical PDF page/printed label, register tables, sourced RAG | **DONE (2026-12-08): formal exact-head acceptance; physical-page/printed-folio ambiguity stays fail-closed and publisher/index provenance is retained** | **ACCEPTED:** no auto-promotion of ambiguous PDF rows; page/edition evidence |
 | GA-17 | 16 | CI, synthetic tests, isolated ECU411 project acceptance and rollback | **DONE (2026-12-08): formal exact-head acceptance; SHA-pinned Ghidra 12.1.4 build, artifact hashes and reversible real-Ghidra synthetic tests verified** | **ACCEPTED:** compile 12.1.4, record artifacts/hashes, reversible actual-Ghidra test |
