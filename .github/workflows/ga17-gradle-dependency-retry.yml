@@ -2,6 +2,7 @@ name: GA-17 isolated Gradle dependency retry negative controls
 on:
   pull_request:
     paths:
+      - 'docs/ga17-formal-acceptance.md'
       - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
       - 'tools/ci/ghidra-gradle-build-extension-retry-selftest.sh'
       - '.github/workflows/ga17-gradle-dependency-retry.yml'
