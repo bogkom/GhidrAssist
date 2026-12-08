@@ -3,6 +3,7 @@ name: GA-18 local agent launcher contract
 on:
   pull_request:
     paths:
+      - 'docs/ga18-formal-acceptance.md'
       - 'tools/ghidrassist-agent-start'
       - 'tools/ga18-wyse-test.sh'
       - 'tests/automation/test_launcher.py'
