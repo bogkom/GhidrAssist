@@ -184,3 +184,7 @@ and indirect-reset headless modes additionally assert that exact direct
 RESET CALLs publish independent leaf STORE PCs, interior RESET and computed
 CALL XREFs cannot publish those leaf sources, and revision replay cannot
 restore stale site correlation. GA-01/03/11 remain PARTIAL.
+
+### Bounded inspection accounting (GA-01/03/11)
+
+The Listing adapter counts every inspected instruction, including rejected coordinates or instructions crossing the captured function body. Rejected coordinates never become effect sites or display omissions; any such rejection marks the source incomplete. A separate 200,000-function enumeration cap bounds scans even when invalid or empty functions consume no instruction budget. Cancellation is checked at scan entry and before publishing the result. Source tests distinguish inspected, accepted and omitted sites; the real CPU32 fixture checks the three remaining instructions after a Listing gap and zero instructions after function removal. These are static source observations, not runtime RESET or VBR evidence.

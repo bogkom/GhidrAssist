@@ -43,6 +43,25 @@ public final class HardwareDecodedEffectSitesSelfTest {
         var unknownSource=HardwareDecodedEffectSites.collect(decoded,true);
         check(unknownSource.incomplete() && unknownSource.sites().equals(result.sites()),
                 "unknown decoder evidence must preserve observed sites without granting correlation");
+        var rejectedCoordinates=HardwareDecodedEffectSites.collect(decoded,true,2,7);
+        check(rejectedCoordinates.inspected()==7 &&
+                rejectedCoordinates.sourceIncomplete() &&
+                rejectedCoordinates.omitted()==2 &&
+                rejectedCoordinates.sites().equals(result.sites().subList(0,2)),
+                "rejected instructions count as inspected but not retained or omitted sites");
+        reject(()->rejectedCoordinates.correlateRetained(witness,graph));
+        reject(()->HardwareDecodedEffectSites.collect(decoded,false,2,7));
+        reject(()->HardwareDecodedEffectSites.collect(decoded,true,2,3));
+        reject(()->HardwareDecodedEffectSites.collect(decoded,true,2,
+            HardwareDecodedEffectSites.MAX_INSPECTED_INSTRUCTIONS+1));
+        var allRejected=HardwareDecodedEffectSites.collect(List.of(),true,2,3);
+        check(allRejected.inspected()==3 && allRejected.sites().isEmpty() &&
+                allRejected.sourceIncomplete() && allRejected.omitted()==0,
+                "all rejected coordinates remain UNKNOWN without fabricated sites");
+        var atBudget=HardwareDecodedEffectSites.collect(decoded,true,2,
+            HardwareDecodedEffectSites.MAX_INSPECTED_INSTRUCTIONS);
+        check(atBudget.inspected()==HardwareDecodedEffectSites.MAX_INSPECTED_INSTRUCTIONS,
+                "exact inspection limit retained");
         reject(()->new HardwareDecodedEffectSites.Decoded(0x100,0x101,true,false));
         reject(()->HardwareDecodedEffectSites.collect(decoded,true).correlate(witness,graph));
         var reversed=new java.util.ArrayList<>(decoded);
