@@ -218,6 +218,14 @@ public final class HardwareProfileManifestComparison {
                 String.format(Locale.ROOT,"mask=0x%08X",f.mask()),f.page()));
         return map;
     }
+    private static Map<String,Entry> resets(HardwareProfileManifestPreview.Preview p) {
+        Map<String,Entry> map=new TreeMap<>();
+        for(var r:p.resets())
+            map.put(norm(r.register()),new Entry(
+                String.format(Locale.ROOT,"value=0x%08X mask=0x%08X",
+                    r.value(),r.mask()),r.page()));
+        return map;
+    }
     public static Report compare(HardwareProfileManifestPreview.Preview left,
             HardwareProfileManifestPreview.Preview right) {
         if(left==null || right==null || left.source()==null || right.source()==null)
@@ -230,6 +238,7 @@ public final class HardwareProfileManifestComparison {
         acc.compare("MODULE",modules(left),modules(right));
         acc.compare("REGISTER",registers(left),registers(right));
         acc.compare("FIELD",fields(left),fields(right));
+        acc.compare("RESET",resets(left),resets(right));
         // A renamed register can collide with another manifest's register
         // at the same address. This is a POSSIBLE alias, not proof of error.
         // Sort BOTH source inventories by canonical register identity before

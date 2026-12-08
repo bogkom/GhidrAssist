@@ -64,26 +64,48 @@ public final class HardwareProfileManifestPreview {
                 throw new IllegalArgumentException("Invalid external field mask");
         }
     }
+    /**
+     * Schema-v2 register reset claim. value contains only bits declared
+     * defined by mask; mask==0 is never a reset claim. Page is unverified
+     * source metadata exactly like MODULE/REGISTER/FIELD pages.
+     */
+    public record Reset(String register,long value,long mask,String page) {
+        public Reset {
+            HardwareProfileManifestPreview.id(register,0);
+            HardwareProfileManifestPreview.page(page,0);
+            if(value<0 || value>0xffffffffL || mask<1 || mask>0xffffffffL ||
+                    (value & ~mask)!=0)
+                throw new IllegalArgumentException("Invalid external reset claim");
+        }
+    }
     public record Preview(Source source,List<Module> modules,List<Register> registers,
-                          List<Field> fields,int ambiguousPages) {
+                          List<Field> fields,List<Reset> resets,int ambiguousPages) {
+        /** Legacy schema-v1/public callers have no RESET rows. */
+        public Preview(Source source,List<Module> modules,List<Register> registers,
+                List<Field> fields,int ambiguousPages) {
+            this(source,modules,registers,fields,List.of(),ambiguousPages);
+        }
         public Preview {
             // Public records are also built by other callers, not necessarily
             // by parse(). Protect the Comparison boundary from fabricated
             // "VALIDATED STRUCTURE" reports built from raw arbitrary records.
             if(source==null || modules==null || registers==null ||
-                    fields==null || modules.isEmpty() || registers.isEmpty() ||
-                    (long)modules.size()+registers.size()+fields.size()>MAX_ROWS ||
+                    fields==null || resets==null ||
+                    modules.isEmpty() || registers.isEmpty() ||
+                    (long)modules.size()+registers.size()+fields.size()+resets.size()>MAX_ROWS ||
                     modules.stream().anyMatch(Objects::isNull) ||
                     registers.stream().anyMatch(Objects::isNull) ||
                     fields.stream().anyMatch(Objects::isNull) ||
+                    resets.stream().anyMatch(Objects::isNull) ||
                     ambiguousPages<0 ||
-                    ambiguousPages>modules.size()+registers.size()+fields.size())
+                    ambiguousPages>modules.size()+registers.size()+fields.size()+resets.size())
                 throw new IllegalArgumentException(
                     "Unbounded or incomplete external profile snapshot");
             Map<String,Module> moduleById=new LinkedHashMap<>();
             Map<String,Register> registerById=new LinkedHashMap<>();
             Map<String,Long> masksByRegister=new LinkedHashMap<>();
             Map<String,Boolean> fieldNames=new LinkedHashMap<>();
+            Map<String,Reset> resetByRegister=new LinkedHashMap<>();
             int ambiguous=0;
             for(Module module:modules) {
                 String key=module.id().toUpperCase(Locale.ROOT);
@@ -135,12 +157,27 @@ public final class HardwareProfileManifestPreview {
                 masksByRegister.put(key,used|field.mask());
                 if(!paginated(field.page()))ambiguous++;
             }
+            for(Reset reset:resets) {
+                Register owner=registerById.get(
+                    reset.register().toUpperCase(Locale.ROOT));
+                long full=owner==null?0:(1L<<owner.widthBits())-1;
+                if(owner==null || !owner.name().equals(reset.register()) ||
+                        (reset.mask() & ~full)!=0 || (reset.value() & ~reset.mask())!=0)
+                    throw new IllegalArgumentException(
+                        "External reset without exact register/width source");
+                String key=owner.name().toUpperCase(Locale.ROOT);
+                if(resetByRegister.putIfAbsent(key,reset)!=null)
+                    throw new IllegalArgumentException(
+                        "Duplicate external reset identity");
+                if(!paginated(reset.page()))ambiguous++;
+            }
             if(ambiguous!=ambiguousPages)
                 throw new IllegalArgumentException(
                     "Claimed missing PDF page count contradicts manifest source");
             modules=List.copyOf(modules);
             registers=List.copyOf(registers);
             fields=List.copyOf(fields);
+            resets=List.copyOf(resets);
         }
         public String report() {
             StringBuilder b=new StringBuilder();
@@ -153,10 +190,13 @@ public final class HardwareProfileManifestPreview {
              .append("Module apertures: ").append(modules.size())
              .append("; register definitions: ").append(registers.size())
              .append("; bitfields: ").append(fields.size())
+             .append("; sourced reset claims: ").append(resets.size())
              .append("; absent/ambiguous physical PDF-page references: ")
              .append(ambiguousPages).append("\n\n")
              .append("No MCU identification, manual edition, PDF bytes, claimed checksum, ")
-             .append("bitfield semantics or physical memory map has been verified.\n")
+             .append("bitfield/reset semantics or physical memory map has been verified.\n")
+             .append("RESET rows are source claims only; absent rows mean UNKNOWN, never zero.\n")
+             .append(HardwareProfileExchangeFeasibility.previewSummary()).append("\n")
              .append("NOT IMPORTED into Ghidra. No symbols, blocks, RAG or projects modified.\n\n");
             int shown=Math.min(registers.size(),20);
             for(int i=0;i<shown;i++) {
@@ -234,8 +274,9 @@ public final class HardwareProfileManifestPreview {
         Map<String,Module> modules=new LinkedHashMap<>();
         Map<String,Register> registers=new LinkedHashMap<>();
         List<Field> fields=new ArrayList<>();
+        List<Reset> resets=new ArrayList<>();
         Map<String,Long> usedMasks=new LinkedHashMap<>();
-        int pageMissing=0,seen=0;
+        int pageMissing=0,seen=0,schemaVersion=0;
         for(int i=0;i<rows.length;i++){
             // Accept a standard CRLF terminator only, not embedded CR
             // characters that could splice an untrusted URL or identifier.
@@ -250,14 +291,15 @@ public final class HardwareProfileManifestPreview {
             int ln=i+1;
             if(seen==1) {
                 if(v.length!=2 || !"GHIDRASSIST_PROFILE".equals(v[0]) ||
-                        !"1".equals(v[1]))
-                    throw fail(ln,"expected GHIDRASSIST_PROFILE tab 1 header");
+                        !("1".equals(v[1]) || "2".equals(v[1])))
+                    throw fail(ln,"expected GHIDRASSIST_PROFILE tab 1 or 2 header");
+                schemaVersion=Integer.parseInt(v[1]);
                 continue;
             }
             switch(v[0]){
                 case "DOCUMENT" -> {
                     if(src!=null || v.length!=6 || !modules.isEmpty() ||
-                            !registers.isEmpty() || !fields.isEmpty())
+                            !registers.isEmpty() || !fields.isEmpty() || !resets.isEmpty())
                         throw fail(ln,"exactly one DOCUMENT must precede definitions");
                     String dev=id(v[1],ln),manual=id(v[2],ln);
                     String url=documentUrl(v[3],ln);
@@ -330,6 +372,26 @@ public final class HardwareProfileManifestPreview {
                     fields.add(parsed);
                     if(!paginated(parsed.page()))pageMissing++;
                 }
+                case "RESET" -> {
+                    if(schemaVersion<2)
+                        throw fail(ln,"RESET records require GHIDRASSIST_PROFILE version 2");
+                    if(src==null || v.length!=5)
+                        throw fail(ln,"RESET requires register, value, mask and source page");
+                    String register=id(v[1],ln);
+                    Register reg=registers.get(register.toUpperCase(Locale.ROOT));
+                    if(reg==null)throw fail(ln,"reset refers to unknown register");
+                    long value=parseMask(v[2],ln),mask=parseMask(v[3],ln);
+                    long full=(1L<<reg.widthBits())-1;
+                    if(mask==0 || (mask & ~full)!=0 || (value & ~mask)!=0)
+                        throw fail(ln,
+                            "reset value/mask exceeds register width or defines unknown bits");
+                    for(Reset old:resets)
+                        if(old.register().equalsIgnoreCase(register))
+                            throw fail(ln,"duplicate reset claim for register");
+                    Reset parsed=new Reset(reg.name(),value,mask,page(v[4],ln));
+                    resets.add(parsed);
+                    if(!paginated(parsed.page()))pageMissing++;
+                }
                 default -> throw fail(ln,"unsupported manifest record");
             }
         }
@@ -337,6 +399,6 @@ public final class HardwareProfileManifestPreview {
             throw new IllegalArgumentException(
                 "Manifest requires DOCUMENT, MODULE and REGISTER records");
         return new Preview(src,new ArrayList<>(modules.values()),
-            new ArrayList<>(registers.values()),fields,pageMissing);
+            new ArrayList<>(registers.values()),fields,resets,pageMissing);
     }
 }

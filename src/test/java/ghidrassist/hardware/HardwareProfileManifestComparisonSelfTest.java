@@ -8,6 +8,14 @@ public final class HardwareProfileManifestComparisonSelfTest {
     private static void ok(boolean value,String reason) {
         if(!value)throw new AssertionError(reason);
     }
+    private static final String RESET_SAMPLE="""
+        GHIDRASSIST_PROFILE	2
+        DOCUMENT	MC68332	MC68332UM	https://www.nxp.com/manual.pdf	Motorola-1995	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        MODULE	SIM	0x0A00	0x0080	PDF page 3
+        REGISTER	SIM	SIMCR	0x0A00	16	PDF page 3
+        FIELD	SIMCR	IARB	0x000F	PDF page 4
+        RESET	SIMCR	0x000F	0x000F	PDF page 4
+        """;
     private static final String SAMPLE="""
         GHIDRASSIST_PROFILE\t1
         DOCUMENT\tMC68332\tMC68332UM\thttps://www.nxp.com/manual.pdf\tUNKNOWN\tUNKNOWN
@@ -36,6 +44,25 @@ public final class HardwareProfileManifestComparisonSelfTest {
             r.overlappingDifferentNames(),omitted,findings);
     }
     public static void main(String[] args){
+        var resetA=HardwareProfileManifestPreview.parse(RESET_SAMPLE);
+        var resetB=HardwareProfileManifestPreview.parse(
+            RESET_SAMPLE.replace("RESET	SIMCR	0x000F	0x000F",
+                                 "RESET	SIMCR	0x0007	0x000F"));
+        var resetDiff=HardwareProfileManifestComparison.compare(resetA,resetB);
+        ok(resetDiff.changedDefinitions()==1 &&
+            resetDiff.findings().stream().anyMatch(f->
+                f.kind().equals("DEFINITION_DIFFERENCE") &&
+                f.record().equals("RESET:SIMCR")),
+            "schema-v2 reset value/mask source differences participate in conflict matching");
+        var resetPage=HardwareProfileManifestComparison.compare(resetA,
+            HardwareProfileManifestPreview.parse(
+                RESET_SAMPLE.replace("RESET	SIMCR	0x000F	0x000F	PDF page 4",
+                    "RESET	SIMCR	0x000F	0x000F	PDF page 5")));
+        ok(resetPage.changedDefinitions()==0 && resetPage.changedPageLabels()==1 &&
+            resetPage.findings().stream().anyMatch(f->
+                f.record().equals("RESET:SIMCR") &&
+                f.kind().equals("SOURCE_PAGE_LABEL_DIFFERENCE")),
+            "reset source-page difference remains independent from reset value");
         var a=HardwareProfileManifestPreview.parse(SAMPLE);
         var identical=HardwareProfileManifestComparison.compare(a,a);
         ok(identical.equalDefinitions()==7 &&
