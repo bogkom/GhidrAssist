@@ -4,6 +4,10 @@ on:
     paths:
       - 'src/main/java/ghidrassist/core/RAGSourceProvenance.java'
       - 'src/main/java/ghidrassist/core/RAGIndexedPdfPageEvidence.java'
+      - 'src/main/java/ghidrassist/core/RAGSimResetStatusCitationView.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareSimResetStatusWitness.java'
+      - 'src/test/java/ghidrassist/core/RAGSimResetStatusCitationViewSelfTest.java'
+      - 'src/main/java/ghidrassist/tools/native_/RAGSearchToolProvider.java'
       - 'src/main/java/ghidrassist/core/SearchResult.java'
       - 'src/main/java/ghidrassist/core/RAGEngine.java'
       - 'src/main/java/ghidrassist/core/RAGSourceOpener.java'
@@ -37,11 +41,16 @@ jobs:
             src/main/java/ghidrassist/core/SearchResult.java \
             src/main/java/ghidrassist/core/RAGSourceProvenance.java \
             src/main/java/ghidrassist/core/RAGIndexedPdfPageEvidence.java \
+            src/main/java/ghidrassist/hardware/HardwareSimResetStatusWitness.java \
+            src/main/java/ghidrassist/core/RAGSimResetStatusCitationView.java \
             src/main/java/ghidrassist/core/RAGSourceOpener.java \
             src/test/java/ghidrassist/core/RAGIndexedPdfPageEvidenceSelfTest.java \
+            src/test/java/ghidrassist/core/RAGSimResetStatusCitationViewSelfTest.java \
             src/test/java/ghidrassist/core/RAGSourceProvenanceSelfTest.java
           java -cp "$RUNNER_TEMP/ga061016-rag" \
             ghidrassist.core.RAGIndexedPdfPageEvidenceSelfTest
           java -cp "$RUNNER_TEMP/ga061016-rag" \
             ghidrassist.core.RAGSourceProvenanceSelfTest
-          echo 'SOURCE DIGEST/CURRENT FILE BOUNDARY PASS; not model execution or PDF edition proof'
+          java -cp "$RUNNER_TEMP/ga061016-rag" \
+            ghidrassist.core.RAGSimResetStatusCitationViewSelfTest
+          echo 'SOURCE DIGEST/CURRENT FILE + RSR INDEXED CITATION BOUNDARY PASS; not model execution or PDF edition proof'

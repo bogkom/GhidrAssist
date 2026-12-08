@@ -80,9 +80,9 @@ public final class RAGSearchToolProvider implements ToolProvider {
         citedProps.add("filename",stringProperty(
             "Exact indexed MC68332UM PDF source filename"));
         citedProps.add("register",stringProperty(
-            "SIMCR/SYNCR/SYPCR/PICR/PITR; reviewed MC68332 fields only"));
+            "SIMCR/SYNCR/RSR/SYPCR/PICR/PITR; reviewed MC68332 fields only"));
         citedProps.add("field",stringProperty(
-            "Optional reviewed field e.g. MM, SWE, SWT, PIRQL, PITM"));
+            "Optional reviewed field e.g. MM, EXT, SYS, SWE, SWT, PIRQL, PITM"));
         citedProps.add("scope",scopeProperty());
         citations.add("properties",citedProps);
         JsonArray citationRequired=new JsonArray();
@@ -192,14 +192,17 @@ public final class RAGSearchToolProvider implements ToolProvider {
                     String filename=args.get("filename").getAsString().trim();
                     String register=args.get("register").getAsString().trim()
                         .toUpperCase(java.util.Locale.ROOT);
+                    boolean resetStatus=register.equals("RSR");
                     boolean newFields=register.equals("SYPCR") ||
                         register.equals("PICR") || register.equals("PITR");
-                    if(!newFields && !register.equals("SIMCR") &&
+                    if(!resetStatus && !newFields && !register.equals("SIMCR") &&
                             !register.equals("SYNCR"))
                         return ToolResult.error("Unreviewed MC68332 register");
-                    List<Integer> physicalPages=newFields?
-                        ghidrassist.core.RAGSimProtectionTimerCitationView.PAGES:
-                        ghidrassist.core.RAGManualFieldCitationView.PAGES;
+                    List<Integer> physicalPages=resetStatus?
+                        ghidrassist.core.RAGSimResetStatusCitationView.PAGES:
+                        newFields?
+                            ghidrassist.core.RAGSimProtectionTimerCitationView.PAGES:
+                            ghidrassist.core.RAGManualFieldCitationView.PAGES;
                     var pages=RAGEngine.getIndexedPdfPagesEvidence(
                         filename,physicalPages);
                     ghidrassist.core.RAGIndexedPdfPageEvidence
@@ -210,11 +213,14 @@ public final class RAGSearchToolProvider implements ToolProvider {
                             "Document not in selected program's active RAG library");
                     String field=args.has("field")?
                         args.get("field").getAsString():null;
-                    String text=newFields?
-                        ghidrassist.core.RAGSimProtectionTimerCitationView.render(
-                            "MC68332",filename,register,field,pages):
-                        ghidrassist.core.RAGManualFieldCitationView.render(
-                            "MC68332",filename,register,field,pages);
+                    String text=resetStatus?
+                        ghidrassist.core.RAGSimResetStatusCitationView.render(
+                            "MC68332",filename,field,pages):
+                        newFields?
+                            ghidrassist.core.RAGSimProtectionTimerCitationView.render(
+                                "MC68332",filename,register,field,pages):
+                            ghidrassist.core.RAGManualFieldCitationView.render(
+                                "MC68332",filename,register,field,pages);
                     return ToolResult.success(text);
                 }
 

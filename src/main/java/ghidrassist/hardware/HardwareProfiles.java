@@ -313,8 +313,27 @@ public final class HardwareProfiles {
             "D-4 (PDF page 218)",Access.CONFIGURABLE_SUPERVISOR_USER,
             WritePolicy.UNKNOWN,null));
         // The upper byte of $YFFA06 is reserved; RSR is a single byte at +7.
-        r.add(new Register("SIM", "RSR", 0x0a07, 8, List.of(),
-            source+" ; RSR description D-7 (physical PDF 221)",
+        // MC68332UM Motorola 1995 D.2.4, printed D-7 / physical PDF 221.
+        // These are reset-cause STATUS bits. A static observed byte is not
+        // evidence of the MCU's current or prior reset cause, and writes have
+        // no effect. Bit 3 is fixed/reserved in the diagram and stays untyped.
+        List<BitField> rsrFields=List.of(
+            new BitField("EXT",0x80,"External reset cause status",
+                null,"D-7 (PDF page 221)",false),
+            new BitField("POW",0x40,"Power-up reset cause status",
+                null,"D-7 (PDF page 221)",false),
+            new BitField("SW",0x20,"Software-watchdog reset cause status",
+                null,"D-7 (PDF page 221)",false),
+            new BitField("HLT",0x10,"Halt-monitor reset cause status",
+                null,"D-7 (PDF page 221)",false),
+            new BitField("LOC",0x04,"Loss-of-clock reset cause status",
+                null,"D-7 (PDF page 221)",false),
+            new BitField("SYS",0x02,"RESET-instruction reset cause status",
+                null,"D-7 (PDF page 221)",false),
+            new BitField("TST",0x01,"Test-submodule reset cause status",
+                null,"D-7 (PDF page 221)",false));
+        r.add(new Register("SIM", "RSR", 0x0a07, 8, rsrFields,
+            source+" ; MC68332UM Motorola 1995 D.2.4 (PDF 221)",
             "D-4 (PDF page 218)", Access.SUPERVISOR,
             WritePolicy.READ_ONLY, null));
         // Motorola 1995 MC68332UM, D.2.13/D.2.14, printed D-11,
