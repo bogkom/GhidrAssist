@@ -22,12 +22,11 @@ public final class HardwareBitfieldSourceLedgerSelfTest {
               mc.manualUrl().equals(HardwareProfiles.MC68332_MANUAL) &&
               mc.editionClaim().contains("Motorola 1995"),
               "bound MC68332 manual URL and printed edition claim");
-        check(mc.entries().size()==22 && mc.excludedFields()==0,
-              "8 SIMCR plus 7 SYNCR plus 7 RSR bitfield citations");
+        check(mc.entries().size()==15 && mc.excludedFields()==0,
+              "8 SIMCR plus 7 SYNCR bitfield citations");
         check(mc.entries().stream().filter(e->e.register().equals("SIMCR")).count()==8 &&
-              mc.entries().stream().filter(e->e.register().equals("SYNCR")).count()==7 &&
-              mc.entries().stream().filter(e->e.register().equals("RSR")).count()==7,
-              "canonical ledger includes all reviewed SIMCR/SYNCR/RSR page claims");
+              mc.entries().stream().filter(e->e.register().equals("SYNCR")).count()==7,
+              "only sourced MC68332 fields in the catalog");
         for(var field:mc.entries()) {
             check(field.firstPage()>=219 && field.lastPage()<=221,
                   "every current field has bounded appendix D page claim");
@@ -50,17 +49,10 @@ public final class HardwareBitfieldSourceLedgerSelfTest {
             .findFirst().orElseThrow();
         check(stsim.firstPage()==221 && stsim.lastPage()==221,
               "SYNCR low-power source at physical PDF page 221");
-        var rsrSys=mc.entries().stream()
-            .filter(e->e.register().equals("RSR") && e.field().equals("SYS"))
-            .findFirst().orElseThrow();
-        check(rsrSys.firstPage()==221 && rsrSys.lastPage()==221 &&
-              rsrSys.mask()==0x02,
-              "RSR SYS reset-status field is explicitly sourced to D-7/PDF221");
         String md=mc.markdown();
         check(md.contains("GA-10/16 bitfield source-page ledger") &&
               md.contains("| SIMCR | SHEN |") &&
               md.contains("| SYNCR | STSIM |") &&
-              md.contains("| RSR | SYS |") &&
               md.contains("PDF BYTES UNVERIFIED") &&
               md.contains("No locally supplied PDF bytes or SHA-256 authenticated") &&
               md.contains(HardwareBitfieldSourceLedger.MC68332_PUBLIC_PDF_SHA256) &&
