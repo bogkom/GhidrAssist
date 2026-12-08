@@ -2,6 +2,7 @@ name: GA-02/03 one-hop direct CALL register-context source integrity
 on:
   pull_request:
     paths:
+      - 'docs/ga02-ga03-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareDataflow.java'
       - 'src/main/java/ghidrassist/hardware/HardwareCallsiteRegisterFlow.java'
       - 'src/main/java/ghidrassist/hardware/HardwareCallsiteConsensus.java'

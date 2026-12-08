@@ -2,6 +2,7 @@ name: RESET candidate configuration alternatives
 on:
   pull_request:
     paths:
+      - 'docs/ga02-ga03-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareStartupConfig.java'
       - 'src/main/java/ghidrassist/hardware/HardwareResetFlow.java'
       - 'src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java'

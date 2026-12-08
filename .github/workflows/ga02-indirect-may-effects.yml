@@ -3,6 +3,7 @@ name: GA-02/03/11 bounded computed CALL transitive MAY evidence
 on:
   pull_request:
     paths:
+      - 'docs/ga02-ga03-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareIndirectMayEffects.java'
       - 'src/main/java/ghidrassist/hardware/HardwareIndirectCallEvidence.java'
       - 'src/main/java/ghidrassist/hardware/HardwareCallEffects.java'

@@ -10,6 +10,7 @@ on:
       - '.github/workflows/hardware-cfg-mmio-evidence.yml'
   pull_request:
     paths:
+      - 'docs/ga02-ga03-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareCfgWriteAudit.java'
       - 'src/main/java/ghidrassist/hardware/HardwareDataflow.java'
       - 'src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java'

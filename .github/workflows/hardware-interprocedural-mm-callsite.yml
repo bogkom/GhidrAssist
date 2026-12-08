@@ -2,6 +2,7 @@ name: GA-02/03 interprocedural CALL-site SIMCR candidate analysis
 on:
   pull_request:
     paths:
+      - 'docs/ga02-ga03-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareInterproceduralMmEffects.java'
       - 'src/test/java/ghidrassist/hardware/HardwareInterproceduralMmEffectsSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java'
