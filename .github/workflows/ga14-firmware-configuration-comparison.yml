@@ -9,6 +9,8 @@ on:
       - 'docs/ga14-firmware-configuration-comparison.md'
       - 'src/main/java/ghidrassist/hardware/HardwareFirmwareComparison.java'
       - 'src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFactory.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareChipSelectSourceEvidence.java'
+      - 'src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java'
       - 'src/main/java/ghidrassist/hardware/HardwareInventoryService.java'
       - 'src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java'
       - 'src/test/java/ghidrassist/hardware/HardwareFirmwareComparisonSelfTest.java'
@@ -18,6 +20,8 @@ on:
       - 'docs/ga14-firmware-configuration-comparison.md'
       - 'src/main/java/ghidrassist/hardware/HardwareFirmwareComparison.java'
       - 'src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFactory.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareChipSelectSourceEvidence.java'
+      - 'src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java'
       - 'src/main/java/ghidrassist/hardware/HardwareInventoryService.java'
       - 'src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java'
       - 'src/test/java/ghidrassist/hardware/HardwareFirmwareComparisonSelfTest.java'
@@ -40,12 +44,19 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/ga14"
-          javac --release 21 -d "$RUNNER_TEMP/ga14"             src/main/java/ghidrassist/hardware/HardwareAnalysisRevision.java             src/main/java/ghidrassist/hardware/HardwareFirmwareComparison.java             src/test/java/ghidrassist/hardware/HardwareFirmwareComparisonSelfTest.java
+          javac --release 21 -d "$RUNNER_TEMP/ga14" \
+            src/main/java/ghidrassist/hardware/HardwareAnalysisRevision.java \
+            src/main/java/ghidrassist/hardware/ChipSelectModel.java \
+            src/main/java/ghidrassist/hardware/ChipSelectTable.java \
+            src/main/java/ghidrassist/hardware/HardwareChipSelectSourceEvidence.java \
+            src/main/java/ghidrassist/hardware/HardwareFirmwareComparison.java \
+            src/test/java/ghidrassist/hardware/HardwareFirmwareComparisonSelfTest.java
       - name: Adversarial bounded comparison regression
         shell: bash
         run: |
           set -euo pipefail
-          java -cp "$RUNNER_TEMP/ga14"             ghidrassist.hardware.HardwareFirmwareComparisonSelfTest
+          java -cp "$RUNNER_TEMP/ga14" \
+            ghidrassist.hardware.HardwareFirmwareComparisonSelfTest
       - name: Verify integration remains source-structured and read-only
         shell: bash
         run: |
@@ -53,6 +64,8 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           factory=Path("src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFactory.java").read_text()
+          flow=Path("src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java").read_text()
+          comparator=Path("src/main/java/ghidrassist/hardware/HardwareFirmwareComparison.java").read_text()
           ui=Path("src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java").read_text()
           doc=Path("docs/ga14-firmware-configuration-comparison.md").read_text()
           required_factory=[
@@ -62,11 +75,26 @@ jobs:
               "report.startupEvidence.unboundAliasStores()",
               "report.sourceInventory.vbr()",
               "source.uncertain()",
+              "report.chipSelectSourceInventory.sources()",
+              "report.chipSelectSourceInventory.complete()",
           ]
           for token in required_factory:
               assert token in factory, token
           assert "configurationEvidenceCsv" not in factory
           assert ".markdown" not in factory.lower()
+          for token in [
+              "HardwareChipSelectSourceEvidence.from(",
+              "Function-local CS source snapshots retained:",
+              "chipSelectSourceInventory",
+          ]:
+              assert token in flow, token
+          for token in [
+              "Kind.CHIP_SELECT_WINDOW",
+              "candidateContexts()",
+              "UNKNOWN_DUE_TO_INCOMPLETE_SOURCE",
+              "windowEvidence(",
+          ]:
+              assert token in comparator, token
           for token in [
               'new JButton("Set diff baseline")',
               'new JButton("Compare firmware...")',
