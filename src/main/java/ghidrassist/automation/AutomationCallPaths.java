@@ -384,7 +384,8 @@ public final class AutomationCallPaths {
         out.addProperty("returned",rows.size());
         out.addProperty("next_offset",offset+rows.size());
         out.addProperty("has_more",
-            offset+rows.size()<state.hits.size() || !totalPathsKnown);
+            offset+rows.size()<state.hits.size());
+        out.addProperty("may_have_undiscovered_paths",!totalPathsKnown);
         out.addProperty("evidence",
             "Static Ghidra CALL references and narrow CPU32 MOVEA-immediate register-call patterns and bounded straight-line NOP/MOVEQ chains; other indirect sites unresolved; no execution, MM state or physical mapping established");
         return out;
