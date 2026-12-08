@@ -1,3 +1,18 @@
+## GA-18 — formalny odbiór Automation API v3 + exact-head CI DONE (2026-12-08)
+
+**GA-18: DONE według bieżącej decyzji projektowej: Automation API v3 + izolowane GitHub Actions, bez reaktywacji historycznych workerów/timerów Wyse/Precision/Supervisora.** Formalny pakiet [PR #469](https://github.com/bogkom/GhidrAssist/pull/469) został squash-merged jako `182dad7e4a18a1d787b105a7ce8a2bcfa440bfb4` z exact HEAD `433298b80c7ef083a69004710ba94048ed3a3df8`; **7/7 wymaganych GitHub Actions workflow runs SUCCESS**, bez nierozwiązanych wątków review.
+
+Exact-head acceptance set:
+- `GA-18 local agent launcher contract` run `48088556090` SUCCESS — schema-v3 launcher/session contract, bounded canonical JSON i transport policy.
+- `GA-18 isolated review-copy Automation API regression` run `48088555953` SUCCESS — rzeczywisty izolowany CodeBrowser: Review prepare → Apply → native Undo, source-pair JSON-RPC/CLI, stale-cursor/offline-tamper guards oraz odmowa złego source SHA przed zapisem.
+- `GA-15 bounded agent findings and context regressions` run `48088555969` SUCCESS — jawne limity tool/findings/evidence i loss receipts.
+- `GA-12/15 real ReAct evidence pages and explicit local checkpoint` run `48088555973` SUCCESS — source/run/revision-bound evidence i lokalny checkpoint bez dziedziczenia authority.
+- `GA-15/18 running ReAct cancel, Program switch and late callback E2E` run `48088556255` SUCCESS — exact-run cancel, Program switch i late-callback refusal.
+- `GA-15/18 real ReAct Ghidra tool through JSON-RPC and CLI` run `48088556386` SUCCESS — istniejące natywne read-only narzędzie Ghidry przez ReAct → lokalny Bearer JSON-RPC → osobny CLI → offline checkpoint/history.
+- `Hardware Analysis extension integration build` run `48088556032` SUCCESS — pełny Java25/Ghidra 12.1.4 PUBLIC build i izolowane regresje.
+
+**Granice DONE:** Bearer authentication nie daje automatycznie prawa zapisu; produkcyjne write pozostaje wyłączone. Jedyny zaakceptowany automated write path to jawnie opt-in, izolowany review-copy AUTO_SAFE z ponowną kontrolą project path, Program path i executable SHA-256. DONE nie reaktywuje Supervisora/Wyse/Precision, nie dowodzi wykonania prywatnego ECU411 firmware ani stanu MCU, nie uwierzytelnia człowieka/AI i nie jest manualnym GUI/Supervisor PASS.
+
 ## GA-15 — formalny odbiór bounded Agentic evidence + policy DONE (2026-12-08)
 
 **GA-15: DONE według jawnego kryterium roadmapy „Don't duplicate existing tools; budget/policy evidence regression”.** Formalny pakiet [PR #467](https://github.com/bogkom/GhidrAssist/pull/467) został squash-merged jako `796649db386c50c8d8a0aeabae67f691b10e3ff3` z exact HEAD `cd2bb9b1f4d09a7330413714e3c4216bcde07bfe`; **7/7 wymaganych GitHub Actions workflow runs SUCCESS**, bez nierozwiązanych wątków review.
@@ -5581,7 +5596,7 @@ The originating document has 18 *sections*, not 18 independent feature checkboxe
 | GA-15 | 13.7 | Agentic planning, indirect calls, context, pagination, stale cache | **DONE (2026-12-08): formal exact-head acceptance; bounded loss-aware evidence, revision-pinned pagination/history, run-local budgets/policy, cancellation/Program-switch guards and real ReAct→Automation API→CLI handoff verified in isolated Ghidra 12.1.4** | **ACCEPTED:** don't duplicate existing tools; budget/policy evidence regression |
 | GA-16 | 15 | Physical PDF page/printed label, register tables, sourced RAG | **DONE (2026-12-08): formal exact-head acceptance; physical-page/printed-folio ambiguity stays fail-closed and publisher/index provenance is retained** | **ACCEPTED:** no auto-promotion of ambiguous PDF rows; page/edition evidence |
 | GA-17 | 16 | CI, synthetic tests, isolated ECU411 project acceptance and rollback | **DONE (2026-12-08): formal exact-head acceptance; SHA-pinned Ghidra 12.1.4 build, artifact hashes and reversible real-Ghidra synthetic tests verified** | **ACCEPTED:** compile 12.1.4, record artifacts/hashes, reversible actual-Ghidra test |
-| GA-18 | 17 + current decision | Automation API v3 + exact-head isolated GitHub Actions | **PARTIAL (current path 2026-12-08): historical Wyse/Precision Supervisor workers/timers stopped; schema-v3 transport, source pinning, review-copy and Agentic CI already implemented, pending one formal exact-head acceptance set** | Canonical/bounded v3 receipts, exact Program/revision/SHA pinning, explicit opt-in write policy, quota/policy safeguards, real isolated CodeBrowser Review/Apply/Undo and verified exact-head CI evidence |
+| GA-18 | 17 + current decision | Automation API v3 + exact-head isolated GitHub Actions | **DONE (2026-12-08): formal exact-head acceptance; canonical v3/Bearer transport, exact Program/revision/SHA guards, explicit opt-in review-copy writes, quota/policy controls and real CodeBrowser ReAct/Review/Apply/Undo/CLI verified** | **ACCEPTED:** canonical/bounded v3 receipts, exact Program/revision/SHA pinning, explicit opt-in write policy, quota/policy safeguards, real isolated CodeBrowser Review/Apply/Undo and verified exact-head CI evidence |
 
 ## Dependency order and milestones
 
