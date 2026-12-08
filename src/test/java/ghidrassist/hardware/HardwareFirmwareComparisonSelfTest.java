@@ -35,7 +35,25 @@ public final class HardwareFirmwareComparisonSelfTest {
             boolean vbrComplete,long omittedVbr) {
         return new HardwareFirmwareComparison.Snapshot(path,sha,LANG,"MC68332",7,
             registers,registerComplete,omittedRegisters,
-            vbr,vbrComplete,omittedVbr);
+            vbr,vbrComplete,omittedVbr,List.of(),true,0);
+    }
+
+    private static HardwareFirmwareComparison.ChipSelectContext cs(
+            long function,long pc,int candidates,boolean uncertain,
+            Integer bar,Integer or,Integer par) {
+        java.util.Map<String,Integer> words=new java.util.LinkedHashMap<>();
+        if(bar!=null)words.put("CSBAR0",bar);
+        if(or!=null)words.put("CSOR0",or);
+        if(par!=null)words.put("CSPAR0",par);
+        return new HardwareFirmwareComparison.ChipSelectContext(
+            function,pc,0xfff000L,words,candidates,uncertain);
+    }
+
+    private static HardwareFirmwareComparison.Snapshot snapCs(String path,
+            String sha,List<HardwareFirmwareComparison.ChipSelectContext> contexts,
+            boolean complete,long omitted) {
+        return new HardwareFirmwareComparison.Snapshot(path,sha,LANG,"MC68332",7,
+            List.of(),true,0,List.of(),true,0,contexts,complete,omitted);
     }
 
     public static void main(String[] args) {
@@ -122,6 +140,64 @@ public final class HardwareFirmwareComparisonSelfTest {
         var removal=HardwareFirmwareComparison.compare(base,noRight);
         ok(removal.leftOnly()==4 && removal.exactCandidateChanges()==0,
             "complete source absence is source-only, never an executed removal");
+
+        var csLeft=snapCs("/cs-left",A,
+            List.of(cs(0x100,0x120,1,false,0x387c,0x7c30,0x2f7f)),
+            true,0);
+        var csRight=snapCs("/cs-right",B,
+            List.of(cs(0x300,0x320,1,false,0x387d,0x7c30,0x2f7f)),
+            true,0);
+        var csExact=HardwareFirmwareComparison.compare(csLeft,csRight);
+        ok(csExact.deltas().stream().anyMatch(d->
+                d.kind()==HardwareFirmwareComparison.Kind.CHIP_SELECT_WINDOW &&
+                "CS0".equals(d.identity()) &&
+                d.state()==HardwareFirmwareComparison.State.EXACT_CANDIDATE_CHANGE &&
+                d.leftEvidence().contains("range=") &&
+                d.rightEvidence().contains("range=")),
+            "single exact function-local contexts expose conditional CS0 window delta");
+
+        var csMulti=snapCs("/cs-multi",B,
+            List.of(
+                cs(0x300,0x320,1,false,0x387d,0x7c30,0x2f7f),
+                cs(0x400,0x420,1,false,0x387e,0x7c30,0x2f7f)),
+            true,0);
+        var csAmbiguous=HardwareFirmwareComparison.compare(csLeft,csMulti);
+        ok(csAmbiguous.deltas().stream().anyMatch(d->
+                d.kind()==HardwareFirmwareComparison.Kind.CHIP_SELECT_WINDOW &&
+                "FUNCTION_LOCAL_CS_CONTEXTS".equals(d.identity()) &&
+                d.state()==HardwareFirmwareComparison.State.AMBIGUOUS_SOURCE_CHANGE) &&
+            csAmbiguous.deltas().stream().noneMatch(d->
+                d.kind()==HardwareFirmwareComparison.Kind.CHIP_SELECT_WINDOW &&
+                d.state()==HardwareFirmwareComparison.State.EXACT_CANDIDATE_CHANGE),
+            "multiple function contexts are never combined into an exact CS map");
+
+        var csBranchAlternative=snapCs("/cs-branch",B,
+            List.of(cs(0x300,0x320,2,false,0x387d,0x7c30,0x2f7f)),
+            true,0);
+        var csBranchDiff=HardwareFirmwareComparison.compare(csLeft,csBranchAlternative);
+        ok(csBranchDiff.deltas().stream().anyMatch(d->
+                d.kind()==HardwareFirmwareComparison.Kind.CHIP_SELECT_WINDOW &&
+                d.state()==HardwareFirmwareComparison.State.AMBIGUOUS_SOURCE_CHANGE),
+            "multiple branch/source candidates within one function remain ambiguous");
+
+        var csIncomplete=snapCs("/cs-incomplete",B,
+            List.of(cs(0x300,0x320,1,false,0x387d,0x7c30,0x2f7f)),
+            false,1);
+        var csUnknown=HardwareFirmwareComparison.compare(csLeft,csIncomplete);
+        ok(csUnknown.deltas().stream().anyMatch(d->
+                d.kind()==HardwareFirmwareComparison.Kind.CHIP_SELECT_WINDOW &&
+                d.state()==HardwareFirmwareComparison.State.UNKNOWN_DUE_TO_INCOMPLETE_SOURCE),
+            "omitted chip-select contexts prevent exact delta claims");
+
+        var csPartial=snapCs("/cs-partial",B,
+            List.of(cs(0x300,0x320,1,false,0x387d,null,0x2f7f)),
+            true,0);
+        var csPartialDiff=HardwareFirmwareComparison.compare(csLeft,csPartial);
+        ok(csPartialDiff.deltas().stream().anyMatch(d->
+                d.kind()==HardwareFirmwareComparison.Kind.CHIP_SELECT_WINDOW &&
+                "CS0".equals(d.identity()) &&
+                d.state()==HardwareFirmwareComparison.State.AMBIGUOUS_SOURCE_CHANGE),
+            "missing CSOR/CSPAR evidence cannot become exact window change");
 
         var sameSha=HardwareFirmwareComparison.compare(base,
             snap("/copy",A,base.registers(),true,0,base.vbr(),true,0));
