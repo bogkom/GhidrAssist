@@ -62,6 +62,74 @@ class ApiCompletion(unittest.TestCase):
         self.assertIn('"function-xrefs-body"',cli)
         self.assertIn('parser.add_argument("--expected-revision"',cli)
 
+    def test_entry_xrefs_and_analysis_bundle_are_bounded_and_revision_fenced(self):
+        entry=(ROOT/"src/main/java/ghidrassist/automation/AutomationEntryXrefs.java").read_text()
+        bundle=(ROOT/"src/main/java/ghidrassist/automation/AutomationAnalysisBundle.java").read_text()
+        server=(ROOT/"src/main/java/ghidrassist/automation/AutomationServer.java").read_text()
+        cli=(ROOT/"tools/ghidrassist-agent").read_text()
+        ast.parse(cli)
+
+        for token in (
+            "MAX_VISITED=8192",
+            "MAX_OFFSET=4096",
+            "MAX_LIMIT=200",
+            "Subsequent entry XREF page requires revision and function entry",
+            "Entry XREF revision mismatch",
+            "total_known",
+            "scan_truncated",
+            "STALE_REVISION: Program or function changed during entry XREF collection",
+        ):
+            self.assertIn(token,entry)
+        for token in (
+            "MAX_INSTRUCTIONS=4096",
+            "MAX_REFERENCE_VISITS=16384",
+            "MAX_MMIO_ROWS=100",
+            "AutomationEntryXrefs.query(",
+            "incoming_total_known",
+            "incoming_total_is_lower_bound",
+            "mmio_candidates_total_known",
+            "reference_scan_truncated",
+            'addProperty("complete",complete)',
+            "STALE_REVISION: Program or function changed during analysis bundle collection",
+        ):
+            self.assertIn(token,bundle)
+        for mutation in ("startTransaction(", "setBytes(", "createFunction(", "removeFunction("):
+            self.assertNotIn(mutation,entry)
+            self.assertNotIn(mutation,bundle)
+
+        self.assertIn("AutomationAnalysisBundle.capture(program,function)",server)
+        self.assertIn("AutomationEntryXrefs.query(",server)
+        self.assertIn("STALE_REVISION: Program changed before Decompiler task start",server)
+        # The old inline implementations iterated to an exact total without
+        # a page/global budget. Dispatch now delegates to the bounded classes.
+        bundle_branch=server.split('"analysis.bundle".equals(method)')[1].split(
+            '"function.snapshot".equals(method)')[0]
+        entry_branch=server.split('"function.xrefs".equals(method)')[1].split(
+            '"hardware.review.prepare".equals(method)')[0]
+        self.assertNotIn("getReferencesTo(function.getEntryPoint())",bundle_branch)
+        self.assertNotIn("getReferencesTo(function.getEntryPoint())",entry_branch)
+        self.assertIn('"function.xrefs"',cli)
+        self.assertIn("xrefs: nonzero offset requires --expected-revision",cli)
+
+    def test_later_entry_xref_page_requires_original_entry_and_revision(self):
+        cases=[
+            (["xrefs","--offset","1"], "missing both anchors"),
+            (["xrefs","--offset","1","--expected-revision","7"],
+             "missing function entry"),
+            (["xrefs","--offset","1","--expected-entry","00000020"],
+             "missing Program revision"),
+        ]
+        for args,why in cases:
+            with self.subTest(why=why):
+                completed=subprocess.run(
+                    [sys.executable,str(ROOT/"tools/ghidrassist-agent"),*args],
+                    capture_output=True,text=True,check=False)
+                self.assertEqual(2,completed.returncode)
+                self.assertIn(
+                    "xrefs: nonzero offset requires --expected-revision "
+                    "and --expected-entry from the first page",
+                    completed.stderr)
+
     def test_later_listing_page_requires_original_address_and_revision(self):
         """Reject moving-UI-cursor pagination before attempting any RPC."""
         cli=ROOT/"tools/ghidrassist-agent"
