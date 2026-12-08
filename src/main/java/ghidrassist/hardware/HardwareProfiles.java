@@ -285,28 +285,62 @@ public final class HardwareProfiles {
             WritePolicy.UNKNOWN,null));
         r.add(new Register("SIM","SWSR",0x0a27,8,List.of(),source,
             "D-4 (PDF page 218)",Access.SUPERVISOR,WritePolicy.UNKNOWN,null));
-        r.add(new Register("SIM","PORTE0",0x0a11,8,List.of(),source,
+        // MC68332UM Motorola 1995 D.2.6--D.2.11, printed D-8/D-9,
+        // physical PDF 222/223. These are source-side complete-byte field
+        // interpretations only. They do not prove current pin levels,
+        // active directions, bus-control assignment, IRQ assertion or MODCLK.
+        List<BitField> peDataFields=new ArrayList<>();
+        List<BitField> peDirectionFields=new ArrayList<>();
+        List<BitField> peAssignmentFields=new ArrayList<>();
+        String[] peControls={"SIZ1","SIZ0","AS","DS","RMC","AVEC","DSACK1","DSACK0"};
+        List<BitField> pfDataFields=new ArrayList<>();
+        List<BitField> pfDirectionFields=new ArrayList<>();
+        List<BitField> pfAssignmentFields=new ArrayList<>();
+        String[] pfControls={"IRQ7","IRQ6","IRQ5","IRQ4","IRQ3","IRQ2","IRQ1","MODCLK"};
+        for(int bit=7;bit>=0;bit--){
+            int mask=1<<bit;
+            peDataFields.add(new BitField("PE"+bit,mask,
+                "Port E data-latch bit "+bit,null,"D-8 (PDF page 222)",false));
+            peDirectionFields.add(new BitField("DDE"+bit,mask,
+                "Port E direction bit "+bit+": 1=output, 0=input",
+                null,"D-8 (PDF page 222)",false));
+            peAssignmentFields.add(new BitField("PEPA"+bit,mask,
+                "Port E assignment bit "+bit+": 1="+peControls[7-bit]+
+                    ", 0=PE"+bit+" I/O",
+                null,"D-8 (PDF page 222)",false));
+            pfDataFields.add(new BitField("PF"+bit,mask,
+                "Port F data-latch bit "+bit,null,"D-9 (PDF page 223)",false));
+            pfDirectionFields.add(new BitField("DDF"+bit,mask,
+                "Port F direction bit "+bit+": 1=output, 0=input",
+                null,"D-9 (PDF page 223)",false));
+            pfAssignmentFields.add(new BitField("PFPA"+bit,mask,
+                "Port F assignment bit "+bit+": 1="+pfControls[7-bit]+
+                    ", 0=PF"+bit+" I/O",
+                null,"D-9 (PDF page 223)",false));
+        }
+        String portSource=source+" ; MC68332UM Motorola 1995 D.2.6-D.2.11";
+        r.add(new Register("SIM","PORTE0",0x0a11,8,peDataFields,portSource,
             "D-4 (PDF page 218)",Access.CONFIGURABLE_SUPERVISOR_USER,
             WritePolicy.UNKNOWN,null));
-        r.add(new Register("SIM","PORTE1",0x0a13,8,List.of(),source,
+        r.add(new Register("SIM","PORTE1",0x0a13,8,peDataFields,portSource,
             "D-4 (PDF page 218)",Access.CONFIGURABLE_SUPERVISOR_USER,
             WritePolicy.UNKNOWN,null));
-        r.add(new Register("SIM","DDRE",0x0a15,8,List.of(),source,
+        r.add(new Register("SIM","DDRE",0x0a15,8,peDirectionFields,portSource,
             "D-4 (PDF page 218)",Access.CONFIGURABLE_SUPERVISOR_USER,
             WritePolicy.UNKNOWN,null));
-        r.add(new Register("SIM","PEPAR",0x0a17,8,List.of(),source,
+        r.add(new Register("SIM","PEPAR",0x0a17,8,peAssignmentFields,portSource,
             "D-4 (PDF page 218)",Access.SUPERVISOR,
             WritePolicy.UNKNOWN,null));
-        r.add(new Register("SIM","PORTF0",0x0a19,8,List.of(),source,
+        r.add(new Register("SIM","PORTF0",0x0a19,8,pfDataFields,portSource,
             "D-4 (PDF page 218)",Access.CONFIGURABLE_SUPERVISOR_USER,
             WritePolicy.UNKNOWN,null));
-        r.add(new Register("SIM","PORTF1",0x0a1b,8,List.of(),source,
+        r.add(new Register("SIM","PORTF1",0x0a1b,8,pfDataFields,portSource,
             "D-4 (PDF page 218)",Access.CONFIGURABLE_SUPERVISOR_USER,
             WritePolicy.UNKNOWN,null));
-        r.add(new Register("SIM","DDRF",0x0a1d,8,List.of(),source,
+        r.add(new Register("SIM","DDRF",0x0a1d,8,pfDirectionFields,portSource,
             "D-4 (PDF page 218)",Access.CONFIGURABLE_SUPERVISOR_USER,
             WritePolicy.UNKNOWN,null));
-        r.add(new Register("SIM","PFPAR",0x0a1f,8,List.of(),source,
+        r.add(new Register("SIM","PFPAR",0x0a1f,8,pfAssignmentFields,portSource,
             "D-4 (PDF page 218)",Access.SUPERVISOR,
             WritePolicy.UNKNOWN,null));
         r.add(new Register("SIM","PORTC",0x0a41,8,List.of(),source,

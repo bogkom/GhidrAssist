@@ -225,6 +225,57 @@ public final class HardwareBitfieldDecoderSelfTest {
               HardwareBitfieldDecoder.decode(mc,"RSR",null,8).status()
                 ==HardwareBitfieldDecoder.Status.VALUE_UNKNOWN,
             "RSR word-width, generic CPU32 and unknown values fail closed");
+        // MC68332UM D-8/D-9 Port E/F source fields. Complete-byte
+        // literals are decoded as static candidates only, never live pins.
+        for(String regName:java.util.List.of(
+                "PORTE0","PORTE1","DDRE","PEPAR",
+                "PORTF0","PORTF1","DDRF","PFPAR")){
+            var port=HardwareBitfieldDecoder.decode(mc,regName,0xa5,8);
+            check(port.status()==HardwareBitfieldDecoder.Status.DECODED &&
+                    port.fields().size()==8 && port.unspecifiedMask()==0 &&
+                    port.fields().stream().allMatch(f->
+                        f.sourcePage().equals(
+                            regName.contains("E") && !regName.contains("F")?
+                                "D-8 (PDF page 222)":"D-9 (PDF page 223)") &&
+                        !f.writeOnceAfterReset()),
+                regName+" has eight complete source-page-claimed bits");
+            check(HardwareBitfieldDecoder.decode(cpu,regName,0xa5,8).status()
+                    ==HardwareBitfieldDecoder.Status.DEVICE_NOT_SELECTED &&
+                  HardwareBitfieldDecoder.decode(mc,regName,0xa5,16).status()
+                    ==HardwareBitfieldDecoder.Status.WIDTH_MISMATCH &&
+                  HardwareBitfieldDecoder.decode(mc,regName,null,8).status()
+                    ==HardwareBitfieldDecoder.Status.VALUE_UNKNOWN,
+                regName+" fails closed outside explicit complete-byte MC68332 source");
+        }
+        var ddre=HardwareBitfieldDecoder.decode(mc,"DDRE",0x81,8);
+        check(ddre.fields().stream().anyMatch(f->
+                    f.name().equals("DDE7") && f.mask()==0x80 && f.value()==1) &&
+              ddre.fields().stream().anyMatch(f->
+                    f.name().equals("DDE0") && f.mask()==0x01 && f.value()==1) &&
+              ddre.summary().contains("active pin direction") &&
+              mc.register("DDRE").resetValue==null,
+            "DDRE mask endpoints and direction caution; reset not auto-asserted");
+        var pepar=HardwareBitfieldDecoder.decode(mc,"PEPAR",0x81,8);
+        check(pepar.fields().stream().anyMatch(f->
+                    f.name().equals("PEPA7") && f.mask()==0x80) &&
+              pepar.fields().stream().anyMatch(f->
+                    f.name().equals("PEPA0") && f.mask()==0x01) &&
+              pepar.summary().contains("no active bus-control"),
+            "PEPAR assignment candidates retain SIZ/DSACK semantics without active bus claim");
+        var pfpar=HardwareBitfieldDecoder.decode(mc,"PFPAR",0x81,8);
+        check(pfpar.fields().stream().anyMatch(f->
+                    f.name().equals("PFPA7") && f.mask()==0x80) &&
+              pfpar.fields().stream().anyMatch(f->
+                    f.name().equals("PFPA0") && f.mask()==0x01) &&
+              pfpar.summary().contains("IRQ") &&
+              pfpar.summary().contains("MODCLK"),
+            "PFPAR assignment candidates never assert IRQ/MODCLK activity");
+        var porte=HardwareBitfieldDecoder.decode(mc,"PORTE0",0xff,8);
+        check(porte.summary().contains("physical pin logic") &&
+              mc.register("PORTE0").resetValue==null &&
+              mc.register("PORTF0").resetValue==null,
+            "PORT data latch value is not a physical pin or reset-state assertion");
+
         // Public records are also consumed by evidence renderers: do
         // not accept fabricated sourced fields independent of decode().
         {

@@ -80,9 +80,10 @@ public final class RAGSearchToolProvider implements ToolProvider {
         citedProps.add("filename",stringProperty(
             "Exact indexed MC68332UM PDF source filename"));
         citedProps.add("register",stringProperty(
-            "SIMCR/SYNCR/RSR/SYPCR/PICR/PITR; reviewed MC68332 fields only"));
+            "SIMCR/SYNCR/RSR/SYPCR/PICR/PITR/PORTE0/PORTE1/DDRE/PEPAR/"+
+            "PORTF0/PORTF1/DDRF/PFPAR; reviewed MC68332 fields only"));
         citedProps.add("field",stringProperty(
-            "Optional reviewed field e.g. MM, EXT, SYS, SWE, SWT, PIRQL, PITM"));
+            "Optional reviewed field e.g. MM, EXT, SWE, PIRQL, PE7, DDE7, PEPA7, PFPA0"));
         citedProps.add("scope",scopeProperty());
         citations.add("properties",citedProps);
         JsonArray citationRequired=new JsonArray();
@@ -100,8 +101,8 @@ public final class RAGSearchToolProvider implements ToolProvider {
                 + "For table layout always verify the original PDF visually.",
                 page, getProviderName()),
             new NativeTool(FIELD,
-                "Read reviewed MC68332UM field heading, meaning, source folio "
-                + "and SHA-256 evidence from one indexed D-5/D-6/D-7 or D-10/D-11 source snapshot. "
+                "Read reviewed MC68332UM field meaning and source folio from "
+                + "indexed D-5..D-11 source snapshots, including Port E/F D-8/D-9. "
                 + "Explicit MC68332 required; index-time text NOT PDF authentication.",
                 citations,getProviderName()));
     }
@@ -195,13 +196,18 @@ public final class RAGSearchToolProvider implements ToolProvider {
                     boolean resetStatus=register.equals("RSR");
                     boolean newFields=register.equals("SYPCR") ||
                         register.equals("PICR") || register.equals("PITR");
-                    if(!resetStatus && !newFields && !register.equals("SIMCR") &&
-                            !register.equals("SYNCR"))
+                    boolean portFields=java.util.Set.of(
+                        "PORTE0","PORTE1","DDRE","PEPAR",
+                        "PORTF0","PORTF1","DDRF","PFPAR").contains(register);
+                    if(!resetStatus && !newFields && !portFields &&
+                            !register.equals("SIMCR") && !register.equals("SYNCR"))
                         return ToolResult.error("Unreviewed MC68332 register");
                     List<Integer> physicalPages=resetStatus?
                         ghidrassist.core.RAGSimResetStatusCitationView.PAGES:
                         newFields?
                             ghidrassist.core.RAGSimProtectionTimerCitationView.PAGES:
+                        portFields?
+                            ghidrassist.core.RAGSimPortCitationView.PAGES:
                             ghidrassist.core.RAGManualFieldCitationView.PAGES;
                     var pages=RAGEngine.getIndexedPdfPagesEvidence(
                         filename,physicalPages);
@@ -218,6 +224,9 @@ public final class RAGSearchToolProvider implements ToolProvider {
                             "MC68332",filename,field,pages):
                         newFields?
                             ghidrassist.core.RAGSimProtectionTimerCitationView.render(
+                                "MC68332",filename,register,field,pages):
+                        portFields?
+                            ghidrassist.core.RAGSimPortCitationView.render(
                                 "MC68332",filename,register,field,pages):
                             ghidrassist.core.RAGManualFieldCitationView.render(
                                 "MC68332",filename,register,field,pages);
