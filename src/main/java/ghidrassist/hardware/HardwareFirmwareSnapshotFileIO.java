@@ -8,6 +8,9 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.Objects;
 
 /**
@@ -21,22 +24,57 @@ import java.util.Objects;
 public final class HardwareFirmwareSnapshotFileIO {
     private HardwareFirmwareSnapshotFileIO() {}
 
+    /**
+     * Exact transport identity plus the decoded detached evidence. The
+     * transport SHA-256 identifies the local .ghfs bytes that were read; it is
+     * not a signature and does not authenticate firmware or hardware state.
+     */
+    public record Loaded(
+            HardwareFirmwareComparison.Snapshot snapshot,
+            String transportSha256,int byteCount) {
+        public Loaded {
+            Objects.requireNonNull(snapshot,"snapshot");
+            if(transportSha256==null ||
+                    !transportSha256.matches("[0-9a-f]{64}") ||
+                    byteCount<=0 ||
+                    byteCount>HardwareFirmwareSnapshotCodec.MAX_FILE_BYTES)
+                throw new IllegalArgumentException(
+                    "Invalid portable snapshot transport identity");
+        }
+    }
+
     public record Pair(
-            HardwareFirmwareComparison.Snapshot left,
-            HardwareFirmwareComparison.Snapshot right,
+            Loaded left,
+            Loaded right,
             HardwareFirmwareComparison.Report report) {
         public Pair {
             Objects.requireNonNull(left,"left");
             Objects.requireNonNull(right,"right");
             Objects.requireNonNull(report,"report");
-            if(report.left()!=left || report.right()!=right)
+            if(report.left()!=left.snapshot() ||
+                    report.right()!=right.snapshot())
                 throw new IllegalArgumentException(
                     "Snapshot comparison result is not bound to loaded inputs");
         }
+
+        /**
+         * Deterministic receipt followed by the unchanged bounded GA-14 report.
+         * Local filesystem paths are deliberately absent from the receipt.
+         */
+        public String render() {
+            return "# GA-14 portable snapshot transport receipt\n\n"+
+                "- Left .ghfs SHA-256: "+left.transportSha256()+
+                    "; bytes: "+left.byteCount()+".\n"+
+                "- Right .ghfs SHA-256: "+right.transportSha256()+
+                    "; bytes: "+right.byteCount()+".\n"+
+                "- Transport SHA-256 identifies exact snapshot bytes only; "+
+                    "it is not a signature and does not authenticate firmware, "+
+                    "Ghidra project, operator or hardware state.\n\n"+
+                report.render();
+        }
     }
 
-    public static HardwareFirmwareComparison.Snapshot load(Path file)
-            throws IOException {
+    public static Loaded loadDetailed(Path file) throws IOException {
         if(file==null || !Files.isRegularFile(file))
             throw new IllegalArgumentException(
                 "Snapshot must be an existing local regular file");
@@ -69,15 +107,32 @@ public final class HardwareFirmwareSnapshotFileIO {
                 "Snapshot must contain canonical ASCII transport bytes",
                 invalidAscii);
         }
-        return HardwareFirmwareSnapshotCodec.decode(encoded);
+        HardwareFirmwareComparison.Snapshot snapshot=
+            HardwareFirmwareSnapshotCodec.decode(encoded);
+        return new Loaded(snapshot,sha256(bytes),bytes.length);
+    }
+
+    public static HardwareFirmwareComparison.Snapshot load(Path file)
+            throws IOException {
+        return loadDetailed(file).snapshot();
     }
 
     public static Pair compare(Path leftFile,Path rightFile)
             throws IOException {
-        HardwareFirmwareComparison.Snapshot left=load(leftFile);
-        HardwareFirmwareComparison.Snapshot right=load(rightFile);
+        Loaded left=loadDetailed(leftFile);
+        Loaded right=loadDetailed(rightFile);
         HardwareFirmwareComparison.Report report=
-            HardwareFirmwareComparison.compare(left,right);
+            HardwareFirmwareComparison.compare(
+                left.snapshot(),right.snapshot());
         return new Pair(left,right,report);
+    }
+
+    private static String sha256(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(
+                MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch(NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 unavailable",impossible);
+        }
     }
 }

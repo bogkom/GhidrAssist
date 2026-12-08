@@ -1135,11 +1135,14 @@ public final class HardwareAnalysisTab extends JPanel {
         try {
             var pair=ghidrassist.hardware.HardwareFirmwareSnapshotFileIO.compare(
                 leftFile.toPath(),rightFile.toPath());
-            showFirmwareComparison(pair.report(),
-                "Offline firmware snapshot diff — "+
-                    shortSha(pair.left().executableSha256())+" → "+
-                    shortSha(pair.right().executableSha256()),
-                "GA-14 offline snapshot diff; no Ghidra Program opened or modified");
+            showFirmwareComparison(pair.report(),pair.render(),
+                "Offline firmware snapshot diff — .ghfs "+
+                    shortSha(pair.left().transportSha256())+" → "+
+                    shortSha(pair.right().transportSha256()),
+                "GA-14 offline snapshot diff "+
+                    shortSha(pair.left().transportSha256())+" → "+
+                    shortSha(pair.right().transportSha256())+
+                    "; no Ghidra Program opened or modified");
         } catch(Exception unsafe) {
             JOptionPane.showMessageDialog(this,
                 "Snapshot comparison refused.\n"+unsafe.getMessage(),
@@ -1172,7 +1175,7 @@ public final class HardwareAnalysisTab extends JPanel {
                 "Firmware comparison refused",JOptionPane.WARNING_MESSAGE);
             return;
         }
-        showFirmwareComparison(comparison,
+        showFirmwareComparison(comparison,comparison.render(),
             "Firmware source diff — "+
                 shortSha(firmwareComparisonBaseline.executableSha256())+" → "+
                 shortSha(latestFirmwareSnapshot.executableSha256()),
@@ -1181,8 +1184,8 @@ public final class HardwareAnalysisTab extends JPanel {
 
     private void showFirmwareComparison(
             ghidrassist.hardware.HardwareFirmwareComparison.Report comparison,
-            String title,String statusPrefix){
-        JTextArea text=new JTextArea(comparison.render());
+            String rendered,String title,String statusPrefix){
+        JTextArea text=new JTextArea(rendered);
         text.setEditable(false);
         text.setCaretPosition(0);
         text.setLineWrap(false);

@@ -181,9 +181,20 @@ any Ghidra Program. This is intentionally a file-only read path:
 - language/profile compatibility is still enforced by the existing comparator,
   so offline files cannot bypass the explicit MC68332/same-language contract.
 
-The displayed report is the same bounded static-evidence report used for a
-live Analyze comparison. Portable checksums remain transport-integrity checks,
-not signatures or proof of firmware/hardware authenticity.
+The displayed offline report is prefixed by a deterministic transport receipt:
+the exact SHA-256 and byte count of each `.ghfs` input. Those hashes bind the
+comparison to the precise portable files that were read and are deliberately
+shown separately from each snapshot's **original executable import SHA-256**.
+The UI title/status use the transport hashes for the offline operation.
+
+The receipt does not contain local filesystem paths. With v2 inputs it also
+cannot reconstruct the redacted Ghidra Program/project paths. The transport
+hashes and the embedded snapshot checksum are integrity/provenance identifiers,
+not signatures or proof of firmware origin, project authenticity, runtime
+execution or hardware state.
+
+The bounded static-evidence body remains the same
+`HardwareFirmwareComparison` report used for a live Analyze comparison.
 
 ## Genuine two-Program Ghidra regression
 
