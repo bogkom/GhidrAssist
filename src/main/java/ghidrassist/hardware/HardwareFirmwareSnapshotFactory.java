@@ -58,9 +58,19 @@ public final class HardwareFirmwareSnapshotFactory {
             vbrComplete=report.sourceInventory.sourceBound() && omittedVbr==0;
         }
 
+        List<HardwareFirmwareComparison.ChipSelectContext> chipSelect=
+            new ArrayList<>();
+        for(HardwareChipSelectSourceEvidence.Source source:
+                report.chipSelectSourceInventory.sources())
+            chipSelect.add(new HardwareFirmwareComparison.ChipSelectContext(
+                source.function(),source.pc(),source.simBase(),source.words(),
+                source.candidateContexts(),source.uncertain()));
+
         return new HardwareFirmwareComparison.Snapshot(
             programPath,revision.sourceSha256(),revision.language(),"MC68332",
             revision.modificationNumber(),registers,registerComplete,
-            report.cfgSitesOmitted,vbr,vbrComplete,omittedVbr);
+            report.cfgSitesOmitted,vbr,vbrComplete,omittedVbr,
+            chipSelect,report.chipSelectSourceInventory.complete(),
+            report.chipSelectSourceInventory.omitted());
     }
 }
