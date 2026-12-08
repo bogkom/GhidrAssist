@@ -237,16 +237,21 @@ public final class AutomationCallPaths {
             if(state.budgetExceeded) break;
         }
     }
+    private static String cursorPart(String value) {
+        return value.length()+":"+value;
+    }
+
     private static String pageCursor(Program program,long revision,
             String origin,Address root,int maxDepth) {
         String identity=program.getDomainFile()==null ?
             "transient:"+program.getName()+":"+
                 Integer.toHexString(System.identityHashCode(program)) :
             program.getDomainFile().getPathname();
-        String material=identity+"\\u001f"+
-            program.getLanguageID()+"\\u001f"+
-            Long.toUnsignedString(revision)+"\\u001f"+
-            origin+"\\u001f"+hex(root)+"\\u001f"+maxDepth;
+        String material=cursorPart(identity)+
+            cursorPart(program.getLanguageID().toString())+
+            cursorPart(Long.toUnsignedString(revision))+
+            cursorPart(origin)+cursorPart(hex(root))+
+            cursorPart(Integer.toString(maxDepth));
         try {
             return HexFormat.of().formatHex(
                 MessageDigest.getInstance("SHA-256").digest(
@@ -327,9 +332,11 @@ public final class AutomationCallPaths {
         out.addProperty("max_depth",maxDepth);
         out.addProperty("offset",offset);
         out.addProperty("limit",limit);
+        boolean totalPathsKnown=!state.budgetExceeded &&
+            state.depthStops==0 && state.unresolvedCalls==0;
         out.addProperty("total_paths",state.hits.size());
-        out.addProperty("total_paths_known",!state.budgetExceeded);
-        out.addProperty("total_paths_is_lower_bound",state.budgetExceeded);
+        out.addProperty("total_paths_known",totalPathsKnown);
+        out.addProperty("total_paths_is_lower_bound",!totalPathsKnown);
         out.addProperty("total_functions",nodes.size());
         out.addProperty("reachable_count",state.reached.size());
         out.addProperty("unreachable_count",nodes.size()-state.reached.size());
@@ -377,7 +384,7 @@ public final class AutomationCallPaths {
         out.addProperty("returned",rows.size());
         out.addProperty("next_offset",offset+rows.size());
         out.addProperty("has_more",
-            offset+rows.size()<state.hits.size() || state.budgetExceeded);
+            offset+rows.size()<state.hits.size() || !totalPathsKnown);
         out.addProperty("evidence",
             "Static Ghidra CALL references and narrow CPU32 MOVEA-immediate register-call patterns and bounded straight-line NOP/MOVEQ chains; other indirect sites unresolved; no execution, MM state or physical mapping established");
         return out;
