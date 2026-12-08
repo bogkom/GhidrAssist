@@ -46,9 +46,8 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
             registers,true,0,vbr,true,0,chipSelect,true,0);
     }
 
-    private static String resign(String encoded) {
-        int start=encoded.lastIndexOf('\n',encoded.length()-2)+1;
-        String payload=encoded.substring(0,start);
+    private static String signPayload(String payload) {
+        if(!payload.endsWith("\n"))throw new AssertionError("payload must end in newline");
         try {
             byte[] digest=MessageDigest.getInstance("SHA-256").digest(
                 payload.getBytes(StandardCharsets.UTF_8));
@@ -58,6 +57,11 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
         } catch(Exception impossible) {
             throw new AssertionError(impossible);
         }
+    }
+
+    private static String resign(String encoded) {
+        int start=encoded.lastIndexOf('\n',encoded.length()-2)+1;
+        return signPayload(encoded.substring(0,start));
     }
 
     public static void main(String[] args) {
@@ -127,8 +131,7 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
         StringBuilder nonCanonicalPayload=new StringBuilder();
         for(int i=0;i<lines.length-2;i++)
             nonCanonicalPayload.append(lines[i]).append('\n');
-        String nonCanonical=resign(nonCanonicalPayload+"CHECKSUM\t"+
-            "0000000000000000000000000000000000000000000000000000000000000000\n");
+        String nonCanonical=signPayload(nonCanonicalPayload.toString());
         rejected(()->HardwareFirmwareSnapshotCodec.decode(nonCanonical),
             "valid-looking but non-canonical row ordering is rejected");
 
@@ -137,7 +140,7 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
             "CRLF transport is rejected rather than silently normalized");
 
         String longLine="X".repeat(5000)+"\n";
-        String longEncoded=resign(
+        String longEncoded=signPayload(
             "GHIDRASSIST-HARDWARE-FIRMWARE-SNAPSHOT\t1\n"+longLine);
         rejected(()->HardwareFirmwareSnapshotCodec.decode(longEncoded),
             "oversized transport line is rejected before parsing");
