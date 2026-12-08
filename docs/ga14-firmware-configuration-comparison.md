@@ -126,9 +126,11 @@ both, detaches snapshots and compares them.
 The regression requires:
 - distinct original-import SHA metadata for the two Programs;
 - exact source-word SIMCR/CSBAR and VBR-base deltas;
-- a decoded CS0 candidate-window delta that remains ambiguous when multiple
-  sequential function-local source contexts exist;
-- no exact active chip-select map inferred by combining contexts;
+- a decoded source-scoped CS0 candidate-window delta with source/range
+  provenance; it is exact only when production evidence resolves one complete
+  non-uncertain context and otherwise remains ambiguous;
+- no exact context-set/active chip-select map inferred by combining functions,
+  branches or MM0/MM1 contexts;
 - unchanged Program modification numbers during Analyze/comparison;
 - the static/runtime warning retained in the emitted diff.
 
