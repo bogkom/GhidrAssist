@@ -7,6 +7,7 @@ on:
       - 'src/main/java/ghidrassist/automation/AutomationAnalysisBundle.java'
       - 'src/main/java/ghidrassist/automation/AutomationServer.java'
       - 'tools/ghidrassist-agent'
+      - 'tools/ga18-wyse-function-xrefs-smoke.py'
       - 'tests/automation/test_api_completion_surface.py'
       - '.github/workflows/ga121518-listing-page-fence.yml'
   push:
@@ -17,6 +18,7 @@ on:
       - 'src/main/java/ghidrassist/automation/AutomationAnalysisBundle.java'
       - 'src/main/java/ghidrassist/automation/AutomationServer.java'
       - 'tools/ghidrassist-agent'
+      - 'tools/ga18-wyse-function-xrefs-smoke.py'
       - 'tests/automation/test_api_completion_surface.py'
   workflow_dispatch:
 permissions:
