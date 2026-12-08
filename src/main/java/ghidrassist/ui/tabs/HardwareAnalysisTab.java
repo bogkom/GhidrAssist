@@ -1005,6 +1005,89 @@ public final class HardwareAnalysisTab extends JPanel {
         status.setText(reason);
     }
 
+    private void setFirmwareComparisonBaseline(){
+        if(!currentScan() || latestFirmwareSnapshot==null){
+            String reason=firmwareComparisonUnavailable==null?
+                "Run a current MC68332 Analyze before setting a baseline.":
+                firmwareComparisonUnavailable;
+            JOptionPane.showMessageDialog(this,reason,
+                "Firmware comparison baseline",JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        firmwareComparisonBaseline=latestFirmwareSnapshot;
+        compareFirmware.setEnabled(true);
+        status.setText("GA-14 baseline captured: "+
+            shortSha(firmwareComparisonBaseline.executableSha256())+
+            " at Program revision "+firmwareComparisonBaseline.modificationNumber()+
+            ". Open/analyze the second firmware to compare.");
+    }
+
+    private void compareFirmwareToBaseline(){
+        if(firmwareComparisonBaseline==null){
+            JOptionPane.showMessageDialog(this,
+                "Set a comparison baseline from a completed MC68332 Analyze first.",
+                "Firmware comparison",JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        if(!currentScan() || latestFirmwareSnapshot==null){
+            String reason=firmwareComparisonUnavailable==null?
+                "Analyze the current Program with the explicit MC68332 profile first.":
+                firmwareComparisonUnavailable;
+            JOptionPane.showMessageDialog(this,reason,
+                "Firmware comparison",JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        final ghidrassist.hardware.HardwareFirmwareComparison.Report comparison;
+        try {
+            comparison=ghidrassist.hardware.HardwareFirmwareComparison.compare(
+                firmwareComparisonBaseline,latestFirmwareSnapshot);
+        } catch(IllegalArgumentException unsafe) {
+            JOptionPane.showMessageDialog(this,unsafe.getMessage(),
+                "Firmware comparison refused",JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        JTextArea text=new JTextArea(comparison.render());
+        text.setEditable(false);
+        text.setCaretPosition(0);
+        text.setLineWrap(false);
+        Window owner=SwingUtilities.getWindowAncestor(this);
+        JDialog dialog=new JDialog(owner,
+            "Firmware source diff — "+shortSha(firmwareComparisonBaseline.executableSha256())+
+            " → "+shortSha(latestFirmwareSnapshot.executableSha256()),
+            Dialog.ModalityType.MODELESS);
+        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        JLabel warning=new JLabel(
+            "<html><b>Read-only static evidence.</b> Changed candidate words are not "+
+            "proof of execution, active MM/VBR/ISR or a physical chip-select map.</html>");
+        warning.setBorder(BorderFactory.createEmptyBorder(7,8,6,8));
+        JButton close=new JButton("Close");
+        close.addActionListener(e->dialog.dispose());
+        JPanel footer=new JPanel(new FlowLayout(FlowLayout.RIGHT,8,4));
+        footer.add(close);
+        JPanel panel=new JPanel(new BorderLayout(5,5));
+        panel.add(warning,BorderLayout.NORTH);
+        panel.add(new JScrollPane(text),BorderLayout.CENTER);
+        panel.add(footer,BorderLayout.SOUTH);
+        panel.setBorder(BorderFactory.createEmptyBorder(5,5,5,5));
+        dialog.setContentPane(panel);
+        dialog.setMinimumSize(new Dimension(700,420));
+        Dimension screen=Toolkit.getDefaultToolkit().getScreenSize();
+        dialog.setSize(Math.min(1250,screen.width-70),
+            Math.min(760,screen.height-90));
+        dialog.setLocationRelativeTo(this);
+        dialog.setResizable(true);
+        dialog.setVisible(true);
+        status.setText("GA-14 read-only source diff: "+
+            (comparison.evidenceChanged()?
+                comparison.deltas().size()+" displayed candidate delta(s).":
+                "no candidate configuration delta."));
+    }
+
+    private static String shortSha(String sha){
+        return sha==null?"UNKNOWN":sha.substring(0,Math.min(12,sha.length()));
+    }
+
     private void showMmioExplorer(){
         Program program=plugin.getCurrentProgram();
         if(program==null || !currentScan() || latestMarkdown==null){
