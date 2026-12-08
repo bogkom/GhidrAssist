@@ -93,7 +93,12 @@ unchanged.
 The second tranche retains one bounded, structured
 `HardwareChipSelectSourceEvidence.Source` per function when the flow analysis
 has CSBAR/CSOR/CSPAR candidates. Collection happens before the Markdown detail
-cap, so display truncation cannot silently become comparison completeness.
+cap and scans the complete `HardwareDataflow.Result.snapshots`, not the
+presentation-only `HardwareReportScope` list. That distinction is required
+because the presentation scope intentionally omits CSPAR while a trustworthy
+CS window candidate needs CSBAR/CSOR/CSPAR from the same CFG state. Display
+truncation or filtering therefore cannot silently become comparison
+completeness.
 
 Each retained source is one selected function-local CFG state:
 - it has one function, one source PC and one SIM MM0/MM1 base;
