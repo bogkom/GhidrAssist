@@ -173,6 +173,72 @@ class ApiCompletion(unittest.TestCase):
                     "and --expected-entry from the first page",
                     completed.stderr)
 
+    def test_hardware_ui_page_continuations_require_analyze_receipts_before_session(self):
+        cases=[
+            (["mmio","--offset","1"], "mmio: nonzero offset requires --expected-revision, "
+             "--expected-generation and --expected-filter from the first page"),
+            (["mmio","--offset","1","--expected-revision","7",
+              "--expected-generation","00000000-0000-0000-0000-000000000001"],
+             "mmio: nonzero offset requires --expected-revision, "
+             "--expected-generation and --expected-filter from the first page"),
+            (["review-preview","--offset","1"],
+             "review-preview: nonzero offset requires --expected-revision "
+             "and --expected-generation from the first page"),
+            (["review-preview","--offset","1","--expected-revision","7"],
+             "review-preview: nonzero offset requires --expected-revision "
+             "and --expected-generation from the first page"),
+        ]
+        for args,message in cases:
+            with self.subTest(args=args):
+                completed=subprocess.run(
+                    [sys.executable,str(ROOT/"tools/ghidrassist-agent"),*args],
+                    capture_output=True,text=True,check=False)
+                self.assertEqual(2,completed.returncode)
+                self.assertIn(message,completed.stderr)
+
+    def test_hardware_ui_paging_source_contract_uses_common_analyze_generation(self):
+        ui=(ROOT/"src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java").read_text()
+        server=(ROOT/"src/main/java/ghidrassist/automation/AutomationServer.java").read_text()
+        paging=(ROOT/"src/main/java/ghidrassist/automation/AutomationRpcPagination.java").read_text()
+        cli=(ROOT/"tools/ghidrassist-agent").read_text()
+        ast.parse(cli)
+        for token in (
+            "latestAnalysisGeneration",
+            "Completed Analyze generation missing",
+            "Subsequent MMIO page requires revision, generation and filter",
+            "STALE_FILTER: MMIO filter changed between pages",
+            "Subsequent Review preview page requires revision and generation",
+            'addProperty("program_revision",programRevision)',
+            'addProperty("generation",generation)',
+            'addProperty("returned",',
+            'addProperty("next_offset",',
+            'addProperty("has_more",',
+            'addProperty("analysis_generation",analysisGeneration)',
+        ):
+            self.assertIn(token,ui)
+        self.assertGreaterEqual(
+            ui.count("latestAnalysisGeneration=null"),3,
+            "Analyze generation must retire on start/stale/write lifecycle")
+        for token in (
+            "AutomationRpcPagination.optionalRevision(",
+            "AutomationRpcPagination.optionalUuid(",
+            "AutomationRpcPagination.optionalString(",
+            "Subsequent MMIO page requires revision, generation and filter",
+            "Subsequent Review preview page requires revision and generation",
+        ):
+            self.assertIn(token,server)
+        for token in ("boundedString(", "optionalString(", "primitive.isString()"):
+            self.assertIn(token,paging)
+        self.assertIn('"--expected-filter"',cli)
+        self.assertIn('"hardware.mmio.rows","hardware.review.preview"',cli)
+        for mutation in ("startTransaction(", "HardwareApplyService.apply("):
+            mmio=ui.split("public com.google.gson.JsonObject automationMmioRows(")[1].split(
+                "public com.google.gson.JsonObject automationTask()")[0]
+            review=ui.split("public com.google.gson.JsonObject automationReviewPreview(")[1].split(
+                "// One-use, exact-revision approval.")[0]
+            self.assertNotIn(mutation,mmio)
+            self.assertNotIn(mutation,review)
+
     def test_later_listing_page_requires_original_address_and_revision(self):
         """Reject moving-UI-cursor pagination before attempting any RPC."""
         cli=ROOT/"tools/ghidrassist-agent"
