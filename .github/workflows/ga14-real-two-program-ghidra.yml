@@ -1,0 +1,114 @@
+name: GA-14 real two-Program Ghidra configuration diff
+
+on:
+  pull_request:
+    paths:
+      - 'src/main/java/ghidrassist/hardware/HardwareFirmwareComparison.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFactory.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareChipSelectSourceEvidence.java'
+      - 'src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareInventoryService.java'
+      - 'tests/ga11_headless/**'
+      - 'tools/ci/ghidra-gradle-ci-network.sh'
+      - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
+      - '.github/workflows/ga14-real-two-program-ghidra.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  genuine-two-program-diff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Fetch SHA-verified Ghidra 12.1.4 PUBLIC
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fLsS --retry 3 --connect-timeout 20 \
+            -o "$RUNNER_TEMP/ghidra.zip" \
+            "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.1.4_build/ghidra_12.1.4_PUBLIC_20260921.zip"
+          echo "ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db  $RUNNER_TEMP/ghidra.zip" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/ghidra"
+          unzip -q "$RUNNER_TEMP/ghidra.zip" -d "$RUNNER_TEMP/ghidra"
+          GHIDRA_DIR="$RUNNER_TEMP/ghidra/ghidra_12.1.4_PUBLIC"
+          test -x "$GHIDRA_DIR/support/gradle/gradlew"
+          echo "GHIDRA_INSTALL_DIR=$GHIDRA_DIR" >> "$GITHUB_ENV"
+
+      - name: Build exact-head extension
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"
+          bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"
+          shopt -s nullglob
+          zips=(dist/ghidra_12.1.4_PUBLIC_*_GhidrAssist.zip)
+          test "${#zips[@]}" -eq 1
+          unzip -tq "${zips[0]}"
+          echo "EXTENSION=$PWD/${zips[0]}" >> "$GITHUB_ENV"
+
+      - name: Compare two isolated synthetic Programs through production Analyze
+        shell: bash
+        run: |
+          set -euo pipefail
+          HASH="$(sha256sum "$EXTENSION" | cut -d' ' -f1)"
+          OUT="$RUNNER_TEMP/ga14-two-program"
+          python3 tests/ga11_headless/run.py \
+            --ghidra "$GHIDRA_INSTALL_DIR" \
+            --java-home "$JAVA_HOME" \
+            --extension-zip "$EXTENSION" \
+            --extension-sha256 "$HASH" \
+            --output "$OUT" \
+            --strict-entry \
+            --ga18-mode ga14-two-program
+          python3 - "$OUT/summary.json" "$OUT/result.json" "$OUT/ga14-two-program-diff.md" <<'PY'
+          import json, pathlib, sys
+          summary=json.load(open(sys.argv[1]))
+          result=json.load(open(sys.argv[2]))
+          diff=pathlib.Path(sys.argv[3]).read_text()
+          assert summary["status"]=="PASSED_SYNTHETIC_REAL_GHIDRA_HEADLESS"
+          assert summary["ga18_mode"]=="ga14-two-program"
+          for key in (
+              "ga14_two_program_distinct_sources",
+              "ga14_two_program_register_delta",
+              "ga14_two_program_vbr_delta",
+              "ga14_source_scoped_cs_not_merged",
+              "ga14_two_program_read_only",
+          ):
+              assert result[key] is True, key
+          assert "CHIP_SELECT_WINDOW" in diff
+          assert "AMBIGUOUS_SOURCE_CHANGE" in diff
+          assert "STATIC SOURCE EVIDENCE ONLY" in diff
+          assert "No active SIMCR/MM" in diff
+          print("GA-14 genuine two-Program Ghidra diff: PASS")
+          PY
+
+      - name: Bounded failure diagnostics
+        if: failure()
+        shell: bash
+        run: |
+          for p in "$RUNNER_TEMP"/ga14-two-program/{integration,compile,vectors-full.bin.import,vectors-compare.bin.import}.log; do
+            if test -f "$p"; then
+              echo "== $(basename "$p") =="
+              tail -n 80 "$p"
+            fi
+          done
+
+      - name: Upload exact-head evidence
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GhidrAssist-GA14-Two-Program-Ghidra-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/ga14-two-program/summary.json
+            ${{ runner.temp }}/ga14-two-program/result.json
+            ${{ runner.temp }}/ga14-two-program/ga14-two-program-diff.md
+          if-no-files-found: error
+          retention-days: 21
