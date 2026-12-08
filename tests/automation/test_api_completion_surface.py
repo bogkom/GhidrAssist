@@ -62,8 +62,9 @@ class ApiCompletion(unittest.TestCase):
         self.assertIn('"function-xrefs-body"',cli)
         self.assertIn('parser.add_argument("--expected-revision"',cli)
 
-    def test_entry_xrefs_and_analysis_bundle_are_bounded_and_revision_fenced(self):
+    def test_entry_xrefs_mmio_pages_and_analysis_bundle_are_bounded_and_revision_fenced(self):
         entry=(ROOT/"src/main/java/ghidrassist/automation/AutomationEntryXrefs.java").read_text()
+        mmio=(ROOT/"src/main/java/ghidrassist/automation/AutomationFunctionMmioRefs.java").read_text()
         bundle=(ROOT/"src/main/java/ghidrassist/automation/AutomationAnalysisBundle.java").read_text()
         server=(ROOT/"src/main/java/ghidrassist/automation/AutomationServer.java").read_text()
         cli=(ROOT/"tools/ghidrassist-agent").read_text()
@@ -83,11 +84,27 @@ class ApiCompletion(unittest.TestCase):
         for token in (
             "MAX_INSTRUCTIONS=4096",
             "MAX_REFERENCE_VISITS=16384",
+            "MAX_OFFSET=16384",
+            "MAX_LIMIT=200",
+            "Subsequent function MMIO page requires revision and function entry",
+            "Function MMIO revision mismatch",
+            "0xFFF000-0xFFFFFF",
+            "candidates_scanned",
+            "total_is_lower_bound",
+            "instruction_scan_truncated",
+            "reference_scan_truncated",
+            "STALE_REVISION: Program or function changed during function MMIO collection",
+        ):
+            self.assertIn(token,mmio)
+        for token in (
             "MAX_MMIO_ROWS=100",
             "AutomationEntryXrefs.query(",
+            "AutomationFunctionMmioRefs.query(",
             "incoming_total_known",
             "incoming_total_is_lower_bound",
             "mmio_candidates_total_known",
+            "mmio_next_offset",
+            "mmio_has_more",
             "reference_scan_truncated",
             'addProperty("complete",complete)',
             "STALE_REVISION: Program or function changed during analysis bundle collection",
@@ -95,13 +112,14 @@ class ApiCompletion(unittest.TestCase):
             self.assertIn(token,bundle)
         for mutation in ("startTransaction(", "setBytes(", "createFunction(", "removeFunction("):
             self.assertNotIn(mutation,entry)
+            self.assertNotIn(mutation,mmio)
             self.assertNotIn(mutation,bundle)
 
         self.assertIn("AutomationAnalysisBundle.capture(program,function)",server)
         self.assertIn("AutomationEntryXrefs.query(",server)
+        self.assertIn('"function.mmio.refs".equals(method)',server)
+        self.assertIn("AutomationFunctionMmioRefs.query(",server)
         self.assertIn("STALE_REVISION: Program changed before Decompiler task start",server)
-        # The old inline implementations iterated to an exact total without
-        # a page/global budget. Dispatch now delegates to the bounded classes.
         bundle_branch=server.split('"analysis.bundle".equals(method)')[1].split(
             '"function.snapshot".equals(method)')[0]
         entry_branch=server.split('"function.xrefs".equals(method)')[1].split(
@@ -109,7 +127,8 @@ class ApiCompletion(unittest.TestCase):
         self.assertNotIn("getReferencesTo(function.getEntryPoint())",bundle_branch)
         self.assertNotIn("getReferencesTo(function.getEntryPoint())",entry_branch)
         self.assertIn('"function.xrefs"',cli)
-        self.assertIn("xrefs: nonzero offset requires --expected-revision",cli)
+        self.assertIn('"function-mmio-refs"',cli)
+        self.assertIn("function-mmio-refs: nonzero offset requires --expected-revision",cli)
         host=(ROOT/"tools/ga18-wyse-function-xrefs-smoke.py").read_text()
         ast.parse(host)
         self.assertIn('"expected_revision":xrefs.get("revision")',host)
@@ -132,6 +151,25 @@ class ApiCompletion(unittest.TestCase):
                 self.assertEqual(2,completed.returncode)
                 self.assertIn(
                     "xrefs: nonzero offset requires --expected-revision "
+                    "and --expected-entry from the first page",
+                    completed.stderr)
+
+    def test_later_function_mmio_page_requires_original_entry_and_revision(self):
+        cases=[
+            (["function-mmio-refs","--offset","1"], "missing both anchors"),
+            (["function-mmio-refs","--offset","1","--expected-revision","7"],
+             "missing function entry"),
+            (["function-mmio-refs","--offset","1","--expected-entry","00000020"],
+             "missing Program revision"),
+        ]
+        for args,why in cases:
+            with self.subTest(why=why):
+                completed=subprocess.run(
+                    [sys.executable,str(ROOT/"tools/ghidrassist-agent"),*args],
+                    capture_output=True,text=True,check=False)
+                self.assertEqual(2,completed.returncode)
+                self.assertIn(
+                    "function-mmio-refs: nonzero offset requires --expected-revision "
                     "and --expected-entry from the first page",
                     completed.stderr)
 
