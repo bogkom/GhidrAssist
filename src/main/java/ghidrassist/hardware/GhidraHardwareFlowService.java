@@ -1392,10 +1392,17 @@ public final class GhidraHardwareFlowService {
             }
             ChipSelectTable.SelectedSnapshot selectedCsSource=null;
             boolean badCsSource=false;
-            if(mc68332Selected && !found.isEmpty()) {
+            if(mc68332Selected) {
                 List<ChipSelectTable.Snapshot> sourceContexts=new ArrayList<>();
-                for(HardwareDataflow.Snapshot hit:found) {
-                    if(hit.effectiveAddress==null)continue;
+                // GA-14 evidence MUST scan the complete CFG snapshot set.
+                // HardwareReportScope/found is presentation-only and
+                // intentionally omits CSPAR, so using it here would make a
+                // structurally complete CSBAR/CSOR/CSPAR context impossible.
+                for(HardwareDataflow.Snapshot hit:result.snapshots) {
+                    if(hit.effectiveAddress==null ||
+                            (hit.kind!=HardwareDataflow.Kind.STORE_DIRECT &&
+                             hit.kind!=HardwareDataflow.Kind.STORE_INDIRECT))
+                        continue;
                     String name=targets.get(hit.effectiveAddress);
                     if(name==null || !(name.startsWith("CSBAR") ||
                             name.startsWith("CSOR") || name.startsWith("CSPAR")))
