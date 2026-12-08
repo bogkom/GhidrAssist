@@ -53,7 +53,12 @@ public final class RAGSimPortCitationView {
             throw new IllegalArgumentException(
                 "INDEXED_PORT_SOURCE_STRUCTURE_MISMATCH: "+sourceRow.state());
         var profile=HardwareProfiles.mc68332().register(reg);
-        int page=reg.contains("E") && !reg.contains("F")?222:223;
+        int page=switch(reg){
+            case "PORTE0","PORTE1","DDRE","PEPAR" -> 222;
+            case "PORTF0","PORTF1","DDRF","PFPAR" -> 223;
+            default -> throw new IllegalArgumentException(
+                "Unreviewed Port E/F register");
+        };
         String folio=page==222?"D-8":"D-9";
         StringBuilder out=new StringBuilder(
             "DEVICE: MC68332 EXPLICIT; REGISTER: ").append(reg)
