@@ -227,7 +227,13 @@ public final class AutomationServer implements AutoCloseable {
                     int depth=AutomationRpcPagination.pageInt(args,"max_depth",8,0,32);
                     int offset=AutomationRpcPagination.pageInt(args,"offset",0,0,50000);
                     int limit=AutomationRpcPagination.pageInt(args,"limit",50,1,100);
-                    result.add("paths", AutomationCallPaths.query(program, origin, entry, depth, offset, limit));
+                    String cursor=args.has("expected_cursor") ?
+                        args.get("expected_cursor").getAsString() : "";
+                    if(offset>0 && cursor.isBlank())
+                        throw new IllegalArgumentException(
+                            "Subsequent path page requires first-page cursor");
+                    result.add("paths",AutomationCallPaths.query(
+                        program,origin,entry,depth,offset,limit,cursor));
                 } else if ("analysis.bundle".equals(method)) {
                     if(program==null) throw new IllegalStateException("No active program");
                     var viewer=plugin.getTool().getService(ghidra.app.services.CodeViewerService.class);
