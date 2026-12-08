@@ -28,7 +28,7 @@ public final class HardwareInterproceduralMmEffects {
     }
     public record CallSite(long function,long pc,Long target) {
         public CallSite {
-            if(!address(function) || !address(pc) ||
+            if(!address(function) || !address(pc) || pc<function ||
                     target!=null && !address(target))
                 throw new IllegalArgumentException("Invalid CALL site");
         }
@@ -492,9 +492,30 @@ public final class HardwareInterproceduralMmEffects {
         return Collections.unmodifiableMap(result);
     }
 
+    /**
+     * Production/Ghidra path: every source CALL must be owned by a function
+     * from the same immutable graph. A resolved target must be one of that
+     * owner's decoded direct callees; an unresolved CALL requires the owner
+     * to retain unknown-control evidence. Selected callers must also belong
+     * to the same graph. This is source consistency, not execution proof.
+     */
+    public static Report analyzeSourceBound(Collection<FunctionNode> functions,
+            Collection<CallSite> calls,Collection<Long> interestingCallers,
+            int maxDepth,int maxCount,int rowCap){
+        return analyze(functions,calls,interestingCallers,
+            maxDepth,maxCount,rowCap,true);
+    }
+
     public static Report analyze(Collection<FunctionNode> functions,
             Collection<CallSite> calls,Collection<Long> interestingCallers,
             int maxDepth,int maxCount,int rowCap){
+        return analyze(functions,calls,interestingCallers,
+            maxDepth,maxCount,rowCap,false);
+    }
+
+    private static Report analyze(Collection<FunctionNode> functions,
+            Collection<CallSite> calls,Collection<Long> interestingCallers,
+            int maxDepth,int maxCount,int rowCap,boolean sourceBound){
         if(functions==null || calls==null || interestingCallers==null ||
                 maxDepth<0 || maxDepth>32 || maxCount<1 || maxCount>10000 ||
                 rowCap<1 || rowCap>1000 || functions.size()>50000 ||
@@ -518,6 +539,25 @@ public final class HardwareInterproceduralMmEffects {
             if(caller==null || !address(caller))
                 throw new IllegalArgumentException("Invalid interesting caller");
         Set<Long> interesting=new HashSet<>(interestingCallers);
+        if(sourceBound) {
+            for(Long caller:interesting)
+                if(!graph.containsKey(caller))
+                    throw new IllegalArgumentException(
+                        "Selected CALL caller missing from source graph");
+            for(CallSite site:sorted) {
+                FunctionNode owner=graph.get(site.function());
+                if(owner==null)
+                    throw new IllegalArgumentException(
+                        "CALL source owner missing from source graph");
+                if(site.target()==null) {
+                    if(!owner.unknownControl())
+                        throw new IllegalArgumentException(
+                            "Unresolved CALL lacks owner uncertainty");
+                } else if(Collections.binarySearch(owner.calls(),site.target())<0)
+                    throw new IllegalArgumentException(
+                        "CALL target absent from owner's direct-call inventory");
+            }
+        }
         // Reserve bounded computation and display for selected callers FIRST.
         // An unrelated earlier CALL must not consume the entire shared budget
         // (or report rowCap) before the user-selected analysis reaches its

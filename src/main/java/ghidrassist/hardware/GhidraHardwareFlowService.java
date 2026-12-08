@@ -1688,7 +1688,7 @@ public final class GhidraHardwareFlowService {
             "Generic CPU32 cannot imply model-specific SIMCR/MM.\n\n";
 
         String interproceduralMm=mc68332Selected?
-            HardwareInterproceduralMmEffects.analyze(
+            HardwareInterproceduralMmEffects.analyzeSourceBound(
                 mmEffectNodes,mmCallSites,evidencedFunctions,4,100,80).markdown():
             "## Interprocedural SIMCR/MM candidates by CALL instruction\n\n"+
             "Generic CPU32: manual MC68332 profile selection required.\n\n";
