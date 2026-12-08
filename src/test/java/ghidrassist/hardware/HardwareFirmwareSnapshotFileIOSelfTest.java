@@ -5,7 +5,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.security.MessageDigest;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.Comparator;
 import java.util.List;
 
@@ -35,6 +37,11 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             throw new AssertionError(reason+" (unexpected exception)",unexpected);
         }
         ok(refused,reason);
+    }
+
+    private static String sha256(byte[] bytes) throws Exception {
+        return HexFormat.of().formatHex(
+            MessageDigest.getInstance("SHA-256").digest(bytes));
     }
 
     private static HardwareFirmwareComparison.Snapshot snapshot(
@@ -81,10 +88,24 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             ok(!pair.report().sameOriginalExecutableSha(),
                 "distinct import SHA metadata must remain distinct offline");
             ok(HardwareFirmwareSnapshotCodec.PORTABLE_PROGRAM_ID.equals(
-                    pair.left().programPath()) &&
+                    pair.left().snapshot().programPath()) &&
                     HardwareFirmwareSnapshotCodec.PORTABLE_PROGRAM_ID.equals(
-                    pair.right().programPath()),
+                    pair.right().snapshot().programPath()),
                 "offline file comparison must use privacy-preserving v2 identities");
+            ok(sha256(leftBefore).equals(pair.left().transportSha256()) &&
+                    sha256(rightBefore).equals(pair.right().transportSha256()),
+                "offline receipt must bind the exact bytes of both .ghfs inputs");
+            ok(pair.left().byteCount()==leftBefore.length &&
+                    pair.right().byteCount()==rightBefore.length,
+                "offline receipt must retain exact bounded transport sizes");
+            String rendered=pair.render();
+            ok(rendered.contains(pair.left().transportSha256()) &&
+                    rendered.contains(pair.right().transportSha256()) &&
+                    rendered.contains("# GA-14 static firmware-configuration source diff"),
+                "offline rendered receipt must bind transport identity to the GA-14 report");
+            ok(!rendered.contains("/private/workstation") &&
+                    !rendered.contains("C:\\Users\\owner"),
+                "v2 offline receipt must not reintroduce redacted local Program paths");
             ok(Arrays.equals(leftBefore,Files.readAllBytes(leftFile)) &&
                     Arrays.equals(rightBefore,Files.readAllBytes(rightFile)),
                 "offline comparison must not modify either input snapshot");
@@ -92,6 +113,8 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             var same=HardwareFirmwareSnapshotFileIO.compare(leftFile,leftFile);
             ok(!same.report().evidenceChanged(),
                 "comparing one canonical file with itself must be evidence-equal");
+            ok(same.left().transportSha256().equals(same.right().transportSha256()),
+                "same-file comparison must expose identical transport identities");
 
             Files.writeString(otherLanguage,
                 HardwareFirmwareSnapshotCodec.encode(snapshot(
