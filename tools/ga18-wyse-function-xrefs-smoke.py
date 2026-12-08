@@ -46,9 +46,20 @@ def run():
         check("xrefs-bounded",xrefs.get("entry")=="00000020" and
               xrefs.get("offset")==0 and xrefs.get("limit")==10 and
               isinstance(xrefs.get("rows"),list) and
-              isinstance(xrefs.get("total"),int),"entry XREF list and pagination")
-        beyond=call("function.xrefs",{"offset":xrefs.get("total",0),"limit":1}).get("xrefs",{})
-        check("xrefs-page-end",beyond.get("rows")==[],"no results past last reference")
+              isinstance(xrefs.get("total_known"),bool) and
+              isinstance(xrefs.get("scan_truncated"),bool) and
+              isinstance(xrefs.get("has_more"),bool),
+              "bounded/loss-aware entry XREF page")
+        check("xrefs-small-fixture-total-known",
+              xrefs.get("total_known") is True and isinstance(xrefs.get("total"),int),
+              "synthetic fixture exhausts entry XREF iterator")
+        beyond=call("function.xrefs",{
+            "offset":xrefs.get("total",0),"limit":1,
+            "expected_revision":xrefs.get("revision"),
+            "expected_entry":xrefs.get("entry")}).get("xrefs",{})
+        check("xrefs-page-end",beyond.get("rows")==[] and
+              beyond.get("entry")==xrefs.get("entry"),
+              "anchored page past last reference is empty")
         try:
             agent.rpc(session,"function.xrefs",{"offset":-1,"limit":1000})
         except HTTPError as error:
