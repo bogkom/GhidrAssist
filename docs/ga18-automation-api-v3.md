@@ -280,10 +280,27 @@ address to its containing Ghidra Function. All records come from a snapshot
 of current Ghidra direct CALL and WRITE references.
 
 The response `paths` contains `root`, `revision`,
-`reachable_entries`, `unreachable_entries`, `total_paths`, and paginated
-`paths` rows with ordered `functions`, `call_sites`, `write_site`,
-`mmio_target` and `write_reference_type`. The MMIO candidate window is
-`0xFFF000..0xFFFFFF` (CPU32 project policy). Functions not reached
+`page_cursor`, `reachable_entries`, `unreachable_entries`,
+`total_paths`, and paginated `paths` rows with ordered `functions`,
+`call_sites`, `write_site`, `mmio_target` and
+`write_reference_type`. The MMIO candidate window is
+`0xFFF000..0xFFFFFF` (CPU32 project policy).
+
+Pagination is revision/source bound. The first page returns a deterministic
+64-hex `page_cursor` derived from the current Program identity, Program
+revision, origin/root and `max_depth`. Every page with `offset>0` must send
+that value as `expected_cursor`. A Program switch, database edit, changed
+reset/entry root, changed origin or changed depth produces a cursor mismatch
+instead of silently mixing two traversals. The collector rechecks the Program
+revision/root after traversal as well. The cursor is an opaque consistency
+token, not an authenticity signature.
+
+`returned`, `next_offset` and `has_more` describe the page.
+`total_paths_known=true` only when traversal did not exceed its budget,
+did not stop at the selected depth and did not encounter unresolved CALLs.
+Otherwise `total_paths` is a lower bound,
+`total_paths_is_lower_bound=true`, and `has_more=true` even when all
+currently discovered rows fit the requested page. Functions not reached
 *within the selected depth and graph budget* are marked unreachable **under
 those search limits only**. `cycles_cut`, `depth_cut`,
 `unresolved_calls`, `budget_exceeded`, and `complete` expose
@@ -296,8 +313,14 @@ Indexing is limited to 10000 functions and 50000 decoded instructions total;
 DFS is limited to 50000 visited path states, and response pages to 100 paths.
 The endpoint cannot modify the Ghidra database and never starts Decompiler.
 
-CLI: `ghidrassist-agent paths --origin reset --max-depth 8 --offset 0 --limit 50`
-or `ghidrassist-agent paths 00000220 --origin entry --max-depth 20`.
+CLI first page:
+`ghidrassist-agent paths --origin reset --max-depth 8 --offset 0 --limit 50`.
+For a later page, carry the exact first-page cursor, for example
+`ghidrassist-agent paths --origin reset --max-depth 8 --offset 50 --limit 50 --expected-cursor <page_cursor>`.
+Entry-rooted traversal remains
+`ghidrassist-agent paths 00000220 --origin entry --max-depth 20`.
+The CLI refuses a nonzero offset without `--expected-cursor` before reading
+the local bearer session receipt.
 The original `synthetic-callgraph.bin` golden fixture has a reset-rooted
 chain ending at writer function 3; writer functions 8, 13 and 18 are in
 disconnected components. Unit golden checks are in
