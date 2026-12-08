@@ -256,6 +256,47 @@ CLI: `bash "$HOME/Projekty/Codex/ga-automation-test/ga18-test.sh" bundle`,
 followed by `decompile-status --offset 0 --limit 512`. The synthetic function
 `FUN_00000020` must already exist in the test project.
 
+## Paged function MMIO-reference evidence (GA-15/18)
+
+`analysis.bundle` previously exposed at most 100 MMIO-candidate reference
+rows. It reported truncation correctly, but a client could not request the
+remaining rows with the same revision/function fence. The read-only RPC
+`function.mmio.refs` closes that gap without widening the evidence claim.
+
+The endpoint scans decoded instructions in the current Ghidra Function body
+and filters their static references to the candidate CPU32/MC68332 aperture
+`0xFFF000..0xFFFFFF`. It accepts `offset` (0..16384) and `limit`
+(1..200, default 100). A nonzero offset requires the first page's exact
+`revision` and `entry` as `expected_revision` and `expected_entry`.
+Program revision or active-function mismatch fails closed.
+
+Collection remains bounded to 4096 decoded instructions and 16384 reference
+visits. Responses include `returned`, `next_offset`, `has_more`,
+`candidates_scanned`, `total_known`, optional `total`,
+`total_is_lower_bound`, instruction/reference visit counters and separate
+instruction/reference truncation flags. When a hard scan cap is reached,
+`scan_truncated=true`; the API does not fabricate a next page for evidence
+that was never scanned.
+
+`analysis.bundle` now delegates its MMIO portion to exactly this collector.
+Its first page remains capped at 100 rows and additionally returns
+`mmio_next_offset` and `mmio_has_more`, allowing a client to continue with
+`function.mmio.refs` using the bundle's `entry` and `revision`. Existing
+bundle completeness/lower-bound fields retain their meaning.
+
+CLI:
+
+```sh
+ghidrassist-agent function-mmio-refs --offset 0 --limit 100
+ghidrassist-agent function-mmio-refs --offset 100 --limit 100 \
+  --expected-revision 7 --expected-entry 00000020
+```
+
+These rows are **static Ghidra references only**. The address filter does not
+prove that the current CPU is MC68332, that an instruction executes, that a
+SIM module map is active, or that a physical device exists at the target.
+The RPC never starts a model, Decompiler task, transaction, Review or Apply.
+
 ## Second deterministic CPU32 call-graph fixture (preparatory stage)
 
 The repository includes `tools/generate-synthetic-callgraph.py`. Run `python3 tools/generate-synthetic-callgraph.py --output /path/to/synthetic-callgraph.bin` to create a 4096-byte CPU32/68000-compatible synthetic input and adjacent JSON golden manifest with SHA-256, 20 function-entry **candidates**, 19 statically encoded absolute JSR edges, one cycle and 4 direct absolute-address MMIO write candidates. The manifest defines intended functions but does **not** claim Ghidra has automatically discovered their boundaries; separate Ghidra import/disassembly/function-creation and real-callgraph acceptance are still required. Disconnected nodes deliberately test reachability boundaries. No original ECU411 file is needed or modified. Golden generator unit tests run in `tests/automation/test_synthetic_callgraph.py`.
