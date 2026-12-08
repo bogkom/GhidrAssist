@@ -164,6 +164,27 @@ picker, so a stale Analyze result cannot be written while the chooser is open.
 Loading a baseline never modifies Ghidra state; the ordinary comparator still
 requires a current MC68332 Analyze result on the other side.
 
+### Offline two-snapshot comparison
+
+**Compare snapshots...** selects a left and right local `.ghfs` file and runs
+the same `HardwareFirmwareComparison` without opening, activating or analyzing
+any Ghidra Program. This is intentionally a file-only read path:
+
+- both inputs go through one bounded `HardwareFirmwareSnapshotFileIO` loader;
+- the loader rejects missing/empty/non-regular files, more than 32 MiB,
+  non-ASCII transport bytes and every codec/canonicalization failure;
+- the size is checked before reading and the stream is still capped while
+  reading, so a file that grows after the first check cannot bypass the bound;
+- the loader has no `ghidra.*` dependency and performs no file write;
+- the two input files remain unchanged, and the result grants no
+  Review/Apply/Undo authority;
+- language/profile compatibility is still enforced by the existing comparator,
+  so offline files cannot bypass the explicit MC68332/same-language contract.
+
+The displayed report is the same bounded static-evidence report used for a
+live Analyze comparison. Portable checksums remain transport-integrity checks,
+not signatures or proof of firmware/hardware authenticity.
+
 ## Genuine two-Program Ghidra regression
 
 `.github/workflows/ga14-real-two-program-ghidra.yml` builds the exact-head

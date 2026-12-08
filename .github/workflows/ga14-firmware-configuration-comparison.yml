@@ -10,12 +10,14 @@ on:
       - 'src/main/java/ghidrassist/hardware/HardwareFirmwareComparison.java'
       - 'src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFactory.java'
       - 'src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotCodec.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFileIO.java'
       - 'src/main/java/ghidrassist/hardware/HardwareChipSelectSourceEvidence.java'
       - 'src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java'
       - 'src/main/java/ghidrassist/hardware/HardwareInventoryService.java'
       - 'src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java'
       - 'src/test/java/ghidrassist/hardware/HardwareFirmwareComparisonSelfTest.java'
       - 'src/test/java/ghidrassist/hardware/HardwareFirmwareSnapshotCodecSelfTest.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareFirmwareSnapshotFileIOSelfTest.java'
       - '.github/workflows/ga14-firmware-configuration-comparison.yml'
   pull_request:
     paths:
@@ -23,12 +25,14 @@ on:
       - 'src/main/java/ghidrassist/hardware/HardwareFirmwareComparison.java'
       - 'src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFactory.java'
       - 'src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotCodec.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFileIO.java'
       - 'src/main/java/ghidrassist/hardware/HardwareChipSelectSourceEvidence.java'
       - 'src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java'
       - 'src/main/java/ghidrassist/hardware/HardwareInventoryService.java'
       - 'src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java'
       - 'src/test/java/ghidrassist/hardware/HardwareFirmwareComparisonSelfTest.java'
       - 'src/test/java/ghidrassist/hardware/HardwareFirmwareSnapshotCodecSelfTest.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareFirmwareSnapshotFileIOSelfTest.java'
       - '.github/workflows/ga14-firmware-configuration-comparison.yml'
 
 jobs:
@@ -55,8 +59,10 @@ jobs:
             src/main/java/ghidrassist/hardware/HardwareChipSelectSourceEvidence.java \
             src/main/java/ghidrassist/hardware/HardwareFirmwareComparison.java \
             src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotCodec.java \
+            src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFileIO.java \
             src/test/java/ghidrassist/hardware/HardwareFirmwareComparisonSelfTest.java \
-            src/test/java/ghidrassist/hardware/HardwareFirmwareSnapshotCodecSelfTest.java
+            src/test/java/ghidrassist/hardware/HardwareFirmwareSnapshotCodecSelfTest.java \
+            src/test/java/ghidrassist/hardware/HardwareFirmwareSnapshotFileIOSelfTest.java
       - name: Adversarial bounded comparison regression
         shell: bash
         run: |
@@ -65,6 +71,8 @@ jobs:
             ghidrassist.hardware.HardwareFirmwareComparisonSelfTest
           java -cp "$RUNNER_TEMP/ga14" \
             ghidrassist.hardware.HardwareFirmwareSnapshotCodecSelfTest
+          java -cp "$RUNNER_TEMP/ga14" \
+            ghidrassist.hardware.HardwareFirmwareSnapshotFileIOSelfTest
       - name: Verify integration remains source-structured and read-only
         shell: bash
         run: |
@@ -75,6 +83,7 @@ jobs:
           flow=Path("src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java").read_text()
           comparator=Path("src/main/java/ghidrassist/hardware/HardwareFirmwareComparison.java").read_text()
           codec=Path("src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotCodec.java").read_text()
+          fileio=Path("src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFileIO.java").read_text()
           ui=Path("src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java").read_text()
           doc=Path("docs/ga14-firmware-configuration-comparison.md").read_text()
           required_factory=[
@@ -111,9 +120,11 @@ jobs:
               'new JButton("Set diff baseline")',
               'new JButton("Export diff snapshot...")',
               'new JButton("Load diff baseline...")',
+              'new JButton("Compare snapshots...")',
               'new JButton("Compare firmware...")',
               "HardwareFirmwareSnapshotCodec.encode(",
-              "HardwareFirmwareSnapshotCodec.decode(",
+              "HardwareFirmwareSnapshotFileIO",
+              "compareFirmwareSnapshotFiles()",
               "HardwareFirmwareComparison.compare(",
               "Read-only static evidence.",
           ]:
@@ -127,6 +138,15 @@ jobs:
               assert token in codec, token
           for forbidden in ["setName(", "createMemoryBlock", "startTransaction("]:
               assert forbidden not in factory, forbidden
+          for token in [
+              "Files.newInputStream(",
+              "readNBytes(",
+              "HardwareFirmwareSnapshotCodec.decode(",
+              "HardwareFirmwareComparison.compare(",
+          ]:
+              assert token in fileio, token
+          for forbidden in ["ghidra.", "Files.write", "startTransaction(", "setName("]:
+              assert forbidden not in fileio, forbidden
           assert "does **not** invoke Auto Version Tracking automatically" in doc
           assert "applies markup" in doc
           print("GA-14 structured read-only integration contract: PASS")

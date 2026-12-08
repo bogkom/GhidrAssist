@@ -6,6 +6,8 @@ on:
       - 'src/main/java/ghidrassist/hardware/HardwareFirmwareComparison.java'
       - 'src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFactory.java'
       - 'src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotCodec.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFileIO.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareFirmwareSnapshotFileIOSelfTest.java'
       - 'src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java'
       - 'src/test/java/ghidrassist/hardware/HardwareFirmwareSnapshotCodecSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareChipSelectSourceEvidence.java'
