@@ -60,8 +60,15 @@ class Traversal(unittest.TestCase):
             capture_output=True,text=True,check=False)
         self.assertEqual(completed.returncode,2)
         self.assertIn(
-            "paths: nonzero offset requires --expected-cursor from the first page",
-            completed.stderr)
+            "paths: nonzero offset requires a 64-hex --expected-cursor "
+            "from the first page",completed.stderr)
+        malformed=subprocess.run(
+            [sys.executable,str(ROOT/"tools/ghidrassist-agent"),
+             "paths","--origin","reset","--offset","1","--limit","1",
+             "--expected-cursor","not-a-cursor"],
+            capture_output=True,text=True,check=False)
+        self.assertEqual(malformed.returncode,2)
+        self.assertIn("requires a 64-hex --expected-cursor",malformed.stderr)
 
     def test_production_readonly_wiring(self):
         java=(ROOT/"src/main/java/ghidrassist/automation/AutomationCallPaths.java").read_text()
