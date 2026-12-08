@@ -41,6 +41,13 @@ public final class HardwareFirmwareSnapshotFileIO {
             throw new IllegalArgumentException(
                 "Snapshot must be an existing local regular file");
 
+        long statedSize=Files.size(file);
+        if(statedSize<=0)
+            throw new IllegalArgumentException("Snapshot file is empty");
+        if(statedSize>HardwareFirmwareSnapshotCodec.MAX_FILE_BYTES)
+            throw new IllegalArgumentException(
+                "Snapshot exceeds 32 MiB transport bound");
+
         byte[] bytes;
         try(InputStream input=Files.newInputStream(file)) {
             bytes=input.readNBytes(
@@ -50,8 +57,6 @@ public final class HardwareFirmwareSnapshotFileIO {
                 throw new IllegalArgumentException(
                     "Snapshot exceeds 32 MiB transport bound");
         }
-        if(bytes.length==0)
-            throw new IllegalArgumentException("Snapshot file is empty");
 
         final String encoded;
         try {
