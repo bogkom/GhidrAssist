@@ -88,10 +88,64 @@ not prove:
 GA-14 adds no database write path. Existing Review/Apply/Undo authorization is
 unchanged.
 
+## Source-scoped chip-select contexts
+
+The second tranche retains one bounded, structured
+`HardwareChipSelectSourceEvidence.Source` per function when the flow analysis
+has CSBAR/CSOR/CSPAR candidates. Collection happens before the Markdown detail
+cap and scans the complete `HardwareDataflow.Result.snapshots`, not the
+presentation-only `HardwareReportScope` list. That distinction is required
+because the presentation scope intentionally omits CSPAR while a trustworthy
+CS window candidate needs CSBAR/CSOR/CSPAR from the same CFG state. Display
+truncation or filtering therefore cannot silently become comparison
+completeness.
+
+Each retained source is one selected function-local CFG state:
+- it has one function, one source PC and one SIM MM0/MM1 base;
+- its register words come from that single dataflow snapshot;
+- `candidateContexts` records how many function-local snapshots were
+  considered;
+- invalid/overflowed sources increment an explicit omission count;
+- durable CFG display restore does not reconstruct these rows from prose and
+  therefore leaves the CS inventory incomplete until a fresh Analyze.
+
+GA-14 never merges different functions, branch/source PCs or MM0/MM1 snapshots
+into one window. When exactly one detached source exists on each firmware side,
+the comparator can decode each side independently with the existing
+`ChipSelectModel`. A full exact CS-window delta additionally requires a
+single non-uncertain candidate context and all relevant CSBAR/CSOR/CSPAR words.
+If sequential/alternative source contexts remain, the independently decoded
+windows are still useful evidence, but the delta is explicitly
+`AMBIGUOUS_SOURCE_CHANGE`, not an active-map claim.
+
+## Genuine two-Program Ghidra regression
+
+`.github/workflows/ga14-real-two-program-ghidra.yml` builds the exact-head
+extension against SHA-256-pinned Ghidra 12.1.4 PUBLIC and imports two distinct
+synthetic CPU32 binaries into the same isolated project. The harness writes
+different synthetic SIMCR, CSBAR0 and MOVEC-to-VBR source candidates into two
+separate disposable Programs, creates real Ghidra Functions, runs the
+production `HardwareInventoryService.scan(..., true, ...)` independently on
+both, detaches snapshots and compares them.
+
+The regression requires:
+- distinct original-import SHA metadata for the two Programs;
+- exact source-word SIMCR/CSBAR and VBR-base deltas;
+- a decoded source-scoped CS0 candidate-window delta with source/range
+  provenance; it is exact only when production evidence resolves one complete
+  non-uncertain context and otherwise remains ambiguous;
+- no exact context-set/active chip-select map inferred by combining functions,
+  branches or MM0/MM1 contexts;
+- unchanged Program modification numbers during Analyze/comparison;
+- the static/runtime warning retained in the emitted diff.
+
+No private firmware or production project is used.
+
 ## Remaining GA-14 work
 
-This tranche establishes the evidence schema, Version Tracking decision and
-usable baseline/current UI. Formal GA-14 acceptance still requires isolated
-two-Program Ghidra regression on exact SHA and source-scoped CS-window delta
-coverage without combining function/branch contexts. Until those gates are
-present and green, GA-14 remains PARTIAL.
+The implementation now contains the evidence schema, Version Tracking
+decision, usable baseline/current UI, source-scoped CS-window comparison and a
+genuine isolated two-Program Ghidra regression. GA-14 remains PARTIAL until the
+new exact-head workflow, the full Java 25 extension build and all triggered
+hardware regressions are green on one PR SHA; after that, formal acceptance can
+be recorded without weakening the static/runtime or Review/Apply boundaries.

@@ -65,6 +65,8 @@ public final class HardwareInventoryService {
         public final long cfgSitesOmitted;
         /** Null on safe durable CFG restore: never reconstruct from Markdown. */
         public final HardwareResetIndirectVbrCorrelation.SourceInventory sourceInventory;
+        /** Structured function-local CS evidence; never reconstructed from prose. */
+        public final HardwareChipSelectSourceEvidence.Inventory chipSelectSourceInventory;
         public final List<HardwareFunctionNamingReview.Proposal> functionProposals;
         private Report(String program,String language,String selection,List<Site> sites,
                 String overviewMarkdown,String detailsMarkdown,String namePreviewCsv,
@@ -73,13 +75,16 @@ public final class HardwareInventoryService {
                 HardwareCsbarUnifiedReview.Review csbarReview,
                 HardwareResetIndirectVbrCorrelation.SourceInventory sourceInventory,
                 HardwareStartupEvidenceMerge.Report startupEvidence,
-                boolean cfgSourceComplete,long cfgSitesOmitted){
+                boolean cfgSourceComplete,long cfgSitesOmitted,
+                HardwareChipSelectSourceEvidence.Inventory chipSelectSourceInventory){
             if(cfgSitesOmitted<0)
                 throw new IllegalArgumentException("Invalid CFG omission count");
             this.sourceInventory=sourceInventory;
             this.startupEvidence=java.util.Objects.requireNonNull(startupEvidence);
             this.cfgSourceComplete=cfgSourceComplete;
             this.cfgSitesOmitted=cfgSitesOmitted;
+            this.chipSelectSourceInventory=java.util.Objects.requireNonNull(
+                chipSelectSourceInventory);
             this.program=program;
             this.language=language;
             this.selection=selection;
@@ -442,6 +447,7 @@ public final class HardwareInventoryService {
             initializationFunctions,functionProposals,guardedCsbar,
             flowStage.report().sourceInventory,merged,
             flowStage.report().cfgReviewComplete,
-            flowStage.report().cfgSitesOmitted);
+            flowStage.report().cfgSitesOmitted,
+            flowStage.report().chipSelectSourceInventory);
     }
 }

@@ -96,7 +96,8 @@ def main():
                         "simcr-mm0-literal","trambar-unknown","csor-alternatives",
                         "branch-simcr","call-barrier","leaf-return","moveq-return","call-context","joint-source","two-hop","two-hop-indexed","two-hop-indexed-wrap","indirect-adjacent","indirect-bounded","indirect-reset-xref","branch-leaf","branch-cache","cancel-incomplete",
                         "function-stage-resume","function-rename","scoped-variable","agentic-evidence","receipt-restart",
-                        "apply-preserve","provenance-csv","movec-vbr","vbr-relocation"),
+                        "apply-preserve","provenance-csv","movec-vbr","vbr-relocation",
+                        "ga14-two-program"),
                         default="none",help="Run GA-07/12 or GA-02/03 genuine headless source-evidence checks")
     args=parser.parse_args()
     out=Path(args.output).absolute()
@@ -126,6 +127,15 @@ def main():
             jar=install(package,ext)
             fixture(work/"vectors-full.bin")
             fixture(work/"vectors-short.bin",short=True)
+            import_files=["vectors-full.bin","vectors-short.bin"]
+            if args.ga18_mode=="ga14-two-program":
+                compare=work/"vectors-compare.bin"
+                fixture(compare)
+                # Distinct original-import SHA without private firmware bytes.
+                data=bytearray(compare.read_bytes())
+                data[0x700]=0x5a
+                compare.write_bytes(data)
+                import_files.append("vectors-compare.bin")
             env=dict(os.environ)
             env["USER"]="ci"
             env["JAVA_HOME"]=str(java)
@@ -135,7 +145,7 @@ def main():
                 f"-Dapplication.cachedir={work/'cache'} "
                 f"-Duser.home={work/'home'} -Djava.awt.headless=true")
             headless=ghidra/"support/analyzeHeadless"
-            for file in ("vectors-full.bin","vectors-short.bin"):
+            for file in import_files:
                 call([str(headless),str(work/"project"),"Ga11Vectors",
                      "-import",str(work/file),"-loader","BinaryLoader",
                      "-processor","68000:BE:32:CPU32","-cspec","default",
@@ -494,6 +504,12 @@ def main():
                         "movec_source_vbr_recognized",
                         "movec_runtime_vbr_unknown",
                         "movec_vector_scan_read_only"),
+                    "ga14-two-program":(
+                        "ga14_two_program_distinct_sources",
+                        "ga14_two_program_register_delta",
+                        "ga14_two_program_vbr_delta",
+                        "ga14_source_scoped_cs_not_merged",
+                        "ga14_two_program_read_only"),
                     "revision":("revision_real_edit_invalidated",
                         "revision_stale_capture_rejected",
                         "revision_undo_invalidated",

@@ -38,6 +38,7 @@ public final class HardwareFirmwareComparison {
 
     public enum Kind {
         CHIP_SELECT_WORD,
+        CHIP_SELECT_WINDOW,
         PERIPHERAL_WORD,
         VBR_BASE
     }
@@ -75,6 +76,34 @@ public final class HardwareFirmwareComparison {
         }
     }
 
+    public record ChipSelectContext(long function,long pc,long simBase,
+            Map<String,Integer> words,int candidateContexts,
+            boolean uncertain) {
+        public ChipSelectContext {
+            if(function<0 || function>MCU_MAX || pc<function || pc>MCU_MAX ||
+                    (pc&1)!=0 ||
+                    (simBase!=0x7ff000L && simBase!=0xfff000L) ||
+                    words==null || words.size()>32 ||
+                    candidateContexts<1 ||
+                    candidateContexts>ChipSelectTable.MAX_CONTEXT_SNAPSHOTS)
+                throw new IllegalArgumentException(
+                    "Invalid chip-select comparison context");
+            for(var e:words.entrySet())
+                if(e.getKey()==null ||
+                        !e.getKey().matches(
+                            "CS(?:PAR[01]|BAR(?:BT|10|[0-9])|OR(?:BT|10|[0-9]))") ||
+                        e.getValue()==null || e.getValue()<0 ||
+                        e.getValue()>0xffff)
+                    throw new IllegalArgumentException(
+                        "Invalid chip-select comparison word");
+            words=Map.copyOf(words);
+        }
+
+        public boolean singleContextExactCandidate() {
+            return candidateContexts==1 && !uncertain;
+        }
+    }
+
     /**
      * Detached evidence snapshot. executableSha256 is Ghidra's original
      * executable SHA metadata, not a hash of the current edited Program DB.
@@ -84,7 +113,9 @@ public final class HardwareFirmwareComparison {
             List<RegisterObservation> registers,
             boolean registerInventoryComplete,long omittedRegisterObservations,
             List<VbrObservation> vbr,
-            boolean vbrInventoryComplete,long omittedVbrObservations) {
+            boolean vbrInventoryComplete,long omittedVbrObservations,
+            List<ChipSelectContext> chipSelectContexts,
+            boolean chipSelectInventoryComplete,long omittedChipSelectContexts) {
         public Snapshot {
             programPath=checkedText(programPath,"program path");
             executableSha256=checkedSha(executableSha256);
@@ -93,17 +124,34 @@ public final class HardwareFirmwareComparison {
                 throw new IllegalArgumentException(
                     "Firmware comparison requires explicit MC68332 profile");
             if(modificationNumber<0 || omittedRegisterObservations<0 ||
-                    omittedVbrObservations<0)
+                    omittedVbrObservations<0 || omittedChipSelectContexts<0)
                 throw new IllegalArgumentException("Invalid snapshot counters");
             if(registerInventoryComplete && omittedRegisterObservations!=0 ||
-                    vbrInventoryComplete && omittedVbrObservations!=0)
+                    vbrInventoryComplete && omittedVbrObservations!=0 ||
+                    chipSelectInventoryComplete && omittedChipSelectContexts!=0)
                 throw new IllegalArgumentException(
                     "Complete inventory cannot have omitted observations");
             if(registers==null || registers.size()>MAX_REGISTER_OBSERVATIONS ||
-                    vbr==null || vbr.size()>MAX_VBR_OBSERVATIONS)
+                    vbr==null || vbr.size()>MAX_VBR_OBSERVATIONS ||
+                    chipSelectContexts==null ||
+                    chipSelectContexts.size()>
+                        HardwareChipSelectSourceEvidence.MAX_SOURCES)
                 throw new IllegalArgumentException("Unbounded comparison snapshot");
             registers=canonicalRegisters(registers);
             vbr=canonicalVbr(vbr);
+            chipSelectContexts=canonicalChipSelectContexts(chipSelectContexts);
+        }
+
+        public Snapshot(String programPath,String executableSha256,
+                String language,String profile,long modificationNumber,
+                List<RegisterObservation> registers,
+                boolean registerInventoryComplete,long omittedRegisterObservations,
+                List<VbrObservation> vbr,
+                boolean vbrInventoryComplete,long omittedVbrObservations) {
+            this(programPath,executableSha256,language,profile,
+                modificationNumber,registers,registerInventoryComplete,
+                omittedRegisterObservations,vbr,vbrInventoryComplete,
+                omittedVbrObservations,List.of(),false,0);
         }
     }
 
@@ -287,6 +335,7 @@ public final class HardwareFirmwareComparison {
             if(d!=null)all.add(d);
         }
 
+        all.addAll(chipSelectWindowDeltas(left,right));
         Delta vbr=vbrDelta(left,right);
         if(vbr!=null)all.add(vbr);
         all.sort(Comparator.comparing((Delta d)->d.kind().ordinal())
@@ -328,6 +377,108 @@ public final class HardwareFirmwareComparison {
         else
             state=State.AMBIGUOUS_SOURCE_CHANGE;
         return new Delta(key.kind(),key.identity(),lv,rv,state,ls,rs);
+    }
+
+    private static List<Delta> chipSelectWindowDeltas(
+            Snapshot left,Snapshot right) {
+        List<ChipSelectContext> a=left.chipSelectContexts();
+        List<ChipSelectContext> b=right.chipSelectContexts();
+        if(a.isEmpty() && b.isEmpty() &&
+                left.chipSelectInventoryComplete() &&
+                right.chipSelectInventoryComplete())
+            return List.of();
+
+        if(!left.chipSelectInventoryComplete() ||
+                !right.chipSelectInventoryComplete()) {
+            return List.of(new Delta(Kind.CHIP_SELECT_WINDOW,
+                "FUNCTION_LOCAL_CS_CONTEXTS",
+                contextSummary(left),contextSummary(right),
+                State.UNKNOWN_DUE_TO_INCOMPLETE_SOURCE,a.size(),b.size()));
+        }
+        if(a.isEmpty() || b.isEmpty()) {
+            State state=a.isEmpty()?State.SOURCE_ONLY_RIGHT:
+                State.SOURCE_ONLY_LEFT;
+            return List.of(new Delta(Kind.CHIP_SELECT_WINDOW,
+                "FUNCTION_LOCAL_CS_CONTEXTS",
+                contextSummary(left),contextSummary(right),state,
+                a.size(),b.size()));
+        }
+        if(a.size()!=1 || b.size()!=1) {
+            return List.of(new Delta(Kind.CHIP_SELECT_WINDOW,
+                "FUNCTION_LOCAL_CS_CONTEXTS",
+                contextSummary(left),contextSummary(right),
+                State.AMBIGUOUS_SOURCE_CHANGE,a.size(),b.size()));
+        }
+
+        ChipSelectContext l=a.get(0),r=b.get(0);
+        boolean exactContext=l.singleContextExactCandidate() &&
+            r.singleContextExactCandidate();
+        if(l.words().equals(r.words()) && exactContext)
+            return List.of();
+
+        ChipSelectModel.Decoder decoder=new ChipSelectModel.Decoder(
+            "MC68332","GA-14 detached function-local source context");
+        List<Delta> result=new ArrayList<>();
+        for(int cs=-1;cs<=10;cs++) {
+            String suffix=cs<0?"BT":Integer.toString(cs);
+            String pin=cs<=5?"CSPAR0":"CSPAR1";
+            Integer lbar=l.words().get("CSBAR"+suffix);
+            Integer lor=l.words().get("CSOR"+suffix);
+            Integer lpar=l.words().get(pin);
+            Integer rbar=r.words().get("CSBAR"+suffix);
+            Integer ror=r.words().get("CSOR"+suffix);
+            Integer rpar=r.words().get(pin);
+            if(Objects.equals(lbar,rbar) && Objects.equals(lor,ror) &&
+                    Objects.equals(lpar,rpar))
+                continue;
+            boolean exact=exactContext &&
+                lbar!=null && lor!=null && lpar!=null &&
+                rbar!=null && ror!=null && rpar!=null;
+            String label=cs<0?"CSBOOT":"CS"+cs;
+            String le=windowEvidence(decoder,cs,lbar,lor,lpar,l);
+            String re=windowEvidence(decoder,cs,rbar,ror,rpar,r);
+            result.add(new Delta(Kind.CHIP_SELECT_WINDOW,label,le,re,
+                exact?State.EXACT_CANDIDATE_CHANGE:
+                    State.AMBIGUOUS_SOURCE_CHANGE,1,1));
+        }
+        if(result.isEmpty() &&
+                (!l.words().equals(r.words()) ||
+                 l.candidateContexts()!=r.candidateContexts() ||
+                 l.uncertain()!=r.uncertain()))
+            result.add(new Delta(Kind.CHIP_SELECT_WINDOW,
+                "FUNCTION_LOCAL_CS_CONTEXTS",
+                contextEvidence(l),contextEvidence(r),
+                State.AMBIGUOUS_SOURCE_CHANGE,1,1));
+        return List.copyOf(result);
+    }
+
+    private static String contextSummary(Snapshot snapshot) {
+        return "contexts="+snapshot.chipSelectContexts().size()+
+            ", complete="+snapshot.chipSelectInventoryComplete()+
+            ", omitted="+snapshot.omittedChipSelectContexts();
+    }
+
+    private static String contextEvidence(ChipSelectContext context) {
+        return "source="+hex(context.function(),6)+"/"+
+            hex(context.pc(),6)+
+            (context.simBase()==0x7ff000L?" MM0":" MM1")+
+            ", candidates="+context.candidateContexts()+
+            ", uncertain="+context.uncertain()+
+            ", words="+context.words().size();
+    }
+
+    private static String windowEvidence(ChipSelectModel.Decoder decoder,int cs,
+            Integer bar,Integer or,Integer par,ChipSelectContext context) {
+        ChipSelectModel.Window window=decoder.window(cs,bar,or,par);
+        String prefix=contextEvidence(context)+"; ";
+        if(window==null)
+            return prefix+"CSBAR=UNKNOWN, CSOR="+word(or)+
+                ", CSPAR="+word(par)+", window=UNKNOWN";
+        return prefix+window.toSummary();
+    }
+
+    private static String word(Integer value) {
+        return value==null?"UNKNOWN":hex(value,4);
     }
 
     private static Delta vbrDelta(Snapshot left,Snapshot right) {
@@ -394,6 +545,27 @@ public final class HardwareFirmwareComparison {
         }
         copy.sort(Comparator.comparingLong(VbrObservation::function)
             .thenComparingLong(VbrObservation::pc));
+        return List.copyOf(copy);
+    }
+
+    private static List<ChipSelectContext> canonicalChipSelectContexts(
+            List<ChipSelectContext> input) {
+        ArrayList<ChipSelectContext> copy=new ArrayList<>(input.size());
+        Set<String> identities=new HashSet<>();
+        for(ChipSelectContext context:input) {
+            if(context==null)
+                throw new IllegalArgumentException("Null chip-select context");
+            String id=Long.toUnsignedString(context.function())+"/"+
+                Long.toUnsignedString(context.pc())+"/"+
+                Long.toUnsignedString(context.simBase());
+            if(!identities.add(id))
+                throw new IllegalArgumentException(
+                    "Duplicate chip-select comparison context");
+            copy.add(context);
+        }
+        copy.sort(Comparator.comparingLong(ChipSelectContext::function)
+            .thenComparingLong(ChipSelectContext::pc)
+            .thenComparingLong(ChipSelectContext::simBase));
         return List.copyOf(copy);
     }
 

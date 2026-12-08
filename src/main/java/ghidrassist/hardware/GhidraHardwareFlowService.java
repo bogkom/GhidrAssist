@@ -60,6 +60,12 @@ public final class GhidraHardwareFlowService {
         public final long cfgSitesOmitted,pointerSitesOmitted;
         /** Null when recovered from a durable checkpoint without live sources. */
         public final HardwareResetIndirectVbrCorrelation.SourceInventory sourceInventory;
+        /**
+         * Function-local CS source contexts. Durable CFG display restore never
+         * reconstructs these from Markdown/CSV and therefore marks them
+         * incomplete until a fresh exact-revision Analyze.
+         */
+        public final HardwareChipSelectSourceEvidence.Inventory chipSelectSourceInventory;
         Report(String md,int fn,int indirect,int vbr,int unresolved,int visited,
                 boolean limited,List<HardwarePointerRoleReview.Proposal> pointers,
                 java.util.Set<Long> resetCandidates,boolean resetRecognized,
@@ -78,10 +84,27 @@ public final class GhidraHardwareFlowService {
                 List<HardwareCfgWriteAudit.Site> cfgSites,
                 boolean cfgReviewComplete,long cfgOmitted,long pointerOmitted,
                 HardwareResetIndirectVbrCorrelation.SourceInventory sourceInventory){
+            this(md,fn,indirect,vbr,unresolved,visited,limited,pointers,
+                resetCandidates,resetRecognized,resetUnresolved,
+                configurationCsv,cfgSites,cfgReviewComplete,cfgOmitted,
+                pointerOmitted,sourceInventory,
+                new HardwareChipSelectSourceEvidence.Inventory(
+                    List.of(),false,0));
+        }
+        Report(String md,int fn,int indirect,int vbr,int unresolved,int visited,
+                boolean limited,List<HardwarePointerRoleReview.Proposal> pointers,
+                java.util.Set<Long> resetCandidates,boolean resetRecognized,
+                boolean resetUnresolved,String configurationCsv,
+                List<HardwareCfgWriteAudit.Site> cfgSites,
+                boolean cfgReviewComplete,long cfgOmitted,long pointerOmitted,
+                HardwareResetIndirectVbrCorrelation.SourceInventory sourceInventory,
+                HardwareChipSelectSourceEvidence.Inventory chipSelectSourceInventory){
             if(sourceInventory!=null && !sourceInventory.sourceBound())
                 throw new IllegalArgumentException(
                     "Production report refuses unbound joint source inventory");
             this.sourceInventory=sourceInventory;
+            this.chipSelectSourceInventory=java.util.Objects.requireNonNull(
+                chipSelectSourceInventory);
             markdown=md;configurationEvidenceCsv=configurationCsv;
             rawCfgMmioSites=List.copyOf(cfgSites);
             pointerRoles=List.copyOf(pointers);
@@ -876,6 +899,10 @@ public final class GhidraHardwareFlowService {
         int foundFunctions=0,indirect=0,vbr=0,unresolved=0,visited=0,shown=0;
         int csSnapshotTablesShown=0,csSnapshotTablesOmitted=0;
         final int maxCsSnapshotTables=8;
+        List<HardwareChipSelectSourceEvidence.Source> chipSelectSources=
+            new ArrayList<>();
+        long chipSelectSourcesOmitted=0;
+        boolean chipSelectSourceInvalid=false;
         int reusedFunctions=0,computedFunctions=0;
         int restoredDiskFunctions=0,savedDiskFunctions=0,eligibleDiskFunctions=0;
         int restoredMidFunctionWorklists=0,savedMidFunctionWorklists=0;
@@ -1363,6 +1390,61 @@ public final class GhidraHardwareFlowService {
                     unresolved++;
                 }
             }
+            ChipSelectTable.SelectedSnapshot selectedCsSource=null;
+            boolean badCsSource=false;
+            if(mc68332Selected) {
+                List<ChipSelectTable.Snapshot> sourceContexts=new ArrayList<>();
+                // GA-14 evidence MUST scan the complete CFG snapshot set.
+                // HardwareReportScope/found is presentation-only and
+                // intentionally omits CSPAR, so using it here would make a
+                // structurally complete CSBAR/CSOR/CSPAR context impossible.
+                for(HardwareDataflow.Snapshot hit:result.snapshots) {
+                    if(hit.effectiveAddress==null ||
+                            (hit.kind!=HardwareDataflow.Kind.STORE_DIRECT &&
+                             hit.kind!=HardwareDataflow.Kind.STORE_INDIRECT))
+                        continue;
+                    String name=targets.get(hit.effectiveAddress);
+                    if(name==null || !(name.startsWith("CSBAR") ||
+                            name.startsWith("CSOR") || name.startsWith("CSPAR")))
+                        continue;
+                    int mm=hit.effectiveAddress<0x800000?0:1;
+                    long base=mm==0?0x7ff000L:0xfff000L;
+                    try {
+                        sourceContexts.add(new ChipSelectTable.Snapshot(
+                            hit.instruction,base,hit.knownPeripheralWords));
+                    } catch(IllegalArgumentException invalidSource) {
+                        badCsSource=true;
+                        break;
+                    }
+                }
+                if(!badCsSource && !sourceContexts.isEmpty()) {
+                    try {
+                        selectedCsSource=ChipSelectTable.chooseSource(sourceContexts);
+                    } catch(IllegalArgumentException invalidSource) {
+                        badCsSource=true;
+                    }
+                }
+                if(badCsSource) {
+                    chipSelectSourcesOmitted++;
+                    chipSelectSourceInvalid=true;
+                } else if(selectedCsSource!=null) {
+                    try {
+                        var source=HardwareChipSelectSourceEvidence.from(
+                            fun.getEntryPoint().getOffset(),selectedCsSource,
+                            result.truncated || uncertainFlow);
+                        if(chipSelectSources.size()<
+                                HardwareChipSelectSourceEvidence.MAX_SOURCES)
+                            chipSelectSources.add(source);
+                        else {
+                            chipSelectSourcesOmitted++;
+                            chipSelectSourceInvalid=true;
+                        }
+                    } catch(IllegalArgumentException invalidSource) {
+                        chipSelectSourcesOmitted++;
+                        chipSelectSourceInvalid=true;
+                    }
+                }
+            }
             if(found.isEmpty())continue; // Retain global truncation warning, omit unrelated functions.
             foundFunctions++;
             evidencedFunctions.add(fun.getEntryPoint().getOffset());
@@ -1391,8 +1473,6 @@ public final class GhidraHardwareFlowService {
                 .append("; direct call references: ").append(callers)
                 .append("; propagation limit: ").append(result.truncated).append("\n")
                 .append(callerSites);
-            List<ChipSelectTable.Snapshot> csContexts=new ArrayList<>();
-            boolean badCsSource=false;
             for(HardwareDataflow.Snapshot hit:found){
                 if(shown++>=350)break;
                 detail.append("- PC ")
@@ -1429,21 +1509,8 @@ public final class GhidraHardwareFlowService {
                                 "write UNKNOWN");
                     }
                     if(name.startsWith("CSBAR")||name.startsWith("CSOR")||
-                            name.startsWith("CSPAR")){
+                            name.startsWith("CSPAR"))
                         detail.append("\n").append(csEpoch(hit,name,base,mm));
-                        if(mc68332Selected && !badCsSource) {
-                            // The full table is derived from ONE frozen
-                            // function-local CFG instruction snapshot. Never
-                            // merge MM0/MM1 or multiple branch/source PCs.
-                            try {
-                                csContexts.add(new ChipSelectTable.Snapshot(
-                                    hit.instruction,base,hit.knownPeripheralWords));
-                            }catch(IllegalArgumentException invalidSource) {
-                                badCsSource=true;
-                                csContexts.clear();
-                            }
-                        }
-                    }
                     if(name.equals("TRAMBAR") && hit.writtenWord!=null){
                         long ramBase=((long)(hit.writtenWord&0xfff8)<<8)&0xffffffL;
                         detail.append(" ; possible MC68332 TPURAM=")
@@ -1454,7 +1521,7 @@ public final class GhidraHardwareFlowService {
                 }
                 detail.append("\n");
             }
-            if(mc68332Selected && (badCsSource || !csContexts.isEmpty())) {
+            if(mc68332Selected && (badCsSource || selectedCsSource!=null)) {
                 if(badCsSource || csSnapshotTablesShown>=maxCsSnapshotTables) {
                     csSnapshotTablesOmitted++;
                     detail.append("- Source-scoped twelve-select CS table ")
@@ -1462,7 +1529,7 @@ public final class GhidraHardwareFlowService {
                         .append("bounded display cap; no active CS map.\n");
                 }else {
                     try {
-                        var selected=ChipSelectTable.chooseSource(csContexts);
+                        var selected=selectedCsSource;
                         detail.append("\n#### Function-local MC68332 CSBOOT/CS0–CS10 ")
                             .append("source snapshot (NOT active hardware)\n\n")
                             .append("- SOURCE PC ")
@@ -1829,12 +1896,20 @@ public final class GhidraHardwareFlowService {
            .append(callsiteRegisters).append(twoHopRegisters);
         if(shown>=350)out.append("\n[Detailed report bounded at 350 sites.]\n");
         boolean cfgSourcesComplete=cfgMmioSites.safeAsComplete(!limited);
+        boolean chipSelectSourceComplete=mc68332Selected && !limited &&
+            !chipSelectSourceInvalid && chipSelectSourcesOmitted==0;
         out.append("\n- Bounded CFG source capture: ")
             .append(cfgMmioSites.provenance()).append("; pointer hints: ")
             .append(pointerSites.provenance())
             .append("; CSBAR source Review eligible for complete evidence: ")
             .append(cfgSourcesComplete)
-            .append(". Missing sites MUST NOT be inferred as absent.\n");
+            .append(". Missing sites MUST NOT be inferred as absent.\n")
+            .append("- Function-local CS source snapshots retained: ")
+            .append(chipSelectSources.size()).append("; omitted/invalid: ")
+            .append(chipSelectSourcesOmitted).append("; complete: ")
+            .append(chipSelectSourceComplete)
+            .append(". Each row remains one function-local CFG context; ")
+            .append("contexts are never merged into an active map.\n");
         List<HardwarePointerRoleReview.Proposal> roles=
             HardwarePointerRoleReview.propose(mc68332Selected,pointerSites.snapshot(),
                 limited || pointerSites.truncated());
@@ -1859,6 +1934,8 @@ public final class GhidraHardwareFlowService {
             roles,reset.visited(),reset.recognized(),reset.incomplete(),
             evidenceCsv,cfgMmioSites.snapshot(),
             cfgSourcesComplete,cfgMmioSites.omitted(),pointerSites.omitted(),
-            publicationSources);
+            publicationSources,new HardwareChipSelectSourceEvidence.Inventory(
+                chipSelectSources,chipSelectSourceComplete,
+                chipSelectSourcesOmitted));
     }
 }

@@ -89,7 +89,7 @@ public final class Ga11VectorHeadlessMain {
             "branch-simcr","call-barrier","leaf-return","moveq-return","call-context","joint-source","two-hop","two-hop-indexed","two-hop-indexed-wrap","indirect-adjacent","indirect-bounded","indirect-reset-xref","branch-leaf","branch-cache","cancel-incomplete",
             "function-stage-resume","function-rename","scoped-variable","agentic-evidence","receipt-restart-write",
             "receipt-restart-read","apply-preserve","provenance-csv",
-            "movec-vbr","vbr-relocation").contains(ga18Mode),
+            "movec-vbr","vbr-relocation","ga14-two-program").contains(ga18Mode),
             "Unknown GA-18 acceptance mode");
         var config=new HeadlessGhidraApplicationConfiguration();
         config.setApplicationLogFile(out.resolve("ghidra.log").toFile());
@@ -100,7 +100,7 @@ public final class Ga11VectorHeadlessMain {
             projectDir.toString(),"Ga11Vectors"),false,false);
         AppInfo.setActiveProject(project);
         Object consumer=new Object();
-        Program full=null,shortImage=null;
+        Program full=null,shortImage=null,compareImage=null;
         JsonObject result=new JsonObject();
         result.addProperty("schema",1);
         result.addProperty("ghidra_version","12.1.4");
@@ -113,6 +113,10 @@ public final class Ga11VectorHeadlessMain {
                 .getDomainObject(consumer,false,false,TaskMonitor.DUMMY);
             shortImage=(Program)project.getProjectData().getFile("/vectors-short.bin")
                 .getDomainObject(consumer,false,false,TaskMonitor.DUMMY);
+            if("ga14-two-program".equals(ga18Mode))
+                compareImage=(Program)project.getProjectData()
+                    .getFile("/vectors-compare.bin")
+                    .getDomainObject(consumer,false,false,TaskMonitor.DUMMY);
             check(full.getLanguageID().toString().startsWith("68000:BE:"),
                 "Real CPU32 big-endian language required");
             check(full.getMemory().getSize()>=4096,"Synthetic memory not imported");
@@ -4139,6 +4143,169 @@ public final class Ga11VectorHeadlessMain {
                     result.addProperty("revision_redo_invalidated",true);
                     result.addProperty("revision_original_bytes_restored",true);
                     result.addProperty("revision_import_sha_stable",true);
+                } else if("ga14-two-program".equals(ga18Mode)) {
+                    check(compareImage!=null &&
+                        compareImage.getLanguageID().equals(full.getLanguageID()),
+                        "GA-14 second real Ghidra Program missing or language differs");
+                    check(!Objects.equals(full.getExecutableSHA256(),
+                            compareImage.getExecutableSHA256()),
+                        "GA-14 fixture imports must have distinct original SHA metadata");
+
+                    byte[] leftConfig=java.util.HexFormat.of().parseHex(
+                        "33fc40ca00fffa00"+
+                        "33fc387c00fffa4c"+
+                        "33fc7c3000fffa4e"+
+                        "33fc2f7f00fffa44"+
+                        "4e75");
+                    byte[] rightConfig=java.util.HexFormat.of().parseHex(
+                        "33fc484800fffa00"+
+                        "33fc387d00fffa4c"+
+                        "33fc7c3000fffa4e"+
+                        "33fc2f7f00fffa44"+
+                        "4e75");
+                    byte[] leftVbr=java.util.HexFormat.of().parseHex(
+                        "203c000008004e7b08014e75");
+                    byte[] rightVbr=java.util.HexFormat.of().parseHex(
+                        "203c000009004e7b08014e75");
+                    int txLeft=full.startTransaction(
+                        "GA14 synthetic firmware-A configuration source");
+                    try {
+                        full.getMemory().setBytes(address(full,0x600L),leftConfig);
+                        full.getMemory().setBytes(address(full,0x680L),leftVbr);
+                    } finally { full.endTransaction(txLeft,true); }
+                    int txRight=compareImage.startTransaction(
+                        "GA14 synthetic firmware-B configuration source");
+                    try {
+                        compareImage.getMemory().setBytes(
+                            address(compareImage,0x600L),rightConfig);
+                        compareImage.getMemory().setBytes(
+                            address(compareImage,0x680L),rightVbr);
+                    } finally { compareImage.endTransaction(txRight,true); }
+
+                    defineFixtureFunction(full,0x600L,leftConfig.length,
+                        "ga14_firmware_a_config");
+                    defineFixtureFunction(full,0x680L,leftVbr.length,
+                        "ga14_firmware_a_vbr");
+                    defineFixtureFunction(compareImage,0x600L,rightConfig.length,
+                        "ga14_firmware_b_config");
+                    defineFixtureFunction(compareImage,0x680L,rightVbr.length,
+                        "ga14_firmware_b_vbr");
+
+                    var leftMovec=full.getListing().getInstructionAt(
+                        address(full,0x686L));
+                    var rightMovec=compareImage.getListing().getInstructionAt(
+                        address(compareImage,0x686L));
+                    check(leftMovec!=null && rightMovec!=null &&
+                        leftMovec.toString().toUpperCase(Locale.ROOT).contains("VBR") &&
+                        rightMovec.toString().toUpperCase(Locale.ROOT).contains("VBR"),
+                        "GA-14 real CPU32 fixtures did not decode MOVEC-to-VBR");
+
+                    long leftRevision=full.getModificationNumber();
+                    long rightRevision=compareImage.getModificationNumber();
+                    HardwareInventoryService service=new HardwareInventoryService();
+                    var leftInventory=service.scan(full,true,TaskMonitor.DUMMY);
+                    var rightInventory=service.scan(
+                        compareImage,true,TaskMonitor.DUMMY);
+                    check(full.getModificationNumber()==leftRevision &&
+                        compareImage.getModificationNumber()==rightRevision,
+                        "GA-14 Analyze modified one of the two synthetic Programs");
+                    check(leftInventory.chipSelectSourceInventory.complete() &&
+                        rightInventory.chipSelectSourceInventory.complete() &&
+                        leftInventory.chipSelectSourceInventory.sources().size()==1 &&
+                        rightInventory.chipSelectSourceInventory.sources().size()==1,
+                        "GA-14 did not retain one complete function-local CS source per Program");
+                    var leftCsSource=
+                        leftInventory.chipSelectSourceInventory.sources().get(0);
+                    var rightCsSource=
+                        rightInventory.chipSelectSourceInventory.sources().get(0);
+                    check(leftCsSource.candidateContexts()>=1 &&
+                        rightCsSource.candidateContexts()>=1 &&
+                        leftCsSource.words().containsKey("CSBAR0") &&
+                        leftCsSource.words().containsKey("CSOR0") &&
+                        leftCsSource.words().containsKey("CSPAR0") &&
+                        rightCsSource.words().containsKey("CSBAR0") &&
+                        rightCsSource.words().containsKey("CSOR0") &&
+                        rightCsSource.words().containsKey("CSPAR0"),
+                        "GA-14 did not retain one independently complete function-local CS0 source context");
+
+                    HardwareAnalysisRevision leftSource=
+                        HardwareAnalysisRevision.capture(full,leftRevision,
+                            full.getLanguageID().toString(),
+                            full.getExecutableSHA256(),true);
+                    HardwareAnalysisRevision rightSource=
+                        HardwareAnalysisRevision.capture(compareImage,rightRevision,
+                            compareImage.getLanguageID().toString(),
+                            compareImage.getExecutableSHA256(),true);
+                    var leftSnapshot=
+                        ghidrassist.hardware.HardwareFirmwareSnapshotFactory.capture(
+                            "/vectors-full.bin",leftSource,leftInventory);
+                    var rightSnapshot=
+                        ghidrassist.hardware.HardwareFirmwareSnapshotFactory.capture(
+                            "/vectors-compare.bin",rightSource,rightInventory);
+                    var comparison=
+                        ghidrassist.hardware.HardwareFirmwareComparison.compare(
+                            leftSnapshot,rightSnapshot);
+
+                    check(comparison.deltas().stream().anyMatch(d->
+                            d.kind()==ghidrassist.hardware.HardwareFirmwareComparison
+                                .Kind.PERIPHERAL_WORD &&
+                            d.identity().startsWith("SIMCR@") &&
+                            d.state()==ghidrassist.hardware.HardwareFirmwareComparison
+                                .State.EXACT_CANDIDATE_CHANGE),
+                        "GA-14 two-Program SIMCR candidate delta missing");
+                    check(comparison.deltas().stream().anyMatch(d->
+                            d.kind()==ghidrassist.hardware.HardwareFirmwareComparison
+                                .Kind.CHIP_SELECT_WORD &&
+                            d.identity().startsWith("CSBAR0@") &&
+                            d.state()==ghidrassist.hardware.HardwareFirmwareComparison
+                                .State.EXACT_CANDIDATE_CHANGE),
+                        "GA-14 two-Program CSBAR source-word delta missing");
+                    check(comparison.deltas().stream().anyMatch(d->
+                            d.kind()==ghidrassist.hardware.HardwareFirmwareComparison
+                                .Kind.VBR_BASE &&
+                            d.state()==ghidrassist.hardware.HardwareFirmwareComparison
+                                .State.EXACT_CANDIDATE_CHANGE),
+                        "GA-14 two-Program VBR source-base delta missing");
+                    var csWindowDeltas=comparison.deltas().stream()
+                        .filter(d->d.kind()==
+                            ghidrassist.hardware.HardwareFirmwareComparison
+                                .Kind.CHIP_SELECT_WINDOW &&
+                            "CS0".equals(d.identity()))
+                        .toList();
+                    check(csWindowDeltas.size()==1 &&
+                        (csWindowDeltas.get(0).state()==
+                            ghidrassist.hardware.HardwareFirmwareComparison
+                                .State.EXACT_CANDIDATE_CHANGE ||
+                         csWindowDeltas.get(0).state()==
+                            ghidrassist.hardware.HardwareFirmwareComparison
+                                .State.AMBIGUOUS_SOURCE_CHANGE) &&
+                        csWindowDeltas.get(0).leftEvidence().contains("source=") &&
+                        csWindowDeltas.get(0).rightEvidence().contains("source=") &&
+                        csWindowDeltas.get(0).leftEvidence().contains("range=") &&
+                        csWindowDeltas.get(0).rightEvidence().contains("range="),
+                        "GA-14 did not preserve one independently decoded source-scoped CS0 candidate window");
+                    check(comparison.deltas().stream().noneMatch(d->
+                            d.kind()==ghidrassist.hardware.HardwareFirmwareComparison
+                                .Kind.CHIP_SELECT_WINDOW &&
+                            "FUNCTION_LOCAL_CS_CONTEXTS".equals(d.identity()) &&
+                            d.state()==ghidrassist.hardware.HardwareFirmwareComparison
+                                .State.EXACT_CANDIDATE_CHANGE),
+                        "Function-local CS contexts were combined into a false exact context-set map");
+                    check(comparison.render().contains("STATIC SOURCE EVIDENCE ONLY") &&
+                        comparison.render().contains("No active SIMCR/MM") &&
+                        comparison.render().contains("physical chip-select map"),
+                        "GA-14 real diff lost static/runtime safety boundary");
+                    check(full.getModificationNumber()==leftRevision &&
+                        compareImage.getModificationNumber()==rightRevision,
+                        "GA-14 comparison wrote one of the real Ghidra Programs");
+
+                    result.addProperty("ga14_two_program_distinct_sources",true);
+                    result.addProperty("ga14_two_program_register_delta",true);
+                    result.addProperty("ga14_two_program_vbr_delta",true);
+                    result.addProperty("ga14_source_scoped_cs_not_merged",true);
+                    result.addProperty("ga14_two_program_read_only",true);
+                    Files.writeString(out.resolve("ga14-two-program-diff.md"),
+                        comparison.render());
                 } else if("startup".equals(ga18Mode)) {
                     // These sites are decoded by Ghidra, not model-only nodes.
                     // The first SITE in a FUNCTION is not first hardware write.
@@ -4224,6 +4391,7 @@ public final class Ga11VectorHeadlessMain {
         } finally {
             if(full!=null)full.release(consumer);
             if(shortImage!=null)shortImage.release(consumer);
+            if(compareImage!=null)compareImage.release(consumer);
             project.close();
             Files.writeString(out.resolve("result.json"),JSON.toJson(result)+"\n");
         }
