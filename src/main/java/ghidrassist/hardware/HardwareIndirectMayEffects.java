@@ -105,14 +105,6 @@ public final class HardwareIndirectMayEffects {
     }
 
     /**
-     * The list must contain only the already bounded and byte-witnessed
-     * candidates from the production Ghidra verifier. The caller decides
-     * whether the explicit MCU profile permits displaying this source.
-     *
-     * Source sorting is deterministic, and caching is **only local to this
-     * invocation**, never across Ghidra revisions or different Programs.
-     */
-    /**
      * Production byte-witness lane. The verifier already requires an exact
      * defined target Function and keeps the full source chain inside the
      * caller Function body. Bind those caller/target identities to this same
@@ -150,6 +142,14 @@ public final class HardwareIndirectMayEffects {
                     "Indirect caller/target missing from source effect graph");
     }
 
+    /**
+     * The list must contain only the already bounded and byte-witnessed
+     * candidates from the production Ghidra verifier. The caller decides
+     * whether the explicit MCU profile permits displaying this source.
+     *
+     * Source sorting is deterministic, and caching is **only local to this
+     * invocation**, never across Ghidra revisions or different Programs.
+     */
     public static Report analyze(Collection<HardwareIndirectCallEvidence.Site> sites,
             Collection<HardwareCallEffects.FunctionNode> graph,int maxRows) {
         if(sites==null || graph==null ||
