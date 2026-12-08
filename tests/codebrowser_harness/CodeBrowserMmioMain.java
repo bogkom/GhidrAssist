@@ -674,6 +674,72 @@ public final class CodeBrowserMmioMain {
                     ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
                     "Real branched CPU32 function was not created");
             }finally{first.endTransaction(tx,true);}
+
+            // GA-12/15/18: production Automation collectors must stay bounded
+            // and revision-fenced on a genuine Ghidra Program. This fixture
+            // has a real decoded SIMCR reference in FUN_00000020.
+            long automationBundleRevision=first.getModificationNumber();
+            var automationFunction=first.getFunctionManager().getFunctionAt(site);
+            require(automationFunction!=null,
+                "Automation bounded-evidence fixture function missing");
+            JsonObject entryPage=ghidrassist.automation.AutomationEntryXrefs.query(
+                first,automationFunction,0,1,null,null);
+            require(entryPage.get("revision").getAsLong()==automationBundleRevision &&
+                    entryPage.get("returned").getAsInt()<=1 &&
+                    entryPage.has("total_known") &&
+                    entryPage.has("scan_truncated") &&
+                    entryPage.has("has_more"),
+                "Bounded entry-XREF first-page contract missing");
+            boolean unanchoredEntryPageRefused=false;
+            try {
+                ghidrassist.automation.AutomationEntryXrefs.query(
+                    first,automationFunction,1,1,null,"");
+            } catch(IllegalArgumentException expected) {
+                unanchoredEntryPageRefused=true;
+            }
+            require(unanchoredEntryPageRefused,
+                "Entry-XREF continuation page accepted without revision/entry fence");
+            boolean wrongEntryRevisionRefused=false;
+            try {
+                ghidrassist.automation.AutomationEntryXrefs.query(
+                    first,automationFunction,0,1,
+                    automationBundleRevision+1,site.toString());
+            } catch(IllegalStateException expected) {
+                wrongEntryRevisionRefused=true;
+            }
+            require(wrongEntryRevisionRefused,
+                "Entry-XREF query accepted a mismatched Program revision");
+
+            JsonObject boundedBundle=
+                ghidrassist.automation.AutomationAnalysisBundle.capture(
+                    first,automationFunction);
+            boolean bundleSimcr=false;
+            for(var item:boundedBundle.getAsJsonArray(
+                    "mmio_reference_candidates")) {
+                JsonObject row=item.getAsJsonObject();
+                if("00fffa00".equalsIgnoreCase(
+                        row.get("target").getAsString())) {
+                    bundleSimcr=true;
+                    break;
+                }
+            }
+            require(boundedBundle.get("revision").getAsLong()==
+                        automationBundleRevision &&
+                    boundedBundle.get("incoming_total_known").getAsBoolean() &&
+                    !boundedBundle.get("incoming_scan_truncated").getAsBoolean() &&
+                    boundedBundle.get("mmio_candidates_total_known").getAsBoolean() &&
+                    !boundedBundle.get("instruction_scan_truncated").getAsBoolean() &&
+                    !boundedBundle.get("reference_scan_truncated").getAsBoolean() &&
+                    boundedBundle.get("complete").getAsBoolean() &&
+                    bundleSimcr &&
+                    boundedBundle.get("complete_scope").getAsString().contains(
+                        "active function") &&
+                    first.getModificationNumber()==automationBundleRevision,
+                "Bounded analysis.bundle lost completeness/MMIO/revision contract");
+            result.addProperty("ga121518_entry_xref_page_fence_verified",true);
+            result.addProperty("ga1518_bounded_analysis_bundle_verified",true);
+            result.addProperty("ga1518_analysis_bundle_read_only",true);
+
             // Decode a separate real synthetic Program for the HTTP source
             // page probe, never modify the existing MMIO fixture or firmware.
             if(sourceProgram!=null) {

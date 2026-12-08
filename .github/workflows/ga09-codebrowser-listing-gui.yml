@@ -11,6 +11,11 @@ on:
       - 'src/main/java/ghidrassist/hardware/HardwareInventoryService.java'
       - 'src/main/java/ghidrassist/hardware/HardwareMmioExplorer.java'
       - 'src/main/java/ghidrassist/GhidrAssistPluginPackage.java'
+      - 'src/main/java/ghidrassist/automation/AutomationEntryXrefs.java'
+      - 'src/main/java/ghidrassist/automation/AutomationAnalysisBundle.java'
+      - 'src/main/java/ghidrassist/automation/AutomationServer.java'
+      - 'tools/ghidrassist-agent'
+      - 'tests/automation/test_api_completion_surface.py'
       - 'extension.properties'
       - 'docs/ga09-codebrowser-synthetic-gui-regression.md'
   workflow_dispatch:

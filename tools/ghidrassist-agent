@@ -1738,6 +1738,10 @@ def main():
             or args.expected_revision is None):
         parser.error("listing-range: nonzero offset requires an explicit "
                      "first-page start address and --expected-revision")
+    if args.action == "xrefs" and args.offset > 0 and (
+            args.expected_revision is None or not args.expected_entry):
+        parser.error("xrefs: nonzero offset requires --expected-revision "
+                     "and --expected-entry from the first page")
     if args.action=="report-set-verify":
         if not args.input:
             parser.error("report-set-verify requires --input")
@@ -1963,8 +1967,8 @@ def main():
             parser.error("agentic-binding-create requires --input/--output filename, --query, --profile, "
                          "--expected-revision, --expected-import-sha256, --expected-program-path "
                          "and --confirm-local-sidecar")
-    if args.expected_revision is not None and method not in ("listing.range", "function.xrefs.body","agentic.findings.page","agentic.history.page","hardware.source_pairs.page","agentic.review.binding.create"):
-        parser.error("--expected-revision is only valid with listing-range, function-xrefs-body or agentic-findings")
+    if args.expected_revision is not None and method not in ("listing.range", "function.xrefs", "function.xrefs.body","agentic.findings.page","agentic.history.page","hardware.source_pairs.page","agentic.review.binding.create"):
+        parser.error("--expected-revision is only valid with listing-range, xrefs, function-xrefs-body or agentic-findings")
     if args.expected_generation and method not in (
             "hardware.source_pairs.page","analysis.report","analysis.export"):
         parser.error("--expected-generation requires source-pairs, report or export")
@@ -1984,11 +1988,11 @@ def main():
         parser.error("nonzero Agentic offset requires expected run, findings revision and Program revision")
     if method=="listing.range" and args.offset>0 and args.expected_revision is None:
         parser.error("nonzero Listing offset requires an exact Program revision")
-    if method=="function.xrefs.body" and args.offset>0 and (
+    if method in ("function.xrefs","function.xrefs.body") and args.offset>0 and (
             args.expected_revision is None or not args.expected_entry):
-        parser.error("nonzero function-body XREF offset requires revision and function entry")
-    if args.expected_entry and method != "function.xrefs.body":
-        parser.error("--expected-entry is only valid with function-xrefs-body")
+        parser.error("nonzero XREF offset requires revision and function entry")
+    if args.expected_entry and method not in ("function.xrefs","function.xrefs.body"):
+        parser.error("--expected-entry is only valid with xrefs or function-xrefs-body")
     if args.task_id and method != "decompiler.status":
         parser.error("--task-id is only valid with decompile-status")
     if method == "hardware.review.apply" and (not args.token or not args.name):
@@ -2013,6 +2017,10 @@ def main():
                   {"address":args.address or "", "offset":args.offset, "limit":args.limit,
                    **({"expected_revision":args.expected_revision} if args.expected_revision is not None else {})}
                   if method=="listing.range" else
+                  {"offset":args.offset, "limit":args.limit,
+                   "expected_entry":args.expected_entry,
+                   **({"expected_revision":args.expected_revision} if args.expected_revision is not None else {})}
+                  if method=="function.xrefs" else
                   {"offset":args.offset, "limit":args.limit, "direction":args.direction,
                    "expected_entry":args.expected_entry,
                    **({"expected_revision":args.expected_revision} if args.expected_revision is not None else {})}
@@ -2038,7 +2046,7 @@ def main():
                   {"offset": args.offset, "limit": args.limit, "task_id": args.task_id}
                   if method == "decompiler.status" else
                   {"filter": args.filter, "offset": args.offset, "limit": args.limit}
-                  if method in ("hardware.mmio.rows", "hardware.review.preview", "function.xrefs") else {})
+                  if method in ("hardware.mmio.rows", "hardware.review.preview") else {})
         reply = rpc(session, method, params)
         print(json.dumps(reply, indent=2))
     except HTTPError as error:

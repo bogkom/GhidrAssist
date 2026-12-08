@@ -170,9 +170,19 @@ not blanket authorization for automated edits to arbitrary projects.
 `function.snapshot` returns the current Ghidra Function containing the
 active CodeBrowser location, including name, entry and body address count.
 `function.xrefs` returns only references **to that function entry**,
-with bounded `offset`/`limit` (1..200), type and source/destination
-addresses. Neither endpoint mutates the database or consults an LLM.
-They return an error when CodeBrowser has no active function.
+with bounded `offset`/`limit` (limit 1..200, offset 0..8000), type and
+source/destination addresses. Neither endpoint mutates the database or
+consults an LLM. They return an error when CodeBrowser has no active function.
+
+Entry-XREF pagination is now explicitly loss-aware. The collector visits at
+most `min(8192, offset + limit + 1)` references, so a first page no longer
+walks an arbitrarily large reference set merely to calculate an exact total.
+The response includes `returned`, `next_offset`, `has_more`, `visited`,
+`total_known` and `scan_truncated`; `total` is emitted only when the
+iterator was actually exhausted. A nonzero offset requires the first page's
+`revision` and `entry` as `expected_revision` and `expected_entry`.
+A changed revision/function or a Program change during collection fails
+closed. The CLI enforces this anchor before reading its bearer session file.
 
 This is intentionally narrower than all body-level XREFs and call-graph
 analysis; distinguish incoming entry references from a complete
@@ -210,9 +220,41 @@ that manager before `start` when updating the isolated test installation.
 
 ## Unified read-only function analysis
 
-`analysis.bundle` captures the current CodeBrowser function, its source program revision, at most 100 entry XREFs, at most 100 possible MMIO references from the first 4096 body instructions, and starts a background Decompiler task. It returns `analysis.decompiler.task_id`; obtain pseudocode pages separately through `decompiler.status`. `mmio_reference_candidates` are static Ghidra references within the MC68332 peripheral address range `0xFFF000..0xFFFFFF`, not proof of executed writes, peripheral identity or physical CS mapping. `write_candidate` reflects Ghidra ReferenceType only. `incoming_total` and `mmio_candidates_total_scanned` allow detection of display truncation. The method is read-only and does not change the selected hardware profile or Ghidra project.
+`analysis.bundle` captures one revision-fenced static snapshot of the current
+CodeBrowser function and only then starts the separate background Decompiler
+task. It returns `analysis.decompiler.task_id`; obtain pseudocode pages
+through `decompiler.status`.
 
-CLI: `bash "$HOME/Projekty/Codex/ga-automation-test/ga18-test.sh" bundle`, followed by `decompile-status --offset 0 --limit 512`. The synthetic function `FUN_00000020` must already exist in the test project.
+The static collector is explicitly bounded:
+
+- entry XREFs reuse the bounded `AutomationEntryXrefs` first-page collector
+  and retain at most 100 rows without an unbounded total-count pass;
+- decoded body traversal visits at most 4096 instructions;
+- at most 16384 instruction references are inspected for MMIO candidates;
+- at most 100 MMIO rows are retained.
+
+The response preserves the older `incoming_total` field, but when
+`incoming_total_known=false` that value is only the number visited and
+`incoming_total_is_lower_bound=true`. `incoming_display_truncated`,
+`incoming_scan_truncated`, `mmio_candidates_total_known`,
+`mmio_candidates_total_is_lower_bound`, `mmio_display_truncated`,
+`instruction_scan_truncated` and `reference_scan_truncated` make every
+loss boundary explicit. `complete=true` means only that all entry references
+and decoded instruction references of the **active function** fit those
+budgets; `complete_scope` states that narrow scope. It never means complete
+executable/runtime coverage.
+
+Before the Decompiler task starts, the Program revision is checked again.
+A changed Program/function/revision during collection fails closed.
+`mmio_reference_candidates` remain static Ghidra references inside
+`0xFFF000..0xFFFFFF`; `write_candidate` reflects ReferenceType only.
+No field proves executed writes, active MM/VBR/ISR, peripheral identity or
+physical chip-select mapping. The endpoint remains read-only and does not
+change the selected hardware profile or Ghidra project.
+
+CLI: `bash "$HOME/Projekty/Codex/ga-automation-test/ga18-test.sh" bundle`,
+followed by `decompile-status --offset 0 --limit 512`. The synthetic function
+`FUN_00000020` must already exist in the test project.
 
 ## Second deterministic CPU32 call-graph fixture (preparatory stage)
 
