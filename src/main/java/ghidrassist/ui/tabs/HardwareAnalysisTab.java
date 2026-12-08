@@ -91,6 +91,8 @@ public final class HardwareAnalysisTab extends JPanel {
     private final JButton renameAudit=new JButton("Rename audit CSV...");
     private final JButton previewProfile=new JButton("Preview profile...");
     private final JButton setCompareBaseline=new JButton("Set diff baseline");
+    private final JButton exportCompareSnapshot=new JButton("Export diff snapshot...");
+    private final JButton loadCompareBaseline=new JButton("Load diff baseline...");
     private final JButton compareFirmware=new JButton("Compare firmware...");
     private final JTextArea report=new JTextArea();
     private final JTextArea overview=new JTextArea();
@@ -649,6 +651,8 @@ public final class HardwareAnalysisTab extends JPanel {
         approve.setName("hardware.review");
         exploreMmio.setName("hardware.mmio");
         setCompareBaseline.setName("hardware.compare.baseline");
+        exportCompareSnapshot.setName("hardware.compare.snapshot.export");
+        loadCompareBaseline.setName("hardware.compare.snapshot.load");
         compareFirmware.setName("hardware.compare.current");
         reportSearch.setName("hardware.search");
         status.setName("hardware.status");
@@ -670,6 +674,8 @@ public final class HardwareAnalysisTab extends JPanel {
         actionRow.add(approve);
         actionRow.add(exploreMmio);
         actionRow.add(setCompareBaseline);
+        actionRow.add(exportCompareSnapshot);
+        actionRow.add(loadCompareBaseline);
         actionRow.add(compareFirmware);
         actionRow.add(export);
         actionRow.add(namePreview);
@@ -713,9 +719,15 @@ public final class HardwareAnalysisTab extends JPanel {
         exportConfigCsv.setToolTipText("Source-only CFG MMIO receipts, never naming/Apply commands");
         setCompareBaseline.setToolTipText(
             "Detach this completed MC68332 source-evidence snapshot as the read-only comparison baseline");
+        exportCompareSnapshot.setToolTipText(
+            "Save the current detached MC68332 source-evidence snapshot with a transport checksum");
+        loadCompareBaseline.setToolTipText(
+            "Load a bounded, checksummed detached snapshot as comparison baseline; checksum is not authenticity");
         compareFirmware.setToolTipText(
             "Compare the current completed MC68332 source evidence with the detached baseline; never Apply");
         setCompareBaseline.setEnabled(false);
+        exportCompareSnapshot.setEnabled(false);
+        loadCompareBaseline.setEnabled(true);
         compareFirmware.setEnabled(false);
         approve.setEnabled(false);
         cancelScan.setEnabled(false);
@@ -771,6 +783,8 @@ public final class HardwareAnalysisTab extends JPanel {
         renameAudit.addActionListener(e->exportPersistedNameAudit());
         previewProfile.addActionListener(e->previewExternalProfile());
         setCompareBaseline.addActionListener(e->setFirmwareComparisonBaseline());
+        exportCompareSnapshot.addActionListener(e->exportFirmwareComparisonSnapshot());
+        loadCompareBaseline.addActionListener(e->loadFirmwareComparisonBaseline());
         compareFirmware.addActionListener(e->compareFirmwareToBaseline());
         selection.addActionListener(e->{
             if(latestRevision!=null && !currentScan())
@@ -996,6 +1010,7 @@ public final class HardwareAnalysisTab extends JPanel {
         firmwareComparisonUnavailable=
             "Current analysis became stale; rerun Analyze before comparing.";
         setCompareBaseline.setEnabled(false);
+        exportCompareSnapshot.setEnabled(false);
         compareFirmware.setEnabled(false);
         approve.setEnabled(false);
         reviewNames.setEnabled(false);
@@ -1020,6 +1035,86 @@ public final class HardwareAnalysisTab extends JPanel {
             shortSha(firmwareComparisonBaseline.executableSha256())+
             " at Program revision "+firmwareComparisonBaseline.modificationNumber()+
             ". Open/analyze the second firmware to compare.");
+    }
+
+    private void exportFirmwareComparisonSnapshot(){
+        if(!currentScan() || latestFirmwareSnapshot==null){
+            String reason=firmwareComparisonUnavailable==null?
+                "Run a current MC68332 Analyze before exporting a diff snapshot.":
+                firmwareComparisonUnavailable;
+            JOptionPane.showMessageDialog(this,reason,
+                "Firmware snapshot export",JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        final ghidrassist.hardware.HardwareFirmwareComparison.Snapshot snapshot=
+            latestFirmwareSnapshot;
+        final String encoded;
+        try {
+            encoded=ghidrassist.hardware.HardwareFirmwareSnapshotCodec.encode(snapshot);
+        } catch(IllegalArgumentException unsafe) {
+            JOptionPane.showMessageDialog(this,unsafe.getMessage(),
+                "Firmware snapshot export refused",JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        JFileChooser chooser=new JFileChooser();
+        chooser.setDialogTitle("Export detached firmware comparison snapshot");
+        chooser.setFileFilter(new FileNameExtensionFilter(
+            "GhidrAssist firmware snapshot (*.ghfs)","ghfs"));
+        chooser.setSelectedFile(new File(
+            "GhidrAssist_Firmware_"+shortSha(snapshot.executableSha256())+".ghfs"));
+        if(chooser.showSaveDialog(this)!=JFileChooser.APPROVE_OPTION)return;
+        File selected=chooser.getSelectedFile();
+        String name=selected.getName();
+        if(!name.toLowerCase(java.util.Locale.ROOT).endsWith(".ghfs"))
+            selected=new File(selected.getParentFile(),name+".ghfs");
+        if(selected.isFile() && JOptionPane.showConfirmDialog(this,
+                "Replace existing snapshot?\n"+selected.getAbsolutePath(),
+                "Confirm snapshot export",JOptionPane.YES_NO_OPTION)!=
+                JOptionPane.YES_OPTION)return;
+        if(!currentScan() || latestFirmwareSnapshot!=snapshot){
+            exportCompareSnapshot.setEnabled(false);
+            status.setText("Program/revision changed before snapshot export; nothing saved.");
+            return;
+        }
+        try {
+            Files.writeString(selected.toPath(),encoded,StandardCharsets.UTF_8);
+            status.setText("Portable GA-14 snapshot saved: "+
+                shortSha(snapshot.executableSha256())+
+                ". Checksum protects transport bytes, not source authenticity.");
+        } catch(Exception error) {
+            JOptionPane.showMessageDialog(this,
+                "Cannot save firmware snapshot:\n"+error.getMessage(),
+                "Snapshot export error",JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void loadFirmwareComparisonBaseline(){
+        JFileChooser chooser=new JFileChooser();
+        chooser.setDialogTitle("Load detached firmware comparison baseline");
+        chooser.setFileFilter(new FileNameExtensionFilter(
+            "GhidrAssist firmware snapshot (*.ghfs)","ghfs"));
+        if(chooser.showOpenDialog(this)!=JFileChooser.APPROVE_OPTION)return;
+        File selected=chooser.getSelectedFile();
+        try {
+            if(!selected.isFile() || Files.size(selected.toPath())>
+                    ghidrassist.hardware.HardwareFirmwareSnapshotCodec.MAX_FILE_BYTES)
+                throw new IllegalArgumentException(
+                    "Snapshot must be a local file no larger than 32 MiB");
+            String encoded=Files.readString(selected.toPath(),StandardCharsets.UTF_8);
+            var baseline=
+                ghidrassist.hardware.HardwareFirmwareSnapshotCodec.decode(encoded);
+            firmwareComparisonBaseline=baseline;
+            compareFirmware.setEnabled(currentScan() &&
+                latestFirmwareSnapshot!=null);
+            status.setText("Portable GA-14 baseline loaded: "+
+                shortSha(baseline.executableSha256())+
+                " at recorded Program revision "+baseline.modificationNumber()+
+                ". Checksum is integrity only; evidence remains static/read-only.");
+        } catch(Exception unsafe) {
+            JOptionPane.showMessageDialog(this,
+                "Snapshot rejected; previous baseline unchanged.\n"+unsafe.getMessage(),
+                "Invalid firmware comparison snapshot",JOptionPane.WARNING_MESSAGE);
+        }
     }
 
     private void compareFirmwareToBaseline(){
@@ -1249,6 +1344,7 @@ public final class HardwareAnalysisTab extends JPanel {
         firmwareComparisonUnavailable=
             "Analysis is running; wait for a completed exact-revision result.";
         setCompareBaseline.setEnabled(false);
+        exportCompareSnapshot.setEnabled(false);
         compareFirmware.setEnabled(false);
         latestMarkdown=null;latestConfigCsv=null;latestNameCsv=null;latestProgram=null;
         latestRevision=null;
@@ -1320,6 +1416,7 @@ public final class HardwareAnalysisTab extends JPanel {
                         firmwareComparisonUnavailable=unavailable.getMessage();
                     }
                     setCompareBaseline.setEnabled(latestFirmwareSnapshot!=null);
+                    exportCompareSnapshot.setEnabled(latestFirmwareSnapshot!=null);
                     compareFirmware.setEnabled(latestFirmwareSnapshot!=null &&
                         firmwareComparisonBaseline!=null);
                     exploreMmio.setEnabled(!latestSites.isEmpty());
