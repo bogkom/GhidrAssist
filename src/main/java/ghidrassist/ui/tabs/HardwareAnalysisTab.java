@@ -303,6 +303,9 @@ public final class HardwareAnalysisTab extends JPanel {
         if(latestJointInventory==null || latestJointGeneration==null)
             throw new IllegalStateException(
                 "SOURCE_INVENTORY_NOT_RETAINED: clear checkpoint and rerun Analyze");
+        if(!latestJointInventory.sourceBound())
+            throw new IllegalStateException(
+                "SOURCE_INVENTORY_NOT_SOURCE_BOUND: rerun Hardware Analyze");
         if(!ghidrassist.hardware.HardwareFlowStageCache.sourcePageEpochCurrent(
                 latestProgram,latestJointStageEpoch))
             throw new IllegalStateException("STALE_SOURCE_GENERATION");
@@ -316,7 +319,7 @@ public final class HardwareAnalysisTab extends JPanel {
                 expectedGeneration.isBlank()))
             throw new IllegalArgumentException(
                 "Subsequent source page requires revision and generation");
-        var page=latestJointInventory.page(offset,limit);
+        var page=latestJointInventory.sourceBoundPage(offset,limit);
         com.google.gson.JsonObject answer=new com.google.gson.JsonObject();
         answer.addProperty("schema",1);
         answer.addProperty("revision",revision);
@@ -325,6 +328,7 @@ public final class HardwareAnalysisTab extends JPanel {
         answer.addProperty("import_sha256",
             latestRevision.sourceSha256()==null?"UNKNOWN":latestRevision.sourceSha256());
         answer.addProperty("profile","MC68332_USER_SELECTED");
+        answer.addProperty("source_bound",true);
         answer.addProperty("offset",page.pageOffset());
         answer.addProperty("limit",page.pageLimit());
         answer.addProperty("next_offset",page.nextOffset());
@@ -357,6 +361,7 @@ public final class HardwareAnalysisTab extends JPanel {
         answer.addProperty("scope",
             "BOUNDED STATIC SOURCE PAIRS ONLY; NOT EXECUTION, MM/VBR/ISR OR APPLY");
         if(!currentScan() || latestJointInventory==null ||
+                !latestJointInventory.sourceBound() ||
                 !ghidrassist.hardware.HardwareFlowStageCache.sourcePageEpochCurrent(
                     latestProgram,latestJointStageEpoch) ||
                 !latestJointGeneration.equals(answer.get("generation").getAsString()))

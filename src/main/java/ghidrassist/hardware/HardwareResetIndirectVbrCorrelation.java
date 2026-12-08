@@ -22,6 +22,7 @@ public final class HardwareResetIndirectVbrCorrelation {
     public static final int MAX_INDIRECT_SOURCES=64;
     public static final int MAX_VBR_SOURCES=32;
     public static final int MAX_DISPLAY=32;
+    public static final int MAX_SOURCE_FUNCTIONS=50_000;
     private static final long MCU_MAX=0xffffffL;
 
     public record Indirect(long caller,long pc,long target,
@@ -43,17 +44,78 @@ public final class HardwareResetIndirectVbrCorrelation {
         }
     }
     /**
+     * A receipt can only be created after graph/root validation below.
+     * Its constructor is private and it is tied to the exact immutable
+     * inventory plus canonical source-function entry set. Reusing a receipt
+     * with altered rows/reset flags/omission counts fails in SourceInventory.
+     */
+    public static final class SourceBinding {
+        private final List<Indirect> indirect;
+        private final List<Vbr> vbr;
+        private final Set<Long> resetVisited;
+        private final boolean resetRecognized,resetIncomplete;
+        private final int omittedIndirect,omittedVbr;
+        private final Set<Long> functionEntries;
+        private final Long resetRoot;
+        SourceBinding(List<Indirect> indirect,List<Vbr> vbr,
+                Set<Long> resetVisited,boolean resetRecognized,
+                boolean resetIncomplete,int omittedIndirect,int omittedVbr,
+                Set<Long> functionEntries,Long resetRoot) {
+            this.indirect=List.copyOf(indirect);
+            this.vbr=List.copyOf(vbr);
+            this.resetVisited=Set.copyOf(resetVisited);
+            this.resetRecognized=resetRecognized;
+            this.resetIncomplete=resetIncomplete;
+            this.omittedIndirect=omittedIndirect;
+            this.omittedVbr=omittedVbr;
+            this.functionEntries=Set.copyOf(functionEntries);
+            this.resetRoot=resetRoot;
+        }
+        private boolean matches(List<Indirect> indirect,List<Vbr> vbr,
+                Set<Long> resetVisited,boolean resetRecognized,
+                boolean resetIncomplete,int omittedIndirect,int omittedVbr) {
+            if(!this.indirect.equals(indirect) || !this.vbr.equals(vbr) ||
+                    !this.resetVisited.equals(resetVisited) ||
+                    this.resetRecognized!=resetRecognized ||
+                    this.resetIncomplete!=resetIncomplete ||
+                    this.omittedIndirect!=omittedIndirect ||
+                    this.omittedVbr!=omittedVbr)
+                return false;
+            if(resetRoot!=null && !functionEntries.contains(resetRoot) ||
+                    !functionEntries.containsAll(resetVisited))
+                return false;
+            for(Indirect item:indirect)
+                if(!functionEntries.contains(item.caller()) ||
+                        !functionEntries.contains(item.target()))
+                    return false;
+            for(Vbr item:vbr)
+                if(!functionEntries.contains(item.function()))
+                    return false;
+            return true;
+        }
+    }
+
+    /**
      * Bounded immutable input inventory for revision-scoped on-demand pages.
      * This is deliberately NOT serialized by the completed CFG disk cache.
      * Callers must refuse pagination of a restored report without inventory.
      */
     public record SourceInventory(List<Indirect> indirect,List<Vbr> vbr,
             Set<Long> resetVisited,boolean resetRecognized,
-            boolean resetIncomplete,int omittedIndirect,int omittedVbr) {
+            boolean resetIncomplete,int omittedIndirect,int omittedVbr,
+            SourceBinding binding) {
+        /** Legacy/source-only construction: structurally valid but not source-bound. */
+        public SourceInventory(List<Indirect> indirect,List<Vbr> vbr,
+                Set<Long> resetVisited,boolean resetRecognized,
+                boolean resetIncomplete,int omittedIndirect,int omittedVbr) {
+            this(indirect,vbr,resetVisited,resetRecognized,resetIncomplete,
+                omittedIndirect,omittedVbr,null);
+        }
         public SourceInventory {
             if(indirect==null || vbr==null || resetVisited==null ||
                     indirect.size()>MAX_INDIRECT_SOURCES ||
                     vbr.size()>MAX_VBR_SOURCES ||
+                    resetVisited.size()>MAX_SOURCE_FUNCTIONS ||
                     omittedIndirect<0 || omittedVbr<0)
                 throw new IllegalArgumentException("Unbounded source inventory");
             indirect=List.copyOf(indirect);
@@ -63,11 +125,23 @@ public final class HardwareResetIndirectVbrCorrelation {
             HardwareResetIndirectVbrCorrelation.page(indirect,vbr,
                 resetVisited,resetRecognized,resetIncomplete,
                 omittedIndirect,omittedVbr,0,MAX_DISPLAY);
+            if(binding!=null && !binding.matches(indirect,vbr,resetVisited,
+                    resetRecognized,resetIncomplete,omittedIndirect,omittedVbr))
+                throw new IllegalArgumentException(
+                    "Source binding does not match retained inventory");
         }
+        public boolean sourceBound() { return binding!=null; }
         public Result page(int offset,int limit) {
             return HardwareResetIndirectVbrCorrelation.page(indirect,vbr,
                 resetVisited,resetRecognized,resetIncomplete,
                 omittedIndirect,omittedVbr,offset,limit);
+        }
+        /** Production/Automation page: legacy manually assembled inventory is refused. */
+        public Result sourceBoundPage(int offset,int limit) {
+            if(!sourceBound())
+                throw new IllegalStateException(
+                    "SOURCE_INVENTORY_NOT_SOURCE_BOUND");
+            return page(offset,limit);
         }
     }
 
