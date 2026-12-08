@@ -2,6 +2,7 @@ name: GA-05/08 review-only pointer variable identity and approval policy
 on:
   pull_request:
     paths:
+      - 'docs/ga08-ga13-formal-acceptance.md'
       - 'docs/ga05-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareScopedVariableReview.java'
       - 'src/main/java/ghidrassist/hardware/HardwareScopedVariableService.java'

@@ -3,6 +3,7 @@ name: GA-13 fail-closed rename receipt codec
 on:
   pull_request:
     paths:
+      - 'docs/ga08-ga13-formal-acceptance.md'
       - 'tests/ga13_receipt_failclosed/**'
       - 'src/main/java/ghidrassist/hardware/HardwareFunctionRenameReceipt.java'
       - '.github/workflows/ga13-receipt-failclosed.yml'
