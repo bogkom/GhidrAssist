@@ -552,10 +552,20 @@ def main():
                                 evidence.get("call_sites")!=[]):
                             raise RuntimeError("HTTP MMIO write evidence invalid: "+str(evidence))
                         second_page=http_call("analysis.paths",
-                            {"origin":"entry","entry":"00000020",
-                             "max_depth":4,"offset":1,"limit":1}).get("paths",{})
-                        if second_page.get("total_paths")!=1 or second_page.get("paths")!=[]:
-                            raise RuntimeError("HTTP paths pagination invalid")
+                            {"origin":graph["origin"],
+                             "max_depth":graph["max_depth"],
+                             "offset":1,"limit":1,
+                             "expected_revision":graph["revision"],
+                             "expected_root":graph["root"],
+                             "expected_origin":graph["origin"],
+                             "expected_max_depth":graph["max_depth"]}).get("paths",{})
+                        if (second_page.get("total_paths")!=1 or
+                                second_page.get("paths")!=[] or
+                                second_page.get("root")!=graph["root"] or
+                                second_page.get("revision")!=graph["revision"] or
+                                second_page.get("next_offset")!=1 or
+                                second_page.get("has_more") is not False):
+                            raise RuntimeError("HTTP anchored paths pagination invalid")
                         # Read-only Review gates: make the generic CPU32
                         # precondition explicit because earlier probes may
                         # have selected MC68332 in this same CodeBrowser.
