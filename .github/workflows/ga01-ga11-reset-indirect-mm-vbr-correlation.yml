@@ -2,6 +2,7 @@ name: GA-01/02/03/11 RESET indirect SIMCR MM and MOVEC source correlation
 on:
   pull_request:
     paths:
+      - 'docs/ga11-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareResetIndirectVbrCorrelation.java'
       - 'src/main/java/ghidrassist/hardware/HardwareResetIndirectVbrSourceBinding.java'
       - 'src/main/java/ghidrassist/hardware/HardwareCfgSiteOrder.java'
