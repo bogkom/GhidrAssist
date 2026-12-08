@@ -23,16 +23,19 @@ public final class HardwareSimPortFieldWitness {
         HardwareBitfieldSourceLedger.MC68332_EDITION_CLAIM;
 
     public record RegisterSpec(String register,int offset,String pageLabel,
-            List<String> fields,List<Integer> masks) {
+            List<String> fields,List<Integer> masks,List<String> meanings) {
         public RegisterSpec {
             if(register==null || !register.matches("[A-Z0-9]{3,8}") ||
                     offset<0 || pageLabel==null || fields==null || masks==null ||
-                    fields.size()!=8 || masks.size()!=8 ||
+                    meanings==null || fields.size()!=8 || masks.size()!=8 ||
+                    meanings.size()!=8 ||
                     fields.stream().anyMatch(x->x==null ||
                         !x.matches("[A-Z][A-Z0-9]{1,7}")) ||
-                    masks.stream().anyMatch(x->x==null || x<=0 || x>0xff))
+                    masks.stream().anyMatch(x->x==null || x<=0 || x>0xff) ||
+                    meanings.stream().anyMatch(x->x==null || x.isBlank()))
                 throw new IllegalArgumentException("Invalid Port E/F source spec");
             fields=List.copyOf(fields);masks=List.copyOf(masks);
+            meanings=List.copyOf(meanings);
         }
     }
     private static List<String> bits(String prefix){
@@ -42,15 +45,46 @@ public final class HardwareSimPortFieldWitness {
     }
     private static final List<Integer> MASKS=
         List.of(0x80,0x40,0x20,0x10,0x08,0x04,0x02,0x01);
+    private static List<String> dataMeanings(String port){
+        List<String> out=new ArrayList<>();
+        for(int bit=7;bit>=0;bit--)
+            out.add("Port "+port+" data-latch bit "+bit);
+        return List.copyOf(out);
+    }
+    private static List<String> directionMeanings(String port){
+        List<String> out=new ArrayList<>();
+        for(int bit=7;bit>=0;bit--)
+            out.add("Port "+port+" direction bit "+bit+": 1=output, 0=input");
+        return List.copyOf(out);
+    }
+    private static List<String> assignmentMeanings(String port,String[] signals){
+        List<String> out=new ArrayList<>();
+        for(int bit=7;bit>=0;bit--)
+            out.add("Port "+port+" assignment bit "+bit+": 1="+
+                signals[7-bit]+", 0=P"+port+bit+" I/O");
+        return List.copyOf(out);
+    }
+    private static final String[] E_ASSIGN=
+        {"SIZ1","SIZ0","AS","DS","RMC","AVEC","DSACK1","DSACK0"};
+    private static final String[] F_ASSIGN=
+        {"IRQ7","IRQ6","IRQ5","IRQ4","IRQ3","IRQ2","IRQ1","MODCLK"};
     private static final List<RegisterSpec> REVIEWED=List.of(
-        new RegisterSpec("PORTE0",0x0a11,"D-8 (PDF page 222)",bits("PE"),MASKS),
-        new RegisterSpec("PORTE1",0x0a13,"D-8 (PDF page 222)",bits("PE"),MASKS),
-        new RegisterSpec("DDRE",0x0a15,"D-8 (PDF page 222)",bits("DDE"),MASKS),
-        new RegisterSpec("PEPAR",0x0a17,"D-8 (PDF page 222)",bits("PEPA"),MASKS),
-        new RegisterSpec("PORTF0",0x0a19,"D-9 (PDF page 223)",bits("PF"),MASKS),
-        new RegisterSpec("PORTF1",0x0a1b,"D-9 (PDF page 223)",bits("PF"),MASKS),
-        new RegisterSpec("DDRF",0x0a1d,"D-9 (PDF page 223)",bits("DDF"),MASKS),
-        new RegisterSpec("PFPAR",0x0a1f,"D-9 (PDF page 223)",bits("PFPA"),MASKS)
+        new RegisterSpec("PORTE0",0x0a11,"D-8 (PDF page 222)",
+            bits("PE"),MASKS,dataMeanings("E")),
+        new RegisterSpec("PORTE1",0x0a13,"D-8 (PDF page 222)",
+            bits("PE"),MASKS,dataMeanings("E")),
+        new RegisterSpec("DDRE",0x0a15,"D-8 (PDF page 222)",
+            bits("DDE"),MASKS,directionMeanings("E")),
+        new RegisterSpec("PEPAR",0x0a17,"D-8 (PDF page 222)",
+            bits("PEPA"),MASKS,assignmentMeanings("E",E_ASSIGN)),
+        new RegisterSpec("PORTF0",0x0a19,"D-9 (PDF page 223)",
+            bits("PF"),MASKS,dataMeanings("F")),
+        new RegisterSpec("PORTF1",0x0a1b,"D-9 (PDF page 223)",
+            bits("PF"),MASKS,dataMeanings("F")),
+        new RegisterSpec("DDRF",0x0a1d,"D-9 (PDF page 223)",
+            bits("DDF"),MASKS,directionMeanings("F")),
+        new RegisterSpec("PFPAR",0x0a1f,"D-9 (PDF page 223)",
+            bits("PFPA"),MASKS,assignmentMeanings("F",F_ASSIGN))
     );
     public static List<RegisterSpec> reviewed(){return REVIEWED;}
 
@@ -206,7 +240,9 @@ public final class HardwareSimPortFieldWitness {
                 state=State.GEOMETRY_DIFFERENT;
             else if(reg.fields.size()!=8 ||
                     !reg.fields.stream().map(x->x.name).toList().equals(spec.fields()) ||
-                    !reg.fields.stream().map(x->x.mask).toList().equals(spec.masks()))
+                    !reg.fields.stream().map(x->x.mask).toList().equals(spec.masks()) ||
+                    !reg.fields.stream().map(x->x.meaning).toList()
+                        .equals(spec.meanings()))
                 state=State.FIELD_INVENTORY_DIFFERENT;
             else if(reg.fields.stream().anyMatch(x->
                     !spec.pageLabel().equals(x.sourcePage)))
