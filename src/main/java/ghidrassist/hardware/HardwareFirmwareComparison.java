@@ -411,17 +411,10 @@ public final class HardwareFirmwareComparison {
         }
 
         ChipSelectContext l=a.get(0),r=b.get(0);
-        if(l.words().equals(r.words()) &&
-                l.singleContextExactCandidate() &&
-                r.singleContextExactCandidate())
+        boolean exactContext=l.singleContextExactCandidate() &&
+            r.singleContextExactCandidate();
+        if(l.words().equals(r.words()) && exactContext)
             return List.of();
-        if(!l.singleContextExactCandidate() ||
-                !r.singleContextExactCandidate()) {
-            return List.of(new Delta(Kind.CHIP_SELECT_WINDOW,
-                "FUNCTION_LOCAL_CS_CONTEXTS",
-                contextEvidence(l),contextEvidence(r),
-                State.AMBIGUOUS_SOURCE_CHANGE,1,1));
-        }
 
         ChipSelectModel.Decoder decoder=new ChipSelectModel.Decoder(
             "MC68332","GA-14 detached function-local source context");
@@ -438,7 +431,8 @@ public final class HardwareFirmwareComparison {
             if(Objects.equals(lbar,rbar) && Objects.equals(lor,ror) &&
                     Objects.equals(lpar,rpar))
                 continue;
-            boolean exact=lbar!=null && lor!=null && lpar!=null &&
+            boolean exact=exactContext &&
+                lbar!=null && lor!=null && lpar!=null &&
                 rbar!=null && ror!=null && rpar!=null;
             String label=cs<0?"CSBOOT":"CS"+cs;
             String le=windowEvidence(decoder,cs,lbar,lor,lpar,l);
@@ -447,7 +441,10 @@ public final class HardwareFirmwareComparison {
                 exact?State.EXACT_CANDIDATE_CHANGE:
                     State.AMBIGUOUS_SOURCE_CHANGE,1,1));
         }
-        if(result.isEmpty() && !l.words().equals(r.words()))
+        if(result.isEmpty() &&
+                (!l.words().equals(r.words()) ||
+                 l.candidateContexts()!=r.candidateContexts() ||
+                 l.uncertain()!=r.uncertain()))
             result.add(new Delta(Kind.CHIP_SELECT_WINDOW,
                 "FUNCTION_LOCAL_CS_CONTEXTS",
                 contextEvidence(l),contextEvidence(r),
