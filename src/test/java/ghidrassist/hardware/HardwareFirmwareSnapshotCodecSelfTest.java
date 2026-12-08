@@ -107,13 +107,12 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
             "v2 and integrity record are explicit");
 
         String legacyPayload=payload(encoded)
-            .replaceFirst(
-                "GHIDRASSIST-HARDWARE-FIRMWARE-SNAPSHOT\\t2\\n",
-                "GHIDRASSIST-HARDWARE-FIRMWARE-SNAPSHOT\\t1\\n")
-            .replaceFirst(
-                "META\\t"+java.util.regex.Pattern.quote(
-                    text(HardwareFirmwareSnapshotCodec.PORTABLE_PROGRAM_ID))+"\\t",
-                "META\\t"+text(LOCAL_PATH)+"\\t");
+            .replace(
+                "GHIDRASSIST-HARDWARE-FIRMWARE-SNAPSHOT\t2\n",
+                "GHIDRASSIST-HARDWARE-FIRMWARE-SNAPSHOT\t1\n")
+            .replace(
+                "META\t"+text(HardwareFirmwareSnapshotCodec.PORTABLE_PROGRAM_ID)+"\t",
+                "META\t"+text(LOCAL_PATH)+"\t");
         String legacy=signPayload(legacyPayload);
         var legacyDecoded=HardwareFirmwareSnapshotCodec.decode(legacy);
         ok(LOCAL_PATH.equals(legacyDecoded.programPath()) &&
@@ -124,10 +123,9 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
                 "GHIDRASSIST-HARDWARE-FIRMWARE-SNAPSHOT\t2\n"),
             "re-exporting legacy evidence upgrades it to privacy-preserving v2");
 
-        String leakingV2=signPayload(payload(encoded).replaceFirst(
-            "META\\t"+java.util.regex.Pattern.quote(
-                text(HardwareFirmwareSnapshotCodec.PORTABLE_PROGRAM_ID))+"\\t",
-            "META\\t"+text(LOCAL_PATH)+"\\t"));
+        String leakingV2=signPayload(payload(encoded).replace(
+            "META\t"+text(HardwareFirmwareSnapshotCodec.PORTABLE_PROGRAM_ID)+"\t",
+            "META\t"+text(LOCAL_PATH)+"\t"));
         rejected(()->HardwareFirmwareSnapshotCodec.decode(leakingV2),
             "v2 with a re-signed local Program path is rejected");
 
