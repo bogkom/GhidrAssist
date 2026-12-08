@@ -58,6 +58,11 @@ public final class HardwareInventoryService {
         public final String namePreviewCsv;
         public final String configurationEvidenceCsv;
         public final HardwareCsbarUnifiedReview.Review csbarReview;
+        /** Deduplicated Listing + CFG/P-code source rows retained for GA-14 compare. */
+        public final HardwareStartupEvidenceMerge.Report startupEvidence;
+        /** False when CFG evidence was bounded/truncated or otherwise incomplete. */
+        public final boolean cfgSourceComplete;
+        public final long cfgSitesOmitted;
         /** Null on safe durable CFG restore: never reconstruct from Markdown. */
         public final HardwareResetIndirectVbrCorrelation.SourceInventory sourceInventory;
         public final List<HardwareFunctionNamingReview.Proposal> functionProposals;
@@ -66,8 +71,15 @@ public final class HardwareInventoryService {
                 String configurationEvidenceCsv,int functions,
                 List<HardwareFunctionNamingReview.Proposal> functionProposals,
                 HardwareCsbarUnifiedReview.Review csbarReview,
-                HardwareResetIndirectVbrCorrelation.SourceInventory sourceInventory){
+                HardwareResetIndirectVbrCorrelation.SourceInventory sourceInventory,
+                HardwareStartupEvidenceMerge.Report startupEvidence,
+                boolean cfgSourceComplete,long cfgSitesOmitted){
+            if(cfgSitesOmitted<0)
+                throw new IllegalArgumentException("Invalid CFG omission count");
             this.sourceInventory=sourceInventory;
+            this.startupEvidence=java.util.Objects.requireNonNull(startupEvidence);
+            this.cfgSourceComplete=cfgSourceComplete;
+            this.cfgSitesOmitted=cfgSitesOmitted;
             this.program=program;
             this.language=language;
             this.selection=selection;
@@ -428,6 +440,8 @@ public final class HardwareInventoryService {
             HardwareConfigurationEvidenceCsv.withUnifiedSources(
                 flowStage.report().configurationEvidenceCsv,merged,concreteDevice),
             initializationFunctions,functionProposals,guardedCsbar,
-            flowStage.report().sourceInventory);
+            flowStage.report().sourceInventory,merged,
+            flowStage.report().cfgReviewComplete,
+            flowStage.report().cfgSitesOmitted);
     }
 }

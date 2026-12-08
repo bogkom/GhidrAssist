@@ -1,0 +1,428 @@
+package ghidrassist.hardware;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
+
+/**
+ * GA-14 read-only comparison of two detached, source-provenanced MC68332
+ * hardware-analysis snapshots.
+ *
+ * <p>This class deliberately compares static source evidence, not execution.
+ * A changed literal is a changed candidate word in analyzed source. It is not
+ * proof that either write executes, that SIMCR/MM latched, that VBR is active,
+ * or that an external chip-select window exists in hardware.</p>
+ *
+ * <p>Function/instruction addresses are retained as provenance but are not
+ * used to align two firmware images. Code can relocate between versions. The
+ * semantic comparison key is the documented MCU register plus candidate MMIO
+ * address. Function correspondence belongs to Ghidra Version Tracking and
+ * must not silently become hardware truth.</p>
+ */
+public final class HardwareFirmwareComparison {
+    private HardwareFirmwareComparison() {}
+
+    public static final int MAX_REGISTER_OBSERVATIONS=200_000;
+    public static final int MAX_VBR_OBSERVATIONS=64;
+    public static final int MAX_DELTA_ROWS=256;
+    private static final long MCU_MAX=0x00ff_ffffL;
+    private static final int MAX_TEXT=1024;
+    private static final int MAX_REGISTER_NAME=64;
+
+    public enum Kind {
+        CHIP_SELECT_WORD,
+        PERIPHERAL_WORD,
+        VBR_BASE
+    }
+
+    /**
+     * EXACT_CANDIDATE_CHANGE means both bounded inventories are complete and
+     * each side has exactly one non-uncertain source literal. It still does
+     * not mean that the write executes or represents active hardware state.
+     */
+    public enum State {
+        EXACT_CANDIDATE_CHANGE,
+        AMBIGUOUS_SOURCE_CHANGE,
+        SOURCE_ONLY_LEFT,
+        SOURCE_ONLY_RIGHT,
+        UNKNOWN_DUE_TO_INCOMPLETE_SOURCE
+    }
+
+    public record RegisterObservation(long function,long pc,String register,
+            long address,Integer literalWord,boolean write,boolean uncertain) {
+        public RegisterObservation {
+            register=checkedRegister(register);
+            if(function<0 || function>MCU_MAX || pc<function || pc>MCU_MAX ||
+                    address<0 || address>MCU_MAX ||
+                    literalWord!=null && (literalWord<0 || literalWord>0xffff))
+                throw new IllegalArgumentException("Invalid MC68332 register observation");
+        }
+    }
+
+    public record VbrObservation(long function,long pc,Long tableBase,
+            boolean uncertain) {
+        public VbrObservation {
+            if(function<0 || function>MCU_MAX || pc<function || pc>MCU_MAX ||
+                    tableBase!=null && (tableBase<0 || tableBase>MCU_MAX))
+                throw new IllegalArgumentException("Invalid MC68332 VBR observation");
+        }
+    }
+
+    /**
+     * Detached evidence snapshot. executableSha256 is Ghidra's original
+     * executable SHA metadata, not a hash of the current edited Program DB.
+     */
+    public record Snapshot(String programPath,String executableSha256,
+            String language,String profile,long modificationNumber,
+            List<RegisterObservation> registers,
+            boolean registerInventoryComplete,long omittedRegisterObservations,
+            List<VbrObservation> vbr,
+            boolean vbrInventoryComplete,long omittedVbrObservations) {
+        public Snapshot {
+            programPath=checkedText(programPath,"program path");
+            executableSha256=checkedSha(executableSha256);
+            language=checkedText(language,"language");
+            if(!"MC68332".equals(profile))
+                throw new IllegalArgumentException(
+                    "Firmware comparison requires explicit MC68332 profile");
+            if(modificationNumber<0 || omittedRegisterObservations<0 ||
+                    omittedVbrObservations<0)
+                throw new IllegalArgumentException("Invalid snapshot counters");
+            if(registerInventoryComplete && omittedRegisterObservations!=0 ||
+                    vbrInventoryComplete && omittedVbrObservations!=0)
+                throw new IllegalArgumentException(
+                    "Complete inventory cannot have omitted observations");
+            if(registers==null || registers.size()>MAX_REGISTER_OBSERVATIONS ||
+                    vbr==null || vbr.size()>MAX_VBR_OBSERVATIONS)
+                throw new IllegalArgumentException("Unbounded comparison snapshot");
+            registers=canonicalRegisters(registers);
+            vbr=canonicalVbr(vbr);
+        }
+    }
+
+    public record Delta(Kind kind,String identity,String leftEvidence,
+            String rightEvidence,State state,int leftSources,int rightSources) {
+        public Delta {
+            if(kind==null || state==null)
+                throw new IllegalArgumentException("Missing delta classification");
+            identity=checkedText(identity,"delta identity");
+            leftEvidence=checkedText(leftEvidence,"left evidence");
+            rightEvidence=checkedText(rightEvidence,"right evidence");
+            if(leftSources<0 || rightSources<0)
+                throw new IllegalArgumentException("Invalid source counts");
+        }
+    }
+
+    public record Report(Snapshot left,Snapshot right,
+            boolean sameOriginalExecutableSha,
+            int exactCandidateChanges,int ambiguousChanges,
+            int leftOnly,int rightOnly,int incompleteSourceChanges,
+            int omittedDeltas,List<Delta> deltas) {
+        public Report {
+            Objects.requireNonNull(left,"left");
+            Objects.requireNonNull(right,"right");
+            if(exactCandidateChanges<0 || ambiguousChanges<0 || leftOnly<0 ||
+                    rightOnly<0 || incompleteSourceChanges<0 || omittedDeltas<0 ||
+                    deltas==null || deltas.size()>MAX_DELTA_ROWS)
+                throw new IllegalArgumentException("Invalid comparison report");
+            deltas=List.copyOf(deltas);
+            int exact=0,ambiguous=0,lonly=0,ronly=0,incomplete=0;
+            for(Delta d:deltas) {
+                switch(d.state()) {
+                    case EXACT_CANDIDATE_CHANGE -> exact++;
+                    case AMBIGUOUS_SOURCE_CHANGE -> ambiguous++;
+                    case SOURCE_ONLY_LEFT -> lonly++;
+                    case SOURCE_ONLY_RIGHT -> ronly++;
+                    case UNKNOWN_DUE_TO_INCOMPLETE_SOURCE -> incomplete++;
+                }
+            }
+            if(exact>exactCandidateChanges || ambiguous>ambiguousChanges ||
+                    lonly>leftOnly || ronly>rightOnly ||
+                    incomplete>incompleteSourceChanges)
+                throw new IllegalArgumentException(
+                    "Displayed delta counts exceed total counts");
+        }
+
+        public boolean evidenceChanged() {
+            return exactCandidateChanges+ambiguousChanges+leftOnly+rightOnly+
+                incompleteSourceChanges>0;
+        }
+
+        public String render() {
+            StringBuilder b=new StringBuilder();
+            b.append("# GA-14 static firmware-configuration source diff\n\n")
+             .append("- Left: ").append(left.programPath()).append("; original import SHA-256 ")
+             .append(left.executableSha256()).append("; Program revision ")
+             .append(left.modificationNumber()).append(".\n")
+             .append("- Right: ").append(right.programPath()).append("; original import SHA-256 ")
+             .append(right.executableSha256()).append("; Program revision ")
+             .append(right.modificationNumber()).append(".\n")
+             .append("- Same original import SHA-256: ").append(sameOriginalExecutableSha)
+             .append(". The SHA is import metadata, not a digest of edited Ghidra project state.\n")
+             .append("- Register source inventory complete: left=")
+             .append(left.registerInventoryComplete()).append(", right=")
+             .append(right.registerInventoryComplete()).append("; omitted=")
+             .append(left.omittedRegisterObservations()).append("/")
+             .append(right.omittedRegisterObservations()).append(".\n")
+             .append("- VBR source inventory complete: left=")
+             .append(left.vbrInventoryComplete()).append(", right=")
+             .append(right.vbrInventoryComplete()).append("; omitted=")
+             .append(left.omittedVbrObservations()).append("/")
+             .append(right.omittedVbrObservations()).append(".\n")
+             .append("- Candidate deltas: exact=").append(exactCandidateChanges)
+             .append(", ambiguous=").append(ambiguousChanges)
+             .append(", left-only=").append(leftOnly)
+             .append(", right-only=").append(rightOnly)
+             .append(", incomplete-source=").append(incompleteSourceChanges)
+             .append(", omitted from display=").append(omittedDeltas).append(".\n\n")
+             .append("**STATIC SOURCE EVIDENCE ONLY.** Exact means an exact candidate literal under ")
+             .append("complete bounded evidence, not executed configuration. No active SIMCR/MM, ")
+             .append("VBR/ISR, physical chip-select map, external wiring or Apply authority is inferred.\n\n")
+             .append("| Kind | Register / candidate | Left | Right | Classification | Sources L/R |\n")
+             .append("|---|---|---|---|---|---|\n");
+            for(Delta d:deltas)
+                b.append("| ").append(d.kind())
+                 .append(" | ").append(d.identity()).append(" | ")
+                 .append(d.leftEvidence()).append(" | ")
+                 .append(d.rightEvidence()).append(" | ")
+                 .append(d.state()).append(" | ")
+                 .append(d.leftSources()).append("/").append(d.rightSources())
+                 .append(" |\n");
+            if(deltas.isEmpty())
+                b.append("| — | — | no candidate configuration delta | no candidate configuration delta | — | 0/0 |\n");
+            if(omittedDeltas>0)
+                b.append("\n- **BOUNDED DISPLAY:** ").append(omittedDeltas)
+                 .append(" additional delta row(s) omitted; absence from this table is not equality.\n");
+            return b.toString();
+        }
+    }
+
+    private record RegisterKey(String register,long address)
+            implements Comparable<RegisterKey> {
+        @Override public int compareTo(RegisterKey other) {
+            int byName=register.compareTo(other.register);
+            return byName!=0?byName:Long.compareUnsigned(address,other.address);
+        }
+        String identity() {
+            return register+"@"+hex(address,6);
+        }
+        Kind kind() {
+            return register.matches("CS(?:PAR[01]|BAR(?:BT|10|[0-9])|OR(?:BT|10|[0-9]))") ?
+                Kind.CHIP_SELECT_WORD:Kind.PERIPHERAL_WORD;
+        }
+    }
+
+    private static final class RegisterEvidence {
+        final TreeSet<Integer> words=new TreeSet<>();
+        int sources;
+        boolean unknown;
+        void add(RegisterObservation o) {
+            sources++;
+            if(!o.write() || o.literalWord()==null || o.uncertain())unknown=true;
+            if(o.write() && o.literalWord()!=null)words.add(o.literalWord());
+        }
+        boolean exact(boolean inventoryComplete) {
+            return inventoryComplete && !unknown && sources>0 && words.size()==1;
+        }
+        String display() {
+            if(words.isEmpty())return unknown?"UNKNOWN":"NO_LITERAL";
+            String joined=words.stream().map(v->hex(v,4))
+                .reduce((a,b)->a+", "+b).orElse("UNKNOWN");
+            return unknown?joined+" + UNKNOWN":joined;
+        }
+        boolean semanticallyEquals(RegisterEvidence other) {
+            return other!=null && words.equals(other.words) && unknown==other.unknown;
+        }
+    }
+
+    private static final class VbrEvidence {
+        final TreeSet<Long> bases=new TreeSet<>(Long::compareUnsigned);
+        int sources;
+        boolean unknown;
+        void add(VbrObservation o) {
+            sources++;
+            if(o.tableBase()==null || o.uncertain())unknown=true;
+            if(o.tableBase()!=null)bases.add(o.tableBase());
+        }
+        boolean exact(boolean complete) {
+            return complete && !unknown && sources>0 && bases.size()==1;
+        }
+        String display() {
+            if(bases.isEmpty())return unknown?"UNKNOWN":"NO_SOURCE";
+            String joined=bases.stream().map(v->hex(v,6))
+                .reduce((a,b)->a+", "+b).orElse("UNKNOWN");
+            return unknown?joined+" + UNKNOWN":joined;
+        }
+        boolean semanticallyEquals(VbrEvidence other) {
+            return other!=null && bases.equals(other.bases) && unknown==other.unknown;
+        }
+    }
+
+    public static Report compare(Snapshot left,Snapshot right) {
+        Objects.requireNonNull(left,"left");
+        Objects.requireNonNull(right,"right");
+        if(!left.language().equals(right.language()))
+            throw new IllegalArgumentException(
+                "Firmware comparison requires the same Ghidra language");
+        if(!left.profile().equals(right.profile()))
+            throw new IllegalArgumentException(
+                "Firmware comparison requires the same explicit MCU profile");
+
+        Map<RegisterKey,RegisterEvidence> a=registerEvidence(left.registers());
+        Map<RegisterKey,RegisterEvidence> b=registerEvidence(right.registers());
+        TreeSet<RegisterKey> keys=new TreeSet<>();
+        keys.addAll(a.keySet());keys.addAll(b.keySet());
+        List<Delta> all=new ArrayList<>();
+        for(RegisterKey key:keys) {
+            RegisterEvidence x=a.get(key),y=b.get(key);
+            Delta d=registerDelta(key,x,y,left.registerInventoryComplete(),
+                right.registerInventoryComplete());
+            if(d!=null)all.add(d);
+        }
+
+        Delta vbr=vbrDelta(left,right);
+        if(vbr!=null)all.add(vbr);
+        all.sort(Comparator.comparing((Delta d)->d.kind().ordinal())
+            .thenComparing(Delta::identity).thenComparing(d->d.state().ordinal()));
+
+        int exact=0,ambiguous=0,lonly=0,ronly=0,incomplete=0;
+        for(Delta d:all) {
+            switch(d.state()) {
+                case EXACT_CANDIDATE_CHANGE -> exact++;
+                case AMBIGUOUS_SOURCE_CHANGE -> ambiguous++;
+                case SOURCE_ONLY_LEFT -> lonly++;
+                case SOURCE_ONLY_RIGHT -> ronly++;
+                case UNKNOWN_DUE_TO_INCOMPLETE_SOURCE -> incomplete++;
+            }
+        }
+        int shown=Math.min(MAX_DELTA_ROWS,all.size());
+        return new Report(left,right,
+            left.executableSha256().equals(right.executableSha256()),
+            exact,ambiguous,lonly,ronly,incomplete,all.size()-shown,
+            all.subList(0,shown));
+    }
+
+    private static Delta registerDelta(RegisterKey key,RegisterEvidence left,
+            RegisterEvidence right,boolean leftComplete,boolean rightComplete) {
+        if(left!=null && right!=null && left.semanticallyEquals(right))
+            return null;
+        int ls=left==null?0:left.sources,rs=right==null?0:right.sources;
+        String lv=left==null?"NO_SOURCE":left.display();
+        String rv=right==null?"NO_SOURCE":right.display();
+        State state;
+        if(!leftComplete || !rightComplete)
+            state=State.UNKNOWN_DUE_TO_INCOMPLETE_SOURCE;
+        else if(left==null)
+            state=State.SOURCE_ONLY_RIGHT;
+        else if(right==null)
+            state=State.SOURCE_ONLY_LEFT;
+        else if(left.exact(true) && right.exact(true))
+            state=State.EXACT_CANDIDATE_CHANGE;
+        else
+            state=State.AMBIGUOUS_SOURCE_CHANGE;
+        return new Delta(key.kind(),key.identity(),lv,rv,state,ls,rs);
+    }
+
+    private static Delta vbrDelta(Snapshot left,Snapshot right) {
+        VbrEvidence a=new VbrEvidence(),b=new VbrEvidence();
+        for(VbrObservation o:left.vbr())a.add(o);
+        for(VbrObservation o:right.vbr())b.add(o);
+        if(a.semanticallyEquals(b))return null;
+        State state;
+        if(!left.vbrInventoryComplete() || !right.vbrInventoryComplete())
+            state=State.UNKNOWN_DUE_TO_INCOMPLETE_SOURCE;
+        else if(a.sources==0)
+            state=State.SOURCE_ONLY_RIGHT;
+        else if(b.sources==0)
+            state=State.SOURCE_ONLY_LEFT;
+        else if(a.exact(true) && b.exact(true))
+            state=State.EXACT_CANDIDATE_CHANGE;
+        else
+            state=State.AMBIGUOUS_SOURCE_CHANGE;
+        return new Delta(Kind.VBR_BASE,"MOVEC_VBR_CANDIDATE_BASE",
+            a.display(),b.display(),state,a.sources,b.sources);
+    }
+
+    private static Map<RegisterKey,RegisterEvidence> registerEvidence(
+            List<RegisterObservation> observations) {
+        Map<RegisterKey,RegisterEvidence> result=new LinkedHashMap<>();
+        for(RegisterObservation o:observations) {
+            RegisterKey key=new RegisterKey(o.register(),o.address());
+            result.computeIfAbsent(key,k->new RegisterEvidence()).add(o);
+        }
+        return result;
+    }
+
+    private static List<RegisterObservation> canonicalRegisters(
+            List<RegisterObservation> input) {
+        ArrayList<RegisterObservation> copy=new ArrayList<>(input.size());
+        Set<String> identities=new HashSet<>();
+        for(RegisterObservation o:input) {
+            if(o==null)throw new IllegalArgumentException("Null register observation");
+            String id=Long.toUnsignedString(o.function())+"/"+
+                Long.toUnsignedString(o.pc())+"/"+o.register()+"/"+
+                Long.toUnsignedString(o.address());
+            if(!identities.add(id))
+                throw new IllegalArgumentException(
+                    "Duplicate register source observation");
+            copy.add(o);
+        }
+        copy.sort(Comparator.comparing(RegisterObservation::register)
+            .thenComparingLong(RegisterObservation::address)
+            .thenComparingLong(RegisterObservation::function)
+            .thenComparingLong(RegisterObservation::pc));
+        return List.copyOf(copy);
+    }
+
+    private static List<VbrObservation> canonicalVbr(List<VbrObservation> input) {
+        ArrayList<VbrObservation> copy=new ArrayList<>(input.size());
+        Set<String> identities=new HashSet<>();
+        for(VbrObservation o:input) {
+            if(o==null)throw new IllegalArgumentException("Null VBR observation");
+            String id=Long.toUnsignedString(o.function())+"/"+
+                Long.toUnsignedString(o.pc());
+            if(!identities.add(id))
+                throw new IllegalArgumentException("Duplicate VBR source observation");
+            copy.add(o);
+        }
+        copy.sort(Comparator.comparingLong(VbrObservation::function)
+            .thenComparingLong(VbrObservation::pc));
+        return List.copyOf(copy);
+    }
+
+    private static String checkedRegister(String value) {
+        String v=checkedText(value,"register");
+        if(v.length()>MAX_REGISTER_NAME)
+            throw new IllegalArgumentException("Register name too long");
+        return v;
+    }
+
+    private static String checkedText(String value,String what) {
+        if(value==null || value.isBlank() || value.length()>MAX_TEXT)
+            throw new IllegalArgumentException("Invalid "+what);
+        for(int i=0;i<value.length();i++) {
+            char c=value.charAt(i);
+            if(Character.isISOControl(c) || Character.getType(c)==Character.FORMAT)
+                throw new IllegalArgumentException("Unsafe "+what);
+        }
+        return value;
+    }
+
+    private static String checkedSha(String value) {
+        if(!HardwareAnalysisRevision.isVerifiableExecutableSha256(value))
+            throw new IllegalArgumentException(
+                "Comparison requires canonical executable SHA-256 metadata");
+        return value.toLowerCase(Locale.ROOT);
+    }
+
+    private static String hex(long value,int width) {
+        return String.format(Locale.ROOT,"0x%0"+width+"X",value);
+    }
+}

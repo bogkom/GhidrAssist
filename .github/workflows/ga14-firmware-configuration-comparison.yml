@@ -1,0 +1,82 @@
+name: GA-14 source-safe firmware configuration diff
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+    paths:
+      - 'docs/ga14-firmware-configuration-comparison.md'
+      - 'src/main/java/ghidrassist/hardware/HardwareFirmwareComparison.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFactory.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareInventoryService.java'
+      - 'src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareFirmwareComparisonSelfTest.java'
+      - '.github/workflows/ga14-firmware-configuration-comparison.yml'
+  pull_request:
+    paths:
+      - 'docs/ga14-firmware-configuration-comparison.md'
+      - 'src/main/java/ghidrassist/hardware/HardwareFirmwareComparison.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFactory.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareInventoryService.java'
+      - 'src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareFirmwareComparisonSelfTest.java'
+      - '.github/workflows/ga14-firmware-configuration-comparison.yml'
+
+jobs:
+  source-safe-diff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile pure GA-14 comparison model
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ga14"
+          javac --release 21 -d "$RUNNER_TEMP/ga14"             src/main/java/ghidrassist/hardware/HardwareAnalysisRevision.java             src/main/java/ghidrassist/hardware/HardwareFirmwareComparison.java             src/test/java/ghidrassist/hardware/HardwareFirmwareComparisonSelfTest.java
+      - name: Adversarial bounded comparison regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -cp "$RUNNER_TEMP/ga14"             ghidrassist.hardware.HardwareFirmwareComparisonSelfTest
+      - name: Verify integration remains source-structured and read-only
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          factory=Path("src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFactory.java").read_text()
+          ui=Path("src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java").read_text()
+          doc=Path("docs/ga14-firmware-configuration-comparison.md").read_text()
+          required_factory=[
+              "report.startupEvidence.rows()",
+              "report.cfgSourceComplete",
+              "report.cfgSitesOmitted",
+              "report.startupEvidence.unboundAliasStores()",
+              "report.sourceInventory.vbr()",
+              "source.uncertain()",
+          ]
+          for token in required_factory:
+              assert token in factory, token
+          assert "configurationEvidenceCsv" not in factory
+          assert ".markdown" not in factory.lower()
+          for token in [
+              'new JButton("Set diff baseline")',
+              'new JButton("Compare firmware...")',
+              "HardwareFirmwareComparison.compare(",
+              "Read-only static evidence.",
+          ]:
+              assert token in ui, token
+          for forbidden in ["setName(", "createMemoryBlock", "startTransaction("]:
+              assert forbidden not in factory, forbidden
+          assert "does **not** invoke Auto Version Tracking automatically" in doc
+          assert "applies markup" in doc
+          print("GA-14 structured read-only integration contract: PASS")
+          PY
