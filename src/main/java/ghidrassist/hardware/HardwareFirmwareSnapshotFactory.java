@@ -1,0 +1,66 @@
+package ghidrassist.hardware;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Adapter from one completed, current Hardware Analyze result to the detached
+ * pure-Java GA-14 comparison model.
+ *
+ * <p>The caller is responsible for checking that the supplied revision still
+ * matches the active Ghidra Program. The returned snapshot deliberately keeps
+ * no Program object and grants no Apply authority.</p>
+ */
+public final class HardwareFirmwareSnapshotFactory {
+    private HardwareFirmwareSnapshotFactory() {}
+
+    public static HardwareFirmwareComparison.Snapshot capture(
+            String programPath,HardwareAnalysisRevision revision,
+            HardwareInventoryService.Report report) {
+        if(revision==null || report==null)
+            throw new IllegalArgumentException("Missing analysis snapshot");
+        if(!revision.mc68332Selected())
+            throw new IllegalArgumentException(
+                "Firmware comparison requires explicit MC68332 analysis");
+        if(!HardwareAnalysisRevision.isVerifiableExecutableSha256(
+                revision.sourceSha256()))
+            throw new IllegalArgumentException(
+                "Firmware comparison requires executable SHA-256 metadata");
+
+        List<HardwareFirmwareComparison.RegisterObservation> registers=
+            new ArrayList<>();
+        for(HardwareStartupEvidenceMerge.Row row:report.startupEvidence.rows()) {
+            if(!row.possibleWrite())continue;
+            Integer literal=row.status()==
+                HardwareStartupEvidenceMerge.Status.FULL_WORD_LITERAL_CANDIDATE ?
+                row.literalWord():null;
+            registers.add(new HardwareFirmwareComparison.RegisterObservation(
+                row.function(),row.pc(),row.candidateRegister(),
+                row.registerAddress(),literal,true,
+                row.conditionalOrUncertain() ||
+                    row.status()!=HardwareStartupEvidenceMerge.Status
+                        .FULL_WORD_LITERAL_CANDIDATE));
+        }
+
+        boolean registerComplete=report.cfgSourceComplete &&
+            report.cfgSitesOmitted==0 &&
+            report.startupEvidence.unboundAliasStores()==0;
+        List<HardwareFirmwareComparison.VbrObservation> vbr=new ArrayList<>();
+        long omittedVbr=0;
+        boolean vbrComplete=false;
+        if(report.sourceInventory!=null) {
+            for(HardwareResetIndirectVbrCorrelation.Vbr source:
+                    report.sourceInventory.vbr())
+                vbr.add(new HardwareFirmwareComparison.VbrObservation(
+                    source.function(),source.pc(),source.tableBase(),
+                    source.uncertain()));
+            omittedVbr=report.sourceInventory.omittedVbr();
+            vbrComplete=report.sourceInventory.sourceBound() && omittedVbr==0;
+        }
+
+        return new HardwareFirmwareComparison.Snapshot(
+            programPath,revision.sourceSha256(),revision.language(),"MC68332",
+            revision.modificationNumber(),registers,registerComplete,
+            report.cfgSitesOmitted,vbr,vbrComplete,omittedVbr);
+    }
+}
