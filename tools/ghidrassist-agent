@@ -1720,6 +1720,8 @@ def main():
                         help="Opaque revision from first analysis.report/export page")
     parser.add_argument("--page-size", type=int, default=32)
     parser.add_argument("--expected-entry", default="")
+    parser.add_argument("--expected-cursor", default="",
+                        help="Opaque page_cursor returned by the first analysis.paths page")
     parser.add_argument("--direction", choices=("incoming", "outgoing", "both"), default="both")
     parser.add_argument("--name", default="")
     parser.add_argument("--format", choices=("markdown", "config_csv", "names_csv"), default="markdown")
@@ -1742,6 +1744,9 @@ def main():
             args.expected_revision is None or not args.expected_entry):
         parser.error("xrefs: nonzero offset requires --expected-revision "
                      "and --expected-entry from the first page")
+    if args.action == "paths" and args.offset > 0 and not args.expected_cursor:
+        parser.error("paths: nonzero offset requires --expected-cursor "
+                     "from the first page")
     if args.action=="report-set-verify":
         if not args.input:
             parser.error("report-set-verify requires --input")
@@ -1993,6 +1998,8 @@ def main():
         parser.error("nonzero XREF offset requires revision and function entry")
     if args.expected_entry and method not in ("function.xrefs","function.xrefs.body"):
         parser.error("--expected-entry is only valid with xrefs or function-xrefs-body")
+    if args.expected_cursor and method != "analysis.paths":
+        parser.error("--expected-cursor is only valid with paths")
     if args.task_id and method != "decompiler.status":
         parser.error("--task-id is only valid with decompile-status")
     if method == "hardware.review.apply" and (not args.token or not args.name):
@@ -2040,7 +2047,12 @@ def main():
                    **({"expected_findings_revision":args.expected_findings_revision} if args.expected_findings_revision is not None else {}),
                    **({"expected_program_revision":args.expected_revision} if args.expected_revision is not None else {})}
                   if method in ("agentic.findings.page","agentic.history.page") else
-                  {"origin": args.origin, "entry": args.address or "", "max_depth": args.max_depth, "offset": args.offset, "limit": args.limit} if method == "analysis.paths" else
+                  {"origin": args.origin, "entry": args.address or "",
+                   "max_depth": args.max_depth, "offset": args.offset,
+                   "limit": args.limit,
+                   **({"expected_cursor":args.expected_cursor}
+                      if args.expected_cursor else {})}
+                  if method == "analysis.paths" else
                   {"profile": args.address} if method == "hardware.profile.select" else
                   {"address": args.address} if args.address else
                   {"offset": args.offset, "limit": args.limit, "task_id": args.task_id}
