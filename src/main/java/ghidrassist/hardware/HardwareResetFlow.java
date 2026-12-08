@@ -275,11 +275,6 @@ public final class HardwareResetFlow {
     }
 
     /**
-     * Evidence IDs are functions with independently observed MMIO/VBR sites.
-     * This method does not infer reachability via gaps or indirect branches.
-     * Cycles, missing direct targets and budget ceilings remain explicit.
-     */
-    /**
      * Rebind a public RESET visited-set to the same immutable direct-CALL
      * graph before vector/ISR correlation. Evidence-function display caps
      * can conservatively make the original report incomplete, so an extra
@@ -315,6 +310,11 @@ public final class HardwareResetFlow {
                 "RESET visited set does not match source CALL graph");
     }
 
+    /**
+     * Evidence IDs are functions with independently observed MMIO/VBR sites.
+     * This method does not infer reachability via gaps or indirect branches.
+     * Cycles, missing direct targets and budget ceilings remain explicit.
+     */
     public static Summary trace(long root,Collection<HardwareCallEffects.FunctionNode> nodes,
             Collection<Long> evidenceFunctions,int maxDepth,int maxNodes,int maxEvidence) {
         if(root<0 || root>HardwareCallEffects.MAX_CPU32_ADDRESS ||
