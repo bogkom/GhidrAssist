@@ -2,6 +2,8 @@
 """Golden model of traversal rules, plus read-only production wiring contracts."""
 import importlib.util
 from pathlib import Path
+import subprocess
+import sys
 import unittest
 
 ROOT=Path(__file__).resolve().parents[2]
@@ -57,17 +59,52 @@ class Traversal(unittest.TestCase):
         java=(ROOT/"src/main/java/ghidrassist/automation/AutomationCallPaths.java").read_text()
         server=(ROOT/"src/main/java/ghidrassist/automation/AutomationServer.java").read_text()
         cli=(ROOT/"tools/ghidrassist-agent").read_text()
-        self.assertIn('AutomationCallPaths.query(program',server)
+        self.assertIn('AutomationCallPaths.queryPage(',server)
         self.assertIn('"analysis.paths".equals(method)',server)
         self.assertIn('"paths": "analysis.paths"',cli)
         for token in ('isCall()', 'isWrite()', 'MAX_FUNCTIONS', 'MAX_STEPS',
                       'stack.contains(edge.target)', 'maxDepth>32',
+                      'queryPage(Program program', 'Paths revision mismatch',
+                      'Paths root mismatch', 'Paths origin mismatch',
+                      'Paths max_depth mismatch',
+                      'Subsequent paths page requires revision, root, origin and max_depth',
+                      'total_paths_known', 'total_paths_is_lower_bound',
+                      'returned', 'next_offset', 'has_more', 'scan_truncated',
+                      'STALE_REVISION: Program or root function changed during paths collection',
                       'reachable_entries', 'unreachable_entries',
                       'write_site', 'call_sites', 'budget_exceeded',
                       'unresolved_call_sites', 'getFlowType().isCall()'):
             self.assertIn(token,java)
         for mutation in ('startTransaction(', 'createFunction(', 'setBytes(', 'removeFunction('):
             self.assertNotIn(mutation,java)
+
+        self.assertIn('"expected_root"',server)
+        self.assertIn('"expected_origin"',server)
+        self.assertIn('"expected_max_depth"',server)
+        self.assertIn('"--expected-root"',cli)
+        self.assertIn('"--expected-origin"',cli)
+        self.assertIn('"--expected-max-depth"',cli)
+
+    def test_paths_continuation_requires_all_first_page_anchors_before_session(self):
+        cli=ROOT/"tools/ghidrassist-agent"
+        cases=[
+            ["paths","--offset","1"],
+            ["paths","--offset","1","--expected-revision","7",
+             "--expected-root","00000100","--expected-origin","reset"],
+            ["paths","--offset","1","--expected-revision","7",
+             "--expected-root","00000100","--expected-max-depth","8"],
+            ["paths","--offset","1","--expected-root","00000100",
+             "--expected-origin","reset","--expected-max-depth","8"],
+        ]
+        for args in cases:
+            with self.subTest(args=args):
+                completed=subprocess.run([sys.executable,str(cli),*args],
+                    capture_output=True,text=True,check=False)
+                self.assertEqual(2,completed.returncode)
+                self.assertIn(
+                    "paths: nonzero offset requires --expected-revision, "
+                    "--expected-root, --expected-origin and --expected-max-depth "
+                    "from the first page",completed.stderr)
 
 if __name__=="__main__":
     unittest.main()

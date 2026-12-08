@@ -1720,6 +1720,9 @@ def main():
                         help="Opaque revision from first analysis.report/export page")
     parser.add_argument("--page-size", type=int, default=32)
     parser.add_argument("--expected-entry", default="")
+    parser.add_argument("--expected-root", default="")
+    parser.add_argument("--expected-origin", choices=("reset","entry"), default=None)
+    parser.add_argument("--expected-max-depth", type=int, default=None)
     parser.add_argument("--direction", choices=("incoming", "outgoing", "both"), default="both")
     parser.add_argument("--name", default="")
     parser.add_argument("--format", choices=("markdown", "config_csv", "names_csv"), default="markdown")
@@ -1742,6 +1745,12 @@ def main():
             args.expected_revision is None or not args.expected_entry):
         parser.error(args.action+": nonzero offset requires --expected-revision "
                      "and --expected-entry from the first page")
+    if args.action=="paths" and args.offset>0 and (
+            args.expected_revision is None or not args.expected_root
+            or not args.expected_origin or args.expected_max_depth is None):
+        parser.error("paths: nonzero offset requires --expected-revision, "
+                     "--expected-root, --expected-origin and --expected-max-depth "
+                     "from the first page")
     if args.action=="report-set-verify":
         if not args.input:
             parser.error("report-set-verify requires --input")
@@ -1967,8 +1976,8 @@ def main():
             parser.error("agentic-binding-create requires --input/--output filename, --query, --profile, "
                          "--expected-revision, --expected-import-sha256, --expected-program-path "
                          "and --confirm-local-sidecar")
-    if args.expected_revision is not None and method not in ("listing.range", "function.xrefs", "function.xrefs.body","function.mmio.refs","agentic.findings.page","agentic.history.page","hardware.source_pairs.page","agentic.review.binding.create"):
-        parser.error("--expected-revision is only valid with listing-range, xrefs, function-xrefs-body, function-mmio-refs or agentic-findings")
+    if args.expected_revision is not None and method not in ("listing.range", "function.xrefs", "function.xrefs.body","function.mmio.refs","analysis.paths","agentic.findings.page","agentic.history.page","hardware.source_pairs.page","agentic.review.binding.create"):
+        parser.error("--expected-revision is only valid with listing-range, xrefs, function-xrefs-body, function-mmio-refs, paths or agentic-findings")
     if args.expected_generation and method not in (
             "hardware.source_pairs.page","analysis.report","analysis.export"):
         parser.error("--expected-generation requires source-pairs, report or export")
@@ -1993,6 +2002,11 @@ def main():
         parser.error("nonzero function-evidence offset requires revision and function entry")
     if args.expected_entry and method not in ("function.xrefs","function.xrefs.body","function.mmio.refs"):
         parser.error("--expected-entry is only valid with xrefs, function-xrefs-body or function-mmio-refs")
+    if (args.expected_root or args.expected_origin is not None or
+            args.expected_max_depth is not None) and method!="analysis.paths":
+        parser.error("--expected-root/--expected-origin/--expected-max-depth are only valid with paths")
+    if method=="analysis.paths" and args.expected_max_depth is not None and not 0<=args.expected_max_depth<=32:
+        parser.error("--expected-max-depth must be 0..32")
     if args.task_id and method != "decompiler.status":
         parser.error("--task-id is only valid with decompile-status")
     if method == "hardware.review.apply" and (not args.token or not args.name):
@@ -2044,7 +2058,17 @@ def main():
                    **({"expected_findings_revision":args.expected_findings_revision} if args.expected_findings_revision is not None else {}),
                    **({"expected_program_revision":args.expected_revision} if args.expected_revision is not None else {})}
                   if method in ("agentic.findings.page","agentic.history.page") else
-                  {"origin": args.origin, "entry": args.address or "", "max_depth": args.max_depth, "offset": args.offset, "limit": args.limit} if method == "analysis.paths" else
+                  {"origin":args.origin, "entry":args.address or "",
+                   "max_depth":args.max_depth, "offset":args.offset, "limit":args.limit,
+                   **({"expected_revision":args.expected_revision}
+                      if args.expected_revision is not None else {}),
+                   **({"expected_root":args.expected_root}
+                      if args.expected_root else {}),
+                   **({"expected_origin":args.expected_origin}
+                      if args.expected_origin else {}),
+                   **({"expected_max_depth":args.expected_max_depth}
+                      if args.expected_max_depth is not None else {})}
+                  if method=="analysis.paths" else
                   {"profile": args.address} if method == "hardware.profile.select" else
                   {"address": args.address} if args.address else
                   {"offset": args.offset, "limit": args.limit, "task_id": args.task_id}

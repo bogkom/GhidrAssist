@@ -234,38 +234,104 @@ public final class AutomationCallPaths {
             if(state.budgetExceeded) break;
         }
     }
+    /**
+     * Historical direct Java entry point. Production RPC pagination uses
+     * queryPage(), which binds continuation pages to the first response.
+     */
     public static JsonObject query(Program program, String origin, String entryText,
-                                   int maxDepth, int offset, int limit) throws ghidra.program.model.mem.MemoryAccessException {
+                                   int maxDepth, int offset, int limit)
+            throws ghidra.program.model.mem.MemoryAccessException {
+        return queryInternal(program,origin,entryText,maxDepth,offset,limit,
+            null,null,null,null,false);
+    }
+
+    /**
+     * Revision/root/search-scope fenced page used by the Automation API.
+     * A continuation page must carry all anchors returned by page zero.
+     */
+    public static JsonObject queryPage(Program program, String origin,
+            String entryText, int maxDepth, int offset, int limit,
+            Long expectedRevision, String expectedRoot,
+            String expectedOrigin, Integer expectedMaxDepth)
+            throws ghidra.program.model.mem.MemoryAccessException {
+        return queryInternal(program,origin,entryText,maxDepth,offset,limit,
+            expectedRevision,expectedRoot,expectedOrigin,expectedMaxDepth,true);
+    }
+
+    private static JsonObject queryInternal(Program program, String origin,
+            String entryText, int maxDepth, int offset, int limit,
+            Long expectedRevision, String expectedRoot,
+            String expectedOrigin, Integer expectedMaxDepth,
+            boolean requireContinuationFence)
+            throws ghidra.program.model.mem.MemoryAccessException {
         if(program==null) throw new IllegalStateException("No active program");
-        if(maxDepth<0 || maxDepth>32 || offset<0 || offset>50000 || limit<1 || limit>100)
+        if(maxDepth<0 || maxDepth>32 || offset<0 || offset>50000 ||
+                limit<1 || limit>100)
             throw new IllegalArgumentException("Invalid paths bounds");
-        Map<Address,Node> nodes=index(program);
+        if(requireContinuationFence && offset>0 &&
+                (expectedRevision==null || expectedRoot==null ||
+                 expectedRoot.isBlank() || expectedOrigin==null ||
+                 expectedOrigin.isBlank() || expectedMaxDepth==null))
+            throw new IllegalArgumentException(
+                "Subsequent paths page requires revision, root, origin and max_depth");
+
+        long revision=program.getModificationNumber();
+        if(expectedRevision!=null &&
+                revision!=expectedRevision.longValue())
+            throw new IllegalStateException("Paths revision mismatch");
+        if(expectedOrigin!=null && !expectedOrigin.isBlank() &&
+                !origin.equals(expectedOrigin))
+            throw new IllegalStateException("Paths origin mismatch");
+        if(expectedMaxDepth!=null &&
+                maxDepth!=expectedMaxDepth.intValue())
+            throw new IllegalStateException("Paths max_depth mismatch");
+
         Address root;
         if("reset".equals(origin)) {
-            Address vector=program.getAddressFactory().getDefaultAddressSpace().getAddress(4);
-            if(!program.getMemory().contains(vector)) throw new IllegalStateException("Reset vector unavailable");
+            Address vector=program.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(4);
+            if(!program.getMemory().contains(vector))
+                throw new IllegalStateException("Reset vector unavailable");
             long pc=Integer.toUnsignedLong(program.getMemory().getInt(vector));
-            root=program.getAddressFactory().getDefaultAddressSpace().getAddress(pc);
+            root=program.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(pc);
         } else if("entry".equals(origin)) {
-            if(entryText==null || entryText.isBlank()) throw new IllegalArgumentException("Entry required");
+            if(entryText==null || entryText.isBlank())
+                throw new IllegalArgumentException("Entry required");
             Address requested=program.getAddressFactory().getAddress(entryText);
-            Function f=requested==null?null:program.getFunctionManager().getFunctionContaining(requested);
-            if(f==null) throw new IllegalArgumentException("No function at entry address");
+            Function f=requested==null?null:
+                program.getFunctionManager().getFunctionContaining(requested);
+            if(f==null)
+                throw new IllegalArgumentException("No function at entry address");
             root=f.getEntryPoint();
-        } else throw new IllegalArgumentException("origin must be reset or entry");
-        if(!nodes.containsKey(root)) throw new IllegalStateException("Root function not defined");
+        } else {
+            throw new IllegalArgumentException("origin must be reset or entry");
+        }
+        if(expectedRoot!=null && !expectedRoot.isBlank() &&
+                !root.toString().equalsIgnoreCase(expectedRoot))
+            throw new IllegalStateException("Paths root mismatch");
+
+        Map<Address,Node> nodes=index(program);
+        if(!nodes.containsKey(root))
+            throw new IllegalStateException("Root function not defined");
+
         State state=new State();
         LinkedHashSet<Address> stack=new LinkedHashSet<>();
         stack.add(root);
-        walk(root,nodes,maxDepth,stack,new ArrayList<>(List.of(new Hop(root,null,null))),state);
+        walk(root,nodes,maxDepth,stack,
+            new ArrayList<>(List.of(new Hop(root,null,null))),state);
+
         JsonObject out=new JsonObject();
-        out.addProperty("revision",program.getModificationNumber());
+        out.addProperty("revision",revision);
         out.addProperty("origin",origin);
         out.addProperty("root",hex(root));
         out.addProperty("max_depth",maxDepth);
         out.addProperty("offset",offset);
         out.addProperty("limit",limit);
         out.addProperty("total_paths",state.hits.size());
+        boolean totalPathsKnown=!state.budgetExceeded && !state.hitOverflow;
+        out.addProperty("total_paths_known",totalPathsKnown);
+        out.addProperty("total_paths_is_lower_bound",!totalPathsKnown);
         out.addProperty("total_functions",nodes.size());
         out.addProperty("reachable_count",state.reached.size());
         out.addProperty("unreachable_count",nodes.size()-state.reached.size());
@@ -274,18 +340,27 @@ public final class AutomationCallPaths {
         out.addProperty("unresolved_calls",state.unresolvedCalls);
         out.add("unresolved_call_sites",addresses(state.unresolvedSites));
         out.addProperty("budget_exceeded",state.budgetExceeded);
-        out.addProperty("complete",!state.budgetExceeded && state.depthStops==0 && state.unresolvedCalls==0);
+        out.addProperty("scan_truncated",
+            state.budgetExceeded || state.hitOverflow);
+        out.addProperty("complete",!state.budgetExceeded &&
+            state.depthStops==0 && state.unresolvedCalls==0);
+
         ArrayList<Address> reachable=new ArrayList<>(state.reached);
         ArrayList<Address> unreachable=new ArrayList<>();
-        for(Address entry:nodes.keySet()) if(!state.reached.contains(entry)) unreachable.add(entry);
+        for(Address entry:nodes.keySet())
+            if(!state.reached.contains(entry)) unreachable.add(entry);
         Collections.sort(reachable);
         out.add("reachable_entries",addresses(reachable));
         out.add("unreachable_entries",addresses(unreachable));
+
         JsonArray rows=new JsonArray();
-        for(int i=offset;i<Math.min((long)state.hits.size(),(long)offset+limit);i++) {
+        for(int i=offset;i<Math.min((long)state.hits.size(),
+                (long)offset+limit);i++) {
             Hit hit=state.hits.get(i);
             JsonObject row=new JsonObject();
-            JsonArray functions=new JsonArray(), calls=new JsonArray(), callEvidence=new JsonArray();
+            JsonArray functions=new JsonArray();
+            JsonArray calls=new JsonArray();
+            JsonArray callEvidence=new JsonArray();
             for(Hop hop:hit.chain) {
                 functions.add(hex(hop.function));
                 if(hop.callsite!=null) {
@@ -302,7 +377,18 @@ public final class AutomationCallPaths {
             rows.add(row);
         }
         out.add("paths",rows);
-        out.addProperty("evidence","Static Ghidra CALL references and narrow CPU32 MOVEA-immediate register-call patterns and bounded straight-line NOP/MOVEQ chains; other indirect sites unresolved; no execution, MM state or physical mapping established");
+        out.addProperty("returned",rows.size());
+        int nextOffset=offset+rows.size();
+        out.addProperty("next_offset",nextOffset);
+        out.addProperty("has_more",nextOffset<state.hits.size());
+        out.addProperty("evidence",
+            "Static Ghidra CALL references and narrow CPU32 MOVEA-immediate register-call patterns and bounded straight-line NOP/MOVEQ chains; other indirect sites unresolved; no execution, MM state or physical mapping established");
+
+        if(program.getModificationNumber()!=revision ||
+                program.getFunctionManager().getFunctionAt(root)==null)
+            throw new IllegalStateException(
+                "STALE_REVISION: Program or root function changed during paths collection");
         return out;
     }
+
 }

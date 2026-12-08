@@ -95,6 +95,50 @@ def main():
             "--expected-revision",mmio["revision"]+1,
             "--expected-entry",mmio["entry"],success=False)
 
+    # Paged call paths use the same live CodeBrowser but bind every
+    # continuation to the first response's Program revision, root, origin
+    # and depth. The synthetic entry contains one static MMIO write.
+    paths_reply=command(args.session,"paths","00000020",
+        "--origin","entry","--max-depth",8,"--offset",0,"--limit",1)
+    paths=paths_reply["paths"]
+    assert paths_reply["program"]=="synthetic-mmio.bin",paths_reply
+    assert paths["root"]=="00000020" and paths["origin"]=="entry",paths
+    assert paths["revision"]==mmio["revision"] and paths["max_depth"]==8,paths
+    assert paths["total_paths"]==1 and paths["total_paths_known"] is True,paths
+    assert paths["total_paths_is_lower_bound"] is False,paths
+    assert paths["returned"]==1 and paths["next_offset"]==1,paths
+    assert paths["has_more"] is False and paths["scan_truncated"] is False,paths
+    assert paths["paths"][0]["mmio_target"].lower()=="00fffa00",paths
+    path_end=command(args.session,"paths","00000020",
+        "--origin","entry","--max-depth",8,"--offset",1,"--limit",1,
+        "--expected-revision",paths["revision"],
+        "--expected-root",paths["root"],
+        "--expected-origin",paths["origin"],
+        "--expected-max-depth",paths["max_depth"])["paths"]
+    assert path_end["paths"]==[] and path_end["next_offset"]==1,path_end
+    assert path_end["root"]==paths["root"] and path_end["revision"]==paths["revision"]
+    command(args.session,"paths","00000020",
+        "--origin","entry","--max-depth",8,"--offset",1,"--limit",1,
+        success=False)
+    command(args.session,"paths","00000020",
+        "--origin","entry","--max-depth",8,"--offset",1,"--limit",1,
+        "--expected-revision",paths["revision"]+1,
+        "--expected-root",paths["root"],
+        "--expected-origin",paths["origin"],
+        "--expected-max-depth",paths["max_depth"],success=False)
+    command(args.session,"paths","00000020",
+        "--origin","entry","--max-depth",7,"--offset",1,"--limit",1,
+        "--expected-revision",paths["revision"],
+        "--expected-root",paths["root"],
+        "--expected-origin",paths["origin"],
+        "--expected-max-depth",paths["max_depth"],success=False)
+    command(args.session,"paths",
+        "--origin","reset","--max-depth",8,"--offset",1,"--limit",1,
+        "--expected-revision",paths["revision"],
+        "--expected-root",paths["root"],
+        "--expected-origin",paths["origin"],
+        "--expected-max-depth",paths["max_depth"],success=False)
+
     # Bearer token enforcement by the *actual* production loopback server.
     payload=json.dumps({"method":"agentic.findings.page","params":{}}).encode()
     req=Request("http://127.0.0.1:%d/rpc"%session["port"],data=payload,
