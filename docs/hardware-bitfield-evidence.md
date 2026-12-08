@@ -582,3 +582,53 @@ INDEXED_TEXT_STRUCTURAL_SOURCE_NOT_CURRENT_FILE_AUTHENTICATION. A matching
 indexed page therefore does not prove current on-disk PDF bytes, physical pin
 levels, active pin direction, asserted bus control, IRQ/MODCLK activity,
 firmware execution or Apply authority.
+
+
+## 2026-12-08 — Port E/F publisher excerpt pinning candidate
+
+D-8/D-9 do not provide a separate prose paragraph for each PE/PF or DDE/DDF
+bit. Therefore the next GA-10/16 source-authentication layer deliberately
+does **not** invent 64 per-field prose excerpts. It derives exactly 22 source
+units after the existing 8-register/64-field structural witness succeeds:
+
+- six contiguous register semantic excerpts: PORTE, DDRE, PEPAR, PORTF, DDRF,
+  PFPAR;
+- sixteen exact pin-assignment table rows: PEPA7..PEPA0 and PFPA7..PFPA0.
+
+Each unit is normalized with the same bounded PDF-text rules and SHA-256
+hashed. In the first CI phase these hashes are only printed as candidates
+after the full 265-page publisher PDF SHA-256 has already matched. They are
+not yet trusted constants. A follow-up commit in the same PR must freeze
+reviewed values and rerun exact-head CI before any RAG surface may claim
+publisher excerpt equality. This preserves the distinction between the 64
+diagram masks, six shared register semantics and sixteen individually printed
+assignment rows.
+
+
+## 2026-12-08 — frozen publisher excerpts for Port E/F
+
+The candidate phase was completed without auto-accepting its own output.
+GitHub Actions run **48010703187** on exact head
+`bcfc2aa1adb54e9e80030da96cc977a83fde2e67` first authenticated the
+NXP-hosted 265-page MC68332UM as SHA-256
+`02c2cb99738dd45a785798bba3e7dcc34bb0d54fb5fba42900e6ecb8356bf28a`,
+then extracted physical PDF 222/223 and produced exactly six clean
+register-semantic excerpts plus sixteen assignment-table rows. Those
+22 reviewed SHA-256 values are now frozen in
+`HardwareSimPortPublisherPins`.
+
+The semantic pins are register-level for PORTE, DDRE, PEPAR, PORTF, DDRF
+and PFPAR. This is intentional: D-8/D-9 do not contain independent prose
+paragraphs for every PE/PF or DDE/DDF bit. The per-bit names and masks remain
+covered by the separate 64-field diagram witness. PEPAR/PFPAR additionally
+have sixteen individually printed assignment-row pins, preserving the exact
+field -> port pin -> control signal relationship.
+
+The indexed RAG citation view now requires a complete 22-unit text extraction
+in addition to the existing one-document, publisher-SHA-at-index and
+64-field structural gates. It reports both indexed and frozen excerpt hashes,
+but pin equality is **not** treated as current-file authentication. Synthetic
+source can intentionally reproduce an assignment row and therefore match its
+hash; the output remains `INDEXED_TEXT_NOT_CURRENT_FILE_AUTHENTICATION`.
+No physical pin level, active direction, bus-control/IRQ/MODCLK state,
+firmware execution or Apply authority follows from these hashes.
