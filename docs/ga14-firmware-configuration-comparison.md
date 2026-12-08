@@ -185,6 +185,36 @@ The displayed report is the same bounded static-evidence report used for a
 live Analyze comparison. Portable checksums remain transport-integrity checks,
 not signatures or proof of firmware/hardware authenticity.
 
+## Offline two-snapshot comparison (post-acceptance enhancement)
+
+Portable snapshots can now be compared **directly from two local `.ghfs`
+files** without opening or analyzing either firmware Program in Ghidra.
+
+The offline path deliberately reuses the same evidence model:
+
+- each file is read through a bounded local-file loader and then decoded by
+  `HardwareFirmwareSnapshotCodec`;
+- the loader rejects missing/non-regular files, zero-length input, files larger
+  than the 32 MiB transport bound and non-ASCII transport bytes;
+- it checks size before reading and still caps the actual stream read, so a
+  file that grows during the operation cannot bypass the bound;
+- both decoded snapshots are passed unchanged to
+  `HardwareFirmwareComparison.compare`; no separate comparison semantics are
+  introduced;
+- input files are never modified and the path has no Ghidra `Program`
+  dependency, transaction or Review/Apply authority.
+
+The Hardware Analysis UI exposes **Compare snapshots...**. The user selects a
+LEFT and RIGHT `.ghfs` file and receives the same read-only static evidence
+report used by live baseline comparison. This operation does not require a
+current Program, a previous Analyze result, or a Ghidra project write.
+
+Compatibility and safety rules remain unchanged: v1/v2 canonical transport
+validation, SHA-256 transport integrity, explicit MC68332 profile, same Ghidra
+language, completeness/uncertainty propagation, and all static/runtime
+warnings still apply. A checksum is not authenticity, and an exact candidate
+delta is not proof of execution or active hardware state.
+
 ## Genuine two-Program Ghidra regression
 
 `.github/workflows/ga14-real-two-program-ghidra.yml` builds the exact-head
