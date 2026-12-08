@@ -3,6 +3,7 @@ name: Hardware completed-stage checkpoint regressions
 on:
   pull_request:
     paths:
+      - 'docs/ga12-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareStageCheckpoint.java'
       - 'src/main/java/ghidrassist/hardware/HardwareStageEpochs.java'
       - 'src/main/java/ghidrassist/hardware/HardwareFlowStageCache.java'
