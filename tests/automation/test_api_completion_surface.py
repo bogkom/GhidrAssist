@@ -110,6 +110,11 @@ class ApiCompletion(unittest.TestCase):
         self.assertNotIn("getReferencesTo(function.getEntryPoint())",entry_branch)
         self.assertIn('"function.xrefs"',cli)
         self.assertIn("xrefs: nonzero offset requires --expected-revision",cli)
+        host=(ROOT/"tools/ga18-wyse-function-xrefs-smoke.py").read_text()
+        ast.parse(host)
+        self.assertIn('"expected_revision":xrefs.get("revision")',host)
+        self.assertIn('"expected_entry":xrefs.get("entry")',host)
+        self.assertIn('xrefs.get("total_known") is True',host)
 
     def test_later_entry_xref_page_requires_original_entry_and_revision(self):
         cases=[
