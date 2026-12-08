@@ -77,7 +77,8 @@ class Traversal(unittest.TestCase):
                       'unresolved_call_sites', 'getFlowType().isCall()',
                       'page_cursor', 'total_paths_known',
                       'total_paths_is_lower_bound', 'next_offset',
-                      'has_more', 'Subsequent path page requires first-page cursor',
+                      'has_more', 'may_have_undiscovered_paths',
+                      'Subsequent path page requires first-page cursor',
                       'Path page cursor mismatch',
                       'STALE_REVISION: Program or path root changed during traversal'):
             self.assertIn(token,java)
