@@ -565,3 +565,20 @@ publisher workflow first authenticates the complete 265-page PDF SHA-256,
 then extracts physical pages 222/223 and runs the same witness. Caller-supplied
 text alone remains unauthenticated. GA-10/16 remain PARTIAL pending exact-head
 CI and later citation/RAG expansion.
+
+
+### Indexed RAG citation boundary for Port E/F
+
+The read-only native ga_mc68332_field_citations surface is extended for
+PORTE0/PORTE1/DDRE/PEPAR/PORTF0/PORTF1/DDRF/PFPAR. It requests physical
+pages 222 and 223 together, requires one consistent index path/library/SHA,
+requires the MC68332 publisher SHA at index time, and reruns the complete
+eight-register structural Port witness before publishing any field.
+
+The view can filter to one reviewed field and reports its source mask, meaning
+and exact D-8/D-9 folio. No per-field frozen publisher excerpt hash is claimed
+by this candidate package; the output is explicitly
+INDEXED_TEXT_STRUCTURAL_SOURCE_NOT_CURRENT_FILE_AUTHENTICATION. A matching
+indexed page therefore does not prove current on-disk PDF bytes, physical pin
+levels, active pin direction, asserted bus control, IRQ/MODCLK activity,
+firmware execution or Apply authority.
