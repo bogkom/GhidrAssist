@@ -1744,9 +1744,12 @@ def main():
             args.expected_revision is None or not args.expected_entry):
         parser.error("xrefs: nonzero offset requires --expected-revision "
                      "and --expected-entry from the first page")
-    if args.action == "paths" and args.offset > 0 and not args.expected_cursor:
-        parser.error("paths: nonzero offset requires --expected-cursor "
+    if args.action == "paths" and args.offset > 0 and not re.fullmatch(
+            r"[0-9a-f]{64}",args.expected_cursor):
+        parser.error("paths: nonzero offset requires a 64-hex --expected-cursor "
                      "from the first page")
+    if args.expected_cursor and args.action != "paths":
+        parser.error("--expected-cursor is only valid with paths")
     if args.action=="report-set-verify":
         if not args.input:
             parser.error("report-set-verify requires --input")
