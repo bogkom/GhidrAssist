@@ -80,7 +80,7 @@ public final class HardwareProfileManifestPreviewSelfTest {
             "reports may not promote provided metadata to verified facts");
         check(result.registers().get(0).offset()==0xA00 &&
             result.fields().get(0).mask()==0x40,"hex and bitfields preserved");
-        bad(SAMPLE.replace("GHIDRASSIST_PROFILE\t1","GHIDRASSIST_PROFILE\t2"),
+        bad(SAMPLE.replace("GHIDRASSIST_PROFILE\t1","GHIDRASSIST_PROFILE\t3"),
             "reject unsupported future schema");
         bad(SAMPLE.replace("https://www.nxp.com","http://www.nxp.com"),
             "reject untrusted HTTP manual references");
