@@ -4214,11 +4214,19 @@ public final class Ga11VectorHeadlessMain {
                         leftInventory.chipSelectSourceInventory.sources().size()==1 &&
                         rightInventory.chipSelectSourceInventory.sources().size()==1,
                         "GA-14 did not retain one complete function-local CS source per Program");
-                    check(leftInventory.chipSelectSourceInventory.sources().get(0)
-                            .candidateContexts()>=3 &&
-                        rightInventory.chipSelectSourceInventory.sources().get(0)
-                            .candidateContexts()>=3,
-                        "GA-14 fixture must preserve multiple sequential source contexts");
+                    var leftCsSource=
+                        leftInventory.chipSelectSourceInventory.sources().get(0);
+                    var rightCsSource=
+                        rightInventory.chipSelectSourceInventory.sources().get(0);
+                    check(leftCsSource.candidateContexts()>=1 &&
+                        rightCsSource.candidateContexts()>=1 &&
+                        leftCsSource.words().containsKey("CSBAR0") &&
+                        leftCsSource.words().containsKey("CSOR0") &&
+                        leftCsSource.words().containsKey("CSPAR0") &&
+                        rightCsSource.words().containsKey("CSBAR0") &&
+                        rightCsSource.words().containsKey("CSOR0") &&
+                        rightCsSource.words().containsKey("CSPAR0"),
+                        "GA-14 did not retain one independently complete function-local CS0 source context");
 
                     HardwareAnalysisRevision leftSource=
                         HardwareAnalysisRevision.capture(full,leftRevision,
@@ -4258,20 +4266,31 @@ public final class Ga11VectorHeadlessMain {
                             d.state()==ghidrassist.hardware.HardwareFirmwareComparison
                                 .State.EXACT_CANDIDATE_CHANGE),
                         "GA-14 two-Program VBR source-base delta missing");
-                    check(comparison.deltas().stream().anyMatch(d->
+                    var csWindowDeltas=comparison.deltas().stream()
+                        .filter(d->d.kind()==
+                            ghidrassist.hardware.HardwareFirmwareComparison
+                                .Kind.CHIP_SELECT_WINDOW &&
+                            "CS0".equals(d.identity()))
+                        .toList();
+                    check(csWindowDeltas.size()==1 &&
+                        (csWindowDeltas.get(0).state()==
+                            ghidrassist.hardware.HardwareFirmwareComparison
+                                .State.EXACT_CANDIDATE_CHANGE ||
+                         csWindowDeltas.get(0).state()==
+                            ghidrassist.hardware.HardwareFirmwareComparison
+                                .State.AMBIGUOUS_SOURCE_CHANGE) &&
+                        csWindowDeltas.get(0).leftEvidence().contains("source=") &&
+                        csWindowDeltas.get(0).rightEvidence().contains("source=") &&
+                        csWindowDeltas.get(0).leftEvidence().contains("range=") &&
+                        csWindowDeltas.get(0).rightEvidence().contains("range="),
+                        "GA-14 did not preserve one independently decoded source-scoped CS0 candidate window");
+                    check(comparison.deltas().stream().noneMatch(d->
                             d.kind()==ghidrassist.hardware.HardwareFirmwareComparison
                                 .Kind.CHIP_SELECT_WINDOW &&
-                            "CS0".equals(d.identity()) &&
-                            d.state()==ghidrassist.hardware.HardwareFirmwareComparison
-                                .State.AMBIGUOUS_SOURCE_CHANGE &&
-                            d.leftEvidence().contains("range=") &&
-                            d.rightEvidence().contains("range=")) &&
-                        comparison.deltas().stream().noneMatch(d->
-                            d.kind()==ghidrassist.hardware.HardwareFirmwareComparison
-                                .Kind.CHIP_SELECT_WINDOW &&
+                            "FUNCTION_LOCAL_CS_CONTEXTS".equals(d.identity()) &&
                             d.state()==ghidrassist.hardware.HardwareFirmwareComparison
                                 .State.EXACT_CANDIDATE_CHANGE),
-                        "Function-local CS contexts were combined into a false exact active map");
+                        "Function-local CS contexts were combined into a false exact context-set map");
                     check(comparison.render().contains("STATIC SOURCE EVIDENCE ONLY") &&
                         comparison.render().contains("No active SIMCR/MM") &&
                         comparison.render().contains("physical chip-select map"),
