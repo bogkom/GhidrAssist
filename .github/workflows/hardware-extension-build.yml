@@ -34,6 +34,7 @@ on:
       - 'tools/ci/ghidra-gradle-ci-network.sh'
   pull_request:
     paths:
+      - 'docs/ga10-ga16-formal-acceptance.md'
       - 'docs/ga05-formal-acceptance.md'
       - 'scripts/test-ga08-atomic-apply-contract.py'
       - 'tools/ghidra_scripts/**'

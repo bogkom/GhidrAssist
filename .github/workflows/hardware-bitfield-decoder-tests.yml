@@ -25,6 +25,7 @@ on:
       - '.github/workflows/hardware-bitfield-decoder-tests.yml'
   pull_request:
     paths:
+      - 'docs/ga10-ga16-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareBitfieldSourceLedger.java'
       - 'src/main/java/ghidrassist/hardware/HardwareBitfieldPageWitness.java'
       - 'src/main/java/ghidrassist/hardware/HardwareBitfieldLayoutWitness.java'

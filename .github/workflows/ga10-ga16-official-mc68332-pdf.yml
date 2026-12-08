@@ -2,6 +2,7 @@ name: GA-10/16 official MC68332UM PDF source and folio verification
 on:
   pull_request:
     paths:
+      - 'docs/ga10-ga16-formal-acceptance.md'
       - '.github/workflows/ga10-ga16-official-mc68332-pdf.yml'
       - 'src/main/java/ghidrassist/hardware/HardwareProfiles.java'
       - 'src/main/java/ghidrassist/hardware/HardwareTpuTableWitness.java'
