@@ -193,6 +193,12 @@ public final class HardwareResetIndirectVbrCorrelation {
         if(!calls.equals(mm))
             throw new IllegalArgumentException(
                 "CALL/MM source graphs describe different function inventories");
+        Map<Long,List<Long>> directShape=new HashMap<>();
+        for(var node:callGraph)directShape.put(node.entry(),node.directCallees());
+        for(var node:mmGraph)
+            if(!Objects.equals(directShape.get(node.entry()),node.calls()))
+                throw new IllegalArgumentException(
+                    "CALL/MM source graphs describe different direct adjacency");
         HardwareResetFlow.requireSourceBound(resetRoot,resetRecognized,
             resetIncomplete,resetVisited,callGraph);
         for(Indirect item:indirect)
