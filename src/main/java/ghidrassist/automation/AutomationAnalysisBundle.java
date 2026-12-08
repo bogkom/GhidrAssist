@@ -13,11 +13,11 @@ import ghidra.program.model.listing.Program;
  * passes its post-collection revision fence.</p>
  */
 public final class AutomationAnalysisBundle {
-    public static final int MAX_INSTRUCTIONS=4096;
-    public static final int MAX_REFERENCE_VISITS=16384;
+    public static final int MAX_INSTRUCTIONS=
+        AutomationFunctionMmioRefs.MAX_INSTRUCTIONS;
+    public static final int MAX_REFERENCE_VISITS=
+        AutomationFunctionMmioRefs.MAX_REFERENCE_VISITS;
     public static final int MAX_MMIO_ROWS=100;
-    private static final long MMIO_MIN=0xFFF000L;
-    private static final long MMIO_MAX=0xFFFFFFL;
 
     private AutomationAnalysisBundle() {}
 
@@ -50,56 +50,31 @@ public final class AutomationAnalysisBundle {
             entryXrefs.get("scan_truncated").getAsBoolean());
         bundle.addProperty("incoming_references_visited",incomingVisited);
 
-        JsonArray mmio=new JsonArray();
-        int instructionsScanned=0;
-        int referencesVisited=0;
-        int candidates=0;
-        boolean referenceBudgetExceeded=false;
-        var instructions=program.getListing()
-            .getInstructions(function.getBody(),true);
-        scan:
-        while(instructions.hasNext() && instructionsScanned<MAX_INSTRUCTIONS) {
-            var instruction=instructions.next();
-            instructionsScanned++;
-            for(var ref:instruction.getReferencesFrom()) {
-                if(referencesVisited>=MAX_REFERENCE_VISITS) {
-                    referenceBudgetExceeded=true;
-                    break scan;
-                }
-                referencesVisited++;
-                var target=ref.getToAddress();
-                if(target==null) continue;
-                long address=target.getOffset();
-                if(Long.compareUnsigned(address,MMIO_MIN)<0 ||
-                        Long.compareUnsigned(address,MMIO_MAX)>0) continue;
-                candidates++;
-                if(mmio.size()>=MAX_MMIO_ROWS) continue;
-                JsonObject row=new JsonObject();
-                row.addProperty("site",instruction.getAddress().toString());
-                row.addProperty("target",target.toString());
-                row.addProperty("kind",ref.getReferenceType().toString());
-                row.addProperty("write_candidate",
-                    ref.getReferenceType().isWrite());
-                mmio.add(row);
-            }
-        }
-
-        boolean instructionScanTruncated=instructions.hasNext();
-        boolean mmioTotalKnown=!instructionScanTruncated &&
-            !referenceBudgetExceeded;
+        JsonObject mmioPage=AutomationFunctionMmioRefs.query(
+            program,function,0,MAX_MMIO_ROWS,null,null);
+        JsonArray mmio=mmioPage.getAsJsonArray("rows").deepCopy();
+        int candidates=mmioPage.get("candidates_scanned").getAsInt();
+        boolean mmioTotalKnown=mmioPage.get("total_known").getAsBoolean();
+        boolean mmioHasMore=mmioPage.get("has_more").getAsBoolean();
         bundle.add("mmio_reference_candidates",mmio);
         bundle.addProperty("mmio_candidates_total_scanned",candidates);
         bundle.addProperty("mmio_candidates_total_known",mmioTotalKnown);
         bundle.addProperty("mmio_candidates_total_is_lower_bound",
             !mmioTotalKnown);
         bundle.addProperty("mmio_display_truncated",
-            candidates>mmio.size() || !mmioTotalKnown);
-        bundle.addProperty("instructions_scanned",instructionsScanned);
+            mmioHasMore || !mmioTotalKnown);
+        bundle.addProperty("mmio_next_offset",
+            mmioPage.get("next_offset").getAsInt());
+        bundle.addProperty("mmio_page_limit",MAX_MMIO_ROWS);
+        bundle.addProperty("mmio_has_more",mmioHasMore);
+        bundle.addProperty("instructions_scanned",
+            mmioPage.get("instructions_scanned").getAsInt());
         bundle.addProperty("instruction_scan_truncated",
-            instructionScanTruncated);
-        bundle.addProperty("references_visited",referencesVisited);
+            mmioPage.get("instruction_scan_truncated").getAsBoolean());
+        bundle.addProperty("references_visited",
+            mmioPage.get("references_visited").getAsInt());
         bundle.addProperty("reference_scan_truncated",
-            referenceBudgetExceeded);
+            mmioPage.get("reference_scan_truncated").getAsBoolean());
         boolean complete=!incomingHasMore &&
             !entryXrefs.get("scan_truncated").getAsBoolean() &&
             mmioTotalKnown;

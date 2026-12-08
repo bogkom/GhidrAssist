@@ -1695,7 +1695,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--session", default=os.environ.get(
         "GHIDRASSIST_AGENT_SESSION", str(Path.home() / ".local/state/ghidrassist-agent/session.json")))
-    parser.add_argument("action", choices=("status", "snapshot", "analyze", "task", "mmio", "review-preview", "profile-select", "function", "xrefs", "function-xrefs-body", "decompile", "decompile-status", "bundle", "paths", "listing", "listing-range", "goto", "tab-select", "table-select", "program-open", "review-prepare", "review-apply", "review-undo", "cancel", "report", "export", "agentic-findings", "agentic-history", "agentic-history-checkpoint", "agentic-history-verify", "agentic-history-read", "agentic-checkpoint", "agentic-verify", "agentic-read", "agentic-resume-check", "agentic-review-draft", "agentic-lineage-verify", "agentic-lineage-chain-verify", "agentic-binding-create", "source-pairs", "source-pairs-checkpoint", "source-pairs-verify", "source-pairs-read", "source-pairs-compare", "source-pairs-compare-live", "source-pairs-resume-check", "report-checkpoint", "report-checkpoint-verify", "report-set-checkpoint", "report-set-verify"))
+    parser.add_argument("action", choices=("status", "snapshot", "analyze", "task", "mmio", "review-preview", "profile-select", "function", "xrefs", "function-xrefs-body", "function-mmio-refs", "decompile", "decompile-status", "bundle", "paths", "listing", "listing-range", "goto", "tab-select", "table-select", "program-open", "review-prepare", "review-apply", "review-undo", "cancel", "report", "export", "agentic-findings", "agentic-history", "agentic-history-checkpoint", "agentic-history-verify", "agentic-history-read", "agentic-checkpoint", "agentic-verify", "agentic-read", "agentic-resume-check", "agentic-review-draft", "agentic-lineage-verify", "agentic-lineage-chain-verify", "agentic-binding-create", "source-pairs", "source-pairs-checkpoint", "source-pairs-verify", "source-pairs-read", "source-pairs-compare", "source-pairs-compare-live", "source-pairs-resume-check", "report-checkpoint", "report-checkpoint-verify", "report-set-checkpoint", "report-set-verify"))
     parser.add_argument("address", nargs="?")
     parser.add_argument("--filter", default="")
     parser.add_argument("--row", type=int, default=None)
@@ -1738,9 +1738,9 @@ def main():
             or args.expected_revision is None):
         parser.error("listing-range: nonzero offset requires an explicit "
                      "first-page start address and --expected-revision")
-    if args.action == "xrefs" and args.offset > 0 and (
+    if args.action in ("xrefs","function-xrefs-body","function-mmio-refs") and args.offset > 0 and (
             args.expected_revision is None or not args.expected_entry):
-        parser.error("xrefs: nonzero offset requires --expected-revision "
+        parser.error(args.action+": nonzero offset requires --expected-revision "
                      "and --expected-entry from the first page")
     if args.action=="report-set-verify":
         if not args.input:
@@ -1941,7 +1941,7 @@ def main():
             return 1
     method = {"agentic-findings":"agentic.findings.page", "agentic-history":"agentic.history.page", "status": "session.status", "snapshot": "ui.snapshot",
               "analyze": "hardware.analyze", "task": "hardware.task",
-              "mmio": "hardware.mmio.rows", "review-preview": "hardware.review.preview", "profile-select": "hardware.profile.select", "function": "function.snapshot", "xrefs": "function.xrefs", "function-xrefs-body": "function.xrefs.body", "decompile": "decompiler.start", "decompile-status": "decompiler.status", "bundle": "analysis.bundle", "paths": "analysis.paths", "listing": "listing.snapshot", "listing-range": "listing.range",
+              "mmio": "hardware.mmio.rows", "review-preview": "hardware.review.preview", "profile-select": "hardware.profile.select", "function": "function.snapshot", "xrefs": "function.xrefs", "function-xrefs-body": "function.xrefs.body", "function-mmio-refs": "function.mmio.refs", "decompile": "decompiler.start", "decompile-status": "decompiler.status", "bundle": "analysis.bundle", "paths": "analysis.paths", "listing": "listing.snapshot", "listing-range": "listing.range",
               "goto": "listing.goto", "tab-select": "ui.tab.select", "table-select": "ui.table.select", "program-open": "project.program.open", "review-prepare": "hardware.review.prepare", "review-apply": "hardware.review.apply", "review-undo": "hardware.review.undo", "cancel": "hardware.cancel", "report": "analysis.report", "export": "analysis.export",
               "source-pairs": "hardware.source_pairs.page",
               "agentic-binding-create": "agentic.review.binding.create"}[args.action]
@@ -1967,8 +1967,8 @@ def main():
             parser.error("agentic-binding-create requires --input/--output filename, --query, --profile, "
                          "--expected-revision, --expected-import-sha256, --expected-program-path "
                          "and --confirm-local-sidecar")
-    if args.expected_revision is not None and method not in ("listing.range", "function.xrefs", "function.xrefs.body","agentic.findings.page","agentic.history.page","hardware.source_pairs.page","agentic.review.binding.create"):
-        parser.error("--expected-revision is only valid with listing-range, xrefs, function-xrefs-body or agentic-findings")
+    if args.expected_revision is not None and method not in ("listing.range", "function.xrefs", "function.xrefs.body","function.mmio.refs","agentic.findings.page","agentic.history.page","hardware.source_pairs.page","agentic.review.binding.create"):
+        parser.error("--expected-revision is only valid with listing-range, xrefs, function-xrefs-body, function-mmio-refs or agentic-findings")
     if args.expected_generation and method not in (
             "hardware.source_pairs.page","analysis.report","analysis.export"):
         parser.error("--expected-generation requires source-pairs, report or export")
@@ -1988,11 +1988,11 @@ def main():
         parser.error("nonzero Agentic offset requires expected run, findings revision and Program revision")
     if method=="listing.range" and args.offset>0 and args.expected_revision is None:
         parser.error("nonzero Listing offset requires an exact Program revision")
-    if method in ("function.xrefs","function.xrefs.body") and args.offset>0 and (
+    if method in ("function.xrefs","function.xrefs.body","function.mmio.refs") and args.offset>0 and (
             args.expected_revision is None or not args.expected_entry):
-        parser.error("nonzero XREF offset requires revision and function entry")
-    if args.expected_entry and method not in ("function.xrefs","function.xrefs.body"):
-        parser.error("--expected-entry is only valid with xrefs or function-xrefs-body")
+        parser.error("nonzero function-evidence offset requires revision and function entry")
+    if args.expected_entry and method not in ("function.xrefs","function.xrefs.body","function.mmio.refs"):
+        parser.error("--expected-entry is only valid with xrefs, function-xrefs-body or function-mmio-refs")
     if args.task_id and method != "decompiler.status":
         parser.error("--task-id is only valid with decompile-status")
     if method == "hardware.review.apply" and (not args.token or not args.name):
@@ -2025,6 +2025,10 @@ def main():
                    "expected_entry":args.expected_entry,
                    **({"expected_revision":args.expected_revision} if args.expected_revision is not None else {})}
                   if method=="function.xrefs.body" else
+                  {"offset":args.offset, "limit":args.limit,
+                   "expected_entry":args.expected_entry,
+                   **({"expected_revision":args.expected_revision} if args.expected_revision is not None else {})}
+                  if method=="function.mmio.refs" else
                   {"offset":args.offset,"limit":args.page_size,
                    **({"expected_revision":args.expected_revision} if args.expected_revision is not None else {}),
                    **({"expected_generation":args.expected_generation} if args.expected_generation else {})}

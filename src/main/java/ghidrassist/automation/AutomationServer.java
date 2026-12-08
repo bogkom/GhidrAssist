@@ -276,6 +276,29 @@ public final class AutomationServer implements AutoCloseable {
                             "Subsequent function XREF page requires revision and function entry");
                     result.add("body_xrefs",AutomationFunctionXrefs.body(
                         program,function,direction,offset,limit,revision,entry));
+                } else if ("function.mmio.refs".equals(method)) {
+                    if(program==null) throw new IllegalStateException("No active program");
+                    var viewer=plugin.getTool().getService(ghidra.app.services.CodeViewerService.class);
+                    ProgramLocation location=viewer==null ? null : viewer.getCurrentLocation();
+                    if(location!=null && location.getProgram()!=program)
+                        throw new IllegalStateException(
+                            "Stale function location belongs to another program");
+                    var function=location==null || location.getAddress()==null ? null :
+                        program.getFunctionManager().getFunctionContaining(
+                            location.getAddress());
+                    int offset=AutomationRpcPagination.pageInt(args,"offset",0,0,
+                        AutomationFunctionMmioRefs.MAX_OFFSET);
+                    int limit=AutomationRpcPagination.pageInt(args,"limit",100,1,
+                        AutomationFunctionMmioRefs.MAX_LIMIT);
+                    Long revision=AutomationRpcPagination.optionalRevision(
+                        args,"expected_revision");
+                    String entry=args.has("expected_entry") ?
+                        args.get("expected_entry").getAsString() : "";
+                    if(offset>0 && (revision==null || entry.isBlank()))
+                        throw new IllegalArgumentException(
+                            "Subsequent function MMIO page requires revision and function entry");
+                    result.add("mmio_refs",AutomationFunctionMmioRefs.query(
+                        program,function,offset,limit,revision,entry));
                 } else if ("function.xrefs".equals(method)) {
                     if(program==null) throw new IllegalStateException("No active program");
                     var viewer=plugin.getTool().getService(ghidra.app.services.CodeViewerService.class);

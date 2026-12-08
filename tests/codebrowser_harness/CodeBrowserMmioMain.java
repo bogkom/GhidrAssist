@@ -710,6 +710,50 @@ public final class CodeBrowserMmioMain {
             require(wrongEntryRevisionRefused,
                 "Entry-XREF query accepted a mismatched Program revision");
 
+            JsonObject functionMmioPage=
+                ghidrassist.automation.AutomationFunctionMmioRefs.query(
+                    first,automationFunction,0,1,null,null);
+            require(functionMmioPage.get("revision").getAsLong()==
+                        automationBundleRevision &&
+                    functionMmioPage.get("returned").getAsInt()==1 &&
+                    functionMmioPage.get("total_known").getAsBoolean() &&
+                    functionMmioPage.get("total").getAsInt()==1 &&
+                    !functionMmioPage.get("scan_truncated").getAsBoolean() &&
+                    !functionMmioPage.get("has_more").getAsBoolean() &&
+                    "00fffa00".equalsIgnoreCase(
+                        functionMmioPage.getAsJsonArray("rows").get(0)
+                            .getAsJsonObject().get("target").getAsString()),
+                "Bounded function-MMIO first-page contract missing real SIMCR reference");
+            JsonObject functionMmioEnd=
+                ghidrassist.automation.AutomationFunctionMmioRefs.query(
+                    first,automationFunction,1,1,automationBundleRevision,
+                    site.toString());
+            require(functionMmioEnd.get("returned").getAsInt()==0 &&
+                    functionMmioEnd.get("next_offset").getAsInt()==1 &&
+                    functionMmioEnd.get("total_known").getAsBoolean() &&
+                    functionMmioEnd.get("total").getAsInt()==1 &&
+                    !functionMmioEnd.get("has_more").getAsBoolean(),
+                "Anchored function-MMIO continuation did not preserve the source fence");
+            boolean unanchoredMmioPageRefused=false;
+            try {
+                ghidrassist.automation.AutomationFunctionMmioRefs.query(
+                    first,automationFunction,1,1,null,"");
+            } catch(IllegalArgumentException expected) {
+                unanchoredMmioPageRefused=true;
+            }
+            require(unanchoredMmioPageRefused,
+                "Function-MMIO continuation accepted without revision/entry fence");
+            boolean wrongMmioRevisionRefused=false;
+            try {
+                ghidrassist.automation.AutomationFunctionMmioRefs.query(
+                    first,automationFunction,0,1,
+                    automationBundleRevision+1,site.toString());
+            } catch(IllegalStateException expected) {
+                wrongMmioRevisionRefused=true;
+            }
+            require(wrongMmioRevisionRefused,
+                "Function-MMIO query accepted a mismatched Program revision");
+
             JsonObject boundedBundle=
                 ghidrassist.automation.AutomationAnalysisBundle.capture(
                     first,automationFunction);
@@ -728,6 +772,8 @@ public final class CodeBrowserMmioMain {
                     boundedBundle.get("incoming_total_known").getAsBoolean() &&
                     !boundedBundle.get("incoming_scan_truncated").getAsBoolean() &&
                     boundedBundle.get("mmio_candidates_total_known").getAsBoolean() &&
+                    boundedBundle.get("mmio_next_offset").getAsInt()==1 &&
+                    !boundedBundle.get("mmio_has_more").getAsBoolean() &&
                     !boundedBundle.get("instruction_scan_truncated").getAsBoolean() &&
                     !boundedBundle.get("reference_scan_truncated").getAsBoolean() &&
                     boundedBundle.get("complete").getAsBoolean() &&
@@ -737,6 +783,7 @@ public final class CodeBrowserMmioMain {
                     first.getModificationNumber()==automationBundleRevision,
                 "Bounded analysis.bundle lost completeness/MMIO/revision contract");
             result.addProperty("ga121518_entry_xref_page_fence_verified",true);
+            result.addProperty("ga1518_function_mmio_page_fence_verified",true);
             result.addProperty("ga1518_bounded_analysis_bundle_verified",true);
             result.addProperty("ga1518_analysis_bundle_read_only",true);
 
