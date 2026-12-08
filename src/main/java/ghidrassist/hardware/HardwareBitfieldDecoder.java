@@ -112,6 +112,10 @@ public final class HardwareBitfieldDecoder {
             if(register.equals("PICR") || register.equals("PITR"))
                 b.append("; no active interrupt, vector, timer, ISR "+
                     "or actual period established");
+            if(register.equals("RSR"))
+                b.append("; reset-cause STATUS only; a static byte does not "+
+                    "establish the MCU's current or previous reset cause; "+
+                    "writes have no effect");
             return b.toString();
         }
     }

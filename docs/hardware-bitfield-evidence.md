@@ -494,3 +494,42 @@ identity, active chip-select wiring, latched MM or firmware execution.
 No new profile is imported and no Program edits are authorized.
 GA-06/10/16 remain PARTIAL pending the remaining verified profile and
 bitfield coverage.
+
+
+## 2026-12-08 — MC68332 RSR reset-status source fields (GA-10/16)
+
+The official NXP-hosted MC68332UM (Motorola 1995) was visually checked at
+printed D-7 / physical PDF page 221. RSR is the 8-bit register at +0x0A07.
+Seven status fields are modeled: EXT 0x80, POW 0x40, SW 0x20, HLT 0x10,
+LOC 0x04, SYS 0x02 and TST 0x01. Diagram bit 3 remains uninterpreted.
+The manual states that RSR records reset-source status and writes have no
+effect; no fixed reset value is therefore invented.
+
+A separate HardwareSimResetStatusWitness checks exact register geometry,
+READ_ONLY policy, D-7/PDF221 field citations, diagram identity and bounded
+field-specific semantic tokens. The official publisher workflow verifies the
+already-pinned full MC68332UM SHA-256 before extracting page 221 and executing
+the witness. The bitfield decoder can interpret a complete static RSR byte but
+labels it reset-cause STATUS only; it does not claim the byte was read from
+live hardware or identify an actually executed reset.
+
+The native ga_mc68332_field_citations RAG surface now accepts register=RSR
+through a dedicated one-page citation view. It requires explicit MC68332,
+one indexed PDF page 221, one consistent index digest/path/library and the
+publisher SHA at index time. Indexed text remains
+INDEXED_TEXT_NOT_CURRENT_FILE_AUTHENTICATION and does not establish current
+PDF bytes, runtime reset cause, executed RESET, active VBR/ISR, physical
+mapping or Review/Apply authority. GA-10/16 remain PARTIAL.
+
+
+### Frozen RSR publisher excerpt pins
+
+The seven normalized RSR field excerpt SHA-256 values are frozen from
+GitHub Actions run 47994234383 on exact head
+`cad5a3710587ea524f5bc5c3f33f3a50d2685fb4`, after the workflow had
+validated the complete 265-page publisher PDF SHA-256 and extracted physical
+page 221. `HardwareSimResetStatusPublisherPins` lets source and RAG reports
+state per-field indexed-vs-publisher excerpt equality without treating that
+comparison as current-file authentication or runtime reset evidence. The
+publisher workflow must continue to match all seven pins; they are not
+auto-updated on source drift.

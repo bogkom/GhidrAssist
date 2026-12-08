@@ -200,6 +200,31 @@ public final class HardwareBitfieldDecoderSelfTest {
               HardwareBitfieldDecoder.decode(mc,"SWSR",0x55,8).status()
                 ==HardwareBitfieldDecoder.Status.NO_SOURCED_FIELDS,
             "partial PICR, unknown PITR, and SWSR service sequence never decoded as fields");
+        var rsr=HardwareBitfieldDecoder.decode(mc,"RSR",0xf7,8);
+        check(rsr.status()==HardwareBitfieldDecoder.Status.DECODED &&
+                rsr.fields().size()==7 && rsr.unspecifiedMask()==0x08,
+            "RSR seven reviewed reset-cause status bits; reserved bit 3 uninterpreted");
+        var rsrVals=new java.util.HashMap<String,Integer>();
+        for(var field:rsr.fields()){
+            rsrVals.put(field.name(),field.value());
+            check(field.sourcePage().equals("D-7 (PDF page 221)") &&
+                    !field.writeOnceAfterReset(),
+                "RSR field requires exact D-7/PDF221 source and no write-once claim");
+        }
+        check(java.util.List.of("EXT","POW","SW","HLT","LOC","SYS","TST")
+                .stream().allMatch(name->rsrVals.get(name)==1) &&
+                rsr.summary().contains("reset-cause STATUS only") &&
+                rsr.summary().contains("writes have no effect") &&
+                mc.register("RSR").writePolicy==HardwareProfiles.WritePolicy.READ_ONLY &&
+                mc.register("RSR").resetValue==null,
+            "RSR static source byte never becomes an asserted reset history");
+        check(HardwareBitfieldDecoder.decode(mc,"RSR",0xf7,16).status()
+                ==HardwareBitfieldDecoder.Status.WIDTH_MISMATCH &&
+              HardwareBitfieldDecoder.decode(cpu,"RSR",0xf7,8).status()
+                ==HardwareBitfieldDecoder.Status.DEVICE_NOT_SELECTED &&
+              HardwareBitfieldDecoder.decode(mc,"RSR",null,8).status()
+                ==HardwareBitfieldDecoder.Status.VALUE_UNKNOWN,
+            "RSR word-width, generic CPU32 and unknown values fail closed");
         // Public records are also consumed by evidence renderers: do
         // not accept fabricated sourced fields independent of decode().
         {
