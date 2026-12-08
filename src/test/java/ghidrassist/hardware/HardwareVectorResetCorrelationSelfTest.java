@@ -615,6 +615,59 @@ public final class HardwareVectorResetCorrelationSelfTest {
             wideReset.rows().get(0).relation()==
                 HardwareVectorResetCorrelation.Relation.IN_RESET_STATIC_CALL_SUBSET,
             "generic CPU32 aligned wide RESET membership retained");
+        // All typed paths in a public vector row must be compatible with
+        // one handler-rooted source tree. No synthetic visit count is added.
+        bad(()->new HardwareVectorResetCorrelation.Row(
+                61,0x130L,0x130L,
+                HardwareVectorResetCorrelation.Relation.IN_RESET_STATIC_CALL_SUBSET,
+                "STATIC_CANDIDATE","UNKNOWN",true,
+                "MEMORY_STORE -> 0x00000130 -> 0x00000140 -> 0x00000130",
+                "NONE","NONE","NONE"),
+            "typed STORE path cannot cycle back to an observed function");
+        bad(()->new HardwareVectorResetCorrelation.Row(
+                61,0x130L,0x130L,
+                HardwareVectorResetCorrelation.Relation.IN_RESET_STATIC_CALL_SUBSET,
+                "STATIC_CANDIDATE","STATIC_CANDIDATE",false,
+                "MEMORY_STORE -> 0x00000130 -> 0x00000140 -> 0x00000180",
+                "MOVEC_VBR -> 0x00000130 -> 0x00000150 -> 0x00000180",
+                "NONE","NONE"),
+            "one shared source function cannot have conflicting parents");
+        bad(()->new HardwareVectorResetCorrelation.Row(
+                61,0x130L,0x130L,
+                HardwareVectorResetCorrelation.Relation.IN_RESET_STATIC_CALL_SUBSET,
+                "STATIC_CANDIDATE","UNKNOWN",true,
+                "MEMORY_STORE -> 0x00000130 -> 0x00000140",
+                "NONE","NONE",
+                "DEPTH_CUTOFF -> 0x00000130 -> 0x00000140"),
+            "observed source cannot also be an uninspected frontier endpoint");
+        bad(()->new HardwareVectorResetCorrelation.Row(
+                61,0x130L,0x130L,
+                HardwareVectorResetCorrelation.Relation.IN_RESET_STATIC_CALL_SUBSET,
+                "UNKNOWN","UNKNOWN",true,
+                "NONE","NONE",
+                "MISSING_TARGET -> 0x00000130 -> 0x00000140",
+                "NODE_CUTOFF -> 0x00000130 -> 0x00000140"),
+            "same endpoint cannot be two independently uninspected source claims");
+        var coherentSiblingSources=new HardwareVectorResetCorrelation.Row(
+                61,0x130L,0x130L,
+                HardwareVectorResetCorrelation.Relation.IN_RESET_STATIC_CALL_SUBSET,
+                "STATIC_CANDIDATE","STATIC_CANDIDATE",false,
+                "MEMORY_STORE -> 0x00000130 -> 0x00000140",
+                "MOVEC_VBR -> 0x00000130 -> 0x00000150",
+                "NONE","NONE");
+        check(coherentSiblingSources.storeSourcePath().endsWith("0x00000140") &&
+                coherentSiblingSources.vbrSourcePath().endsWith("0x00000150"),
+            "valid shared-root sibling witnesses remain accepted");
+        var coherentObservedAndFrontier=new HardwareVectorResetCorrelation.Row(
+                61,0x130L,0x130L,
+                HardwareVectorResetCorrelation.Relation.IN_RESET_STATIC_CALL_SUBSET,
+                "STATIC_CANDIDATE","UNKNOWN",true,
+                "MEMORY_STORE -> 0x00000130 -> 0x00000140",
+                "NONE",
+                "UNKNOWN_FLOW -> 0x00000130 -> 0x00000150",
+                "DEPTH_CUTOFF -> 0x00000130 -> 0x00000160");
+        check(coherentObservedAndFrontier.flowUncertain(),
+            "distinct observed and uninspected sibling sources remain valid");
         HardwareResetHandlerWitnessSelfTest.main(new String[0]);
         System.out.println("HardwareVectorResetCorrelationSelfTest PASS: assertions="+assertions);
     }

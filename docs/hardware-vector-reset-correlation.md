@@ -338,3 +338,22 @@ extension build and synthetic headless are required before merge.
 This report is static source evidence, **not** active VBR, ISR
 execution, physical CS wiring or manually verified ECU411 runtime
 behavior. GA-11 remains PARTIAL.
+
+
+## 2026-12-08 — one handler-rooted tree for generic vector source paths
+
+The public generic CPU32 vector/RESET row now cross-validates its four typed
+function-entry paths (MEMORY_STORE, MOVEC_VBR, UNKNOWN_FLOW/MISSING_TARGET and
+DEPTH/NODE cutoff) as views of one handler-rooted source tree. A path cannot
+repeat a function identity, a shared function cannot acquire different
+parents in different effect witnesses, and a missing/cutoff endpoint cannot
+also appear as an inspected STORE/MOVEC/UNKNOWN source. Repeating the same
+uninspected endpoint under two different skipped-source categories is refused.
+
+This validation deliberately does **not** invent an examined-node count: the
+public vector row does not carry one. Existing per-handler bounded traversal,
+display caps, RESET membership and effect uncertainty are unchanged. Valid
+shared-root sibling STORE/MOVEC witnesses and distinct observed-vs-frontier
+siblings remain accepted. These are consistency checks over static function
+entry candidates, not proof of executed RESET/CALL/ISR, active VBR, MM latch,
+physical mapping or Review/Apply authority.
