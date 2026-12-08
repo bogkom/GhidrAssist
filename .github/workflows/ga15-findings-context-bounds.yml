@@ -2,6 +2,7 @@ name: GA-15 bounded agent findings and context regressions
 on:
   pull_request:
     paths:
+      - 'docs/ga18-formal-acceptance.md'
       - 'docs/ga15-formal-acceptance.md'
       - 'src/main/java/ghidrassist/agent/react/FindingsCache.java'
       - 'src/main/java/ghidrassist/agent/react/BoundedAgenticStream.java'
