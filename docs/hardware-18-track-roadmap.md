@@ -1,3 +1,21 @@
+## GA-02 / GA-03 — formalny odbiór path-conditional + indirect MMIO DONE (2026-12-08)
+
+**GA-02 i GA-03: DONE wyłącznie według jawnych kryteriów roadmapy.** Formalny pakiet [PR #464](https://github.com/bogkom/GhidrAssist/pull/464) został squash-merged jako `0e613b96c3bebc85f38963584fd1edc4ea33c940` z exact HEAD `a0d2828a2facf00f3adca35e24a5d62077be6f8d`; **11/11 GitHub Actions workflow runs SUCCESS**.
+
+**GA-02 — „Branch/alias/call uncertainty preserved, addresses and source paths”:**
+- `RESET candidate configuration alternatives` run `48080703693` SUCCESS — alternatywne/niekompletne startup paths pozostają kandydatami, unknown writes nie stają się wykonanym stanem.
+- `Hardware CFG MMIO write provenance` run `48080703749` SUCCESS — aliasy, write widths, source addresses i SIMCR alternative paths zachowują provenance.
+- `GA-02/03 one-hop direct CALL register-context source integrity` run `48080703843` oraz `GA-02/03 interprocedural CALL-site SIMCR candidate analysis` run `48080703504` SUCCESS — caller-local A/D context, branch convergence, missing/unknown targets i source paths są bounded i nie używają cross-call last-value-wins.
+- `GA-02/03 real Ghidra branch-convergent register-return proof` run `48080703727` SUCCESS — rzeczywista izolowana Ghidra 12.1.4 potwierdziła production branch/return source semantics.
+
+**GA-03 — „Synthetic alias joins, call barriers, no invented constants”:**
+- `GA-02/03 CPU32 width-aware P-code MMIO constant semantics` run `48080704004` SUCCESS — CPU32 width/sign-extension i unsupported arithmetic nie mogą tworzyć cichego low24 constant.
+- `GA-02/03/11 bounded computed CALL transitive MAY evidence` run `48080703722` oraz `GA-02/03/11 byte-verified computed JSR SIMCR MM MAY` run `48080703531` SUCCESS — indirect target pozostaje bounded MAY/UNKNOWN i nie staje się syntetycznym direct CALL/RESET/ISR edge.
+- `GA-02/03 real CPU32 indexed STORE through two-hop CALL` run `48080703681` oraz `GA-02/03 real CPU32 adjacent indirect JSR source provenance` run `48080703680` SUCCESS — genuine synthetic CPU32 pokrywa indexed/alias/call-barrier przypadki na exact built extension.
+- `Hardware Analysis extension integration build` run `48080703678` SUCCESS — pełny Java25/Ghidra 12.1.4 PUBLIC build i istniejące genuine CFG/CALL/indirect regressions przeszły na tym samym HEAD.
+
+**Granice DONE:** odbiór potwierdza source-honest analizę statyczną. Nie dowodzi kolejności wykonania, pierwszego executed SIMCR write, latched MM, fizycznej mapy CS, rzeczywistych urządzeń zewnętrznych, branch feasibility ani active VBR/ISR. Nie daje Review/Apply authority i nie jest manualnym GUI/Supervisor PASS.
+
 ## GA-01 — formalny odbiór RESET vector/entry + bounded static flow DONE (2026-12-08)
 
 **GA-01: DONE wyłącznie według jawnego kryterium roadmapy** „Validate vector bytes / entry, distinguish reachable/candidate/unknown”. Formalny pakiet [PR #463](https://github.com/bogkom/GhidrAssist/pull/463) został squash-merged jako `22775ecd669b0679d94221b07c545d932c91d2d0` z exact HEAD `8bfbcd1547ac58ceee214b7bdd50fcf9a28c9b3b`; **5/5 GitHub Actions workflow runs SUCCESS**.
@@ -5515,8 +5533,8 @@ The originating document has 18 *sections*, not 18 independent feature checkboxe
 | ID | Source | Deliverable | Audited baseline 2026-10-28 | Acceptance / evidence |
 |---|---|---|---|---|
 | GA-01 | A | Reset vector / entry evidence and reachable initialization flow | **DONE (2026-12-08): formal exact-head acceptance; deterministic vector bytes, exact RESET entry policy and bounded static reachable/candidate/unknown states verified in source and genuine Ghidra** | **ACCEPTED:** validate vector bytes / entry, distinguish reachable/candidate/unknown |
-| GA-02 | B | Path-conditional SIMCR/MM (write-once), TRAMBAR, CSBAR/CSOR/CSPAR and VBR epochs | PARTIAL INTEGRATED: per-function SIMCR/MM, TRAMBAR, CSBAR/CSOR alternative words and unknown writes; no first-executed write or latched MM proof | Branch/alias/call uncertainty preserved, addresses and source paths |
-| GA-03 | C | Indirect MMIO via A/D registers, indexed modes, P-code LOAD/STORE, aliases | PARTIAL INTEGRATED: conditional CSBOOT–CS10 table and source-local CS register alternatives; no physical bus map | Synthetic alias joins, call barriers, no invented constants |
+| GA-02 | B | Path-conditional SIMCR/MM (write-once), TRAMBAR, CSBAR/CSOR/CSPAR and VBR epochs | **DONE (2026-12-08): formal exact-head acceptance; branch/alias/call uncertainty, exact addresses/widths and bounded source paths verified without first-execution claims** | **ACCEPTED:** branch/alias/call uncertainty preserved, addresses and source paths |
+| GA-03 | C | Indirect MMIO via A/D registers, indexed modes, P-code LOAD/STORE, aliases | **DONE (2026-12-08): formal exact-head acceptance; alias joins, CALL barriers, indexed/P-code width semantics and byte-witnessed indirect JSR MAY evidence verified fail-closed** | **ACCEPTED:** synthetic alias joins, call barriers, no invented constants |
 | GA-04 | D | Per-select CSBOOT, CS0..CS10 table in Analyze | **DONE (2026-12-08): formal exact-head acceptance; exactly 12 model-scoped rows with conditional start/end/size and explicit UNKNOWN/PARTIAL evidence** | **ACCEPTED:** 12 separate rows, start/end/size, missing values UNKNOWN, model scope |
 | GA-05 | E | Safe CPU32-unknown vs model-specific Review/Apply | **DONE (2026-12-08): formal exact-head acceptance; generic CPU32 inherits no model maps; explicit Review/Apply, collision/rollback/persistence and native Undo/Redo verified in isolated CI** | **ACCEPTED:** no model-inherited unsafe maps; collision/transaction/Undo tests |
 | GA-06 | F | Extendible sourced MC683xx profiles and conflict matching | **DONE (2026-12-08): formal exact-head acceptance; model/manual/page/bitfield/reset provenance is explicit, external conflicts remain preview-only, CMSIS-SVD/SystemRDL feasibility resolved without unsafe auto-import** | **ACCEPTED:** explicit model/version/page/bitfields/reset source; SVD/RDL feasibility |
