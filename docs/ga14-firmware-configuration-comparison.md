@@ -118,6 +118,42 @@ If sequential/alternative source contexts remain, the independently decoded
 windows are still useful evidence, but the delta is explicitly
 `AMBIGUOUS_SOURCE_CHANGE`, not an active-map claim.
 
+## Portable detached snapshots (post-acceptance enhancement)
+
+The in-memory baseline can also be exported as a versioned **.ghfs** snapshot
+and loaded later as a read-only comparison baseline. This removes the need to
+keep firmware A open while firmware B is investigated and allows a comparison
+to be repeated in a later CodeBrowser session.
+
+The transport is deliberately narrower than a Ghidra project export:
+
+- it contains only the detached structured GA-14 evidence already accepted by
+  `HardwareFirmwareComparison.Snapshot`;
+- register, VBR and source-scoped chip-select rows are emitted in one canonical
+  deterministic order;
+- free text is URL-safe Base64 encoded so tabs/newlines cannot create hidden
+  records;
+- input is bounded to 32 MiB with per-line and per-inventory limits;
+- a trailing SHA-256 covers the exact canonical transport bytes;
+- decode is fail-closed for checksum mismatch, unknown versions/records,
+  duplicate source identities, malformed counts, non-canonical ordering and
+  every existing Snapshot invariant;
+- after decoding, the file is re-encoded and must match byte-for-byte before it
+  can become a baseline.
+
+The checksum is **not a digital signature**. It does not authenticate the file
+author, Ghidra project, firmware, MCU identity or runtime hardware state.
+Imported snapshots retain the original executable SHA metadata, recorded
+Program revision, completeness/omission counters and uncertainty flags. They
+grant no Review/Apply authority and do not write to the current Program.
+
+The UI exposes **Export diff snapshot...** for a current exact-revision
+MC68332 Analyze result and **Load diff baseline...** for a local bounded
+snapshot. Export rechecks the current Program/revision after the modal file
+picker, so a stale Analyze result cannot be written while the chooser is open.
+Loading a baseline never modifies Ghidra state; the ordinary comparator still
+requires a current MC68332 Analyze result on the other side.
+
 ## Genuine two-Program Ghidra regression
 
 `.github/workflows/ga14-real-two-program-ghidra.yml` builds the exact-head
