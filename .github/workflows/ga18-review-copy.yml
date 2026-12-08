@@ -3,6 +3,7 @@ name: GA-18 isolated review-copy Automation API regression
 on:
   pull_request:
     paths:
+      - 'docs/ga18-formal-acceptance.md'
       - 'src/main/java/ghidrassist/automation/**'
       - 'src/main/java/ghidrassist/ui/**'
       - 'tools/ghidrassist-agent*'
