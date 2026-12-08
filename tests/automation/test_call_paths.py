@@ -53,6 +53,16 @@ class Traversal(unittest.TestCase):
         self.assertEqual(cycle,0)
         self.assertEqual(depth_cut,1)
 
+    def test_cli_rejects_unanchored_path_continuation_before_session(self):
+        completed=subprocess.run(
+            [sys.executable,str(ROOT/"tools/ghidrassist-agent"),
+             "paths","--origin","reset","--offset","1","--limit","1"],
+            capture_output=True,text=True,check=False)
+        self.assertEqual(completed.returncode,2)
+        self.assertIn(
+            "paths: nonzero offset requires --expected-cursor from the first page",
+            completed.stderr)
+
     def test_production_readonly_wiring(self):
         java=(ROOT/"src/main/java/ghidrassist/automation/AutomationCallPaths.java").read_text()
         server=(ROOT/"src/main/java/ghidrassist/automation/AutomationServer.java").read_text()
@@ -64,8 +74,15 @@ class Traversal(unittest.TestCase):
                       'stack.contains(edge.target)', 'maxDepth>32',
                       'reachable_entries', 'unreachable_entries',
                       'write_site', 'call_sites', 'budget_exceeded',
-                      'unresolved_call_sites', 'getFlowType().isCall()'):
+                      'unresolved_call_sites', 'getFlowType().isCall()',
+                      'page_cursor', 'total_paths_known',
+                      'total_paths_is_lower_bound', 'next_offset',
+                      'has_more', 'Subsequent path page requires first-page cursor',
+                      'Path page cursor mismatch',
+                      'STALE_REVISION: Program or path root changed during traversal'):
             self.assertIn(token,java)
+        self.assertIn('args.action == "paths" and args.offset > 0',cli)
+        self.assertIn('"expected_cursor":args.expected_cursor',cli)
         for mutation in ('startTransaction(', 'createFunction(', 'setBytes(', 'removeFunction('):
             self.assertNotIn(mutation,java)
 
