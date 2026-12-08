@@ -1,3 +1,20 @@
+## GA-10/16 — formalny odbiór sourced bitfields + PDF/RAG provenance DONE (2026-12-08)
+
+**GA-10 i GA-16: DONE wyłącznie według jawnych kryteriów roadmapy.** Formalny pakiet [PR #457](https://github.com/bogkom/GhidrAssist/pull/457) wymusił siedem istniejących bramek na **jednym dokładnym HEAD** `912ba2596327d98340d83088a330d16d8a5a0fea`; **7/7 GitHub Actions workflow runs SUCCESS**, squash `df7fcbec0d8e2f8352b9a528cdca3ea36ec583ec`.
+
+**GA-10 — kryterium „Unknown fields UNKNOWN; model- and edition-specific source”:**
+- `Hardware sourced bitfield decoder tests` run `48027754744` SUCCESS: explicit concrete device, exact width, complete literal and reviewed source are required; generic CPU32, unknown values, width mismatches and unsupported/unreviewed fields fail closed instead of inheriting MC68332 meaning.
+- `Hardware profile sanity tests` run `48027754670` oraz `Hardware profile source coverage audit` run `48027754650` SUCCESS: generic CPU32 nie dziedziczy katalogu MC68332; jawny profil zachowuje model-specific register/module/source metadata oraz source-gap audit.
+- Akceptacja dotyczy **zweryfikowanego mechanizmu i obecnie reviewed pól**; nie wymaga sztucznego wypełnienia wszystkich pozostałych bitów. Pola bez zweryfikowanego źródła mają pozostać UNKNOWN.
+
+**GA-16 — kryterium „No auto-promotion of ambiguous PDF rows; page/edition evidence”:**
+- `Hardware PDF physical/printed folio sequence regression` run `48027754939` SUCCESS: nieobsługiwane, niejednoznaczne i błędnie uporządkowane claims nie są promowane do printed-folio evidence; etykiety tabel/rysunków nie stają się stroną przez domysł.
+- `GA-10/16 official MC68332UM PDF source and folio verification` run `48027754883` SUCCESS: dokładny 265-stronicowy NXP-hosted MC68332UM jest uwierzytelniany po SHA-256 przed ekstrakcją fizycznych stron i ponowną weryfikacją reviewed folio/excerpt witnesses.
+- `GA-06/10/16 RAG PDF index digest and source integrity` run `48027754941` SUCCESS: citations wymagają jednego spójnego indeksowanego dokumentu i oficjalnego SHA z czasu indeksowania; wynik jawnie nie jest current-file authentication.
+- `Hardware Analysis extension integration build` run `48027754786` SUCCESS: kompletny Java25/Ghidra 12.1.4 PUBLIC build i istniejące izolowane genuine-Ghidra safety regressions przeszły na tym samym HEAD.
+
+**Granice DONE:** GA-10 nie oznacza, że każdy rejestr MC68332 ma rozpoznane bitfieldy; brak reviewed source nadal oznacza UNKNOWN. GA-16 nie uwierzytelnia aktualnego lokalnego pliku PDF na podstawie samego indeksu. Żaden z tych odbiorów nie dowodzi wykonania firmware, fizycznego stanu pinów, aktywnego MM/CS/VBR/ISR, rzeczywistego okablowania ECU411, Apply authority, manualnego GUI ani Supervisor PASS.
+
 ## GA-10/16 — 2026-12-08: frozen Port E/F publisher excerpt evidence MERGED (#456)
 
 **[PR #456](https://github.com/bogkom/GhidrAssist/pull/456) MERGED:** exact HEAD `c47eedbb967eca5a96bb28ffeb08187fbf226874`, **26/26 GitHub Actions workflow runs SUCCESS**; squash `f8d892db8d239932f932645c780669627f1f4ca1`. Eight files changed. The D-8/D-9 Port E/F package now has a second, frozen publisher-text layer that matches the actual structure of MC68332UM instead of fabricating 64 independent prose claims: **6 bounded register-semantic excerpts** (PORTE, DDRE, PEPAR, PORTF, DDRF, PFPAR) plus **16 exact PEPAR/PFPAR assignment rows**. The existing independent 64-field diagram witness remains the per-bit name/mask source.
@@ -5422,13 +5439,13 @@ The originating document has 18 *sections*, not 18 independent feature checkboxe
 | GA-07 | G | Compact 3-part Analyze: initiation, register history, CS map | PARTIAL INTEGRATED: three-part Overview, full evidence tab and complete export/RAG evidence | UI/Markdown/RAG agreement, concise report, evidence links |
 | GA-08 | H | Function, pointer and variable naming proposals | PARTIAL INTEGRATED: function naming Review; explicitly approved, transactional Ghidra parameter/local pointer rename with typed durable receipts; source-only A-register role hints | Collision-safe preview, preserve user labels/types/storage, stale/conflict refusal, explicit consent, native Undo/Redo; A-register activity does not identify a decompiler HighVariable |
 | GA-09 | 13.1 | MMIO accesses explorer with navigation | PARTIAL INTEGRATED: searchable read-only MMIO explorer with Go To Listing; host GUI verification pending | Filterable function/instruction/value/access/confidence with Go To |
-| GA-10 | 13.2 | Verified bitfield decode with provenance | PARTIAL INTEGRATED: sourced SIMCR bitfield values from literal full-word writes only; other bits UNKNOWN | Unknown fields UNKNOWN; model- and edition-specific source |
+| GA-10 | 13.2 | Verified bitfield decode with provenance | **DONE (2026-12-08): formal exact-head acceptance; reviewed MC68332 fields decode only under explicit complete source conditions, all unsupported/unknown fields stay UNKNOWN** | **ACCEPTED:** unknown fields UNKNOWN; model- and edition-specific source |
 | GA-11 | 13.3 | Interrupt / exception analysis including VBR and ISR paths | PARTIAL INTEGRATED: reset-based vector candidate inventory; actual VBR/ISR execution UNKNOWN | Static candidates not treated as active IRQs |
 | GA-12 | 13.4 | Resumable, version-aware incremental analysis | PARTIAL INTEGRATED: revision-aware invalidation, cancelable Analyze and in-memory complete CFG-stage checkpoint | Program identity, input hash, invalidation and resume regressions |
 | GA-13 | 13.5 | Human/analysis/AI origin of changes | PARTIAL INTEGRATED: read-only SourceType audit and local CSV; human/AI authorship UNKNOWN | Check actual Ghidra 12.1.4 SourceType API; retain rationale and Undo |
 | GA-14 | 13.6 | Firmware configuration comparison | DEFERRED by source priorities | Assess Ghidra Version Tracking first; later CS/VBR/peripheral diff |
 | GA-15 | 13.7 | Agentic planning, indirect calls, context, pagination, stale cache | PARTIAL: draft PR #49/#50 overlap and existing Agentic work | Don't duplicate existing tools; budget/policy evidence regression |
-| GA-16 | 15 | Physical PDF page/printed label, register tables, sourced RAG | PARTIAL INTEGRATED: physical PDF-page and candidate printed folio sequence status; actual PDF source page remains authoritative | No auto-promotion of ambiguous PDF rows; page/edition evidence |
+| GA-16 | 15 | Physical PDF page/printed label, register tables, sourced RAG | **DONE (2026-12-08): formal exact-head acceptance; physical-page/printed-folio ambiguity stays fail-closed and publisher/index provenance is retained** | **ACCEPTED:** no auto-promotion of ambiguous PDF rows; page/edition evidence |
 | GA-17 | 16 | CI, synthetic tests, isolated ECU411 project acceptance and rollback | PARTIAL: pure-Java Actions and private firmware tests exist | Compile 12.1.4, record artifacts/hashes, reversible actual-Ghidra test |
 | GA-18 | 17 + new decision | GitHub-controlled multi-stage local Supervisor tests | OPERATIONALLY ACTIVE on Wyse as of 2026-10-29; PR #9 GitHub integration still open; real tests PR #53/#54/#55 PASSED | Pinned JSON, active standing authorization, quota safeguards, verified private reports |
 
