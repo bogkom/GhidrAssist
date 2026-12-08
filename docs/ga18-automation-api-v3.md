@@ -298,9 +298,12 @@ token, not an authenticity signature.
 `returned`, `next_offset` and `has_more` describe the page.
 `total_paths_known=true` only when traversal did not exceed its budget,
 did not stop at the selected depth and did not encounter unresolved CALLs.
-Otherwise `total_paths` is a lower bound,
-`total_paths_is_lower_bound=true`, and `has_more=true` even when all
-currently discovered rows fit the requested page. Functions not reached
+Otherwise `total_paths` is a lower bound and
+`total_paths_is_lower_bound=true`. `has_more` means only that more
+**already discovered** rows remain after this page; it never invents a page
+for unknown evidence. `may_have_undiscovered_paths=true` separately records
+that budget/depth/unresolved CALL boundaries may hide additional paths.
+Functions not reached
 *within the selected depth and graph budget* are marked unreachable **under
 those search limits only**. `cycles_cut`, `depth_cut`,
 `unresolved_calls`, `budget_exceeded`, and `complete` expose
