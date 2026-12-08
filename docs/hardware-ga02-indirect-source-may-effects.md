@@ -77,3 +77,10 @@ import. This report has no Review/Apply/Undo authority.
 Unknown indirect CALL sites outside the bounded verifier
 remain UNKNOWN. No original ECU411 firmware/projects,
 Wyse/Precision, stopped Supervisor or AI-model tests used.
+
+
+## 2026-12-08 — production caller/target source membership
+
+The production GhidraHardwareFlowService now uses HardwareIndirectMayEffects.analyzeSourceBound. Every byte-witnessed register-indirect JSR must name both a caller Function and the exact target Function in the same immutable HardwareCallEffects inventory before STORE/VBR MAY effects are computed. This validation covers all supplied witnesses, including rows later omitted by the independent 16-row display cap.
+
+Crucially, the source-bound lane does not require the target to appear in the caller's directCallees. The positive regression uses a caller with an empty direct adjacency and still accepts the byte-witnessed exact target. This preserves the existing rule that MOVEA/JSR evidence is a separate source candidate and never creates direct RESET/ISR reachability. Missing caller or exact target identities fail closed in the production lane; the legacy analyze method retains its generic source-only missing-target UNKNOWN semantics for isolated consumers.

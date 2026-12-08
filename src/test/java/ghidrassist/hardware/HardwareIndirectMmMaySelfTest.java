@@ -38,6 +38,23 @@ public final class HardwareIndirectMmMaySelfTest {
         );
         var site=w(0x600,0x606,0x700);
         var yes=HardwareIndirectMmMay.analyze(List.of(site),graph,16);
+        var sourceBoundGraph=new ArrayList<>(graph);
+        sourceBoundGraph.add(node(0x600,false,false,true));
+        var sourceBound=HardwareIndirectMmMay.analyzeSourceBound(
+            List.of(site),sourceBoundGraph,16);
+        check(sourceBound.equals(yes) &&
+            sourceBoundGraph.stream().filter(n->n.entry()==site.caller())
+                .findFirst().orElseThrow().calls().isEmpty(),
+            "source-bound indirect MM accepts exact caller/target without direct edge");
+        reject(()->HardwareIndirectMmMay.analyzeSourceBound(
+            List.of(site),graph,16),
+            "source-bound indirect MM rejects missing caller");
+        reject(()->HardwareIndirectMmMay.analyzeSourceBound(
+            List.of(site),List.of(node(0x600,false,false,true)),16),
+            "source-bound indirect MM rejects missing exact target");
+        reject(()->HardwareIndirectMmMay.analyzeSourceBound(
+            List.of(site,w(0x888,0x88e,0x700)),sourceBoundGraph,1),
+            "omitted MM witness still requires source-bound caller membership");
         check(yes.totalWitnesses()==1 && yes.omittedWitnesses()==0 &&
             yes.rows().get(0).source().mayMm() &&
             !yes.rows().get(0).source().uncertainOrMm()==false,

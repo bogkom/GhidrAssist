@@ -144,6 +144,44 @@ public final class HardwareIndirectMmMay {
         }
     }
 
+    /**
+     * Production byte-witness lane. Caller and exact target must both exist
+     * in this same SIMCR/MM source graph. The exact target was established by
+     * CPU32 MOVEA/JSR bytes and an existing Ghidra Function; graph membership
+     * prevents borrowing MM evidence from a foreign function inventory.
+     *
+     * Never require caller.calls() to contain the target: doing so would
+     * falsely turn an indirect JSR witness into a direct CALL edge. Check all
+     * supplied witnesses, including rows omitted from the bounded display.
+     */
+    public static Report analyzeSourceBound(
+            Collection<HardwareIndirectCallEvidence.Site> witnesses,
+            Collection<HardwareInterproceduralMmEffects.FunctionNode> functions,
+            int maxRows) {
+        requireSourceMembership(witnesses,functions);
+        return analyze(witnesses,functions,maxRows);
+    }
+
+    private static void requireSourceMembership(
+            Collection<HardwareIndirectCallEvidence.Site> witnesses,
+            Collection<HardwareInterproceduralMmEffects.FunctionNode> functions) {
+        if(witnesses==null || functions==null ||
+                witnesses.size()>HardwareIndirectCallEvidence.MAX_SITES ||
+                functions.size()>50_000)
+            throw new IllegalArgumentException(
+                "Invalid source-bound indirect MM inventory");
+        Set<Long> entries=new HashSet<>();
+        for(var node:functions)
+            if(node==null || !entries.add(node.entry()))
+                throw new IllegalArgumentException(
+                    "Duplicate/null source-bound MM function");
+        for(var witness:witnesses)
+            if(witness==null || !entries.contains(witness.caller()) ||
+                    !entries.contains(witness.target()))
+                throw new IllegalArgumentException(
+                    "Indirect caller/target missing from MM source graph");
+    }
+
     public static Report analyze(
             Collection<HardwareIndirectCallEvidence.Site> witnesses,
             Collection<HardwareInterproceduralMmEffects.FunctionNode> functions,

@@ -105,6 +105,44 @@ public final class HardwareIndirectMayEffects {
     }
 
     /**
+     * Production byte-witness lane. The verifier already requires an exact
+     * defined target Function and keeps the full source chain inside the
+     * caller Function body. Bind those caller/target identities to this same
+     * immutable effect graph before computing MAY effects.
+     *
+     * Deliberately do NOT require target membership in caller.directCallees():
+     * a register-indirect JSR is not promoted into the direct CALL graph.
+     * Every supplied witness is checked, including rows later omitted by the
+     * display cap.
+     */
+    public static Report analyzeSourceBound(
+            Collection<HardwareIndirectCallEvidence.Site> sites,
+            Collection<HardwareCallEffects.FunctionNode> graph,int maxRows) {
+        requireSourceMembership(sites,graph);
+        return analyze(sites,graph,maxRows);
+    }
+
+    private static void requireSourceMembership(
+            Collection<HardwareIndirectCallEvidence.Site> sites,
+            Collection<HardwareCallEffects.FunctionNode> graph) {
+        if(sites==null || graph==null ||
+                sites.size()>HardwareIndirectCallEvidence.MAX_SITES ||
+                graph.size()>HardwareCallEffects.MAX_SOURCE_FUNCTIONS)
+            throw new IllegalArgumentException(
+                "Invalid source-bound indirect effect inventory");
+        Set<Long> entries=new HashSet<>();
+        for(var node:graph)
+            if(node==null || !entries.add(node.entry()))
+                throw new IllegalArgumentException(
+                    "Duplicate/null source-bound effect function");
+        for(var site:sites)
+            if(site==null || !entries.contains(site.caller()) ||
+                    !entries.contains(site.target()))
+                throw new IllegalArgumentException(
+                    "Indirect caller/target missing from source effect graph");
+    }
+
+    /**
      * The list must contain only the already bounded and byte-witnessed
      * candidates from the production Ghidra verifier. The caller decides
      * whether the explicit MCU profile permits displaying this source.

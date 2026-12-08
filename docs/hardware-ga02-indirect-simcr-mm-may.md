@@ -64,3 +64,10 @@ real Ghidra / Java25 full extension build is required at exact PR SHA.
 
 No original ECU411 firmware, local user Program, Wyse/Precision,
 legacy Supervisor, stopped timers, AI model or unauthorized write used.
+
+
+## 2026-12-08 — production indirect SIMCR/MM graph membership
+
+The production SIMCR/MM MAY report now uses HardwareIndirectMmMay.analyzeSourceBound. Caller and byte-verified exact target must both occur in the same HardwareInterproceduralMmEffects function inventory before any target-rooted MM/alias/UNKNOWN subtree is reported. All supplied witnesses are checked even when the display cap later omits them.
+
+No direct edge is required or created: a positive regression explicitly uses a caller whose canonical calls() list is empty. The indirect witness remains separate from direct CALL, RESET visitation, vector/ISR membership and branch feasibility. Missing caller/target identities are rejected only by the strict production lane; legacy analyze continues to expose generic bounded missing-target UNKNOWN behavior for source-only tests and callers.
