@@ -1670,7 +1670,7 @@ public final class GhidraHardwareFlowService {
         // transitive STORE/VBR sites. This is separate, bounded **MAY**
         // evidence: never a direct CALL/RESET/ISR graph edge.
         String indirectMayEffects=mc68332Selected?
-            HardwareIndirectMayEffects.analyze(
+            HardwareIndirectMayEffects.analyzeSourceBound(
                 indirectCandidates,staticCalls,HardwareIndirectMayEffects.MAX_ROWS)
                 .markdown():
             "## Byte-witnessed indirect JSR transitive MAY effects (GA-02/03/11)\n\n"+
@@ -1681,7 +1681,7 @@ public final class GhidraHardwareFlowService {
         // its target subtree, but it is NOT a direct RESET/ISR CALL edge.
         // Use the existing conservative per-function MM source graph.
         HardwareIndirectMmMay.Report indirectMmEvidence=mc68332Selected?
-            HardwareIndirectMmMay.analyze(
+            HardwareIndirectMmMay.analyzeSourceBound(
                 indirectCandidates,mmEffectNodes,HardwareIndirectMmMay.MAX_ROWS):
             null;
         String indirectMmMay=indirectMmEvidence!=null?

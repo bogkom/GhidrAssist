@@ -44,6 +44,21 @@ public final class HardwareIndirectMayEffectsSelfTest {
             node(0x740,false,false,false,0x742L),
             node(0x742,false,true,false,0x740L));
         var may=HardwareIndirectMayEffects.analyze(List.of(site),graph,16);
+        var sourceBound=HardwareIndirectMayEffects.analyzeSourceBound(
+            List.of(site),graph,16);
+        check(sourceBound.equals(may) &&
+            graph.stream().filter(n->n.entry()==site.caller())
+                .findFirst().orElseThrow().directCallees().isEmpty(),
+            "source-bound indirect MAY accepts exact caller/target without inventing direct edge");
+        rejects(()->HardwareIndirectMayEffects.analyzeSourceBound(
+            List.of(site),graph.stream().filter(n->n.entry()!=site.caller()).toList(),16),
+            "source-bound indirect MAY rejects missing caller");
+        rejects(()->HardwareIndirectMayEffects.analyzeSourceBound(
+            List.of(site),List.of(node(0x600,false,false,true)),16),
+            "source-bound indirect MAY rejects missing exact target");
+        rejects(()->HardwareIndirectMayEffects.analyzeSourceBound(
+            List.of(site,witness(0x888,0x88e,0x700)),graph,1),
+            "omitted display witness still requires source-bound caller membership");
         check(may.sourceSites()==1 && may.examinedSites()==1 &&
             may.omittedSites()==0 && may.rows().size()==1,
             "one bounded candidate remains one display-only row");
