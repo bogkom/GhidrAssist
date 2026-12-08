@@ -8,6 +8,8 @@ on:
       - 'src/main/java/ghidrassist/agent/react/ReActOrchestrator.java'
       - 'src/main/java/ghidrassist/agent/react/AgenticEvidenceRegistry.java'
       - 'src/main/java/ghidrassist/automation/AutomationServer.java'
+      - 'src/main/java/ghidrassist/automation/AutomationAnalysisBundle.java'
+      - 'src/main/java/ghidrassist/automation/AutomationFunctionMmioRefs.java'
       - 'src/main/java/ghidrassist/automation/AutomationAgenticBinding.java'
       - 'src/main/java/ghidrassist/agent/react/AgenticReviewProgramBinding.java'
       - 'src/main/java/ghidrassist/agent/react/FindingsCache.java'
