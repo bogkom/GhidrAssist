@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'src/main/java/ghidrassist/automation/AutomationListing.java'
+      - 'src/main/java/ghidrassist/automation/AutomationCallPaths.java'
+      - 'tests/automation/test_call_paths.py'
       - 'src/main/java/ghidrassist/automation/AutomationEntryXrefs.java'
       - 'src/main/java/ghidrassist/automation/AutomationAnalysisBundle.java'
       - 'src/main/java/ghidrassist/automation/AutomationServer.java'
@@ -14,6 +16,8 @@ on:
     branches: [master]
     paths:
       - 'src/main/java/ghidrassist/automation/AutomationListing.java'
+      - 'src/main/java/ghidrassist/automation/AutomationCallPaths.java'
+      - 'tests/automation/test_call_paths.py'
       - 'src/main/java/ghidrassist/automation/AutomationEntryXrefs.java'
       - 'src/main/java/ghidrassist/automation/AutomationAnalysisBundle.java'
       - 'src/main/java/ghidrassist/automation/AutomationServer.java'
@@ -33,6 +37,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m unittest discover -s tests/automation -p 'test_api_completion_surface.py' -v
+          python3 -m unittest discover -s tests/automation -p 'test_call_paths.py' -v
           python3 - <<'PY'
           import ast
           from pathlib import Path
