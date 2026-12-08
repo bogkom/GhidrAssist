@@ -19,18 +19,28 @@ import java.util.TreeMap;
 public final class HardwareFirmwareSnapshotCodec {
     private HardwareFirmwareSnapshotCodec() {}
 
-    public static final int VERSION=1;
+    public static final int VERSION=2;
+    public static final int LEGACY_VERSION=1;
     public static final int MAX_FILE_BYTES=32*1024*1024;
+    public static final String PORTABLE_PROGRAM_ID="portable-detached-evidence";
     private static final int MAX_LINE_CHARS=4096;
-    private static final String MAGIC="GHIDRASSIST-HARDWARE-FIRMWARE-SNAPSHOT\t"+VERSION;
     private static final String CHECKSUM="CHECKSUM\t";
 
     public static String encode(HardwareFirmwareComparison.Snapshot snapshot) {
+        return encodeVersion(snapshot,VERSION);
+    }
+
+    private static String encodeVersion(HardwareFirmwareComparison.Snapshot snapshot,
+            int version) {
         if(snapshot==null)throw new IllegalArgumentException("Missing firmware snapshot");
+        if(version!=LEGACY_VERSION && version!=VERSION)
+            throw new IllegalArgumentException("Unsupported firmware snapshot version");
+        String programId=version==LEGACY_VERSION?
+            snapshot.programPath():PORTABLE_PROGRAM_ID;
         StringBuilder out=new StringBuilder();
-        out.append(MAGIC).append('\n');
+        out.append(magic(version)).append('\n');
         out.append("META")
-            .append('\t').append(text(snapshot.programPath()))
+            .append('\t').append(text(programId))
             .append('\t').append(snapshot.executableSha256())
             .append('\t').append(text(snapshot.language()))
             .append('\t').append(snapshot.profile())
@@ -76,13 +86,16 @@ public final class HardwareFirmwareSnapshotCodec {
                 .append('\t').append(words(context.words()))
                 .append('\n');
         }
-        if(out.length()>MAX_FILE_BYTES)
-            throw new IllegalArgumentException("Firmware snapshot exceeds 32 MiB transport bound");
-        for(String line:out.toString().split("\\n",-1))
-            if(line.length()>MAX_LINE_CHARS)
-                throw new IllegalArgumentException("Firmware snapshot line exceeds transport bound");
         String payload=out.toString();
-        return payload+CHECKSUM+sha256(payload)+"\n";
+        String encoded=payload+CHECKSUM+sha256(payload)+"\n";
+        if(encoded.length()>MAX_FILE_BYTES)
+            throw new IllegalArgumentException(
+                "Firmware snapshot exceeds 32 MiB transport bound");
+        for(String line:encoded.split("\\n",-1))
+            if(line.length()>MAX_LINE_CHARS)
+                throw new IllegalArgumentException(
+                    "Firmware snapshot line exceeds transport bound");
+        return encoded;
     }
 
     public static HardwareFirmwareComparison.Snapshot decode(String encoded) {
@@ -99,12 +112,20 @@ public final class HardwareFirmwareSnapshotCodec {
             throw new IllegalArgumentException("Firmware snapshot checksum mismatch");
 
         String[] lines=payload.split("\\n",-1);
-        if(lines.length<3 || !MAGIC.equals(lines[0]) || !lines[lines.length-1].isEmpty())
+        if(lines.length<3 || !lines[lines.length-1].isEmpty())
             throw new IllegalArgumentException("Unsupported firmware snapshot format/version");
+        int version;
+        if(magic(VERSION).equals(lines[0]))version=VERSION;
+        else if(magic(LEGACY_VERSION).equals(lines[0]))version=LEGACY_VERSION;
+        else throw new IllegalArgumentException(
+            "Unsupported firmware snapshot format/version");
         String[] meta=fields(lines[1],15,"META");
         if(!"META".equals(meta[0]))
             throw new IllegalArgumentException("Firmware snapshot metadata missing");
         String programPath=untext(meta[1]);
+        if(version==VERSION && !PORTABLE_PROGRAM_ID.equals(programPath))
+            throw new IllegalArgumentException(
+                "Portable v2 snapshot contains non-redacted Program identity");
         String executableSha=meta[2];
         String language=untext(meta[3]);
         String profile=meta[4];
@@ -176,10 +197,14 @@ public final class HardwareFirmwareSnapshotCodec {
                 registers,registerComplete,omittedRegisters,
                 vbr,vbrComplete,omittedVbr,
                 chipSelect,csComplete,omittedCs);
-        if(!encode(snapshot).equals(encoded))
+        if(!encodeVersion(snapshot,version).equals(encoded))
             throw new IllegalArgumentException(
                 "Firmware snapshot is valid-looking but non-canonical");
         return snapshot;
+    }
+
+    private static String magic(int version) {
+        return "GHIDRASSIST-HARDWARE-FIRMWARE-SNAPSHOT\t"+version;
     }
 
     private static void requireTransport(String encoded) {
