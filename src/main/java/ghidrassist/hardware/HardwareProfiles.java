@@ -333,7 +333,8 @@ public final class HardwareProfiles {
             new BitField("TST",0x01,"Test-submodule reset cause status",
                 null,"D-7 (PDF page 221)",false));
         r.add(new Register("SIM", "RSR", 0x0a07, 8, rsrFields,
-            source+" ; MC68332UM Motorola 1995 D.2.4 (PDF 221)",
+            source+" ; RSR description D-7 (physical PDF 221); "+
+                "MC68332UM Motorola 1995 D.2.4",
             "D-4 (PDF page 218)", Access.SUPERVISOR,
             WritePolicy.READ_ONLY, null));
         // Motorola 1995 MC68332UM, D.2.13/D.2.14, printed D-11,
