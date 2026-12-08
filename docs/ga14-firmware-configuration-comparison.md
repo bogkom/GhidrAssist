@@ -131,9 +131,16 @@ The transport is deliberately narrower than a Ghidra project export:
   `HardwareFirmwareComparison.Snapshot`;
 - register, VBR and source-scoped chip-select rows are emitted in one canonical
   deterministic order;
-- free text is URL-safe Base64 encoded so tabs/newlines cannot create hidden
-  records;
-- input is bounded to 32 MiB with per-line and per-inventory limits;
+- portable format **v2** replaces the local Ghidra Program/project path with
+  the neutral identity `portable-detached-evidence`; local paths are not
+  hardware evidence and may expose workstation/profile information;
+- canonical **v1** snapshots produced by the first portable implementation
+  remain readable, including their historical display path, but any re-export
+  is upgraded to redacted v2;
+- remaining free text is URL-safe Base64 encoded so tabs/newlines cannot create
+  hidden records;
+- input is bounded to 32 MiB including the checksum record, with per-line and
+  per-inventory limits;
 - a trailing SHA-256 covers the exact canonical transport bytes;
 - decode is fail-closed for checksum mismatch, unknown versions/records,
   duplicate source identities, malformed counts, non-canonical ordering and
@@ -144,7 +151,10 @@ The transport is deliberately narrower than a Ghidra project export:
 The checksum is **not a digital signature**. It does not authenticate the file
 author, Ghidra project, firmware, MCU identity or runtime hardware state.
 Imported snapshots retain the original executable SHA metadata, recorded
-Program revision, completeness/omission counters and uncertainty flags. They
+Program revision, completeness/omission counters and uncertainty flags. The
+local Program path is display-only metadata and is deliberately omitted from
+new v2 exports. A v2 file that attempts to carry a non-redacted Program
+identity is rejected even when its checksum is recomputed. Imported snapshots
 grant no Review/Apply authority and do not write to the current Program.
 
 The UI exposes **Export diff snapshot...** for a current exact-revision
