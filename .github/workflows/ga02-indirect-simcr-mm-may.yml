@@ -3,6 +3,7 @@ name: GA-02/03/11 byte-verified computed JSR SIMCR MM MAY
 on:
   pull_request:
     paths:
+      - 'docs/ga02-ga03-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareIndirectMmMay.java'
       - 'src/main/java/ghidrassist/hardware/HardwareInterproceduralMmEffects.java'
       - 'src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java'

@@ -2,6 +2,7 @@ name: GA-02/03 real CPU32 indexed STORE through two-hop CALL
 on:
   pull_request:
     paths:
+      - 'docs/ga02-ga03-formal-acceptance.md'
       - 'tests/ga11_headless/**'
       - '.github/workflows/ga02-real-indexed-twohop-headless.yml'
       - 'tools/ci/ghidra-gradle-ci-network.sh'
