@@ -15,7 +15,7 @@ import ghidra.program.model.listing.Program;
  */
 public final class AutomationEntryXrefs {
     public static final int MAX_VISITED=8192;
-    public static final int MAX_OFFSET=4096;
+    public static final int MAX_OFFSET=8000;
     public static final int MAX_LIMIT=200;
 
     private AutomationEntryXrefs() {}
