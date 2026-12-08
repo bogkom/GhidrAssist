@@ -17,6 +17,17 @@ public final class HardwareResetIndirectVbrCorrelationSelfTest {
         try{action.run();}catch(IllegalArgumentException expected){refused=true;}
         check(refused,reason);
     }
+    private static HardwareCallEffects.FunctionNode callNode(
+            long entry,long... calls) {
+        return new HardwareCallEffects.FunctionNode(entry,false,false,false,
+            java.util.Arrays.stream(calls).boxed().toList());
+    }
+    private static HardwareInterproceduralMmEffects.FunctionNode mmNode(
+            long entry,long... calls) {
+        return new HardwareInterproceduralMmEffects.FunctionNode(
+            entry,false,false,false,
+            java.util.Arrays.stream(calls).boxed().toList());
+    }
     private static HardwareResetIndirectVbrCorrelation.Result republish(
             HardwareResetIndirectVbrCorrelation.Result r,
             List<HardwareResetIndirectVbrCorrelation.Pair> rows) {
@@ -292,6 +303,70 @@ public final class HardwareResetIndirectVbrCorrelationSelfTest {
         // The pair-only table hides legitimate unmatched source sites.
         // Coverage must preserve these observed locations without inferring
         // absence of MMIO/VBR effects or inventing RESET execution.
+        // Production retained inventory must bind RESET, indirect JSR and
+        // MOVEC identities to one exact function-entry universe. Indirect
+        // targets remain separate witnesses, never direct CALL edges.
+        var callGraph=List.of(
+            callNode(0x100L,0x130L),
+            callNode(0x130L),callNode(0x300L),callNode(0x380L),
+            callNode(0x500L),callNode(0x520L),callNode(0x600L));
+        var mmGraph=List.of(
+            mmNode(0x100L,0x130L),
+            mmNode(0x130L),mmNode(0x300L),mmNode(0x380L),
+            mmNode(0x500L),mmNode(0x520L),mmNode(0x600L));
+        var bound=HardwareResetIndirectVbrSourceBinding.bind(
+            List.of(j1,j2,j3),List.of(v1,v2,v3,v4),0x100L,
+            Set.of(0x100L,0x130L),true,false,0,0,callGraph,mmGraph);
+        check(bound.sourceBound() &&
+            bound.sourceBoundPage(0,12).equals(
+                HardwareResetIndirectVbrCorrelation.page(
+                    List.of(j1,j2,j3),List.of(v1,v2,v3,v4),
+                    Set.of(0x100L,0x130L),true,false,0,0,0,12)) &&
+            callGraph.get(1).directCallees().isEmpty(),
+            "bound retained inventory preserves indirect target without direct edge");
+        var legacyBoundShape=new HardwareResetIndirectVbrCorrelation.SourceInventory(
+            List.of(j1),List.of(v1),Set.of(0x130L),true,false,0,0);
+        check(!legacyBoundShape.sourceBound(),
+            "legacy structural inventory is explicitly not source-bound");
+        boolean unboundPageRefused=false;
+        try{legacyBoundShape.sourceBoundPage(0,1);}
+        catch(IllegalStateException expected){unboundPageRefused=true;}
+        check(unboundPageRefused,
+            "production pagination refuses manually assembled inventory");
+        reject(()->HardwareResetIndirectVbrSourceBinding.bind(
+            List.of(j1,j2,j3),List.of(v1,v2,v3,v4),0x100L,
+            Set.of(0x100L,0x130L),true,false,0,0,callGraph,
+            mmGraph.stream().filter(n->n.entry()!=0x600L).toList()),
+            "CALL/MM graph entry universes must be identical");
+        var mismatchedAdjacency=List.of(
+            mmNode(0x100L,0x300L),
+            mmNode(0x130L),mmNode(0x300L),mmNode(0x380L),
+            mmNode(0x500L),mmNode(0x520L),mmNode(0x600L));
+        reject(()->HardwareResetIndirectVbrSourceBinding.bind(
+            List.of(j1,j2,j3),List.of(v1,v2,v3,v4),0x100L,
+            Set.of(0x100L,0x130L),true,false,0,0,callGraph,mismatchedAdjacency),
+            "same function universe with different direct adjacency is refused");
+        var foreignTarget=new HardwareResetIndirectVbrCorrelation.Indirect(
+            0x130L,0x138L,0x700L,true,false);
+        reject(()->HardwareResetIndirectVbrSourceBinding.bind(
+            List.of(foreignTarget),List.of(v1),0x100L,
+            Set.of(0x100L,0x130L),true,false,0,0,callGraph,mmGraph),
+            "foreign indirect target cannot enter retained source snapshot");
+        var foreignMovec=new HardwareResetIndirectVbrCorrelation.Vbr(
+            0x700L,0x708L,0x800L,false);
+        reject(()->HardwareResetIndirectVbrSourceBinding.bind(
+            List.of(j1),List.of(foreignMovec),0x100L,
+            Set.of(0x100L,0x130L),true,false,0,0,callGraph,mmGraph),
+            "foreign MOVEC owner cannot enter retained source snapshot");
+        reject(()->HardwareResetIndirectVbrSourceBinding.bind(
+            List.of(j1),List.of(v1),0x100L,
+            Set.of(0x100L,0x300L),true,false,0,0,callGraph,mmGraph),
+            "forged RESET membership cannot enter retained source snapshot");
+        reject(()->new HardwareResetIndirectVbrCorrelation.SourceInventory(
+            List.of(j1),List.of(v1),Set.of(0x100L,0x130L),true,false,0,0,
+            bound.binding()),
+            "binding receipt cannot be replayed over altered source rows");
+
         var coverageInventory=new HardwareResetIndirectVbrCorrelation.SourceInventory(
             List.of(j1,j2,j3),List.of(v1,v2,v3,v4),
             Set.of(0x100L,0x130L),true,false,0,0);

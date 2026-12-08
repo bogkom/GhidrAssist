@@ -78,6 +78,9 @@ public final class GhidraHardwareFlowService {
                 List<HardwareCfgWriteAudit.Site> cfgSites,
                 boolean cfgReviewComplete,long cfgOmitted,long pointerOmitted,
                 HardwareResetIndirectVbrCorrelation.SourceInventory sourceInventory){
+            if(sourceInventory!=null && !sourceInventory.sourceBound())
+                throw new IllegalArgumentException(
+                    "Production report refuses unbound joint source inventory");
             this.sourceInventory=sourceInventory;
             markdown=md;configurationEvidenceCsv=configurationCsv;
             rawCfgMmioSites=List.copyOf(cfgSites);
@@ -1737,13 +1740,14 @@ public final class GhidraHardwareFlowService {
                     row.tableState()!=
                         HardwareVbrRelocationEvidence.TableState.TABLE_BYTES_CANDIDATE))
                 .toList();
-            publicationSources=new HardwareResetIndirectVbrCorrelation.SourceInventory(
-                indirectSources,movecSources,reset.visited(),
+            publicationSources=HardwareResetIndirectVbrSourceBinding.bind(
+                indirectSources,movecSources,reset.rootEntry(),reset.visited(),
                 reset.recognized(),reset.incomplete(),
                 indirectMmEvidence.omittedWitnesses()+indirectCandidatesOmitted+
                     indirectUnknownCalls+
                     indirectMmEvidence.rows().size()-joinEligible.size(),
-                vbrSourceSitesOmitted+vbrSourceSites.size()-vbrPlan.rows().size());
+                vbrSourceSitesOmitted+vbrSourceSites.size()-vbrPlan.rows().size(),
+                staticCalls,mmEffectNodes);
             var correlation=publicationSources.page(
                 0,HardwareResetIndirectVbrCorrelation.MAX_DISPLAY);
             StringBuilder cfgRoutes=new StringBuilder(correlation.markdown())
