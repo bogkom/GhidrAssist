@@ -30,6 +30,8 @@ public final class HardwareResetEffectSites {
         public Row {
             if(site==null || status==null || chain==null ||
                     chain.size()>HardwareResetHandlerWitness.MAX_DEPTH+1 ||
+                    chain.stream().anyMatch(pc->pc==null || !address(pc) || (pc&1)!=0) ||
+                    new HashSet<>(chain).size()!=chain.size() ||
                     (status==Status.STATIC_CALL_CHAIN)!=(!chain.isEmpty()) ||
                     !chain.isEmpty() &&
                         chain.get(chain.size()-1)!=site.functionEntry())
@@ -40,16 +42,39 @@ public final class HardwareResetEffectSites {
     public record Report(long resetEntry,boolean incomplete,List<Row> rows,
             int omittedSites) {
         public Report {
-            if(!address(resetEntry) || rows==null || omittedSites<0 ||
+            if(!address(resetEntry) || (resetEntry&1)!=0 || rows==null || omittedSites<0 ||
                     rows.size()>MAX_SITES ||
-                    omittedSites>2L*HardwareDecodedEffectSites.MAX_INSPECTED_INSTRUCTIONS ||
+                    (long)rows.size()+omittedSites>
+                        2L*HardwareDecodedEffectSites.MAX_INSPECTED_INSTRUCTIONS ||
                     omittedSites>0 && !incomplete)
                 throw new IllegalArgumentException("Invalid site report");
+            Site prior=null;
+            Map<Long,Long> ownerByPc=new HashMap<>();
+            Map<Long,Long> parents=new HashMap<>();
+            Set<Long> visited=new HashSet<>();
             for(Row row:rows) {
                 if(row==null || !row.chain().isEmpty() && row.chain().get(0)!=resetEntry ||
-                        incomplete && row.status()==Status.NOT_OBSERVED_WITHIN_BOUND)
-                    throw new IllegalArgumentException("Contradictory site report");
+                        incomplete && row.status()==Status.NOT_OBSERVED_WITHIN_BOUND ||
+                        !incomplete && row.status()==Status.UNKNOWN_FRONTIER ||
+                        prior!=null && SITE_ORDER.compare(prior,row.site())>=0)
+                    throw new IllegalArgumentException("Contradictory or unordered site report");
+                prior=row.site();
+                Long owner=ownerByPc.putIfAbsent(prior.instructionPc(),prior.functionEntry());
+                if(owner!=null && owner.longValue()!=prior.functionEntry())
+                    throw new IllegalArgumentException("Conflicting effect PC ownership");
+                visited.addAll(row.chain());
+                for(int i=1;i<row.chain().size();i++){
+                    Long parent=parents.putIfAbsent(row.chain().get(i),row.chain().get(i-1));
+                    if(parent!=null && !parent.equals(row.chain().get(i-1)))
+                        throw new IllegalArgumentException("Conflicting RESET effect parent");
+                }
             }
+            if(visited.size()>HardwareResetHandlerWitness.MAX_NODES)
+                throw new IllegalArgumentException("Excessive RESET effect path inventory");
+            for(Row row:rows)
+                if(visited.contains(row.site().functionEntry()) &&
+                        row.status()!=Status.STATIC_CALL_CHAIN)
+                    throw new IllegalArgumentException("Visited function has contradictory effect status");
             rows=List.copyOf(rows);
         }
         public String markdown() {
@@ -76,6 +101,9 @@ public final class HardwareResetEffectSites {
             return b.toString();
         }
     }
+    private static final Comparator<Site> SITE_ORDER=Comparator
+        .comparingLong(Site::functionEntry).thenComparingLong(Site::instructionPc)
+        .thenComparing(Site::kind);
     private static boolean address(long x){return x>=0 && x<=0xffffffffL;}
     private static String hex(long x){return String.format(java.util.Locale.ROOT,"0x%08X",x);}
     public static Report correlate(HardwareResetHandlerWitness.Report witness,
@@ -109,6 +137,7 @@ public final class HardwareResetEffectSites {
                 witness.inspected()!=verified.inspected() ||
                 witness.incomplete()!=verified.incomplete() ||
                 !witness.frontiers().equals(verified.frontiers()) ||
+                witness.omittedFrontierEdges()!=verified.omittedFrontierEdges() ||
                 !witness.unresolvedCallSources().equals(
                     verified.unresolvedCallSources()) ||
                 !witness.memoryStoreSources().equals(
@@ -127,10 +156,7 @@ public final class HardwareResetEffectSites {
         Map<Long,Long> ownerByPc=new HashMap<>();
         boolean incomplete=witness.incomplete() || omittedSites>0;
         List<Row> rows=new ArrayList<>();
-        for(Site site:sites.stream().sorted(Comparator
-                .comparingLong(Site::functionEntry)
-                .thenComparingLong(Site::instructionPc)
-                .thenComparing(Site::kind)).toList()) {
+        for(Site site:sites.stream().sorted(SITE_ORDER).toList()) {
             if(site==null || !unique.add(site))
                 throw new IllegalArgumentException("Duplicate or null effect site");
             Long owner=ownerByPc.putIfAbsent(site.instructionPc(),site.functionEntry());

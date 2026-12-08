@@ -101,6 +101,54 @@ public final class HardwareResetEffectSitesSelfTest {
         check(conservative.rows().get(2).status()==
             HardwareResetEffectSites.Status.UNKNOWN_FRONTIER,
             "source-only externally reported incomplete graph stays UNKNOWN");
+        // Public site reports must retain a single canonical inspected tree.
+        var first=report.rows().get(0);
+        var second=report.rows().get(1);
+        bad(()->new HardwareResetEffectSites.Row(first.site(),first.status(),
+            List.of(0x100L,0x101L,0x130L)));
+        bad(()->new HardwareResetEffectSites.Row(first.site(),first.status(),
+            List.of(0x100L,0x130L,0x100L,0x130L)));
+        bad(()->new HardwareResetEffectSites.Row(first.site(),first.status(),
+            java.util.Arrays.asList(0x100L,null,0x130L)));
+        bad(()->new HardwareResetEffectSites.Report(0x101,false,List.of(),0));
+        bad(()->new HardwareResetEffectSites.Report(0x100,false,List.of(first,first),0));
+        bad(()->new HardwareResetEffectSites.Report(0x100,false,List.of(second,first),0));
+        var alias=new HardwareResetEffectSites.Row(
+            new HardwareResetEffectSites.Site(0x160,0x166,HardwareResetEffectSites.Kind.MEMORY_STORE),
+            HardwareResetEffectSites.Status.STATIC_CALL_CHAIN,List.of(0x100L,0x140L,0x160L));
+        bad(()->new HardwareResetEffectSites.Report(0x100,false,List.of(alias,second),0));
+        var unknown=new HardwareResetEffectSites.Row(first.site(),
+            HardwareResetEffectSites.Status.UNKNOWN_FRONTIER,List.of());
+        bad(()->new HardwareResetEffectSites.Report(0x100,false,List.of(unknown),0));
+        var sameFunction=new HardwareResetEffectSites.Row(
+            new HardwareResetEffectSites.Site(0x130,0x138,HardwareResetEffectSites.Kind.MEMORY_STORE),
+            HardwareResetEffectSites.Status.UNKNOWN_FRONTIER,List.of());
+        bad(()->new HardwareResetEffectSites.Report(0x100,true,List.of(first,sameFunction),0));
+        var conflict=new HardwareResetEffectSites.Row(
+            new HardwareResetEffectSites.Site(0x120,0x134,HardwareResetEffectSites.Kind.MEMORY_STORE),
+            HardwareResetEffectSites.Status.STATIC_CALL_CHAIN,List.of(0x100L,0x120L));
+        bad(()->new HardwareResetEffectSites.Report(0x100,false,List.of(conflict,first),0));
+        bad(()->new HardwareResetEffectSites.Report(0x100,true,List.of(first),
+            2*HardwareDecodedEffectSites.MAX_INSPECTED_INSTRUCTIONS));
+        // Real graph replay must compare the exact frontier omission count,
+        // not just the retained first 100 edges.
+        var edges=new Long[HardwareResetHandlerWitness.MAX_NODES+2];
+        for(int i=0;i<edges.length;i++)edges[i]=0x1000L+2L*i;
+        var frontierGraph=List.of(n(0x100,true,false,edges));
+        var capped=HardwareResetHandlerWitness.inspect(0x100,false,frontierGraph,List.of());
+        check(capped.omittedFrontierEdges()==2,"frontier fixture omission count");
+        var rootSite=new HardwareResetEffectSites.Site(0x100,0x100,
+            HardwareResetEffectSites.Kind.MEMORY_STORE);
+        check(HardwareResetEffectSites.correlate(capped,frontierGraph,List.of(rootSite))
+            .rows().get(0).status()==HardwareResetEffectSites.Status.STATIC_CALL_CHAIN,
+            "positive root source survives authentic capped frontier");
+        for(int falseCount:List.of(0,1,3)){
+            var altered=new HardwareResetHandlerWitness.Report(capped.resetEntry(),
+                capped.incomplete(),capped.missingRoot(),capped.inspected(),capped.rows(),
+                capped.frontiers(),capped.unresolvedCallSources(),capped.memoryStoreSources(),
+                capped.vbrWriteSources(),falseCount);
+            bad(()->HardwareResetEffectSites.correlate(altered,frontierGraph,List.of(rootSite)));
+        }
         System.out.println("RESET_EFFECT_SITES_SOURCE_PASS");
     }
 }
