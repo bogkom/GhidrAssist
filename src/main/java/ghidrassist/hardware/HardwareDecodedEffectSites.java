@@ -89,7 +89,20 @@ public final class HardwareDecodedEffectSites {
         return collect(decoded,sourceIncomplete,HardwareResetEffectSites.MAX_SITES);
     }
     public static Result collect(List<Decoded> decoded, boolean sourceIncomplete,int maxSites) {
-        if(decoded==null || decoded.size()>MAX_INSPECTED_INSTRUCTIONS ||
+        return collect(decoded,sourceIncomplete,maxSites,decoded==null?0:decoded.size());
+    }
+
+    /**
+     * The Listing adapter counts every inspected instruction, including
+     * rejected coordinates. Those rejected records are not effect evidence.
+     * A difference between inspected and accepted coordinates must explicitly
+     * mark source incompleteness, never just display loss.
+     */
+    static Result collect(List<Decoded> decoded, boolean sourceIncomplete,
+            int maxSites,int inspectedInstructions) {
+        if(decoded==null || inspectedInstructions<decoded.size() ||
+                inspectedInstructions>MAX_INSPECTED_INSTRUCTIONS ||
+                (inspectedInstructions!=decoded.size() && !sourceIncomplete) ||
                 maxSites<1 || maxSites>HardwareResetEffectSites.MAX_SITES)
             throw new IllegalArgumentException("Invalid bounded decoded source");
         // Canonicalize before applying the cap: input traversal order must not
@@ -110,6 +123,6 @@ public final class HardwareDecodedEffectSites {
         int retained=Math.min(candidates.size(),maxSites);
         int omitted=candidates.size()-retained;
         List<HardwareResetEffectSites.Site> out=new ArrayList<>(candidates.subList(0,retained));
-        return new Result(out,sourceIncomplete || omitted>0,omitted,decoded.size(),sourceIncomplete);
+        return new Result(out,sourceIncomplete || omitted>0,omitted,inspectedInstructions,sourceIncomplete);
     }
 }

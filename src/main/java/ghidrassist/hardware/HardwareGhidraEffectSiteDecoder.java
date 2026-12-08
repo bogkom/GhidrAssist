@@ -26,6 +26,9 @@ public final class HardwareGhidraEffectSiteDecoder {
     public static final int MAX_DECODED_INSTRUCTIONS=
         HardwareDecodedEffectSites.MAX_INSPECTED_INSTRUCTIONS;
 
+    // Invalid/empty function bodies must also consume a bounded work budget.
+    public static final int MAX_INSPECTED_FUNCTIONS=200_000;
+
     /**
      * Join instruction sites decoded from this Program with independently
      * supplied RESET/CALL witnesses. Incomplete Listing scans fail closed.
@@ -94,6 +97,8 @@ public final class HardwareGhidraEffectSiteDecoder {
         List<HardwareDecodedEffectSites.Decoded> decoded=new ArrayList<>();
         boolean incomplete=false;
         int inspectedInstructions=0;
+        int inspectedFunctions=0;
+        monitor.checkCancelled();
         // Overlapping function bodies may expose the same instruction twice.
         // A PC must have one owning function or the source inventory is ambiguous.
         Set<Long> seenPcs=new HashSet<>();
@@ -103,11 +108,13 @@ public final class HardwareGhidraEffectSiteDecoder {
         if(!functions.hasNext()) incomplete=true;
         while(functions.hasNext()) {
             monitor.checkCancelled();
-            if(inspectedInstructions>=MAX_DECODED_INSTRUCTIONS) {
+            if(inspectedInstructions>=MAX_DECODED_INSTRUCTIONS ||
+                    inspectedFunctions>=MAX_INSPECTED_FUNCTIONS) {
                 incomplete=true;
                 break;
             }
             Function function=functions.next();
+            inspectedFunctions++;
             long entry=function.getEntryPoint().getOffset();
             if(!function.getEntryPoint().getAddressSpace().equals(defaultSpace) ||
                     entry<0 || entry>0xffffffffL || (entry&1)!=0) {
@@ -117,9 +124,10 @@ public final class HardwareGhidraEffectSiteDecoder {
             // A function body may contain undefined bytes or embedded data.
             // Scanning only instructions must not silently certify that body
             // as a complete negative STORE/MOVEC inventory.
+            var body=function.getBody();
             AddressSet coveredInstructionAddresses=new AddressSet();
             InstructionIterator instructions=program.getListing()
-                    .getInstructions(function.getBody(),true);
+                    .getInstructions(body,true);
             while(instructions.hasNext()) {
                 monitor.checkCancelled();
                 if(inspectedInstructions>=MAX_DECODED_INSTRUCTIONS) {
@@ -137,8 +145,11 @@ public final class HardwareGhidraEffectSiteDecoder {
                         != instruction.getLength()) incomplete=true;
                 // An instruction crossing the function boundary cannot certify
                 // the bytes of this function as a complete source inventory.
-                if(!function.getBody().contains(instruction.getMinAddress(),
-                        instruction.getMaxAddress())) incomplete=true;
+                if(!body.contains(instruction.getMinAddress(),
+                        instruction.getMaxAddress())) {
+                    incomplete=true;
+                    continue;
+                }
                 long pc=instruction.getAddress().getOffset();
                 if(!instruction.getAddress().getAddressSpace().equals(defaultSpace) ||
                         pc<entry || pc>0xffffffffL || (pc&1)!=0 || !seenPcs.add(pc)) {
@@ -216,9 +227,11 @@ public final class HardwareGhidraEffectSiteDecoder {
                 decoded.add(new HardwareDecodedEffectSites.Decoded(entry,pc,store,vbr));
             }
             if(coveredInstructionAddresses.getNumAddresses()
-                    !=function.getBody().getNumAddresses())
+                    !=body.getNumAddresses())
                 incomplete=true;
         }
-        return HardwareDecodedEffectSites.collect(decoded,incomplete,maxSites);
+        monitor.checkCancelled();
+        return HardwareDecodedEffectSites.collect(decoded,incomplete,maxSites,
+            inspectedInstructions);
     }
 }

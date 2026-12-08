@@ -197,6 +197,8 @@ public class GA18VerifyDecodedEffectSites extends GhidraScript {
         HardwareDecodedEffectSites.Result partial = HardwareGhidraEffectSiteDecoder.decode(currentProgram);
         require(partial.incomplete(), "undefined function bytes must be UNKNOWN, not complete");
         require(partial.sourceIncomplete(),"undefined bytes are source uncertainty, not display loss");
+        require(partial.inspected()==3 && partial.omitted()==0,
+                "Listing gap must retain actual inspected instruction count and no display omission");
         boolean partialRefused=false;
         try {partial.correlateRetained(reset,graph);}
         catch(IllegalStateException expectedFailure){partialRefused=true;}
@@ -265,7 +267,8 @@ public class GA18VerifyDecodedEffectSites extends GhidraScript {
         require(currentProgram.getFunctionManager().removeFunction(only.getEntryPoint()),
                 "fourth negative failed to remove fixture function");
         HardwareDecodedEffectSites.Result noFunctions = HardwareGhidraEffectSiteDecoder.decode(currentProgram);
-        require(noFunctions.incomplete() && noFunctions.sites().isEmpty(),
+        require(noFunctions.incomplete() && noFunctions.sites().isEmpty() &&
+                noFunctions.inspected()==0 && noFunctions.omitted()==0,
                 "empty function inventory must remain UNKNOWN");
         println("GA18_DECODED_SITES_GHIDRA_PASS sites=2 positive=2 negative=4 recovery=2");
     }
