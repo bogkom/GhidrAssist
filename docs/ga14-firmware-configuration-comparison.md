@@ -1,6 +1,6 @@
 # GA-14 — read-only firmware configuration comparison
 
-Status: first implementation tranche for Ghidra 12.1.4 PUBLIC.
+Status: **DONE (formal acceptance 2026-12-08)** for Ghidra 12.1.4 PUBLIC.
 
 ## Version Tracking assessment
 
@@ -141,11 +141,20 @@ The regression requires:
 
 No private firmware or production project is used.
 
-## Remaining GA-14 work
+## Formal acceptance
 
-The implementation now contains the evidence schema, Version Tracking
-decision, usable baseline/current UI, source-scoped CS-window comparison and a
-genuine isolated two-Program Ghidra regression. GA-14 remains PARTIAL until the
-new exact-head workflow, the full Java 25 extension build and all triggered
-hardware regressions are green on one PR SHA; after that, formal acceptance can
-be recorded without weakening the static/runtime or Review/Apply boundaries.
+PR #472 exact HEAD `1f967d129839d02660ef2bcf88537d9cb8c44068`
+completed **71/71 pull-request workflow runs with SUCCESS** and no unresolved
+review threads. The focused acceptance gates were:
+
+- `GA-14 source-safe firmware configuration diff` — run `48097149803`;
+- `GA-14 real two-Program Ghidra configuration diff` — run `48097149041`;
+- `Hardware Analysis extension integration build` — run `48097149280`.
+
+PR #472 was squash-merged as
+`d035a74f9ae2062e813d84737b59507c84092544`.
+
+This satisfies the roadmap acceptance for GA-14 without weakening any
+static/runtime, source-completeness or Review/Apply boundary. Future firmware
+comparison improvements are enhancements, not prerequisites for the accepted
+GA-14 scope.
