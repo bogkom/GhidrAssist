@@ -3,6 +3,7 @@ package ghidrassist.hardware;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,6 +13,7 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
     private static final String A=
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     private static final String LANG="68000:BE:32:CPU32";
+    private static final String LOCAL_PATH="/Project/Firmware A";
 
     private static void ok(boolean value,String reason) {
         if(!value)throw new AssertionError(reason);
@@ -42,7 +44,7 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
             List<HardwareFirmwareComparison.VbrObservation> vbr,
             List<HardwareFirmwareComparison.ChipSelectContext> chipSelect) {
         return new HardwareFirmwareComparison.Snapshot(
-            "/Project/Firmware A",A,LANG,"MC68332",42,
+            LOCAL_PATH,A,LANG,"MC68332",42,
             registers,true,0,vbr,true,0,chipSelect,true,0);
     }
 
@@ -59,9 +61,18 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
         }
     }
 
-    private static String resign(String encoded) {
+    private static String payload(String encoded) {
         int start=encoded.lastIndexOf('\n',encoded.length()-2)+1;
-        return signPayload(encoded.substring(0,start));
+        return encoded.substring(0,start);
+    }
+
+    private static String resign(String encoded) {
+        return signPayload(payload(encoded));
+    }
+
+    private static String text(String value) {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(
+            value.getBytes(StandardCharsets.UTF_8));
     }
 
     public static void main(String[] args) {
@@ -79,17 +90,46 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
 
         String encoded=HardwareFirmwareSnapshotCodec.encode(source);
         var decoded=HardwareFirmwareSnapshotCodec.decode(encoded);
-        ok(source.equals(decoded),
-            "portable snapshot round-trip preserves detached structured evidence");
+        ok(HardwareFirmwareSnapshotCodec.PORTABLE_PROGRAM_ID.equals(
+                decoded.programPath()),
+            "portable v2 must replace the local Program path with a neutral identity");
+        ok(!encoded.contains(text(LOCAL_PATH)) &&
+                !encoded.contains(LOCAL_PATH),
+            "portable v2 must not serialize the local Program path, even encoded");
         ok(encoded.equals(HardwareFirmwareSnapshotCodec.encode(decoded)),
             "round-trip encoding is byte deterministic");
         ok(!HardwareFirmwareComparison.compare(source,decoded).evidenceChanged(),
-            "round-tripped evidence compares equal without opening a Program");
+            "path redaction does not change detached hardware evidence");
         ok(encoded.startsWith(
-                "GHIDRASSIST-HARDWARE-FIRMWARE-SNAPSHOT\t1\nMETA\t") &&
+                "GHIDRASSIST-HARDWARE-FIRMWARE-SNAPSHOT\t2\nMETA\t") &&
             encoded.endsWith("\n") &&
             encoded.contains("\nCHECKSUM\t"),
-            "version and integrity record are explicit");
+            "v2 and integrity record are explicit");
+
+        String legacyPayload=payload(encoded)
+            .replaceFirst(
+                "GHIDRASSIST-HARDWARE-FIRMWARE-SNAPSHOT\\t2\\n",
+                "GHIDRASSIST-HARDWARE-FIRMWARE-SNAPSHOT\\t1\\n")
+            .replaceFirst(
+                "META\\t"+java.util.regex.Pattern.quote(
+                    text(HardwareFirmwareSnapshotCodec.PORTABLE_PROGRAM_ID))+"\\t",
+                "META\\t"+text(LOCAL_PATH)+"\\t");
+        String legacy=signPayload(legacyPayload);
+        var legacyDecoded=HardwareFirmwareSnapshotCodec.decode(legacy);
+        ok(LOCAL_PATH.equals(legacyDecoded.programPath()) &&
+                !HardwareFirmwareComparison.compare(
+                    source,legacyDecoded).evidenceChanged(),
+            "canonical v1 snapshot remains readable without changing evidence");
+        ok(HardwareFirmwareSnapshotCodec.encode(legacyDecoded).startsWith(
+                "GHIDRASSIST-HARDWARE-FIRMWARE-SNAPSHOT\t2\n"),
+            "re-exporting legacy evidence upgrades it to privacy-preserving v2");
+
+        String leakingV2=signPayload(payload(encoded).replaceFirst(
+            "META\\t"+java.util.regex.Pattern.quote(
+                text(HardwareFirmwareSnapshotCodec.PORTABLE_PROGRAM_ID))+"\\t",
+            "META\\t"+text(LOCAL_PATH)+"\\t"));
+        rejected(()->HardwareFirmwareSnapshotCodec.decode(leakingV2),
+            "v2 with a re-signed local Program path is rejected");
 
         List<HardwareFirmwareComparison.RegisterObservation> reversed=
             new ArrayList<>(source.registers());
@@ -108,8 +148,8 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
             "changed evidence with stale checksum is rejected");
 
         String wrongVersion=resign(encoded.replace(
-            "GHIDRASSIST-HARDWARE-FIRMWARE-SNAPSHOT\t1\n",
-            "GHIDRASSIST-HARDWARE-FIRMWARE-SNAPSHOT\t2\n"));
+            "GHIDRASSIST-HARDWARE-FIRMWARE-SNAPSHOT\t2\n",
+            "GHIDRASSIST-HARDWARE-FIRMWARE-SNAPSHOT\t3\n"));
         rejected(()->HardwareFirmwareSnapshotCodec.decode(wrongVersion),
             "unknown version is rejected even with a recomputed checksum");
 
@@ -141,7 +181,7 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
 
         String longLine="X".repeat(5000)+"\n";
         String longEncoded=signPayload(
-            "GHIDRASSIST-HARDWARE-FIRMWARE-SNAPSHOT\t1\n"+longLine);
+            "GHIDRASSIST-HARDWARE-FIRMWARE-SNAPSHOT\t2\n"+longLine);
         rejected(()->HardwareFirmwareSnapshotCodec.decode(longEncoded),
             "oversized transport line is rejected before parsing");
 
