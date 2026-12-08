@@ -16,6 +16,8 @@ on:
       - 'src/test/java/ghidrassist/hardware/HardwareSimResetStatusWitnessSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareSimPortFieldWitness.java'
       - 'src/test/java/ghidrassist/hardware/HardwareSimPortFieldWitnessSelfTest.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareSimPortPublisherEvidence.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareSimPortPublisherEvidenceSelfTest.java'
       - 'src/main/java/ghidrassist/core/RAGSimProtectionTimerCitationView.java'
       - 'src/test/java/ghidrassist/core/RAGSimProtectionTimerCitationViewSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareBitfieldSourceLedger.java'
@@ -123,6 +125,7 @@ jobs:
             src/main/java/ghidrassist/hardware/HardwareSimResetStatusWitness.java \
             src/main/java/ghidrassist/hardware/HardwareSimResetStatusPublisherPins.java \
             src/main/java/ghidrassist/hardware/HardwareSimPortFieldWitness.java \
+            src/main/java/ghidrassist/hardware/HardwareSimPortPublisherEvidence.java \
             src/main/java/ghidrassist/hardware/HardwareBitfieldPageWitness.java \
             src/main/java/ghidrassist/hardware/HardwareBitfieldLayoutWitness.java \
             src/main/java/ghidrassist/hardware/HardwareManualFieldExcerptEvidence.java \
@@ -137,6 +140,7 @@ jobs:
             src/test/java/ghidrassist/hardware/HardwareSimProtectionTimerWitnessSelfTest.java \
             src/test/java/ghidrassist/hardware/HardwareSimResetStatusWitnessSelfTest.java \
             src/test/java/ghidrassist/hardware/HardwareSimPortFieldWitnessSelfTest.java \
+            src/test/java/ghidrassist/hardware/HardwareSimPortPublisherEvidenceSelfTest.java \
             src/test/java/ghidrassist/hardware/HardwareBitfieldPageWitnessSelfTest.java
           java -cp "$RUNNER_TEMP/mc68332-field-witness" \
             ghidrassist.hardware.HardwareBitfieldPageWitnessSelfTest \
@@ -194,6 +198,11 @@ jobs:
             ghidrassist.hardware.HardwareSimPortFieldWitnessSelfTest \
             "$RUNNER_TEMP/page-222.txt" "$RUNNER_TEMP/page-223.txt"
           echo 'PUBLISHER PORT E/F D-8/D-9 8-REGISTER 64-FIELD SOURCE PASS; static pins only'
+
+          java -cp "$RUNNER_TEMP/mc68332-field-witness" \
+            ghidrassist.hardware.HardwareSimPortPublisherEvidenceSelfTest \
+            "$RUNNER_TEMP/page-222.txt" "$RUNNER_TEMP/page-223.txt"
+          echo 'PUBLISHER PORT E/F 6 SEMANTIC + 16 ASSIGNMENT HASH CANDIDATES GENERATED; not yet frozen'
 
           # D-16 and D-18 independently reviewed register/queue table
           # geometry, with byte order and exact inclusive queue endpoints.

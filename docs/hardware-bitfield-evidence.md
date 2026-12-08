@@ -582,3 +582,24 @@ INDEXED_TEXT_STRUCTURAL_SOURCE_NOT_CURRENT_FILE_AUTHENTICATION. A matching
 indexed page therefore does not prove current on-disk PDF bytes, physical pin
 levels, active pin direction, asserted bus control, IRQ/MODCLK activity,
 firmware execution or Apply authority.
+
+
+## 2026-12-08 — Port E/F publisher excerpt pinning candidate
+
+D-8/D-9 do not provide a separate prose paragraph for each PE/PF or DDE/DDF
+bit. Therefore the next GA-10/16 source-authentication layer deliberately
+does **not** invent 64 per-field prose excerpts. It derives exactly 22 source
+units after the existing 8-register/64-field structural witness succeeds:
+
+- six contiguous register semantic excerpts: PORTE, DDRE, PEPAR, PORTF, DDRF,
+  PFPAR;
+- sixteen exact pin-assignment table rows: PEPA7..PEPA0 and PFPA7..PFPA0.
+
+Each unit is normalized with the same bounded PDF-text rules and SHA-256
+hashed. In the first CI phase these hashes are only printed as candidates
+after the full 265-page publisher PDF SHA-256 has already matched. They are
+not yet trusted constants. A follow-up commit in the same PR must freeze
+reviewed values and rerun exact-head CI before any RAG surface may claim
+publisher excerpt equality. This preserves the distinction between the 64
+diagram masks, six shared register semantics and sixteen individually printed
+assignment rows.
