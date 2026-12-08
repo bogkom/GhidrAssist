@@ -128,7 +128,7 @@ class ApiCompletion(unittest.TestCase):
         self.assertNotIn("getReferencesTo(function.getEntryPoint())",entry_branch)
         self.assertIn('"function.xrefs"',cli)
         self.assertIn('"function-mmio-refs"',cli)
-        self.assertIn("function-mmio-refs: nonzero offset requires --expected-revision",cli)
+        self.assertIn('args.action+": nonzero offset requires --expected-revision "',cli)
         host=(ROOT/"tools/ga18-wyse-function-xrefs-smoke.py").read_text()
         ast.parse(host)
         self.assertIn('"expected_revision":xrefs.get("revision")',host)
