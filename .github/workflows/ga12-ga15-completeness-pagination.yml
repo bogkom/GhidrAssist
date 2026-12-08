@@ -2,6 +2,7 @@ name: GA-12/15 complete checkpoints and versioned Agentic findings pages
 on:
   pull_request:
     paths:
+      - 'docs/ga15-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareDurableCfgReport.java'
       - 'src/main/java/ghidrassist/hardware/HardwareResetIndirectVbrCorrelation.java'
       - 'src/main/java/ghidrassist/hardware/HardwareFlowStageCache.java'
