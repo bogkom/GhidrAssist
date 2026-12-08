@@ -9,22 +9,26 @@ on:
       - 'docs/ga14-firmware-configuration-comparison.md'
       - 'src/main/java/ghidrassist/hardware/HardwareFirmwareComparison.java'
       - 'src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFactory.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotCodec.java'
       - 'src/main/java/ghidrassist/hardware/HardwareChipSelectSourceEvidence.java'
       - 'src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java'
       - 'src/main/java/ghidrassist/hardware/HardwareInventoryService.java'
       - 'src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java'
       - 'src/test/java/ghidrassist/hardware/HardwareFirmwareComparisonSelfTest.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareFirmwareSnapshotCodecSelfTest.java'
       - '.github/workflows/ga14-firmware-configuration-comparison.yml'
   pull_request:
     paths:
       - 'docs/ga14-firmware-configuration-comparison.md'
       - 'src/main/java/ghidrassist/hardware/HardwareFirmwareComparison.java'
       - 'src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFactory.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotCodec.java'
       - 'src/main/java/ghidrassist/hardware/HardwareChipSelectSourceEvidence.java'
       - 'src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java'
       - 'src/main/java/ghidrassist/hardware/HardwareInventoryService.java'
       - 'src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java'
       - 'src/test/java/ghidrassist/hardware/HardwareFirmwareComparisonSelfTest.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareFirmwareSnapshotCodecSelfTest.java'
       - '.github/workflows/ga14-firmware-configuration-comparison.yml'
 
 jobs:
@@ -50,13 +54,17 @@ jobs:
             src/main/java/ghidrassist/hardware/ChipSelectTable.java \
             src/main/java/ghidrassist/hardware/HardwareChipSelectSourceEvidence.java \
             src/main/java/ghidrassist/hardware/HardwareFirmwareComparison.java \
-            src/test/java/ghidrassist/hardware/HardwareFirmwareComparisonSelfTest.java
+            src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotCodec.java \
+            src/test/java/ghidrassist/hardware/HardwareFirmwareComparisonSelfTest.java \
+            src/test/java/ghidrassist/hardware/HardwareFirmwareSnapshotCodecSelfTest.java
       - name: Adversarial bounded comparison regression
         shell: bash
         run: |
           set -euo pipefail
           java -cp "$RUNNER_TEMP/ga14" \
             ghidrassist.hardware.HardwareFirmwareComparisonSelfTest
+          java -cp "$RUNNER_TEMP/ga14" \
+            ghidrassist.hardware.HardwareFirmwareSnapshotCodecSelfTest
       - name: Verify integration remains source-structured and read-only
         shell: bash
         run: |
@@ -66,6 +74,7 @@ jobs:
           factory=Path("src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFactory.java").read_text()
           flow=Path("src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java").read_text()
           comparator=Path("src/main/java/ghidrassist/hardware/HardwareFirmwareComparison.java").read_text()
+          codec=Path("src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotCodec.java").read_text()
           ui=Path("src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java").read_text()
           doc=Path("docs/ga14-firmware-configuration-comparison.md").read_text()
           required_factory=[
@@ -100,11 +109,22 @@ jobs:
               assert token in comparator, token
           for token in [
               'new JButton("Set diff baseline")',
+              'new JButton("Export diff snapshot...")',
+              'new JButton("Load diff baseline...")',
               'new JButton("Compare firmware...")',
+              "HardwareFirmwareSnapshotCodec.encode(",
+              "HardwareFirmwareSnapshotCodec.decode(",
               "HardwareFirmwareComparison.compare(",
               "Read-only static evidence.",
           ]:
               assert token in ui, token
+          for token in [
+              "GHIDRASSIST-HARDWARE-FIRMWARE-SNAPSHOT",
+              "CHECKSUM",
+              "MAX_FILE_BYTES",
+              "non-canonical",
+          ]:
+              assert token in codec, token
           for forbidden in ["setName(", "createMemoryBlock", "startTransaction("]:
               assert forbidden not in factory, forbidden
           assert "does **not** invoke Auto Version Tracking automatically" in doc
