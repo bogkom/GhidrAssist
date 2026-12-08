@@ -82,7 +82,8 @@ HardwareResetIndirectVbrCorrelation.sourceBound and requires:
 
 - exact replay of resetVisited from resetRoot over the same bounded direct-CALL
   graph used by Analyze;
-- identical function-entry universes for the direct-CALL and SIMCR/MM graphs;
+- identical function-entry universes and identical canonical direct-CALL
+  adjacency for the direct-CALL and SIMCR/MM graphs;
 - every byte-witnessed indirect caller and exact target in that universe;
 - every retained MOVEC owner in that universe.
 
