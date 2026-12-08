@@ -50,17 +50,17 @@ public final class HardwareSimPortPublisherEvidence {
     }
     private static final List<SemanticSpec> SEMANTICS=List.of(
         new SemanticSpec("PORTE",222,"D.2.6 PORTE0/PORTE1",
-            "RETURNS THE PIN LOGIC LEVEL."),
+            "PIN LOGIC LEVEL"),
         new SemanticSpec("DDRE",222,"D.2.7 DDRE",
-            "THIS REGISTER CAN BE READ OR WRITTEN AT ANY TIME."),
+            "ANY TIME"),
         new SemanticSpec("PEPAR",222,"D.2.8 PEPAR",
-            "CLEARING A BIT ASSIGNS THE PIN TO I/O PORT E."),
+            "PIN TO I/O PORT E"),
         new SemanticSpec("PORTF",223,"D.2.9 PORTF0/PORTF1",
-            "RETURNS THE PIN LOGIC LEVEL."),
+            "PIN LOGIC LEVEL"),
         new SemanticSpec("DDRF",223,"D.2.10 DDRF",
-            "THIS REGISTER CAN BE READ OR WRITTEN AT ANY TIME."),
+            "ANY TIME"),
         new SemanticSpec("PFPAR",223,"D.2.11 PFPAR",
-            "CLEARING A BIT ASSIGNS THE PIN TO PORT F.")
+            "PIN TO PORT F")
     );
     private static final String[] E_CONTROL=
         {"SIZ1","SIZ0","AS","DS","RMC","AVEC","DSACK1","DSACK0"};
@@ -173,6 +173,20 @@ public final class HardwareSimPortPublisherEvidence {
         if(finish-from>MAX_EXCERPT_CHARS)return null;
         return page.substring(from,finish);
     }
+    private static String assignmentExcerpt(String page,
+            AssignmentSpec ref,int tableAt) {
+        if(page==null || tableAt<0)return null;
+        int fieldAt=page.indexOf(ref.field(),tableAt);
+        if(fieldAt<0)return null;
+        int portAt=page.indexOf(ref.portSignal(),fieldAt+ref.field().length());
+        if(portAt<0 || portAt-fieldAt>48)return null;
+        int controlAt=page.indexOf(ref.controlSignal(),
+            portAt+ref.portSignal().length());
+        if(controlAt<0 || controlAt-portAt>48)return null;
+        int end=controlAt+ref.controlSignal().length();
+        if(end-fieldAt>MAX_EXCERPT_CHARS)return null;
+        return page.substring(fieldAt,end);
+    }
     private static String page(Map<Integer,String> rawPages,int id){
         String raw=rawPages.get(id);
         if(raw==null || raw.isBlank())return null;
@@ -212,9 +226,8 @@ public final class HardwareSimPortPublisherEvidence {
                 String table=ref.physicalPage()==222?
                     "PORT E PIN ASSIGNMENTS":"PORT F PIN ASSIGNMENTS";
                 int tableAt=p==null?-1:p.indexOf(table);
-                int rowAt=tableAt<0?-1:p.indexOf(ref.rowToken(),tableAt);
-                if(rowAt<0)break;
-                String text=p.substring(rowAt,rowAt+ref.rowToken().length());
+                String text=assignmentExcerpt(p,ref,tableAt);
+                if(text==null)break;
                 assignmentRows.add(new Excerpt(ref.field(),
                     ref.physicalPage(),text,sha256(text)));
             }

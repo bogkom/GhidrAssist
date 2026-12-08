@@ -97,6 +97,10 @@ public final class HardwareSimPortPublisherEvidenceSelfTest {
             var publisher=HardwareSimPortPublisherEvidence.inspect(profile,
                 Map.of(222,Files.readString(Path.of(args[0])),
                        223,Files.readString(Path.of(args[1]))));
+            System.out.println("PORT_PUBLISHER_COUNTS structural="+
+                publisher.structuralMatch()+" complete="+publisher.complete()+
+                " semantics="+publisher.semanticExcerpts().size()+
+                " assignments="+publisher.assignmentExcerpts().size());
             ok(publisher.structuralMatch() && publisher.complete() &&
                     publisher.sourceUnits()==22,
                 "SHA-pinned publisher D-8/D-9 has all 22 honest source units");
