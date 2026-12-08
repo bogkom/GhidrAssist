@@ -3,6 +3,7 @@ name: GA-15/18 real ReAct Ghidra tool through JSON-RPC and CLI
 on:
   pull_request:
     paths:
+      - 'docs/ga18-formal-acceptance.md'
       - 'docs/ga15-formal-acceptance.md'
       - 'src/main/java/ghidrassist/agent/react/ReActOrchestrator.java'
       - 'src/main/java/ghidrassist/agent/react/AgenticEvidenceRegistry.java'

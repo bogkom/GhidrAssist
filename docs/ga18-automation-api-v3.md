@@ -1,3 +1,22 @@
+## GA-18 current operating policy (2026-12-08)
+
+The historical Wyse/Precision Supervisor workers, timers, Goal sessions and
+host GUI/headless queue are **stopped** and are not part of current acceptance.
+Do not reactivate them to satisfy GA-18. The current project path is
+**Automation API v3 + isolated GitHub Actions** using synthetic or disposable
+Ghidra 12.1.4 projects.
+
+Historical Supervisor reports remain immutable archival evidence for their own
+old SHAs, but they do not prove a currently active standing host authorization.
+Current write authority is narrower: Bearer authentication is transport only;
+production writes remain disabled, while the review-copy AUTO_SAFE capability
+requires explicit opt-in plus exact project path, Program path and executable
+SHA-256 and is revalidated at each protected operation.
+
+Formal current acceptance is defined by
+`docs/ga18-formal-acceptance.md` and must run its complete workflow set on one
+exact PR HEAD.
+
 # GhidrAssist Automation API v3 — initial opt-in agent runtime
 
 ## GA-15/18 — 2026-12-01: read-only model iteration history pages

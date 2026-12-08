@@ -2,6 +2,7 @@ name: GA-12/15 real ReAct evidence pages and explicit local checkpoint
 on:
   pull_request:
     paths:
+      - 'docs/ga18-formal-acceptance.md'
       - 'docs/ga15-formal-acceptance.md'
       - 'src/main/java/ghidrassist/agent/react/AgenticEvidenceRegistry.java'
       - 'src/main/java/ghidrassist/agent/react/FindingsCache.java'
