@@ -30,6 +30,56 @@ public final class HardwareInterproceduralMmEffectsSelfTest {
         var calls=List.of(call(0x100,0x108,0x130L),
             call(0x100,0x110,0x160L));
         var evidence=run(diamond,calls,4,20,20);
+        // The production source-bound lane ties CALL-PC observations to
+        // the same function graph used for transitive MM reasoning.
+        var boundGraph=List.of(
+            node(0x100,false,false,false,0x130L,0x160L),
+            node(0x130,false,false,false,0x190L),
+            node(0x160,false,false,false,0x190L),
+            node(0x190,true,false,false));
+        var bound=HardwareInterproceduralMmEffects.analyzeSourceBound(
+            boundGraph,calls,List.of(0x100L),4,20,20);
+        ok(bound.equals(evidence),"source-bound valid graph preserves report");
+        boolean sourceRejected=false;
+        try {
+            HardwareInterproceduralMmEffects.analyzeSourceBound(
+                List.of(node(0x100,false,false,false,0x160L),
+                        node(0x130,true,false,false),node(0x160,false,false,false)),
+                List.of(call(0x100,0x108,0x130L)),List.of(0x100L),4,20,20);
+        } catch(IllegalArgumentException expected){sourceRejected=true;}
+        ok(sourceRejected,"resolved CALL target must be an owner adjacency");
+        sourceRejected=false;
+        try {
+            HardwareInterproceduralMmEffects.analyzeSourceBound(
+                List.of(node(0x130,true,false,false)),
+                List.of(call(0x100,0x108,0x130L)),List.of(),4,20,20);
+        } catch(IllegalArgumentException expected){sourceRejected=true;}
+        ok(sourceRejected,"CALL owner must exist in source graph");
+        sourceRejected=false;
+        try {
+            HardwareInterproceduralMmEffects.analyzeSourceBound(
+                List.of(node(0x100,false,false,false)),
+                List.of(call(0x100,0x108,null)),List.of(0x100L),4,20,20);
+        } catch(IllegalArgumentException expected){sourceRejected=true;}
+        ok(sourceRejected,"unresolved CALL requires owner unknown-control evidence");
+        var unresolvedBound=HardwareInterproceduralMmEffects.analyzeSourceBound(
+            List.of(node(0x100,false,false,true)),
+            List.of(call(0x100,0x108,null)),List.of(0x100L),4,20,20);
+        ok(unresolvedBound.rows().size()==1 &&
+            unresolvedBound.rows().get(0).summary().unknownControl() &&
+            unresolvedBound.rows().get(0).summary().visited()==0,
+            "source-bound unresolved CALL remains conservative UNKNOWN");
+        sourceRejected=false;
+        try {
+            HardwareInterproceduralMmEffects.analyzeSourceBound(
+                boundGraph,calls,List.of(0x777L),4,20,20);
+        } catch(IllegalArgumentException expected){sourceRejected=true;}
+        ok(sourceRejected,"selected caller must belong to same graph");
+        sourceRejected=false;
+        try {
+            call(0x200,0x1fe,0x130L);
+        } catch(IllegalArgumentException expected){sourceRejected=true;}
+        ok(sourceRejected,"CALL PC cannot precede its function entry");
         ok(evidence.rows().size()==2 &&
             evidence.rows().get(0).summary().mayMm() &&
             evidence.rows().get(0).summary().visited()==2 &&

@@ -245,3 +245,10 @@ shared PC, consistent cross-caller receipts and rejected contradictory
 receipts, exact and excessive source bounds. This is static source
 inventory integrity, not execution, latched MM or physical mapping.
 GA-02/03 remain PARTIAL pending the remaining acceptance criteria.
+
+
+## 2026-12-08 — source-bound CALL inventory for production Ghidra reports
+
+The production GhidraHardwareFlowService now uses a stricter analyzeSourceBound lane. Every reported CALL instruction must have a caller FunctionNode in the same immutable source graph. A resolved direct target must occur in that caller's canonical decoded direct-callee inventory; an unresolved CALL is accepted only when the caller itself retains unknown-control evidence. User-selected/interesting callers must also exist in that graph. CALL PCs earlier than their claimed function entry are rejected at construction.
+
+The legacy source-only analyze entry point remains available for isolated partial-graph consumers and tests; it does not gain execution authority. The new checks prevent a public caller/PC/target tuple from borrowing MM effects from an unrelated callee graph. They still do not prove branch feasibility, actual CALL execution, first SIMCR write, active MM latch, physical bus mapping, VBR/ISR activity or Apply authority. Deterministic Java21 regressions cover valid bound graphs, invented direct edges, missing owners, unresolved calls without owner uncertainty, foreign selected callers and backwards PCs. Exact-head Java25/Ghidra 12.1.4 PUBLIC integration is required before merge. GA-02/03 remain PARTIAL.
