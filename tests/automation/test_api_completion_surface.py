@@ -71,7 +71,7 @@ class ApiCompletion(unittest.TestCase):
 
         for token in (
             "MAX_VISITED=8192",
-            "MAX_OFFSET=4096",
+            "MAX_OFFSET=8000",
             "MAX_LIMIT=200",
             "Subsequent entry XREF page requires revision and function entry",
             "Entry XREF revision mismatch",
