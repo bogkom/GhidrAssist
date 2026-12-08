@@ -1740,7 +1740,7 @@ public final class GhidraHardwareFlowService {
                     row.tableState()!=
                         HardwareVbrRelocationEvidence.TableState.TABLE_BYTES_CANDIDATE))
                 .toList();
-            publicationSources=HardwareResetIndirectVbrCorrelation.sourceBound(
+            publicationSources=HardwareResetIndirectVbrSourceBinding.bind(
                 indirectSources,movecSources,reset.rootEntry(),reset.visited(),
                 reset.recognized(),reset.incomplete(),
                 indirectMmEvidence.omittedWitnesses()+indirectCandidatesOmitted+

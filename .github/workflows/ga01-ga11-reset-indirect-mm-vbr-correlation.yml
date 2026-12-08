@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'src/main/java/ghidrassist/hardware/HardwareResetIndirectVbrCorrelation.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareResetIndirectVbrSourceBinding.java'
       - 'src/main/java/ghidrassist/hardware/HardwareCfgSiteOrder.java'
       - 'src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java'
       - 'src/test/java/ghidrassist/hardware/HardwareResetIndirectVbrCorrelationSelfTest.java'
@@ -34,6 +35,7 @@ jobs:
             src/main/java/ghidrassist/hardware/HardwareInterproceduralMmEffects.java \
             src/main/java/ghidrassist/hardware/HardwareResetFlow.java \
             src/main/java/ghidrassist/hardware/HardwareResetIndirectVbrCorrelation.java \
+            src/main/java/ghidrassist/hardware/HardwareResetIndirectVbrSourceBinding.java \
             src/main/java/ghidrassist/hardware/HardwareCfgSiteOrder.java \
             src/main/java/ghidrassist/hardware/HardwareAnalysisRevision.java \
             src/main/java/ghidrassist/hardware/HardwareJointSourcePublication.java \

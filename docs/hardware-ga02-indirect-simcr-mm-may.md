@@ -78,7 +78,7 @@ No direct edge is required or created: a positive regression explicitly uses a c
 The in-memory RESET / indirect-JSR / MOVEC inventory used by Automation
 pagination now distinguishes legacy structural snapshots from a production
 source-bound snapshot. Production creation uses
-HardwareResetIndirectVbrCorrelation.sourceBound and requires:
+HardwareResetIndirectVbrSourceBinding.bind and requires:
 
 - exact replay of resetVisited from resetRoot over the same bounded direct-CALL
   graph used by Analyze;
@@ -91,7 +91,7 @@ The factory deliberately does not require an indirect target to appear in the
 caller's directCallees/calls list. The indirect JSR remains separate evidence,
 not a new direct CALL/RESET/ISR edge.
 
-A private-constructor SourceBinding receipt is tied to the exact immutable
+A package-internal-constructor SourceBinding receipt, created only by the dedicated production binding class, is tied to the exact immutable
 inventory, RESET flags, omission counts and source-function entry set.
 Legacy seven-argument SourceInventory construction remains available for
 source-only tests, but sourceBoundPage and the Hardware Analysis Automation

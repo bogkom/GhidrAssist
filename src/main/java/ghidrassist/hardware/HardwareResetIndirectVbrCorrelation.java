@@ -22,6 +22,7 @@ public final class HardwareResetIndirectVbrCorrelation {
     public static final int MAX_INDIRECT_SOURCES=64;
     public static final int MAX_VBR_SOURCES=32;
     public static final int MAX_DISPLAY=32;
+    public static final int MAX_SOURCE_FUNCTIONS=50_000;
     private static final long MCU_MAX=0xffffffL;
 
     public record Indirect(long caller,long pc,long target,
@@ -56,7 +57,7 @@ public final class HardwareResetIndirectVbrCorrelation {
         private final int omittedIndirect,omittedVbr;
         private final Set<Long> functionEntries;
         private final Long resetRoot;
-        private SourceBinding(List<Indirect> indirect,List<Vbr> vbr,
+        SourceBinding(List<Indirect> indirect,List<Vbr> vbr,
                 Set<Long> resetVisited,boolean resetRecognized,
                 boolean resetIncomplete,int omittedIndirect,int omittedVbr,
                 Set<Long> functionEntries,Long resetRoot) {
@@ -142,79 +143,6 @@ public final class HardwareResetIndirectVbrCorrelation {
                     "SOURCE_INVENTORY_NOT_SOURCE_BOUND");
             return page(offset,limit);
         }
-    }
-
-    private static Set<Long> callEntries(
-            List<HardwareCallEffects.FunctionNode> graph) {
-        if(graph==null || graph.size()>HardwareCallEffects.MAX_SOURCE_FUNCTIONS)
-            throw new IllegalArgumentException("Invalid source CALL graph");
-        Set<Long> entries=new HashSet<>();
-        for(var node:graph)
-            if(node==null || !entries.add(node.entry()))
-                throw new IllegalArgumentException(
-                    "Duplicate/null source CALL function");
-        return Set.copyOf(entries);
-    }
-
-    private static Set<Long> mmEntries(
-            List<HardwareInterproceduralMmEffects.FunctionNode> graph) {
-        if(graph==null || graph.size()>HardwareCallEffects.MAX_SOURCE_FUNCTIONS)
-            throw new IllegalArgumentException("Invalid source MM graph");
-        Set<Long> entries=new HashSet<>();
-        for(var node:graph)
-            if(node==null || !entries.add(node.entry()))
-                throw new IllegalArgumentException(
-                    "Duplicate/null source MM function");
-        return Set.copyOf(entries);
-    }
-
-    /**
-     * Production retained snapshot. The RESET set is replayed from the same
-     * direct-CALL graph, the CALL and MM graphs must describe the exact same
-     * function-entry universe, every indirect caller+target must belong to it,
-     * and every MOVEC owner must belong to it. An indirect target is NOT
-     * required to be a direct callee; no direct edge is invented.
-     */
-    public static SourceInventory sourceBound(
-            List<Indirect> indirect,List<Vbr> vbr,Long resetRoot,
-            Set<Long> resetVisited,boolean resetRecognized,
-            boolean resetIncomplete,int omittedIndirect,int omittedVbr,
-            List<HardwareCallEffects.FunctionNode> callGraph,
-            List<HardwareInterproceduralMmEffects.FunctionNode> mmGraph) {
-        if(indirect==null || vbr==null || resetVisited==null ||
-                indirect.size()>MAX_INDIRECT_SOURCES ||
-                vbr.size()>MAX_VBR_SOURCES ||
-                resetVisited.size()>HardwareCallEffects.MAX_SOURCE_FUNCTIONS ||
-                omittedIndirect<0 || omittedVbr<0)
-            throw new IllegalArgumentException(
-                "Missing or unbounded source inventory");
-        Set<Long> calls=callEntries(callGraph);
-        Set<Long> mm=mmEntries(mmGraph);
-        if(!calls.equals(mm))
-            throw new IllegalArgumentException(
-                "CALL/MM source graphs describe different function inventories");
-        Map<Long,List<Long>> directShape=new HashMap<>();
-        for(var node:callGraph)directShape.put(node.entry(),node.directCallees());
-        for(var node:mmGraph)
-            if(!Objects.equals(directShape.get(node.entry()),node.calls()))
-                throw new IllegalArgumentException(
-                    "CALL/MM source graphs describe different direct adjacency");
-        HardwareResetFlow.requireSourceBound(resetRoot,resetRecognized,
-            resetIncomplete,resetVisited,callGraph);
-        for(Indirect item:indirect)
-            if(item==null || !calls.contains(item.caller()) ||
-                    !calls.contains(item.target()))
-                throw new IllegalArgumentException(
-                    "Indirect caller/target missing from source graph");
-        for(Vbr item:vbr)
-            if(item==null || !calls.contains(item.function()))
-                throw new IllegalArgumentException(
-                    "MOVEC owner missing from source graph");
-        SourceBinding receipt=new SourceBinding(indirect,vbr,resetVisited,
-            resetRecognized,resetIncomplete,omittedIndirect,omittedVbr,
-            calls,resetRoot);
-        return new SourceInventory(indirect,vbr,resetVisited,resetRecognized,
-            resetIncomplete,omittedIndirect,omittedVbr,receipt);
     }
 
     /**
