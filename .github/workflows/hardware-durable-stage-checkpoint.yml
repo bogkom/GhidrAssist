@@ -2,6 +2,7 @@ name: GA-12 durable completed-stage checkpoint safety
 on:
   pull_request:
     paths:
+      - 'docs/ga12-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareDurableStageStore.java'
       - 'src/main/java/ghidrassist/hardware/HardwareDurableCfgReport.java'
       - 'src/main/java/ghidrassist/hardware/HardwareResetIndirectVbrCorrelation.java'

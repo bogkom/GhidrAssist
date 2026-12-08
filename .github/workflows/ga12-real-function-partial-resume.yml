@@ -2,6 +2,7 @@ name: GA-12 real Ghidra partial-function CFG resume and explicit invalidate
 on:
   pull_request:
     paths:
+      - 'docs/ga12-formal-acceptance.md'
       - 'tests/ga11_headless/**'
       - '.github/workflows/ga12-real-function-partial-resume.yml'
       - 'tools/ci/ghidra-gradle-ci-network.sh'

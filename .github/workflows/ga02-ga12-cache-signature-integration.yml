@@ -2,6 +2,7 @@ name: GA-02/03 plus GA-12 verified CALL checkpoint signature integration
 on:
   pull_request:
     paths:
+      - 'docs/ga12-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareDataflow.java'
       - 'src/main/java/ghidrassist/hardware/HardwareFunctionStageCache.java'
       - 'src/main/java/ghidrassist/hardware/HardwareWeakIdentityMap.java'
