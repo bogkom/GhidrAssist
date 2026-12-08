@@ -2,6 +2,7 @@ package ghidrassist.core;
 
 import ghidrassist.hardware.HardwareProfiles;
 import ghidrassist.hardware.HardwareSimResetStatusWitness;
+import ghidrassist.hardware.HardwareSimResetStatusPublisherPins;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -42,6 +43,8 @@ public final class RAGSimResetStatusCitationView {
             .append("\nREVIEWED_FOLIO: D-7/PDF221")
             .append("\nALL_7_REVIEWED_TEXT_CANDIDATES: ")
             .append(report.allSevenCandidatesMatch())
+            .append("\nALL_7_PINNED_PUBLISHER_EXCERPTS: ")
+            .append(HardwareSimResetStatusPublisherPins.allSevenMatch(report))
             .append("\nREGISTER_WRITE_POLICY: READ_ONLY; WRITES_HAVE_NO_EFFECT")
             .append("\nSTATUS: INDEXED_TEXT_NOT_CURRENT_FILE_AUTHENTICATION")
             .append("\nCAUTION: RSR fields are reset-cause status candidates only; ")
@@ -59,6 +62,10 @@ public final class RAGSimResetStatusCitationView {
                 .append(row.state())
                 .append(" INDEXED_EXCERPT_SHA256: ")
                 .append(row.excerptSha256()==null?"UNKNOWN":row.excerptSha256())
+                .append(" PINNED_PUBLISHER_EXCERPT_SHA256: ")
+                .append(HardwareSimResetStatusPublisherPins.expected(ref.field()))
+                .append(" MATCHES_PINNED_EXCERPT: ")
+                .append(HardwareSimResetStatusPublisherPins.matches(row))
                 .append("\n");
             if(row.excerpt()!=null)
                 out.append("BOUNDED_INDEXED_EXCERPT: ")

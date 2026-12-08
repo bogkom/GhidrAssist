@@ -520,3 +520,16 @@ publisher SHA at index time. Indexed text remains
 INDEXED_TEXT_NOT_CURRENT_FILE_AUTHENTICATION and does not establish current
 PDF bytes, runtime reset cause, executed RESET, active VBR/ISR, physical
 mapping or Review/Apply authority. GA-10/16 remain PARTIAL.
+
+
+### Frozen RSR publisher excerpt pins
+
+The seven normalized RSR field excerpt SHA-256 values are frozen from
+GitHub Actions run 47994234383 on exact head
+`cad5a3710587ea524f5bc5c3f33f3a50d2685fb4`, after the workflow had
+validated the complete 265-page publisher PDF SHA-256 and extracted physical
+page 221. `HardwareSimResetStatusPublisherPins` lets source and RAG reports
+state per-field indexed-vs-publisher excerpt equality without treating that
+comparison as current-file authentication or runtime reset evidence. The
+publisher workflow must continue to match all seven pins; they are not
+auto-updated on source drift.

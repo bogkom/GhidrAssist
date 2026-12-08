@@ -35,6 +35,9 @@ public final class RAGSimResetStatusCitationViewSelfTest {
         ok(all.contains("ALL_7_REVIEWED_TEXT_CANDIDATES: true") &&
             all.contains("FIELD: EXT MASK: 0x80") &&
             all.contains("FIELD: TST MASK: 0x1") &&
+            all.contains("ALL_7_PINNED_PUBLISHER_EXCERPTS: false") &&
+            all.contains("PINNED_PUBLISHER_EXCERPT_SHA256:") &&
+            all.contains("MATCHES_PINNED_EXCERPT:") &&
             all.contains("WRITES_HAVE_NO_EFFECT") &&
             all.contains("does not establish which reset occurred"),
             "RSR RAG view retains seven sourced status fields and caution");

@@ -93,6 +93,8 @@ public final class HardwareSimResetStatusWitnessSelfTest {
                 Map.of(221,Files.readString(Path.of(args[0]))));
             ok(publisher.allSevenCandidatesMatch(),
                 "SHA-pinned publisher D-7 all seven RSR source candidates");
+            ok(HardwareSimResetStatusPublisherPins.allSevenMatch(publisher),
+                "all seven frozen publisher excerpt pins match");
             for(var row:publisher.rows())
                 System.out.println("PINNED_RSR_FIELD "+row.reviewed().field()+
                     " mask=0x"+Long.toHexString(row.reviewed().mask())+
