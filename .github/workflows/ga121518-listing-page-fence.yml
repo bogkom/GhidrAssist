@@ -4,6 +4,7 @@ on:
     paths:
       - 'src/main/java/ghidrassist/automation/AutomationListing.java'
       - 'src/main/java/ghidrassist/automation/AutomationEntryXrefs.java'
+      - 'src/main/java/ghidrassist/automation/AutomationFunctionMmioRefs.java'
       - 'src/main/java/ghidrassist/automation/AutomationAnalysisBundle.java'
       - 'src/main/java/ghidrassist/automation/AutomationServer.java'
       - 'tools/ghidrassist-agent'
@@ -15,6 +16,7 @@ on:
     paths:
       - 'src/main/java/ghidrassist/automation/AutomationListing.java'
       - 'src/main/java/ghidrassist/automation/AutomationEntryXrefs.java'
+      - 'src/main/java/ghidrassist/automation/AutomationFunctionMmioRefs.java'
       - 'src/main/java/ghidrassist/automation/AutomationAnalysisBundle.java'
       - 'src/main/java/ghidrassist/automation/AutomationServer.java'
       - 'tools/ghidrassist-agent'
