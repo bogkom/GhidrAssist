@@ -72,6 +72,8 @@ public final class HardwareVectorResetCorrelation {
                         "UNKNOWN_FLOW","MISSING_TARGET") ||
                     !validPath(frontierPath,functionEntry,
                         "DEPTH_CUTOFF","NODE_CUTOFF") ||
+                    !consistentPathTree(functionEntry,storeSourcePath,
+                        vbrSourcePath,observedUnknownPath,frontierPath) ||
                     !storeSourcePath.equals("NONE") &&
                         !memoryStoreEffect.equals("STATIC_CANDIDATE") ||
                     !vbrSourcePath.equals("NONE") &&
@@ -396,6 +398,51 @@ public final class HardwareVectorResetCorrelation {
         for(int i=1;i<parts.length;i++)
             if(!parts[i].matches("0x[0-9A-F]{8}"))return false;
         return true;
+    }
+
+    /**
+     * The four typed public paths are views of one handler-rooted source
+     * traversal. Individual path syntax is not enough: an observed node
+     * cannot also be an uninspected/missing endpoint, one function cannot
+     * acquire two different parents, and a single path cannot repeat a
+     * function identity. No visit count is inferred here because Row does
+     * not carry the source solver's examined-node total.
+     */
+    private static boolean consistentPathTree(long root,String... paths) {
+        Map<Long,Long> parents=new HashMap<>();
+        Set<Long> inspected=new HashSet<>();
+        Set<Long> uninspected=new HashSet<>();
+        for(String value:paths) {
+            if("NONE".equals(value))continue;
+            String[] parts=value.split(" -> ",-1);
+            String kind=parts[0];
+            boolean skipped=kind.equals("MISSING_TARGET") ||
+                kind.equals("DEPTH_CUTOFF") || kind.equals("NODE_CUTOFF");
+            List<Long> chain=new ArrayList<>(parts.length-1);
+            Set<Long> local=new HashSet<>();
+            for(int i=1;i<parts.length;i++) {
+                long id;
+                try {
+                    id=Long.parseUnsignedLong(parts[i].substring(2),16);
+                } catch(RuntimeException malformed) {
+                    return false;
+                }
+                if(id>0xffffffffL || (id&1)!=0 || !local.add(id))
+                    return false;
+                chain.add(id);
+            }
+            if(chain.isEmpty() || chain.get(0)!=root)return false;
+            for(int i=1;i<chain.size();i++) {
+                long child=chain.get(i), parent=chain.get(i-1);
+                Long prior=parents.putIfAbsent(child,parent);
+                if(prior!=null && prior.longValue()!=parent)return false;
+            }
+            int inspectedCount=chain.size()-(skipped?1:0);
+            for(int i=0;i<inspectedCount;i++)inspected.add(chain.get(i));
+            if(skipped && !uninspected.add(chain.get(chain.size()-1)))
+                return false;
+        }
+        return java.util.Collections.disjoint(inspected,uninspected);
     }
 
     private static String witness(HardwareCallEffects.SourceWitness source) {
