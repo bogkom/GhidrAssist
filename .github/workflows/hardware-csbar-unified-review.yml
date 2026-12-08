@@ -9,6 +9,7 @@ on:
       - '.github/workflows/hardware-csbar-unified-review.yml'
   pull_request:
     paths:
+      - 'docs/ga05-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareCsbarUnifiedReview.java'
       - 'src/main/java/ghidrassist/hardware/HardwareInventoryService.java'
       - 'src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java'
