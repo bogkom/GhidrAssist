@@ -194,20 +194,47 @@ writing a private local JSON report under `reports/`. Existing host
 ## Asynchronous read-only Decompiler pilot
 
 `decompiler.start` captures the current CodeBrowser function and source
-program revision and queues a background Ghidra `DecompInterface` job.
-`decompiler.status` returns `task_id`, `state` (IDLE, RUNNING,
-COMPLETED, FAILED, STALE), `entry`, `total_characters`, and a bounded
-substring `text`. Request `offset` >= 0 and `limit` in 0..8192;
-the server retains at most 262144 characters. No LLM or filesystem
-output is necessary. The program revision is checked for staleness.
-Only one job runs at a time for this server. No program database edits
-are performed by the API.
+Program revision and queues a background Ghidra `DecompInterface` job.
+Only one job runs at a time for this server. No LLM, filesystem output or
+Program database edit is required.
 
-The host-only, isolated regression is
-`tools/ga18-wyse-decompiler-smoke.py`. It requires the existing
-synthetic function `FUN_00000020`; the script does not create functions
-or change the test project. It writes a private report to `reports/`.
-Do not treat absence of a synthetic function as a product regression.
+`decompiler.status` pages are now **task-fenced and loss-aware**. Page zero
+may still omit `task_id` for backward-compatible polling, but every
+`offset > 0` request must carry the exact UUID returned by
+`decompiler.start` / the first status response. The CLI enforces this
+before reading its bearer-session receipt, and the RPC server validates the
+UUID and rejects a task mismatch. This prevents a continuation page from
+silently switching to a newer Decompiler job.
+
+Each non-stale response exposes `task_id`, `state`, `entry`,
+`source_revision`, `offset`, `limit`, `returned`, `next_offset`,
+`has_more`, and bounded `text`. `total_characters` is retained for
+compatibility and means the number of characters actually retained by the
+server; the equivalent explicit field is `retained_characters`.
+The server retains at most **262144** characters and pages at most **8192**
+characters per request.
+
+After a task reaches `COMPLETED`, `source_characters_known=true` and
+`source_characters` reports the Decompiler string length before the
+retention cap. `output_truncated=true` / `source_complete=false` make a
+larger source result explicit instead of silently presenting the retained
+prefix as complete. `has_more` refers only to the retained bounded output;
+a client must also inspect `output_truncated` before claiming the complete
+Decompiler source was captured.
+
+Switching the active Program object or changing its revision still returns
+`STALE` without pseudocode. A wrong task UUID fails closed. Example:
+
+```sh
+ghidrassist-agent decompile
+ghidrassist-agent decompile-status --task-id <uuid> --offset 0 --limit 4096
+ghidrassist-agent decompile-status --task-id <same-uuid> --offset 4096 --limit 4096
+```
+
+The current acceptance path uses isolated GitHub Actions with genuine
+Ghidra 12.1.4 CodeBrowser and the external production CLI/Bearer JSON-RPC
+server. The historical host-only `tools/ga18-wyse-decompiler-smoke.py`
+remains for audit but is not required or reactivated.
 
 ## Isolated Ghidra Project Manager
 
@@ -721,18 +748,16 @@ earlier SHAs remains valid only for those narrower assertions.
 
 ## Decompiler task and active-program isolation (GA-18)
 
-`decompiler.status` remains read-only and accepts the optional
-`{"task_id":"<id-from-decompiler.start>","offset":0,"limit":4096}`.
-A wrong nonempty task ID is rejected, preventing an old polling loop from
-reading pages of a newer task. The server also checks active Ghidra
-**Program object identity**, not only its revision: if CodeBrowser changes
-program, the prior task reports `STALE` with an error and **no pseudocode**.
-Revision changes retain the previous `STALE` rule. Existing clients
-without `task_id` remain supported but are also program-guarded.
+`decompiler.status` remains read-only. Active Ghidra **Program object
+identity** is checked in addition to the captured revision: if CodeBrowser
+changes Program, the prior task reports `STALE` with an error and **no
+pseudocode**. Revision changes retain the same fail-closed rule.
 
-CLI: `ghidrassist-agent decompile-status --task-id <id> --offset 0 --limit 4096`.
-A native isolated Ghidra 12.1.4 synthetic CPU32 regression checks
-task identity and a simulated changed active program; no project writes.
+Task identity now also fences pagination: first-page legacy polling may omit
+`task_id`, but every nonzero offset requires the exact task UUID. A wrong
+UUID is rejected even at offset zero. Native Ghidra plus real external
+CLI/Bearer JSON-RPC CI covers the valid task, terminal page, missing-task and
+wrong-task cases; no project writes are performed.
 
 ## Decoded Listing evidence in `listing.snapshot` (GA-18)
 
