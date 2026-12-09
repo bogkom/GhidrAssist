@@ -43,6 +43,12 @@ public final class AutomationServer implements AutoCloseable {
         this.sessionToken = sessionToken;
     }
 
+    private static byte[] encodeBoundedResponse(JsonObject object) {
+        byte[] encoded=JSON.toJson(object).getBytes(StandardCharsets.UTF_8);
+        AutomationTransportPolicy.requireResponseBytes(encoded.length);
+        return encoded;
+    }
+
     private static String strictUtf8(byte[] raw) {
         try {
             return StandardCharsets.UTF_8.newDecoder()
@@ -124,17 +130,20 @@ public final class AutomationServer implements AutoCloseable {
             if(!jsonMediaType(singleHeader(exchange,"Content-Type")))
                 throw new IllegalArgumentException(
                     "Content-Type application/json required");
-            if (exchange.getRequestBody().available() > 65536) throw new IllegalArgumentException("Request too large");
-            byte[] raw = exchange.getRequestBody().readNBytes(65537);
-            if (raw.length > 65536) throw new IllegalArgumentException("Request too large");
+            if(exchange.getRequestBody().available() >
+                    AutomationTransportPolicy.MAX_REQUEST_BYTES)
+                throw new IllegalArgumentException("Automation request too large");
+            byte[] raw=exchange.getRequestBody().readNBytes(
+                AutomationTransportPolicy.MAX_REQUEST_BYTES+1);
+            AutomationTransportPolicy.requireRequestBytes(raw.length);
             JsonObject request=AutomationJsonRequest.parse(strictUtf8(raw));
-            JsonObject answer = dispatch(request);
-            response = JSON.toJson(answer).getBytes(StandardCharsets.UTF_8);
+            JsonObject answer=dispatch(request);
+            response=encodeBoundedResponse(answer);
         } catch (Exception error) {
             if (code == 200) code = 400;
             JsonObject problem = new JsonObject();
             problem.addProperty("error", error.getMessage() == null ? "Automation request failed" : error.getMessage());
-            response = JSON.toJson(problem).getBytes(StandardCharsets.UTF_8);
+            response=encodeBoundedResponse(problem);
         }
         exchange.getResponseHeaders().set(
             "Content-Type","application/json; charset=utf-8");
