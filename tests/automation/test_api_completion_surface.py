@@ -168,7 +168,11 @@ class ApiCompletion(unittest.TestCase):
             self.assertIn(token,policy)
         self.assertIn("AutomationTransportPolicy.validToken(token)",server)
         self.assertIn("AutomationTransportPolicy.parsePort(",server)
-        self.assertIn("AutomationTransportPolicy.bearerMatches(token,authorization)",server)
+        self.assertIn("private final String sessionToken",server)
+        self.assertIn("new AutomationServer(plugin,http,rpcExecutor,token)",server)
+        self.assertIn("sessionToken,authorization",server)
+        handle=server.split("private void handle(HttpExchange exchange)")[1]
+        self.assertNotIn("System.getenv()",handle)
         self.assertNotIn("Integer.getInteger(\"ghidrassist.automation.port\"",server)
         self.assertIn("AutomationTransportPolicySelfTest.java",workflow)
         self.assertIn("AUTOMATION TRANSPORT POLICY PASS:",workflow)
