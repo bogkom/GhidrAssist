@@ -60,6 +60,16 @@ public final class AutomationRpcParamsSelfTest {
             Set.of("token","name","approved")),"approval smuggling rejected");
         rejects(()->AutomationRpcParams.validate("not.a.method",Set.of()),
             "unknown method rejected");
+        String huge="x".repeat(1_000_000);
+        try {
+            AutomationRpcParams.validate("session.status",Set.of(huge));
+            throw new AssertionError("huge unknown field accepted");
+        } catch(IllegalArgumentException expected) {
+            check(expected.getMessage().length()<128,
+                "unknown field is not reflected into bounded error");
+            check(!expected.getMessage().contains(huge),
+                "unknown field content absent from error");
+        }
     }
 
     private static void rejects(Runnable action,String label) {
