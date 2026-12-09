@@ -548,6 +548,18 @@ def main():
                                     body_terminal.get("has_more") is not False):
                                 raise RuntimeError(
                                     "HTTP body XREF terminal page was not stable and empty")
+                        high_offset=http_call("function.xrefs.body",{
+                            "direction":"outgoing","offset":4097,"limit":1,
+                            "expected_revision":revision,
+                            "expected_entry":entry,
+                            "expected_direction":"outgoing"}).get("body_xrefs",{})
+                        if (high_offset.get("offset")!=4097 or
+                                high_offset.get("rows")!=[] or
+                                high_offset.get("has_more") is not False or
+                                high_offset.get("total_known") is not True or
+                                high_offset.get("total")!=refs.get("total")):
+                            raise RuntimeError(
+                                "HTTP body XREF did not expose post-4096 bounded offset")
                         for changed_direction in ("incoming","both"):
                             try:
                                 http_call("function.xrefs.body",{
@@ -574,6 +586,10 @@ def main():
                                 "Body XREF continuation accepted without direction receipt")
                         for invalid in (
                             {"direction":"outgoing","offset":0,"limit":101},
+                            {"direction":"outgoing","offset":8192,"limit":1,
+                             "expected_revision":revision,
+                             "expected_entry":entry,
+                             "expected_direction":"outgoing"},
                             {"direction":"outgoing","offset":0,"limit":1,
                              "expected_entry":"not-the-current-entry"},
                             {"direction":"outgoing","offset":0,"limit":1,
