@@ -97,7 +97,6 @@ public final class AutomationFunctionXrefs {
                 }
             }
         }
-        if(seen==MAX_VISITED && seen==budget) exhausted=false;
         boolean scanTruncated=seen==MAX_VISITED && !exhausted;
         boolean lookahead=seen>offset+rows.size();
         // Never advertise a continuation that cannot advance within the
