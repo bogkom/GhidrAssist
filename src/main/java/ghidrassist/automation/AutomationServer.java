@@ -211,11 +211,10 @@ public final class AutomationServer implements AutoCloseable {
                     if (go == null || !go.goTo(target, program)) throw new IllegalStateException("Listing navigation unavailable");
                     result.addProperty("requested_address", target.toString());
                 } else if ("decompiler.start".equals(method)) {
-                    if(program==null) throw new IllegalStateException("No active program");
                     var viewer=plugin.getTool().getService(ghidra.app.services.CodeViewerService.class);
                     ProgramLocation location=viewer==null ? null : viewer.getCurrentLocation();
-                    var function=location==null || location.getAddress()==null ? null :
-                        program.getFunctionManager().getFunctionContaining(location.getAddress());
+                    var function=AutomationFunctionLocation.require(
+                        program,location,"decompiler");
                     result.add("decompiler",decompiler.start(program,function));
                 } else if ("decompiler.status".equals(method)) {
                     int offset=AutomationRpcPagination.pageInt(
@@ -259,16 +258,10 @@ public final class AutomationServer implements AutoCloseable {
                         program,origin,entry,depth,offset,limit,
                         revision,expectedRoot,expectedOrigin,expectedDepth));
                 } else if ("analysis.bundle".equals(method)) {
-                    if(program==null) throw new IllegalStateException("No active program");
                     var viewer=plugin.getTool().getService(ghidra.app.services.CodeViewerService.class);
                     ProgramLocation location=viewer==null ? null : viewer.getCurrentLocation();
-                    if(location!=null && location.getProgram()!=program)
-                        throw new IllegalStateException(
-                            "Stale analysis bundle location belongs to another program");
-                    var function=location==null || location.getAddress()==null ? null :
-                        program.getFunctionManager().getFunctionContaining(location.getAddress());
-                    if(function==null)
-                        throw new IllegalStateException("No function at Listing location");
+                    var function=AutomationFunctionLocation.require(
+                        program,location,"analysis bundle");
                     JsonObject bundle=AutomationAnalysisBundle.capture(program,function);
                     long bundleRevision=bundle.get("revision").getAsLong();
                     if(program.getModificationNumber()!=bundleRevision)
@@ -279,22 +272,18 @@ public final class AutomationServer implements AutoCloseable {
                 } else if ("function.snapshot".equals(method)) {
                     var viewer=plugin.getTool().getService(ghidra.app.services.CodeViewerService.class);
                     ProgramLocation activeLocation=viewer==null ? null : viewer.getCurrentLocation();
-                    var function=activeLocation==null || activeLocation.getAddress()==null
-                        ? null : program.getFunctionManager().getFunctionContaining(activeLocation.getAddress());
-                    if(function==null) throw new IllegalStateException("No active function");
+                    var function=AutomationFunctionLocation.require(
+                        program,activeLocation,"function snapshot");
                     JsonObject info=new JsonObject();
                     info.addProperty("name",function.getName());
                     info.addProperty("entry",function.getEntryPoint().toString());
                     info.addProperty("body_addresses",function.getBody().getNumAddresses());
                     result.add("function",info);
                 } else if ("function.xrefs.body".equals(method)) {
-                    if(program==null) throw new IllegalStateException("No active program");
                     var viewer=plugin.getTool().getService(ghidra.app.services.CodeViewerService.class);
                     ProgramLocation location=viewer==null ? null : viewer.getCurrentLocation();
-                    if(location!=null && location.getProgram()!=program)
-                        throw new IllegalStateException("Stale function location belongs to another program");
-                    var function=location==null || location.getAddress()==null ? null :
-                        program.getFunctionManager().getFunctionContaining(location.getAddress());
+                    var function=AutomationFunctionLocation.require(
+                        program,location,"function");
                     int offset=AutomationRpcPagination.pageInt(
                         args,"offset",0,0,AutomationFunctionXrefs.MAX_OFFSET);
                     int limit=AutomationRpcPagination.pageInt(
@@ -315,15 +304,10 @@ public final class AutomationServer implements AutoCloseable {
                         program,function,direction,offset,limit,revision,entry,
                         expectedDirection));
                 } else if ("function.mmio.refs".equals(method)) {
-                    if(program==null) throw new IllegalStateException("No active program");
                     var viewer=plugin.getTool().getService(ghidra.app.services.CodeViewerService.class);
                     ProgramLocation location=viewer==null ? null : viewer.getCurrentLocation();
-                    if(location!=null && location.getProgram()!=program)
-                        throw new IllegalStateException(
-                            "Stale function location belongs to another program");
-                    var function=location==null || location.getAddress()==null ? null :
-                        program.getFunctionManager().getFunctionContaining(
-                            location.getAddress());
+                    var function=AutomationFunctionLocation.require(
+                        program,location,"function");
                     int offset=AutomationRpcPagination.pageInt(args,"offset",0,0,
                         AutomationFunctionMmioRefs.MAX_OFFSET);
                     int limit=AutomationRpcPagination.pageInt(args,"limit",100,1,
@@ -338,15 +322,10 @@ public final class AutomationServer implements AutoCloseable {
                     result.add("mmio_refs",AutomationFunctionMmioRefs.query(
                         program,function,offset,limit,revision,entry));
                 } else if ("function.xrefs".equals(method)) {
-                    if(program==null) throw new IllegalStateException("No active program");
                     var viewer=plugin.getTool().getService(ghidra.app.services.CodeViewerService.class);
                     ProgramLocation activeLocation=viewer==null ? null : viewer.getCurrentLocation();
-                    if(activeLocation!=null && activeLocation.getProgram()!=program)
-                        throw new IllegalStateException(
-                            "Stale function location belongs to another program");
-                    var function=activeLocation==null || activeLocation.getAddress()==null
-                        ? null : program.getFunctionManager().getFunctionContaining(
-                            activeLocation.getAddress());
+                    var function=AutomationFunctionLocation.require(
+                        program,activeLocation,"function");
                     int offset=AutomationRpcPagination.pageInt(args,"offset",0,0,
                         AutomationEntryXrefs.MAX_OFFSET);
                     int limit=AutomationRpcPagination.pageInt(args,"limit",100,1,
