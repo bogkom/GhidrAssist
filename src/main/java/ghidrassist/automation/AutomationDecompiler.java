@@ -1,6 +1,7 @@
 package ghidrassist.automation;
 
 import com.google.gson.JsonObject;
+import ghidrassist.hardware.HardwareReportPagination;
 import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileResults;
 import ghidra.program.model.listing.Function;
@@ -31,6 +32,17 @@ public final class AutomationDecompiler implements AutoCloseable {
     private volatile String functionEntry="";
     private volatile boolean closed;
 
+    /**
+     * Retain a bounded UTF-16 prefix without ever publishing half of a
+     * supplementary code point. This validates every retained code unit.
+     */
+    private static String retainBoundedOutput(String text) {
+        if(text==null) throw new IllegalArgumentException("Empty Decompiler result");
+        if(text.isEmpty()) return "";
+        int limit=Math.min(text.length(),MAX_RETAINED_CHARACTERS);
+        return HardwareReportPagination.slice(text,0,limit).text();
+    }
+
     public synchronized JsonObject start(Program program, Function function) {
         if(closed) throw new IllegalStateException("Decompiler closed");
         if(program==null || function==null || function.getProgram()!=program)
@@ -59,9 +71,11 @@ public final class AutomationDecompiler implements AutoCloseable {
                 text=result.getDecompiledFunction().getC();
                 if(text==null) throw new IllegalStateException("Empty Decompiler result");
                 // Store a bounded response. No unbounded LLM context expansion.
+                // Keep UTF-16 coordinates for compatibility, but never split
+                // a surrogate pair before JSON/UTF-8 transport.
                 originalCharacters=text.length();
                 truncated=originalCharacters>MAX_RETAINED_CHARACTERS;
-                if(truncated) text=text.substring(0,MAX_RETAINED_CHARACTERS);
+                text=retainBoundedOutput(text);
             }catch(Exception ex){
                 failure=ex.getClass().getSimpleName()+": "+ex.getMessage();
             } finally { decompiler.dispose(); }
@@ -114,9 +128,17 @@ public final class AutomationDecompiler implements AutoCloseable {
             return result;
         }
         int retained=output.length();
-        String page=offset>=retained ? "" :
-            output.substring(offset,Math.min(retained,offset+limit));
-        int nextOffset=offset+page.length();
+        String page="";
+        int nextOffset=offset;
+        boolean hasMore=offset<retained;
+        // limit=0 is the existing status-only poll. Positive page sizes use
+        // the same UTF-16-safe transport boundary as report/export.
+        if(limit>0 && offset<retained) {
+            var slice=HardwareReportPagination.slice(output,offset,limit);
+            page=slice.text();
+            nextOffset=slice.nextOffset();
+            hasMore=slice.hasMore();
+        }
         boolean completed="COMPLETED".equals(state);
         result.addProperty("total_characters",retained);
         result.addProperty("retained_characters",retained);
@@ -126,9 +148,10 @@ public final class AutomationDecompiler implements AutoCloseable {
         result.addProperty("source_complete",completed && !outputTruncated);
         result.addProperty("offset",offset);
         result.addProperty("limit",limit);
+        result.addProperty("offset_unit","utf16_code_units");
         result.addProperty("returned",page.length());
         result.addProperty("next_offset",nextOffset);
-        result.addProperty("has_more",nextOffset<retained);
+        result.addProperty("has_more",hasMore);
         result.addProperty("text",page);
         if(!error.isEmpty())result.addProperty("error",error);
         return result;

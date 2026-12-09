@@ -214,20 +214,30 @@ UUID and rejects a task mismatch. This prevents a continuation page from
 silently switching to a newer Decompiler job.
 
 Each non-stale response exposes `task_id`, `state`, `entry`,
-`source_revision`, `offset`, `limit`, `returned`, `next_offset`,
-`has_more`, and bounded `text`. `total_characters` is retained for
-compatibility and means the number of characters actually retained by the
-server; the equivalent explicit field is `retained_characters`.
-The server retains at most **262144** characters and pages at most **8192**
-characters per request.
+`source_revision`, `offset`, `limit`, `offset_unit`, `returned`,
+`next_offset`, `has_more`, and bounded `text`. `offset_unit` is
+`utf16_code_units`: the legacy `total_characters`,
+`retained_characters`, `source_characters`, offsets, limits and returned
+counts all use Java `String` UTF-16 code-unit coordinates. The server
+retains at most **262144** code units and pages at most **8192** per request.
+
+Both the retention cap and every positive-size response page are Unicode-safe:
+a valid surrogate pair is never split before JSON/UTF-8 transport. If a
+requested cursor points inside a pair, or retained pseudocode contains
+malformed UTF-16, the request fails closed. As with report/export,
+`limit=1` at a supplementary code point fails rather than returning an
+empty nonterminal page or exceeding the requested bound. `limit=0` remains
+the existing status-only poll and transfers no pseudocode.
 
 After a task reaches `COMPLETED`, `source_characters_known=true` and
 `source_characters` reports the Decompiler string length before the
 retention cap. `output_truncated=true` / `source_complete=false` make a
 larger source result explicit instead of silently presenting the retained
-prefix as complete. `has_more` refers only to the retained bounded output;
-a client must also inspect `output_truncated` before claiming the complete
-Decompiler source was captured.
+prefix as complete. If the cap itself would bisect a surrogate pair, the
+retained prefix backs up one code unit, so `retained_characters` may be one
+unit below the nominal cap. `has_more` refers only to the retained bounded
+output; a client must also inspect `output_truncated` before claiming the
+complete Decompiler source was captured.
 
 Switching the active Program object or changing its revision still returns
 `STALE` without pseudocode. A wrong task UUID fails closed. Example:
