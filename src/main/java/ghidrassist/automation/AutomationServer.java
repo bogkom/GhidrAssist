@@ -96,7 +96,8 @@ public final class AutomationServer implements AutoCloseable {
     }
 
     private JsonObject dispatch(JsonObject request) throws Exception {
-        String method=AutomationRpcPagination.requiredString(\n            request,"method",64,false);
+        String method=AutomationRpcPagination.requiredString(
+            request,"method",64,false);
         JsonObject args = request.has("params") ? request.getAsJsonObject("params") : new JsonObject();
         if ("agentic.review.binding.create".equals(method)) {
             // The native full-input fingerprint can scan bounded memory,
@@ -196,7 +197,8 @@ public final class AutomationServer implements AutoCloseable {
                         args,"limit",32,1,AutomationListing.MAX_LIMIT);
                     Long expectedRevision=AutomationRpcPagination.optionalRevision(
                         args,"expected_revision");
-                    String start=AutomationRpcPagination.boundedString(\n                        args,"address","",128,true);
+                    String start=AutomationRpcPagination.boundedString(
+                        args,"address","",128,true);
                     if(offset>0 && (expectedRevision==null || start.isBlank()))
                         throw new IllegalArgumentException(
                             "Subsequent Listing page requires explicit start address and Program revision");
@@ -204,7 +206,8 @@ public final class AutomationServer implements AutoCloseable {
                         program,location,start,offset,limit,expectedRevision));
                 } else if ("listing.goto".equals(method)) {
                     if (program == null) throw new IllegalStateException("No active program");
-                    String address=AutomationRpcPagination.requiredString(\n                        args,"address",128,false);
+                    String address=AutomationRpcPagination.requiredString(
+                        args,"address",128,false);
                     var target = program.getAddressFactory().getAddress(address);
                     if (target == null || !program.getMemory().contains(target)) throw new IllegalArgumentException("Invalid program address");
                     GoToService go = plugin.getTool().getService(GoToService.class);
