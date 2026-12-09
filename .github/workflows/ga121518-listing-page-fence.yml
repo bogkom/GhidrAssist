@@ -20,7 +20,6 @@ on:
       - 'tests/automation/test_api_completion_surface.py'
       - 'tests/automation/test_call_paths.py'
       - 'tests/automation/test_report_unicode_transport.py'
-      - 'tests/automation/test_report_unicode_transport.py'
       - '.github/workflows/ga121518-listing-page-fence.yml'
   push:
     branches: [master]
@@ -42,6 +41,7 @@ on:
       - 'tools/ga18-wyse-function-xrefs-smoke.py'
       - 'tests/automation/test_api_completion_surface.py'
       - 'tests/automation/test_call_paths.py'
+      - 'tests/automation/test_report_unicode_transport.py'
   workflow_dispatch:
 permissions:
   contents: read
