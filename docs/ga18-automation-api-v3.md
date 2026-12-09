@@ -115,8 +115,11 @@ approval remain separate gates.
 
 The real CodeBrowser/Bearer regression accepts the charset-qualified canonical
 media type and rejects a query-bearing `/rpc?...` request and a
-`text/plain` body. Local transport tests also reject short, long, uppercase
-or non-hex session bearer receipts.
+`text/plain` body. The shipped CLI mirrors the server's 64 KiB request-body
+ceiling before opening the loopback connection and requires `params` to be
+an actual JSON-object source (`dict`), so falsey lists/strings/booleans are
+not silently rewritten to an empty parameter object. Local transport tests
+also reject short, long, uppercase or non-hex session bearer receipts.
 
 The CLI treats the session JSON as a local bearer credential, not an ordinary
 input file. It performs `lstat` before opening, requires a regular file,
