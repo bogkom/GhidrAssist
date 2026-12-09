@@ -16,6 +16,7 @@ on:
       - 'src/main/java/ghidrassist/automation/AutomationFunctionMmioRefs.java'
       - 'src/main/java/ghidrassist/automation/AutomationAnalysisBundle.java'
       - 'src/main/java/ghidrassist/automation/AutomationServer.java'
+      - 'src/main/java/ghidrassist/automation/AutomationFunctionLocation.java'
       - 'src/main/java/ghidrassist/automation/AutomationDecompiler.java'
       - 'tools/ghidrassist-agent'
       - 'tests/automation/test_api_completion_surface.py'
