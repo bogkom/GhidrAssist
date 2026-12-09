@@ -96,8 +96,14 @@ public final class HardwareSimProtectionTimerWitnessSelfTest {
             "Independently reviewed 8/16-bit diagram masks");
         ok(good.rows().stream().filter(x->x.reviewed().writeOnce()).count()==6 &&
             good.rows().stream().filter(x->x.reviewed().physicalPage()==224).count()==6 &&
-            good.rows().stream().filter(x->x.reviewed().physicalPage()==225).count()==4,
-            "Only six SYPCR write-once fields; two distinct printed/physical folios");
+            good.rows().stream().filter(x->x.reviewed().physicalPage()==225).count()==4 &&
+            profile.register("SYPCR").writePolicy==
+                HardwareProfiles.WritePolicy.WRITE_ONCE_AFTER_RESET &&
+            profile.register("PICR").writePolicy==
+                HardwareProfiles.WritePolicy.READ_WRITE &&
+            profile.register("PITR").writePolicy==
+                HardwareProfiles.WritePolicy.READ_WRITE,
+            "Six pinned SYPCR fields agree with whole-register write-once policy; PICR/PITR remain read-write");
         ok(!HardwareSimProtectionTimerPublisherPins.allTenMatch(good) &&
             HardwareSimProtectionTimerPublisherPins.matches(good)<10,
             "A synthetic page must not pass all ten original publisher paragraph checks");
