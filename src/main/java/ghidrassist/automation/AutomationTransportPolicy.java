@@ -8,11 +8,23 @@ import java.util.regex.Pattern;
 public final class AutomationTransportPolicy {
     public static final int TOKEN_HEX_CHARS=64;
     public static final int AUTHORIZATION_CHARS="Bearer ".length()+TOKEN_HEX_CHARS;
+    public static final int MAX_REQUEST_BYTES=65536;
+    public static final int MAX_RESPONSE_BYTES=1048576;
     private static final Pattern SESSION_TOKEN=Pattern.compile("[0-9a-f]{64}");
     private static final Pattern DECIMAL_PORT=
         Pattern.compile("0|[1-9][0-9]{0,4}");
 
     private AutomationTransportPolicy() {}
+
+    public static void requireRequestBytes(int bytes) {
+        if(bytes<0 || bytes>MAX_REQUEST_BYTES)
+            throw new IllegalArgumentException("Automation request too large");
+    }
+
+    public static void requireResponseBytes(int bytes) {
+        if(bytes<0 || bytes>MAX_RESPONSE_BYTES)
+            throw new IllegalStateException("Automation response too large");
+    }
 
     public static boolean validToken(String token) {
         return token!=null && SESSION_TOKEN.matcher(token).matches();
