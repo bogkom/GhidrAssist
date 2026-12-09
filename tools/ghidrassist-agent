@@ -1728,6 +1728,9 @@ def main():
                         help="Opaque revision from first analysis.report/export page")
     parser.add_argument("--page-size", type=int, default=32)
     parser.add_argument("--expected-entry", default="")
+    parser.add_argument("--expected-direction",
+                        choices=("incoming","outgoing","both"),default=None,
+                        help="Direction receipt from first function-xrefs-body page")
     parser.add_argument("--expected-root", default="")
     parser.add_argument("--expected-origin", choices=("reset","entry"), default=None)
     parser.add_argument("--expected-max-depth", type=int, default=None)
@@ -1749,10 +1752,16 @@ def main():
             or args.expected_revision is None):
         parser.error("listing-range: nonzero offset requires an explicit "
                      "first-page start address and --expected-revision")
-    if args.action in ("xrefs","function-xrefs-body","function-mmio-refs") and args.offset > 0 and (
+    if args.action in ("xrefs","function-mmio-refs") and args.offset > 0 and (
             args.expected_revision is None or not args.expected_entry):
         parser.error(args.action+": nonzero offset requires --expected-revision "
                      "and --expected-entry from the first page")
+    if args.action=="function-xrefs-body" and args.offset>0 and (
+            args.expected_revision is None or not args.expected_entry
+            or args.expected_direction is None):
+        parser.error("function-xrefs-body: nonzero offset requires "
+                     "--expected-revision, --expected-entry and "
+                     "--expected-direction from the first page")
     if args.action=="paths" and args.offset>0 and (
             args.expected_revision is None or not args.expected_root
             or not args.expected_origin or args.expected_max_depth is None):
@@ -2021,11 +2030,17 @@ def main():
         parser.error("nonzero Agentic offset requires expected run, findings revision and Program revision")
     if method=="listing.range" and args.offset>0 and args.expected_revision is None:
         parser.error("nonzero Listing offset requires an exact Program revision")
-    if method in ("function.xrefs","function.xrefs.body","function.mmio.refs") and args.offset>0 and (
+    if method in ("function.xrefs","function.mmio.refs") and args.offset>0 and (
             args.expected_revision is None or not args.expected_entry):
         parser.error("nonzero function-evidence offset requires revision and function entry")
+    if method=="function.xrefs.body" and args.offset>0 and (
+            args.expected_revision is None or not args.expected_entry
+            or args.expected_direction is None):
+        parser.error("nonzero body XREF offset requires revision, function entry and direction")
     if args.expected_entry and method not in ("function.xrefs","function.xrefs.body","function.mmio.refs"):
         parser.error("--expected-entry is only valid with xrefs, function-xrefs-body or function-mmio-refs")
+    if args.expected_direction is not None and method!="function.xrefs.body":
+        parser.error("--expected-direction is only valid with function-xrefs-body")
     if (args.expected_root or args.expected_origin is not None or
             args.expected_max_depth is not None) and method!="analysis.paths":
         parser.error("--expected-root/--expected-origin/--expected-max-depth are only valid with paths")
@@ -2061,7 +2076,9 @@ def main():
                   if method=="function.xrefs" else
                   {"offset":args.offset, "limit":args.limit, "direction":args.direction,
                    "expected_entry":args.expected_entry,
-                   **({"expected_revision":args.expected_revision} if args.expected_revision is not None else {})}
+                   **({"expected_revision":args.expected_revision} if args.expected_revision is not None else {}),
+                   **({"expected_direction":args.expected_direction}
+                      if args.expected_direction is not None else {})}
                   if method=="function.xrefs.body" else
                   {"offset":args.offset, "limit":args.limit,
                    "expected_entry":args.expected_entry,

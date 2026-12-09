@@ -529,6 +529,49 @@ def main():
                                 int(row.get("to","0"),16)==0xFFFA00
                                 for row in refs.get("rows",[])):
                             raise RuntimeError("HTTP body XREF missing real static SIMCR write")
+                        body_next=refs.get("next_offset")
+                        if not isinstance(body_next,int) or body_next<=0:
+                            raise RuntimeError("HTTP body XREF did not publish a usable next offset")
+                        body_terminal=http_call("function.xrefs.body",{
+                            "direction":"outgoing","offset":body_next,"limit":1,
+                            "expected_revision":revision,
+                            "expected_entry":entry,
+                            "expected_direction":"outgoing"}).get("body_xrefs",{})
+                        if (body_terminal.get("entry")!=entry or
+                                body_terminal.get("revision")!=revision or
+                                body_terminal.get("direction")!="outgoing" or
+                                body_terminal.get("offset")!=body_next):
+                            raise RuntimeError(
+                                "HTTP anchored body XREF continuation changed source identity")
+                        if refs.get("total_known") is True and not refs.get("has_more"):
+                            if (body_terminal.get("rows")!=[] or
+                                    body_terminal.get("has_more") is not False):
+                                raise RuntimeError(
+                                    "HTTP body XREF terminal page was not stable and empty")
+                        for changed_direction in ("incoming","both"):
+                            try:
+                                http_call("function.xrefs.body",{
+                                    "direction":changed_direction,
+                                    "offset":1,"limit":1,
+                                    "expected_revision":revision,
+                                    "expected_entry":entry,
+                                    "expected_direction":"outgoing"})
+                            except HTTPError as error:
+                                if error.code!=400: raise
+                            else:
+                                raise RuntimeError(
+                                    "Body XREF continuation accepted changed direction: "+
+                                    changed_direction)
+                        try:
+                            http_call("function.xrefs.body",{
+                                "direction":"outgoing","offset":1,"limit":1,
+                                "expected_revision":revision,
+                                "expected_entry":entry})
+                        except HTTPError as error:
+                            if error.code!=400: raise
+                        else:
+                            raise RuntimeError(
+                                "Body XREF continuation accepted without direction receipt")
                         for invalid in (
                             {"direction":"outgoing","offset":0,"limit":101},
                             {"direction":"outgoing","offset":0,"limit":1,
@@ -552,7 +595,8 @@ def main():
                                 {"address":pc,"offset":1,"limit":1}),
                             ("function.xrefs.body",
                                 {"direction":"outgoing","offset":1,"limit":1,
-                                 "expected_entry":entry})):
+                                 "expected_entry":entry,
+                                 "expected_direction":"outgoing"})):
                             for value in malformed:
                                 bad={**base,"expected_revision":value}
                                 try:

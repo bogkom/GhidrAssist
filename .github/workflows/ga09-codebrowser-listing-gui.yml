@@ -12,6 +12,7 @@ on:
       - 'src/main/java/ghidrassist/hardware/HardwareMmioExplorer.java'
       - 'src/main/java/ghidrassist/GhidrAssistPluginPackage.java'
       - 'src/main/java/ghidrassist/automation/AutomationEntryXrefs.java'
+      - 'src/main/java/ghidrassist/automation/AutomationFunctionXrefs.java'
       - 'src/main/java/ghidrassist/automation/AutomationFunctionMmioRefs.java'
       - 'src/main/java/ghidrassist/automation/AutomationAnalysisBundle.java'
       - 'src/main/java/ghidrassist/automation/AutomationServer.java'

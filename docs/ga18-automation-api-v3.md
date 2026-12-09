@@ -780,23 +780,29 @@ are rejected. The original `listing.snapshot` response is unchanged.
 New read-only `function.xrefs.body` uses the current CodeBrowser function,
 `direction` (`incoming`, `outgoing`, or `both`, default `both`),
 `offset` (0..4096), `limit` (1..100, default 50), optional
-`expected_revision` and `expected_entry`. Incoming uses all Ghidra
-reference destinations in the body's AddressSet, including offcut targets;
-outgoing uses reference sources in that set. `both` orders incoming then
-outgoing; internal body references may appear twice with distinct direction.
-Rows have `from`, `to`, `type`, `direction`, `source_in_body`,
-`target_in_body`. The result reports `next_offset`, `has_more`,
-`total_known` and `scan_truncated`; iteration never exceeds the bounded
-8192-reference scan budget. This does not infer unresolved indirect calls.
-The original `function.xrefs` remains incoming-entry-only and unchanged.
+`expected_revision`, `expected_entry` and `expected_direction`.
+A nonzero offset requires all three values copied from the first page:
+Program revision, exact function entry and the original direction. Changing
+`incoming` / `outgoing` / `both` while retaining the same offset and
+Program revision fails closed rather than splicing different ordered streams.
+Incoming uses all Ghidra reference destinations in the body's AddressSet,
+including offcut targets; outgoing uses reference sources in that set.
+`both` orders incoming then outgoing; internal body references may appear
+twice with distinct direction. Rows have `from`, `to`, `type`,
+`direction`, `source_in_body`, `target_in_body`. The result reports
+`next_offset`, `has_more`, `total_known` and `scan_truncated`;
+iteration never exceeds the bounded 8192-reference scan budget. This does not
+infer unresolved indirect calls. The original `function.xrefs` remains
+incoming-entry-only and unchanged.
 
 CLI examples (matching updated client required):
 
 ```sh
 ghidrassist-agent listing-range 00000100 --offset 0 --limit 16
 ghidrassist-agent listing-range 00000100 --offset 16 --limit 16 --expected-revision 7
-ghidrassist-agent function-xrefs-body --direction both --offset 0 --limit 50
-ghidrassist-agent function-xrefs-body --direction outgoing --expected-entry 00000100 --expected-revision 7
+ghidrassist-agent function-xrefs-body --direction outgoing --offset 0 --limit 50
+ghidrassist-agent function-xrefs-body --direction outgoing --offset 50 --limit 50 \
+  --expected-entry 00000100 --expected-revision 7 --expected-direction outgoing
 ```
 
 The RPC operations do not write Ghidra database content, enable

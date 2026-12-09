@@ -4,6 +4,7 @@ on:
     paths:
       - 'src/main/java/ghidrassist/automation/AutomationListing.java'
       - 'src/main/java/ghidrassist/automation/AutomationEntryXrefs.java'
+      - 'src/main/java/ghidrassist/automation/AutomationFunctionXrefs.java'
       - 'src/main/java/ghidrassist/automation/AutomationCallPaths.java'
       - 'src/main/java/ghidrassist/automation/AutomationFunctionMmioRefs.java'
       - 'src/main/java/ghidrassist/automation/AutomationAnalysisBundle.java'
@@ -21,6 +22,7 @@ on:
     paths:
       - 'src/main/java/ghidrassist/automation/AutomationListing.java'
       - 'src/main/java/ghidrassist/automation/AutomationEntryXrefs.java'
+      - 'src/main/java/ghidrassist/automation/AutomationFunctionXrefs.java'
       - 'src/main/java/ghidrassist/automation/AutomationCallPaths.java'
       - 'src/main/java/ghidrassist/automation/AutomationFunctionMmioRefs.java'
       - 'src/main/java/ghidrassist/automation/AutomationAnalysisBundle.java'
