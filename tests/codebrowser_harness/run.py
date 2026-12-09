@@ -372,6 +372,8 @@ def main():
                                 raise RuntimeError("Actual ReAct+HTTP+CLI source proof incomplete")
                         def http_call(method,params=None):
                             message=json.dumps({"method":method,"params":params or {}}).encode()
+                            trace_method=method.encode(
+                                "ascii","backslashreplace").decode("ascii")
                             call=Request(
                                 "http://127.0.0.1:%d/rpc"%receipt["port"],
                                 data=message,
@@ -383,12 +385,12 @@ def main():
                                     data=json.loads(reply.read())
                                 if args.source_pairs_probe:
                                     with (out/"source-pairs-rpc-methods.log").open("a") as trace:
-                                        trace.write(method+" OK"+chr(10))
+                                        trace.write(trace_method+" OK"+chr(10))
                                 return data
                             except HTTPError as failure:
                                 if args.source_pairs_probe:
                                     with (out/"source-pairs-rpc-methods.log").open("a") as trace:
-                                        trace.write(method+" HTTP "+str(failure.code)+chr(10))
+                                        trace.write(trace_method+" HTTP "+str(failure.code)+chr(10))
                                 raise
                         # Idempotent same-project open, with no reload/DB edit.
                         current_open=http_call("project.program.open",
