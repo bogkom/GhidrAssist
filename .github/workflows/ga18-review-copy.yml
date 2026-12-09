@@ -9,6 +9,7 @@ on:
       - 'tools/ghidrassist-agent*'
       - 'tests/codebrowser_harness/**'
       - 'tests/automation/**'
+      - 'tools/tests/test_report_set_checkpoint.py'
       - '.github/workflows/ga18-review-copy.yml'
   workflow_dispatch:
 
@@ -24,6 +25,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+      - name: Deterministic report-set generation/checkpoint contract
+        run: python3 tools/tests/test_report_set_checkpoint.py -v
       - name: Install isolated X11
         run: |
           sudo apt-get update -qq
