@@ -106,12 +106,13 @@ class LauncherContract(unittest.TestCase):
 
             real=root/"real-state"
             real.mkdir()
+            original_mode=real.stat().st_mode & 0o777
             linked=root/"linked-state"
             linked.symlink_to(real,target_is_directory=True)
             with self.assertRaisesRegex(ValueError,"not a symlink"):
                 launcher._prepare_private_real_directory(
                     linked,"Session directory")
-            self.assertEqual(real.stat().st_mode & 0o777,0o755,
+            self.assertEqual(real.stat().st_mode & 0o777,original_mode,
                 "refusal must occur before chmod follows the symlink")
 
         code=LAUNCHER.read_text(encoding="utf-8")
