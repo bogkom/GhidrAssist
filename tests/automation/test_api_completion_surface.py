@@ -336,6 +336,7 @@ class ApiCompletion(unittest.TestCase):
         server=(ROOT/"src/main/java/ghidrassist/automation/AutomationServer.java").read_text()
         ui=(ROOT/"src/main/java/ghidrassist/ui/GhidrAssistUI.java").read_text()
         hw=(ROOT/"src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java").read_text()
+        cli=(ROOT/"tools/ghidrassist-agent").read_text()
         for name in ("ui.tab.select","ui.table.select","project.program.open","hardware.cancel","analysis.report","analysis.export"):
             self.assertIn('"'+name+'"',server)
         self.assertIn("automationSelectTab",ui)
