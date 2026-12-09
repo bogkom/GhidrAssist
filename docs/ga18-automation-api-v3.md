@@ -103,6 +103,24 @@ media type and rejects a query-bearing `/rpc?...` request and a
 `text/plain` body. Local transport tests also reject short, long, uppercase
 or non-hex session bearer receipts.
 
+### Bounded Automation HTTP workers
+
+The opt-in loopback server uses a dedicated bounded executor rather than an
+unbounded cached thread pool. At most **4** Automation RPC worker threads run
+concurrently and at most **32** additional requests wait in the executor
+queue. When both bounds are saturated, `CallerRunsPolicy` applies
+backpressure in the JDK HttpServer dispatch path instead of allocating more
+Automation workers or growing an unbounded queue. Worker threads are daemon
+threads and may retire after 30 seconds idle.
+
+The executor is owned by the Automation server lifecycle. `close()` stops
+the Decompiler and HTTP server and calls `shutdownNow()` on the RPC
+executor; failure to publish the ready receipt follows the same cleanup path.
+A pure Java deterministic regression blocks all four workers, fills all 32
+queue slots and verifies that the overflow task executes synchronously in the
+caller without exceeding the worker bound. This is resource/lifecycle
+hardening only and does not increase transport or write authority.
+
 ### Unambiguous bounded request JSON
 
 Before Gson constructs the dispatch tree, Automation v3 performs a separate
