@@ -136,6 +136,17 @@ file satisfies this contract. Symlinks, directories and FIFOs are rejected
 before reading, so an explicitly supplied session path cannot redirect or
 block the client through a special file. Reads remain bounded to 16 KiB.
 
+Private offline checkpoint publication uses the same fail-closed local-file
+policy. On POSIX, the destination directory is opened once with
+`O_DIRECTORY|O_NOFOLLOW`; temporary creation, exclusive hard-link
+publication and cleanup are then all addressed through that one directory
+descriptor. The named parent path is compared with the opened directory inode
+immediately before and after publication. If the directory is renamed or
+replaced during the operation, the just-published link is removed through the
+anchored descriptor and the operation fails instead of reporting a receipt at
+a newly resolved path. The destination itself still uses create-no-overwrite
+semantics and checkpoint files remain owner-private.
+
 ### Bounded Automation HTTP workers
 
 The opt-in loopback server uses a dedicated bounded executor rather than an
