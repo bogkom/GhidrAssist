@@ -62,6 +62,9 @@ class ApiCompletion(unittest.TestCase):
         self.assertIn("total_is_lower_bound",body)
         self.assertIn("boolean scanTruncated=seen==MAX_VISITED && !exhausted",body)
         self.assertIn("boolean hasMore=lookahead || (!exhausted && !scanTruncated)",body)
+        self.assertNotIn(
+            "if(seen==MAX_VISITED && seen==budget) exhausted=false",body,
+            "exactly MAX_VISITED exhausted references must remain complete")
         self.assertIn(
             "Subsequent body XREF page requires revision, function entry and direction",
             body)
