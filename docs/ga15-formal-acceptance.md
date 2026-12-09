@@ -45,7 +45,11 @@ GA-15 roadmap criterion:
 6. **Offline checkpoints and iteration history are evidence, not execution
    authority.**
    Persisted findings/history are revision-bound, bounded and independently
-   verifiable after CodeBrowser exit. They do not restore model state, grant
+   verifiable after CodeBrowser exit. Local Agentic review/checkpoint/binding
+   JSON is decoded as strict UTF-8 and structurally preflighted to at most 64
+   object/array nesting levels before Gson tree construction or recursive
+   canonicalization. Invalid bytes or excessive nesting cannot be normalized
+   into a different artifact. These files do not restore model state, grant
    tool access, authorize Apply, or by themselves prove a complete new run.
 
 7. **The accepted path includes genuine Ghidra 12.1.4 and the full extension
