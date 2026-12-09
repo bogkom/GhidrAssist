@@ -12,7 +12,9 @@ import ghidra.program.model.symbol.Reference;
  * incoming before outgoing and intentionally repeats internal references.
  */
 public final class AutomationFunctionXrefs {
-    private static final int MAX_VISITED=8192;
+    public static final int MAX_VISITED=8192;
+    public static final int MAX_OFFSET=MAX_VISITED-1;
+    public static final int MAX_LIMIT=100;
     private AutomationFunctionXrefs() {}
 
     private static JsonObject row(Function function, Reference ref, String direction) {
@@ -45,7 +47,7 @@ public final class AutomationFunctionXrefs {
         if(!"incoming".equals(direction) && !"outgoing".equals(direction) &&
                 !"both".equals(direction))
             throw new IllegalArgumentException("Invalid body XREF direction");
-        if(offset<0 || offset>4096 || limit<1 || limit>100)
+        if(offset<0 || offset>MAX_OFFSET || limit<1 || limit>MAX_LIMIT)
             throw new IllegalArgumentException("Invalid body XREF pagination");
         if(offset>0 && (expectedRevision==null ||
                 expectedEntry==null || expectedEntry.isBlank() ||
@@ -95,7 +97,12 @@ public final class AutomationFunctionXrefs {
                 }
             }
         }
-        if(seen==MAX_VISITED && seen==budget) exhausted=false;
+        boolean scanTruncated=seen==MAX_VISITED && !exhausted;
+        boolean lookahead=seen>offset+rows.size();
+        // Never advertise a continuation that cannot advance within the
+        // bounded scan. Unknown source beyond MAX_VISITED remains explicit
+        // through scan_truncated/total_is_lower_bound instead.
+        boolean hasMore=lookahead || (!exhausted && !scanTruncated);
         JsonObject result=new JsonObject();
         result.addProperty("entry",entry);
         result.addProperty("revision",revision);
@@ -104,9 +111,11 @@ public final class AutomationFunctionXrefs {
         result.addProperty("limit",limit);
         result.addProperty("returned",rows.size());
         result.addProperty("next_offset",offset+rows.size());
-        result.addProperty("has_more",seen>offset+rows.size() || !exhausted);
-        result.addProperty("scan_truncated",seen==MAX_VISITED && !exhausted);
+        result.addProperty("has_more",hasMore);
+        result.addProperty("visited",seen);
+        result.addProperty("scan_truncated",scanTruncated);
         result.addProperty("total_known",exhausted);
+        result.addProperty("total_is_lower_bound",!exhausted);
         if(exhausted)result.addProperty("total",seen);
         result.add("rows",rows);
         result.addProperty("evidence","Static Ghidra function-body references; no dynamic CALL or execution proof");

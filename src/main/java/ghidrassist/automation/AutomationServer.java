@@ -293,8 +293,10 @@ public final class AutomationServer implements AutoCloseable {
                         throw new IllegalStateException("Stale function location belongs to another program");
                     var function=location==null || location.getAddress()==null ? null :
                         program.getFunctionManager().getFunctionContaining(location.getAddress());
-                    int offset=AutomationRpcPagination.pageInt(args,"offset",0,0,4096);
-                    int limit=AutomationRpcPagination.pageInt(args,"limit",50,1,100);
+                    int offset=AutomationRpcPagination.pageInt(
+                        args,"offset",0,0,AutomationFunctionXrefs.MAX_OFFSET);
+                    int limit=AutomationRpcPagination.pageInt(
+                        args,"limit",50,1,AutomationFunctionXrefs.MAX_LIMIT);
                     String direction=AutomationRpcPagination.boundedString(
                         args,"direction","both",8,false);
                     String entry=AutomationRpcPagination.boundedString(
