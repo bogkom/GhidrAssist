@@ -682,6 +682,37 @@ public final class CodeBrowserMmioMain {
             var automationFunction=first.getFunctionManager().getFunctionAt(site);
             require(automationFunction!=null,
                 "Automation bounded-evidence fixture function missing");
+
+            // GA-18: the production resolver must never reinterpret a Listing
+            // location owned by another Program using the current Program's
+            // address space. This is a genuine two-Program Ghidra regression,
+            // independent of GUI event timing after a tab/program switch.
+            var resolved=ghidrassist.automation.AutomationFunctionLocation.require(
+                first,new ProgramLocation(first,site),"real fixture");
+            require(resolved==automationFunction,
+                "Active-function resolver changed the valid same-Program function");
+            boolean foreignLocationRefused=false;
+            try {
+                Address secondSite=second.getAddressFactory()
+                    .getDefaultAddressSpace().getAddress(0x20L);
+                ghidrassist.automation.AutomationFunctionLocation.require(
+                    first,new ProgramLocation(second,secondSite),"real fixture");
+            } catch(IllegalStateException expected) {
+                foreignLocationRefused=expected.getMessage()!=null &&
+                    expected.getMessage().contains("belongs to another program");
+            }
+            require(foreignLocationRefused,
+                "Foreign ProgramLocation was reinterpreted in active Program");
+            boolean missingLocationRefused=false;
+            try {
+                ghidrassist.automation.AutomationFunctionLocation.require(
+                    first,null,"real fixture");
+            } catch(IllegalStateException expected) {
+                missingLocationRefused="No active function".equals(expected.getMessage());
+            }
+            require(missingLocationRefused,
+                "Missing CodeBrowser location did not fail closed");
+
             JsonObject entryPage=ghidrassist.automation.AutomationEntryXrefs.query(
                 first,automationFunction,0,1,null,null);
             require(entryPage.get("revision").getAsLong()==automationBundleRevision &&
