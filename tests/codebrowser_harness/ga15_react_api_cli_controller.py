@@ -139,6 +139,40 @@ def main():
         "--expected-origin",paths["origin"],
         "--expected-max-depth",paths["max_depth"],success=False)
 
+    # GA-15/18: Decompiler continuation pages are bound to one exact
+    # asynchronous task. Exercise production CLI -> Bearer RPC -> live Ghidra.
+    decompile_start=command(args.session,"decompile")["decompiler"]
+    decompile_task=decompile_start["task_id"]
+    assert decompile_start["state"]=="RUNNING" and len(decompile_task)==36,decompile_start
+    deadline=time.monotonic()+45
+    while True:
+        decompile_page=command(args.session,"decompile-status",
+            "--task-id",decompile_task,"--offset",0,"--limit",16)["decompiler"]
+        if decompile_page["state"]!="RUNNING":
+            break
+        if time.monotonic()>=deadline:
+            raise AssertionError("Real Ghidra Decompiler task did not finish")
+        time.sleep(0.1)
+    assert decompile_page["state"]=="COMPLETED",decompile_page
+    assert decompile_page["task_id"]==decompile_task,decompile_page
+    assert decompile_page["source_characters_known"] is True,decompile_page
+    assert decompile_page["source_characters"]>=decompile_page["retained_characters"]>0,decompile_page
+    assert decompile_page["output_truncated"] is False,decompile_page
+    assert decompile_page["source_complete"] is True,decompile_page
+    assert decompile_page["returned"]==len(decompile_page["text"])<=16,decompile_page
+    assert decompile_page["next_offset"]==len(decompile_page["text"]),decompile_page
+    decompile_end=command(args.session,"decompile-status",
+        "--task-id",decompile_task,
+        "--offset",decompile_page["retained_characters"],
+        "--limit",16)["decompiler"]
+    assert decompile_end["text"]=="" and decompile_end["returned"]==0,decompile_end
+    assert decompile_end["has_more"] is False,decompile_end
+    command(args.session,"decompile-status","--offset",1,"--limit",1,
+            success=False)
+    wrong_task=decompile_task[:-1]+("0" if decompile_task[-1]!="0" else "1")
+    command(args.session,"decompile-status","--task-id",wrong_task,
+            "--offset",0,"--limit",1,success=False)
+
     # Bearer token enforcement by the *actual* production loopback server.
     payload=json.dumps({"method":"agentic.findings.page","params":{}}).encode()
     req=Request("http://127.0.0.1:%d/rpc"%session["port"],data=payload,

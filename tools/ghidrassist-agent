@@ -1777,6 +1777,9 @@ def main():
             args.expected_revision is None or not args.expected_generation):
         parser.error("review-preview: nonzero offset requires --expected-revision "
                      "and --expected-generation from the first page")
+    if args.action=="decompile-status" and args.offset>0 and not args.task_id:
+        parser.error("decompile-status: nonzero offset requires --task-id "
+                     "from decompiler.start/first status page")
     if args.action=="report-set-verify":
         if not args.input:
             parser.error("report-set-verify requires --input")
@@ -2112,8 +2115,9 @@ def main():
                   if method=="analysis.paths" else
                   {"profile": args.address} if method == "hardware.profile.select" else
                   {"address": args.address} if args.address else
-                  {"offset": args.offset, "limit": args.limit, "task_id": args.task_id}
-                  if method == "decompiler.status" else
+                  {"offset":args.offset,"limit":args.limit,
+                   **({"task_id":args.task_id} if args.task_id else {})}
+                  if method=="decompiler.status" else
                   {"filter":args.filter,"offset":args.offset,"limit":args.limit,
                    **({"expected_revision":args.expected_revision}
                       if args.expected_revision is not None else {}),
