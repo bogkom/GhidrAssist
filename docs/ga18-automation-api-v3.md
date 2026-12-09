@@ -118,6 +118,15 @@ media type and rejects a query-bearing `/rpc?...` request and a
 `text/plain` body. Local transport tests also reject short, long, uppercase
 or non-hex session bearer receipts.
 
+The CLI treats the session JSON as a local bearer credential, not an ordinary
+input file. It performs `lstat` before opening, requires a regular file,
+uses `O_NOFOLLOW` where available, and compares the pre-open and opened
+device/inode identity. On POSIX the receipt must be owned by the current user
+and expose no group/other permission bits; the launcher's existing `0600`
+file satisfies this contract. Symlinks, directories and FIFOs are rejected
+before reading, so an explicitly supplied session path cannot redirect or
+block the client through a special file. Reads remain bounded to 16 KiB.
+
 ### Bounded Automation HTTP workers
 
 The opt-in loopback server uses a dedicated bounded executor rather than an
