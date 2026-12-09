@@ -56,11 +56,17 @@ class ApiCompletion(unittest.TestCase):
         self.assertIn("getReferenceSourceIterator(function.getBody(),true)",body)
         self.assertIn("Body XREF revision mismatch",body)
         self.assertIn("Active function changed during body XREF pagination",body)
+        self.assertIn(
+            "Subsequent body XREF page requires revision, function entry and direction",
+            body)
+        self.assertIn("Body XREF direction changed during pagination",body)
         self.assertIn('"listing.range".equals(method)',server)
         self.assertIn('"function.xrefs.body".equals(method)',server)
+        self.assertIn('"expected_direction"',server)
         self.assertIn('"listing-range"',cli)
         self.assertIn('"function-xrefs-body"',cli)
         self.assertIn('parser.add_argument("--expected-revision"',cli)
+        self.assertIn('parser.add_argument("--expected-direction"',cli)
 
     def test_entry_xrefs_mmio_pages_and_analysis_bundle_are_bounded_and_revision_fenced(self):
         entry=(ROOT/"src/main/java/ghidrassist/automation/AutomationEntryXrefs.java").read_text()
@@ -134,6 +140,26 @@ class ApiCompletion(unittest.TestCase):
         self.assertIn('"expected_revision":xrefs.get("revision")',host)
         self.assertIn('"expected_entry":xrefs.get("entry")',host)
         self.assertIn('xrefs.get("total_known") is True',host)
+
+    def test_later_body_xref_page_requires_original_direction(self):
+        message=("function-xrefs-body: nonzero offset requires --expected-revision, "
+                 "--expected-entry and --expected-direction from the first page")
+        cases=[
+            ["function-xrefs-body","--offset","1"],
+            ["function-xrefs-body","--offset","1",
+             "--expected-revision","7","--expected-entry","00000020"],
+            ["function-xrefs-body","--offset","1",
+             "--expected-entry","00000020","--expected-direction","outgoing"],
+            ["function-xrefs-body","--offset","1",
+             "--expected-revision","7","--expected-direction","outgoing"],
+        ]
+        for args in cases:
+            with self.subTest(args=args):
+                completed=subprocess.run(
+                    [sys.executable,str(ROOT/"tools/ghidrassist-agent"),*args],
+                    capture_output=True,text=True,check=False)
+                self.assertEqual(2,completed.returncode)
+                self.assertIn(message,completed.stderr)
 
     def test_later_entry_xref_page_requires_original_entry_and_revision(self):
         cases=[
