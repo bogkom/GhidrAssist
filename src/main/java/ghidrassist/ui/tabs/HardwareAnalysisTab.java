@@ -513,7 +513,8 @@ public final class HardwareAnalysisTab extends JPanel {
             throw new IllegalStateException("Prior synthetic Apply must be undone or inspected before another");
         Program program=plugin.getCurrentProgram();
         if(copy) ghidrassist.automation.AutomationWritePolicy.requireReviewCopy(program,plugin.getTool().getProject());
-        else ghidrassist.automation.AutomationWritePolicy.requireSyntheticSafe(program);
+        else ghidrassist.automation.AutomationWritePolicy.requireSyntheticSafe(
+            program,plugin.getTool().getProject());
         if (!currentScan() || latestMarkdown==null || !latestConcrete)
             throw new IllegalStateException("Fresh explicit MC68332 analysis required");
         List<HardwareApplyPlan.Item> items=
@@ -567,7 +568,8 @@ public final class HardwareAnalysisTab extends JPanel {
             throw new IllegalStateException("Missing, consumed or mismatched approval token");
         Program program=plugin.getCurrentProgram();
         if(copy) ghidrassist.automation.AutomationWritePolicy.requireReviewCopy(program,plugin.getTool().getProject());
-        else ghidrassist.automation.AutomationWritePolicy.requireSyntheticSafe(program);
+        else ghidrassist.automation.AutomationWritePolicy.requireSyntheticSafe(
+            program,plugin.getTool().getProject());
         if(program!=automationApprovalProgram || !currentScan() ||
                 program.getModificationNumber()!=automationApprovalRevision)
             throw new IllegalStateException("Program or analysis changed after approval");
@@ -612,7 +614,8 @@ public final class HardwareAnalysisTab extends JPanel {
         if (!SwingUtilities.isEventDispatchThread()) throw new IllegalStateException("EDT required");
         Program program=plugin.getCurrentProgram();
         if(copy) ghidrassist.automation.AutomationWritePolicy.requireReviewCopy(program,plugin.getTool().getProject());
-        else ghidrassist.automation.AutomationWritePolicy.requireSyntheticSafe(program);
+        else ghidrassist.automation.AutomationWritePolicy.requireSyntheticSafe(
+            program,plugin.getTool().getProject());
         if(automationUndoCopy!=copy || program!=automationUndoProgram ||
                 program.getModificationNumber()!=automationUndoRevision ||
                 !program.canUndo())
