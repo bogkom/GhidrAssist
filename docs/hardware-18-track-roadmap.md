@@ -229,13 +229,51 @@ claim or write authority.
   authorization. Real CodeBrowser, ReAct/CLI, Agentic bridge, review-copy and
   full Java25/Ghidra 12.1.4 integration all passed on the exact HEAD.
 
+- [PR #520](https://github.com/bogkom/GhidrAssist/pull/520), exact HEAD
+  `df678076017e311c1fb92b1802a0dba84a680e55`, **9/9 pull-request
+  workflows SUCCESS**, squash-merged as
+  `30f061225aa0447eb0334767773b39979a19d09e`. The Java Automation
+  server and shipped Python client now share explicit 65536-byte request and
+  1048576-byte response ceilings. Oversized serialized success/error replies
+  are refused server-side rather than producing a response the official
+  client cannot consume.
+- [PR #521](https://github.com/bogkom/GhidrAssist/pull/521), exact HEAD
+  `11aeb41b2b0c060e2044e6e6128e0eb27c0e49da`, **8/8 pull-request
+  workflows SUCCESS**, squash-merged as
+  `f5b542b8d6cf8e3d6da04994c013762e52f220f2`. POSIX publication of all
+  private offline checkpoints and the launcher Bearer session receipt is now
+  anchored to one verified `O_DIRECTORY|O_NOFOLLOW` directory descriptor.
+  Temporary create, exclusive hard-link publication and rollback no longer
+  re-resolve a potentially replaced parent path; deterministic regressions
+  swap the directory during publication and require no receipt in either
+  location.
+- [PR #522](https://github.com/bogkom/GhidrAssist/pull/522), exact HEAD
+  `b49caeafa26abab02fa716df884b3be18b0fd2a7`, **2/2 pull-request
+  workflows SUCCESS**, squash-merged as
+  `07ca33fe0782470efb01cfe5090b295ba4f306d3`. Every launcher mode,
+  including launches without `--program`, now authenticates the filesystem
+  readiness receipt through a fresh Bearer `session.status` RPC and requires
+  `schema=3,status=READY` before publishing a private session. Supplying a
+  Program retains the stronger active+writable Program check.
+- [PR #523](https://github.com/bogkom/GhidrAssist/pull/523), exact HEAD
+  `a8ae7d013ad415c43d183ff2e8809daab83b9892`, **9/9 pull-request
+  workflows SUCCESS**, squash-merged as
+  `cc9a4684334826817d54465ab6661f4e9cdecfb7`. The authenticated
+  `session.status` now returns the current JVM `server_pid`; the launcher
+  requires it to equal the PID in the readiness receipt before promoting that
+  receipt to a Bearer session. Missing, string-valued or cross-process PIDs
+  fail closed. The first GA-09 extension-build attempt was externally blocked
+  by Maven Central HTTP 429; only that failed workflow was rerun on the same
+  exact HEAD, after which the complete 9/9 set passed including real
+  CodeBrowser/Xvfb and review-copy paths.
+
 **Scope/limits:** the hardening changes recorded in this checkpoint are
-transfer/completeness/source-isolation/input-contract, local-file/transport
-and synthetic-test capability hardening. They do not prove instruction
-execution, active SIMCR/MM, VBR/ISR state, physical CS mapping or private
-ECU411 behavior; they do not enable new production writes or reactivate
-Wyse/Precision/Supervisor execution. Existing formal GA-01–GA-18 acceptance
-remains the controlling criterion set.
+transfer/completeness/source-isolation/input-contract, local-file/transport,
+launcher process-identity and synthetic-test capability hardening. They do not
+prove instruction execution, active SIMCR/MM, VBR/ISR state, physical CS
+mapping or private ECU411 behavior; they do not enable new production writes
+or reactivate Wyse/Precision/Supervisor execution. Existing formal GA-01–GA-18
+acceptance remains the controlling criterion set.
 
 
 ## GA-14 — formalny odbiór source-safe firmware configuration comparison DONE (2026-12-08)
