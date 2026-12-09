@@ -8,6 +8,7 @@ from pathlib import Path
 import secrets
 import subprocess
 import shlex
+import stat
 import zipfile
 import sys
 import time
@@ -55,9 +56,34 @@ def _parse_unambiguous_json(raw):
     return value
 
 
-def _read_local_receipt(path):
-    with Path(path).open("rb") as stream:
-        raw = stream.read(LOCAL_RECEIPT_MAX_BYTES + 1)
+def _read_local_receipt(path, private=False):
+    """Read one bounded regular local receipt without following special files."""
+    location = Path(path).expanduser()
+    before = os.lstat(location)
+    if not stat.S_ISREG(before.st_mode):
+        raise ValueError("Local Automation receipt must be a regular file")
+    flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
+    flags |= getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(location, flags)
+    try:
+        opened = os.fstat(descriptor)
+        if (not stat.S_ISREG(opened.st_mode)
+                or (before.st_dev, before.st_ino) !=
+                   (opened.st_dev, opened.st_ino)):
+            raise ValueError("Local Automation receipt changed during open")
+        if private and os.name == "posix":
+            if hasattr(os, "getuid") and opened.st_uid != os.getuid():
+                raise ValueError(
+                    "Automation session receipt must be owned by this user")
+            if opened.st_mode & 0o077:
+                raise ValueError(
+                    "Automation session receipt permissions must be private")
+        if opened.st_size <= 0 or opened.st_size > LOCAL_RECEIPT_MAX_BYTES:
+            raise ValueError("Missing or oversized local Automation receipt")
+        with os.fdopen(descriptor, "rb", closefd=False) as stream:
+            raw = stream.read(LOCAL_RECEIPT_MAX_BYTES + 1)
+    finally:
+        os.close(descriptor)
     if not raw or len(raw) > LOCAL_RECEIPT_MAX_BYTES:
         raise ValueError("Missing or oversized local Automation receipt")
     return _parse_unambiguous_json(raw)
@@ -151,7 +177,7 @@ def main():
     os.chmod(session_file.parent, 0o700)
     if session_file.exists():
         try:
-            old = _read_local_receipt(session_file)
+            old = _read_local_receipt(session_file, private=True)
             pid = old.get("pid")
             if type(pid) is not int or pid <= 0 or type(old.get("schema")) is not int or old["schema"] != 3:
                 parser.error("Existing session is malformed; inspect before removal")
