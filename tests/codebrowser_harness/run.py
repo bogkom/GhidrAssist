@@ -1422,6 +1422,61 @@ def main():
                                 repr(first_line[:160]))
                         print("GA-18 OVERSIZE CONTENT-LENGTH FAIL-FAST REAL HTTP PASS")
 
+                        # Keep valid HTTP/1.1 chunked framing, but never accept
+                        # a request that presents two competing body lengths.
+                        chunked_payload=b'{"method":"session.status","params":{}}'
+                        with socket.create_connection(
+                                ("127.0.0.1",receipt["port"]),timeout=5) as raw_rpc:
+                            raw_rpc.settimeout(5)
+                            head=(
+                                "POST /rpc HTTP/1.1\r\n"
+                                "Host: 127.0.0.1\r\n"
+                                "Authorization: Bearer "+token+"\r\n"
+                                "Content-Type: application/json\r\n"
+                                "Transfer-Encoding: chunked\r\n"
+                                "Connection: close\r\n\r\n").encode("ascii")
+                            body=(
+                                ("%X\r\n"%len(chunked_payload)).encode("ascii")+
+                                chunked_payload+b"\r\n0\r\n\r\n")
+                            raw_rpc.sendall(head+body)
+                            response=b""
+                            while len(response)<65536:
+                                part=raw_rpc.recv(4096)
+                                if not part: break
+                                response+=part
+                        if (not response.startswith(b"HTTP/1.1 200 ") or
+                                b'"status":"READY"' not in response):
+                            raise RuntimeError(
+                                "Canonical chunked Automation RPC rejected: "+
+                                repr(response[:320]))
+
+                        with socket.create_connection(
+                                ("127.0.0.1",receipt["port"]),timeout=5) as raw_rpc:
+                            raw_rpc.settimeout(5)
+                            raw_rpc.sendall((
+                                "POST /rpc HTTP/1.1\r\n"
+                                "Host: 127.0.0.1\r\n"
+                                "Authorization: Bearer "+token+"\r\n"
+                                "Content-Type: application/json\r\n"
+                                "Transfer-Encoding: chunked\r\n"
+                                "Content-Length: "+str(len(chunked_payload))+"\r\n"
+                                "Connection: close\r\n\r\n").encode("ascii")+
+                                ("%X\r\n"%len(chunked_payload)).encode("ascii")+
+                                chunked_payload+b"\r\n0\r\n\r\n")
+                            mixed=b""
+                            while b"\r\n" not in mixed:
+                                part=raw_rpc.recv(256)
+                                if not part: break
+                                mixed+=part
+                                if len(mixed)>1024:
+                                    raise RuntimeError(
+                                        "Mixed-framing response header unbounded")
+                        if not mixed.startswith(b"HTTP/1.1 400 "):
+                            raise RuntimeError(
+                                "Content-Length plus Transfer-Encoding accepted: "+
+                                repr(mixed[:160]))
+                        print("GA-18 UNAMBIGUOUS HTTP FRAMING REAL RPC PASS")
+
                         # Request JSON must have one structural interpretation
                         # before method dispatch. Raw fixtures are necessary:
                         # json.dumps() cannot emit duplicate object keys.
