@@ -190,8 +190,10 @@ public final class AutomationServer implements AutoCloseable {
                 } else if ("listing.range".equals(method)) {
                     var viewer=plugin.getTool().getService(ghidra.app.services.CodeViewerService.class);
                     ProgramLocation location=viewer==null ? null : viewer.getCurrentLocation();
-                    int offset=AutomationRpcPagination.pageInt(args,"offset",0,0,4096);
-                    int limit=AutomationRpcPagination.pageInt(args,"limit",32,1,64);
+                    int offset=AutomationRpcPagination.pageInt(
+                        args,"offset",0,0,AutomationListing.MAX_OFFSET);
+                    int limit=AutomationRpcPagination.pageInt(
+                        args,"limit",32,1,AutomationListing.MAX_LIMIT);
                     Long expectedRevision=AutomationRpcPagination.optionalRevision(
                         args,"expected_revision");
                     String start=args.has("address") ? args.get("address").getAsString() : "";
