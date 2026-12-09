@@ -176,7 +176,8 @@ class LauncherContract(unittest.TestCase):
             self.assertEqual(request.get_header("Authorization"),"Bearer "+token)
             self.assertEqual(request.get_method(),"POST")
             return io.BytesIO(
-                b'{"schema":3,"status":"READY","program":"","program_writable":false}')
+                b'{"schema":3,"status":"READY","server_pid":1234,'
+                b'"program":"","program_writable":false}')
 
         with patch.object(launcher,"urlopen",side_effect=ready):
             observed=launcher._authenticated_ready_status(record,token)
@@ -185,15 +186,26 @@ class LauncherContract(unittest.TestCase):
 
         with patch.object(
                 launcher,"urlopen",
-                return_value=io.BytesIO(b'{"schema":3,"status":"STARTING"}')):
+                return_value=io.BytesIO(
+                    b'{"schema":3,"status":"STARTING","server_pid":1234}')):
             with self.assertRaisesRegex(ValueError,"authenticate readiness"):
                 launcher._authenticated_ready_status(record,token)
+
+        for forged in (
+                b'{"schema":3,"status":"READY"}',
+                b'{"schema":3,"status":"READY","server_pid":9999}',
+                b'{"schema":3,"status":"READY","server_pid":"1234"}'):
+            with self.subTest(forged=forged), patch.object(
+                    launcher,"urlopen",return_value=io.BytesIO(forged)):
+                with self.assertRaisesRegex(
+                        ValueError,"process identity"):
+                    launcher._authenticated_ready_status(record,token)
 
         with patch.object(
                 launcher,"urlopen",
                 return_value=io.BytesIO(
-                    b'{"schema":3,"status":"READY","program":"other.bin",'
-                    b'"program_writable":true}')):
+                    b'{"schema":3,"status":"READY","server_pid":1234,'
+                    b'"program":"other.bin","program_writable":true}')):
             with self.assertRaisesRegex(ValueError,"Program is not active"):
                 launcher._authenticated_ready_status(
                     record,token,"synthetic-mmio.bin")

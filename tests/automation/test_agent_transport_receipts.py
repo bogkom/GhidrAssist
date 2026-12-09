@@ -260,6 +260,7 @@ class SessionAndWire(unittest.TestCase):
             "public static final int MAX_RESPONSE_BYTES="+
             str(client.RPC_RESPONSE_MAX_BYTES), policy)
         self.assertIn("AutomationTransportPolicy.requireRequestBytes(raw.length)",server)
+        self.assertIn('result.addProperty("server_pid",ProcessHandle.current().pid())',server)
         self.assertGreaterEqual(
             server.count("encodeBoundedResponse("),3,
             "helper declaration, successful reply and problem reply must be bounded")

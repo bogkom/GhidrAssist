@@ -192,8 +192,11 @@ def _authenticated_ready_status(record, token, expected_program=None):
         raise ValueError("Invalid bounded bootstrap RPC response")
     observed = _parse_unambiguous_json(response)
     if (type(observed.get("schema")) is not int or observed["schema"] != 3
-            or observed.get("status") != "READY"):
-        raise ValueError("Automation server did not authenticate readiness")
+            or observed.get("status") != "READY"
+            or type(observed.get("server_pid")) is not int
+            or observed["server_pid"] != record["pid"]):
+        raise ValueError(
+            "Automation server did not authenticate readiness process identity")
     if expected_program is not None and (
             observed.get("program") != Path(expected_program).name or
             observed.get("program_writable") is not True):
