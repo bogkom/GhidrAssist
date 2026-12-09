@@ -96,7 +96,8 @@ def _validated_ready_receipt(path):
             or type(record.get("port")) is not int
             or not 0 < record["port"] < 65536
             or type(record.get("pid")) is not int or record["pid"] <= 0):
-        raise ValueError("Invalid GhidrAssist ready receipt")
+        raise ValueError(
+            "Readiness receipt invalid: Invalid GhidrAssist ready receipt")
     return record
 
 
