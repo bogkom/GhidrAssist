@@ -797,11 +797,15 @@ def _report_set_manifest(response):
     """Strict shared Program and per-format identity from one Ghidra EDT turn."""
     if not isinstance(response,dict):
         raise ValueError("Missing report-set manifest")
-    base={"schema","kind","revision","program_revision","stage_epoch",
-          "program_path","import_sha256","profile","scope","formats"}
+    base={"schema","kind","revision","program_revision","analysis_generation",
+          "stage_epoch","program_path","import_sha256","profile","scope","formats"}
     if (set(response)!=base or type(response["schema"])!=int
             or response["schema"]!=1
             or response["kind"]!="ghidrassist-hardware-report-set-manifest"
+            or not isinstance(response["analysis_generation"],str)
+            or not re.fullmatch(
+                r"[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
+                response["analysis_generation"],re.IGNORECASE)
             or not isinstance(response["formats"],dict)
             or set(response["formats"])!=set(REPORT_SET_FORMATS)):
         raise ValueError("Invalid report-set manifest schema")
@@ -928,6 +932,7 @@ def capture_report_set_checkpoint(session,output,page_size=4096):
             "read_only":True,"apply_authorized":False,
             "formats":list(REPORT_SET_FORMATS),
             "program_revision":initial["program_revision"],
+            "analysis_generation":initial["analysis_generation"],
             "stage_epoch":initial["stage_epoch"]}
 
 
@@ -977,6 +982,7 @@ def verify_report_set_checkpoint(source):
                 fmt:manifest["formats"][fmt]["generation"] for fmt in REPORT_SET_FORMATS},
             "program_path":manifest["program_path"],
             "program_revision":manifest["program_revision"],
+            "analysis_generation":manifest["analysis_generation"],
             "payload_sha256":digest}
 
 
