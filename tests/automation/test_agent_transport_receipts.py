@@ -213,6 +213,22 @@ class SessionAndWire(unittest.TestCase):
         self.assertEqual(source.count("tempfile.mkstemp("), 1)
         self.assertEqual(source.count("_publish_private_checkpoint("), 7)
 
+    def test_server_and_client_share_wire_byte_ceilings(self):
+        policy=(ROOT/"src/main/java/ghidrassist/automation/AutomationTransportPolicy.java").read_text()
+        server=(ROOT/"src/main/java/ghidrassist/automation/AutomationServer.java").read_text()
+        self.assertIn(
+            "public static final int MAX_REQUEST_BYTES="+
+            str(client.RPC_REQUEST_MAX_BYTES), policy)
+        self.assertIn(
+            "public static final int MAX_RESPONSE_BYTES="+
+            str(client.RPC_RESPONSE_MAX_BYTES), policy)
+        self.assertIn("AutomationTransportPolicy.requireRequestBytes(raw.length)",server)
+        self.assertGreaterEqual(
+            server.count("encodeBoundedResponse("),3,
+            "helper declaration, successful reply and problem reply must be bounded")
+        self.assertNotIn("readNBytes(65537)",server)
+        self.assertNotIn("response.length > 1048576",server)
+
     def test_rpc_one_bounded_loopback_request_accepts_normal_object(self):
         session = {"port": 37351, "token": TOKEN}
         def response(request, timeout):
