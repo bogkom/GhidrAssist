@@ -96,10 +96,19 @@ endpoint-specific allow-lists, address/memory checks, path traversal checks,
 generation/revision fences and write-policy checks still apply after the
 transport bound. Oversized or non-string selectors fail with HTTP 400.
 
+The HTTP boundary is Unicode-strict as well. Request bytes are decoded with a
+reporting UTF-8 decoder rather than Java's replacement-decoding constructor, so
+malformed byte sequences fail before JSON parsing. Every bounded selector is
+also checked for well-formed UTF-16 after JSON decoding; an isolated surrogate
+escape such as `\\uD800` is refused instead of being passed to Ghidra, path or
+UI consumers. Valid supplementary code points remain accepted within the
+existing UTF-16-unit length bounds.
+
 The real CodeBrowser/Bearer regression sends non-string values through the
 production HTTP endpoint, including numeric Listing addresses that older
-`getAsString()` handling could reinterpret as valid address text, and also
-checks representative over-limit selectors and an oversized method name.
+`getAsString()` handling could reinterpret as valid address text, checks
+representative over-limit selectors and an oversized method name, and separately
+rejects malformed UTF-8 bytes plus lone-surrogate selector/method strings.
 This is input/transport hardening only: it adds no write authority and proves
 neither instruction execution nor MCU runtime state.
 
