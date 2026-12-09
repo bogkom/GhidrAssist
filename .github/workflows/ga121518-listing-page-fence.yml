@@ -13,6 +13,10 @@ on:
       - 'src/main/java/ghidrassist/automation/AutomationDecompiler.java'
       - 'src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java'
       - 'src/main/java/ghidrassist/ui/GhidrAssistUI.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareReportPagination.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareReportPaginationSelfTest.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareReportPagination.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareReportPaginationSelfTest.java'
       - 'tools/ghidrassist-agent'
       - 'tools/ga18-wyse-function-xrefs-smoke.py'
       - 'tests/automation/test_api_completion_surface.py'
@@ -45,6 +49,20 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify Unicode-safe report pagination
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/report-pagination"
+          javac --release 21 -d "$RUNNER_TEMP/report-pagination" \
+            src/main/java/ghidrassist/hardware/HardwareReportPagination.java \
+            src/test/java/ghidrassist/hardware/HardwareReportPaginationSelfTest.java
+          java -cp "$RUNNER_TEMP/report-pagination" \
+            ghidrassist.hardware.HardwareReportPaginationSelfTest | tee "$RUNNER_TEMP/report-pagination.log"
+          grep -Fq 'HARDWARE REPORT UTF16 PAGINATION PASS:' "$RUNNER_TEMP/report-pagination.log"
       - name: Validate CLI source, bounded collectors and explicit page-anchor refusals
         run: |
           set -euo pipefail
