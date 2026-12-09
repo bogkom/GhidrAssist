@@ -1153,9 +1153,15 @@ checkpoint publishers (source-pairs, single report, report-set, Agentic
 evidence, Review draft and iteration history) use one create-no-overwrite
 publication path: the parent must be an existing real directory rather than
 a symlink, the temporary file is flushed and fsynced, POSIX mode is forced to
-0600, and a pre-existing destination file or symlink is never replaced. It
-does not overwrite existing files, upload data, create an AI task, re-run the
-model or write anything into the Ghidra Program. The digest detects accidental local
+0600, and a pre-existing destination file or symlink is never replaced. Offline
+verification uses the matching bounded regular-file input contract: source-pair,
+single-report, report-set, Agentic-evidence and iteration-history readers reject
+symlinks, directories and special files before opening, then read at most their
+documented byte cap plus one byte from the same opened inode. Evidence inputs do
+not need credential-style 0600 permissions; the bearer session receipt keeps
+its stricter ownership/private-mode gate. It does not overwrite existing files,
+upload data, create an AI task, re-run the model or write anything into the
+Ghidra Program. The digest detects accidental local
 file corruption, **not** malicious modification or authenticated
 authorship. Omitted/pruned source is identified and never reconstructed.
 A checkpoint is a durable **read-only evidence handoff**, not a
