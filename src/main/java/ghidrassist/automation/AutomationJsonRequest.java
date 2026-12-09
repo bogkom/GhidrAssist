@@ -18,8 +18,7 @@ import java.util.Set;
  * <p>Gson's tree parser is convenient for dispatch, but request identity must
  * never depend on duplicate-key overwrite behavior or parser recursion
  * tolerance. This streaming pass decodes object names before comparing them,
- * so escaped aliases such as {@code "m\u0065thod"} collide with
- * {@code "method"}.</p>
+ * so different escaped spellings of the same decoded key still collide.</p>
  */
 public final class AutomationJsonRequest {
     public static final int MAX_NESTING=64;
