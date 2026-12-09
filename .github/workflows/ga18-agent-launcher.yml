@@ -5,6 +5,7 @@ on:
     paths:
       - 'docs/ga18-formal-acceptance.md'
       - 'tools/ghidrassist-agent-start'
+      - 'tools/ghidrassist-agent'
       - 'tools/ga18-wyse-test.sh'
       - 'tests/automation/test_launcher.py'
       - 'tests/automation/test_agent_transport_receipts.py'
