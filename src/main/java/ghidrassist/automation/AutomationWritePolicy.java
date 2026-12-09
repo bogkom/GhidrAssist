@@ -48,10 +48,8 @@ public final class AutomationWritePolicy {
             "ghidrassist.automation.project","");
         String expectedProgram=System.getProperty(
             "ghidrassist.automation.openProgram","");
-        if(expectedProject.isBlank() || expectedProgram.isBlank() ||
-                expectedProgram.startsWith("/") || expectedProgram.contains("..") ||
-                expectedProgram.contains("\\") || expectedProgram.contains(":") ||
-                expectedProgram.contains("//"))
+        if(expectedProject.isBlank() ||
+                !"synthetic-mmio.bin".equals(expectedProgram))
             throw new IllegalStateException(
                 "Synthetic project/program identity receipt incomplete");
         Path actualProject=Path.of(project.getProjectLocator().getLocation(),
