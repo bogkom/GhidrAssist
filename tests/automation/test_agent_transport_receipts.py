@@ -47,6 +47,11 @@ class SessionAndWire(unittest.TestCase):
             {"schema": 3, "port": 65536, "token": TOKEN},
             {"schema": 3, "port": 0, "token": TOKEN},
             {"schema": 3, "port": 37351, "token": ""},
+            {"schema": 3, "port": 37351, "token": "a" * 32},
+            {"schema": 3, "port": 37351, "token": "a" * 63},
+            {"schema": 3, "port": 37351, "token": "a" * 65},
+            {"schema": 3, "port": 37351, "token": "A" * 64},
+            {"schema": 3, "port": 37351, "token": "g" * 64},
             {"schema": 3, "port": 37351, "token": "bad\\r\\nBearer"},
             {"schema": 3, "port": 37351, "token": {"secret": TOKEN}},
         ]
@@ -82,6 +87,7 @@ class SessionAndWire(unittest.TestCase):
             self.assertEqual(request.full_url, "http://127.0.0.1:37351/rpc")
             self.assertEqual(request.get_method(), "POST")
             self.assertEqual(request.get_header("Authorization"), "Bearer " + TOKEN)
+            self.assertEqual(request.get_header("Content-type"), "application/json")
             self.assertEqual(json.loads(request.data),
                              {"method": "session.status", "params": {}})
             return io.BytesIO(b'{"status":"READY","schema":3}')
