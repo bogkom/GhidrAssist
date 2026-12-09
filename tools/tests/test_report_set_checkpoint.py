@@ -29,6 +29,7 @@ def initial_manifest():
     return {
         "schema":1,"kind":"ghidrassist-hardware-report-set-manifest",
         "revision":"ga12-opaque-capture-7","program_revision":19,
+        "analysis_generation":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
         "stage_epoch":9,"program_path":"/synthetic-mmio.bin",
         "import_sha256":"a"*64,"profile":"MC68332_USER_SELECTED",
         "scope":"STATIC EVIDENCE ONLY; NO EXECUTION OR PHYSICAL MAPPING",
@@ -66,12 +67,16 @@ class ReportSet(unittest.TestCase):
             result=agent.capture_report_set_checkpoint({},output,3)
             self.assertTrue(result["complete"])
             self.assertEqual(set(result["formats"]),set(GENERATIONS))
+            self.assertEqual(result["analysis_generation"],
+                             initial_manifest()["analysis_generation"])
             self.assertEqual(output.stat().st_mode & 0o777,0o600)
             self.assertEqual([name for name,_ in calls].count(
                 "analysis.report.manifest"),2)
             self.assertGreater(len(calls),12)
             verified=agent.verify_report_set_checkpoint(output)
             self.assertEqual(verified["report_generations"],GENERATIONS)
+            self.assertEqual(verified["analysis_generation"],
+                             initial_manifest()["analysis_generation"])
             self.assertTrue(verified["verified"])
             self.assertFalse(verified["apply_authorized"])
             record=json.loads(output.read_text())
@@ -88,7 +93,7 @@ class ReportSet(unittest.TestCase):
 
     def test_undo_redo_like_mutation_in_each_format_refuses_all_output(self):
         for phase in ("initial_manifest","middle_page","between_formats",
-                      "terminal_page","final_manifest"):
+                      "terminal_page","analysis_generation","final_manifest"):
             with tempfile.TemporaryDirectory() as work:
                 output=Path(work)/"denied.json"
                 manifests=0
@@ -100,9 +105,14 @@ class ReportSet(unittest.TestCase):
                         m=initial_manifest()
                         if phase=="initial_manifest":
                             m["formats"]["markdown"]["sha256_utf8"]="0"*64
+                        elif phase=="analysis_generation" and manifests==2:
+                            # A new Analyze may keep Program revision/content
+                            # while replacing the whole published evidence set.
+                            m["analysis_generation"]=(
+                                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
                         elif phase=="final_manifest" and manifests==2:
                             # Undo/Redo may restore Program revision/content;
-                            # the new per-scan generation must still differ.
+                            # the per-format generation must still differ.
                             m["formats"]["names_csv"]["generation"]=(
                                 "00000000-0000-4000-8000-000000000000")
                         return {"manifest":m}
@@ -125,7 +135,8 @@ class ReportSet(unittest.TestCase):
 
     def test_cross_format_mix_bad_length_hash_and_duplicate_generation(self):
         for defect in ("sha","same-generation","extra-key","missing-format",
-                       "wrong-path","bool-program-revision"):
+                       "wrong-path","bool-program-revision",
+                       "missing-analysis-generation","bad-analysis-generation"):
             with tempfile.TemporaryDirectory() as work:
                 target=Path(work)/"no.json"
                 def api(_session,method,args):
@@ -143,6 +154,10 @@ class ReportSet(unittest.TestCase):
                             m["program_path"]="/another.bin"
                         elif defect=="bool-program-revision":
                             m["program_revision"]=True
+                        elif defect=="missing-analysis-generation":
+                            del m["analysis_generation"]
+                        elif defect=="bad-analysis-generation":
+                            m["analysis_generation"]="not-a-uuid"
                         return {"manifest":m}
                     return page(args["format"],args["offset"],args["limit"])
                 with self.subTest(defect=defect),patch.object(agent,"rpc",api):
