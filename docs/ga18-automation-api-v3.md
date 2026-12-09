@@ -170,19 +170,26 @@ not blanket authorization for automated edits to arbitrary projects.
 `function.snapshot` returns the current Ghidra Function containing the
 active CodeBrowser location, including name, entry and body address count.
 `function.xrefs` returns only references **to that function entry**,
-with bounded `offset`/`limit` (limit 1..200, offset 0..8000), type and
+with bounded `offset`/`limit` (limit 1..200, offset 0..8191), type and
 source/destination addresses. Neither endpoint mutates the database or
 consults an LLM. They return an error when CodeBrowser has no active function.
 
-Entry-XREF pagination is now explicitly loss-aware. The collector visits at
-most `min(8192, offset + limit + 1)` references, so a first page no longer
-walks an arbitrarily large reference set merely to calculate an exact total.
-The response includes `returned`, `next_offset`, `has_more`, `visited`,
-`total_known` and `scan_truncated`; `total` is emitted only when the
-iterator was actually exhausted. A nonzero offset requires the first page's
-`revision` and `entry` as `expected_revision` and `expected_entry`.
-A changed revision/function or a Program change during collection fails
-closed. The CLI enforces this anchor before reading its bearer session file.
+Entry-XREF pagination is explicitly bounded and loss-aware. The collector
+visits at most `min(8192, offset + limit + 1)` references, so a first page
+does not walk an arbitrarily large reference set merely to calculate an exact
+total. Every reference actually visited inside that 8192-reference budget is
+page-retrievable, including offsets above 8000. The response includes
+`returned`, `next_offset`, `has_more`, `visited`, `total_known`,
+`total_is_lower_bound` and `scan_truncated`; `total` is emitted only when
+the iterator was actually exhausted. If source evidence exists beyond the hard
+scan budget, `scan_truncated=true` and `total_is_lower_bound=true`, while
+`has_more=false` at the terminal retrievable page rather than advertising an
+unusable continuation. Exactly 8192 references are still complete when the
+iterator is genuinely exhausted at that boundary. A nonzero offset requires
+the first page's `revision` and `entry` as `expected_revision` and
+`expected_entry`. A changed revision/function or a Program change during
+collection fails closed. The CLI enforces this anchor before reading its bearer
+session file.
 
 This is intentionally narrower than all body-level XREFs and call-graph
 analysis; distinguish incoming entry references from a complete
