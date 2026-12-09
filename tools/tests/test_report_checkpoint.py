@@ -19,14 +19,19 @@ GEN="ca5eb04c-6b1c-4bd0-abf5-424ea3e29047"
 def page(offset,limit,*,generation=GEN,revision="GA12-REV1-object",
          program_path="/synthetic-mmio.bin",text=TEXT,fmt="markdown"):
     end=min(offset+limit,len(text))
+    fragment=text[offset:end]
+    returned=agent._utf16_units(fragment)
+    total=agent._utf16_units(text)
+    next_offset=offset+returned
     return {"report":{
         "format":fmt,"revision":revision,"program_revision":11,
         "generation":generation,"stage_epoch":3,
         "import_sha256":"a"*64,"profile":"MC68332_USER_SELECTED",
-        "program_path":program_path,"total_characters":len(text),
+        "program_path":program_path,"total_characters":total,
         "scope":"STATIC EVIDENCE ONLY; NO EXECUTION OR PHYSICAL MAPPING",
-        "offset":offset,"limit":limit,"text":text[offset:end],
-        "more":end<len(text),
+        "offset":offset,"limit":limit,"text":fragment,
+        "returned_characters":returned,"next_offset":next_offset,
+        "more":next_offset<total,
     }}
 
 class ReportCapture(unittest.TestCase):

@@ -35,7 +35,7 @@ def initial_manifest():
         "scope":"STATIC EVIDENCE ONLY; NO EXECUTION OR PHYSICAL MAPPING",
         "formats":{
             fmt:{"generation":GENERATIONS[fmt],
-                 "total_characters":len(TEXTS[fmt]),
+                 "total_characters":agent._utf16_units(TEXTS[fmt]),
                  "sha256_utf8":hashlib.sha256(TEXTS[fmt].encode()).hexdigest()}
             for fmt in GENERATIONS},
     }
@@ -43,14 +43,18 @@ def initial_manifest():
 def page(fmt,offset,limit,manifest=None):
     m=manifest or initial_manifest()
     text=TEXTS[fmt]
+    fragment=text[offset:offset+limit]
+    returned=agent._utf16_units(fragment)
+    next_offset=offset+returned
     fields={k:m[k] for k in (
         "revision","program_revision","stage_epoch","program_path",
         "import_sha256","profile","scope")}
     fields.update(
         format=fmt,generation=m["formats"][fmt]["generation"],
         total_characters=m["formats"][fmt]["total_characters"],
-        text=text[offset:offset+limit],
-        offset=offset,limit=limit,more=offset+limit<len(text))
+        text=fragment,returned_characters=returned,next_offset=next_offset,
+        offset=offset,limit=limit,
+        more=next_offset<m["formats"][fmt]["total_characters"])
     return {"report":fields}
 
 class ReportSet(unittest.TestCase):

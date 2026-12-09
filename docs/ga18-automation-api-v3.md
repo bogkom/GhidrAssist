@@ -573,13 +573,22 @@ Added four authenticated JSON-RPC methods in the existing CodeBrowser extension:
   state is read separately with `hardware.task`; cancellation acknowledgment
   is not proof that a background worker has already stopped.
 - `analysis.report`: `{"format":"markdown","offset":0,"limit":4096}`.
-  Returns revision-checked, bounded (maximum 8192 UTF-16 Java characters)
-  evidence page with `text`, `total_characters`, `more`, and `revision`.
-- `analysis.export`: uses the same bounded, revision-checked transfer. Formats
-  are `markdown`, `config_csv`, `names_csv`. It **does not write a file on
-  the server**: the authenticated caller may save the received pages itself
-  after validating revision and completeness. This avoids arbitrary file-path
-  execution or overwriting on the user's machine.
+  Returns revision-checked, bounded (maximum 8192 UTF-16 code units) evidence
+  pages with `text`, `returned_characters`, `next_offset`,
+  `total_characters`, `more`, and `revision`. Offsets and limits use Java
+  `String` UTF-16 code-unit coordinates, but a page is never allowed to split
+  a valid surrogate pair before JSON/UTF-8 transport. A continuation cursor
+  inside a pair and malformed UTF-16 fail closed. If `limit=1` reaches a
+  supplementary code point, the request fails rather than returning an empty
+  nonterminal page or exceeding the requested bound; normal multi-unit page
+  sizes and the returned `next_offset` avoid this case.
+- `analysis.export`: uses the same Unicode-safe, bounded, revision-checked
+  transfer. Formats are `markdown`, `config_csv`, `names_csv`. It **does
+  not write a file on the server**: the authenticated caller may save the
+  received pages itself after validating revision, cursor and completeness.
+  This avoids arbitrary file-path execution or overwriting on the user's
+  machine and prevents a split surrogate from being replaced during UTF-8
+  encoding before checkpoint stitching.
 
 CLI: `ghidrassist-agent tab-select "Hardware Analysis"`,
 `ghidrassist-agent cancel`, `ghidrassist-agent report --format markdown

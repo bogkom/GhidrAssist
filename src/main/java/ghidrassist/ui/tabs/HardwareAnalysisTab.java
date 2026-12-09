@@ -271,8 +271,8 @@ public final class HardwareAnalysisTab extends JPanel {
         if(offset>0 && (expectedRevision==null || expectedGeneration==null))
             throw new IllegalArgumentException(
                 "Subsequent report page requires revision and generation");
-        int start=Math.min(offset,content.length());
-        int end=(int)Math.min((long)content.length(),(long)start+limit);
+        var page=ghidrassist.hardware.HardwareReportPagination.slice(
+            content,offset,limit);
         com.google.gson.JsonObject answer=new com.google.gson.JsonObject();
         answer.addProperty("format",format);
         answer.addProperty("revision",revision);
@@ -289,8 +289,10 @@ public final class HardwareAnalysisTab extends JPanel {
         answer.addProperty("total_characters",content.length());
         answer.addProperty("offset",offset);
         answer.addProperty("limit",limit);
-        answer.addProperty("text",content.substring(start,end));
-        answer.addProperty("more",end<content.length());
+        answer.addProperty("text",page.text());
+        answer.addProperty("returned_characters",page.text().length());
+        answer.addProperty("next_offset",page.nextOffset());
+        answer.addProperty("more",page.hasMore());
         answer.addProperty("scope","STATIC EVIDENCE ONLY; NO EXECUTION OR PHYSICAL MAPPING");
         if (!currentScan() || !revision.equals(latestRevision.toString()) ||
                 !generation.equals(latestReportGenerations.get(format)))
