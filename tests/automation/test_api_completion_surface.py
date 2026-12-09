@@ -81,12 +81,23 @@ class ApiCompletion(unittest.TestCase):
         self.assertIn("getReferenceSourceIterator(function.getBody(),true)",body)
         self.assertIn("Body XREF revision mismatch",body)
         self.assertIn("Active function changed during body XREF pagination",body)
+        self.assertIn("MAX_VISITED=8192",body)
+        self.assertIn("MAX_OFFSET=MAX_VISITED-1",body)
+        self.assertIn("MAX_LIMIT=100",body)
+        self.assertIn("total_is_lower_bound",body)
+        self.assertIn("boolean scanTruncated=seen==MAX_VISITED && !exhausted",body)
+        self.assertIn("boolean hasMore=lookahead || (!exhausted && !scanTruncated)",body)
+        self.assertNotIn(
+            "if(seen==MAX_VISITED && seen==budget) exhausted=false",body,
+            "exactly MAX_VISITED exhausted references must remain complete")
         self.assertIn(
             "Subsequent body XREF page requires revision, function entry and direction",
             body)
         self.assertIn("Body XREF direction changed during pagination",body)
         self.assertIn('"listing.range".equals(method)',server)
         self.assertIn('"function.xrefs.body".equals(method)',server)
+        self.assertIn("AutomationFunctionXrefs.MAX_OFFSET",server)
+        self.assertIn("AutomationFunctionXrefs.MAX_LIMIT",server)
         self.assertIn('"expected_direction"',server)
         self.assertIn('"listing-range"',cli)
         self.assertIn('"function-xrefs-body"',cli)
