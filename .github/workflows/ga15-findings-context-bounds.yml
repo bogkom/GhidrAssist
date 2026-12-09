@@ -9,6 +9,15 @@ on:
       - 'src/main/java/ghidrassist/agent/react/AgenticTextBounds.java'
       - 'src/main/java/ghidrassist/agent/react/AgenticReviewDraft.java'
       - 'src/main/java/ghidrassist/agent/react/ReActPrompts.java'
+      - 'src/main/java/ghidrassist/agent/react/ReActOrchestrator.java'
+      - 'src/test/java/ghidrassist/agent/react/BoundedAgenticStreamSelfTest.java'
+      - 'src/test/java/ghidrassist/agent/react/FindingsCacheBudgetSelfTest.java'
+      - 'src/test/java/ghidrassist/agent/react/AgenticTextBoundsSelfTest.java'
+      - '.github/workflows/ga15-findings-context-bounds.yml'
+  push:
+    paths:
+      - 'src/main/java/ghidrassist/agent/react/FindingsCache.java'
+      - 'src/main/java/ghidrassist/agent/react/BoundedAgenticStream.java'
       - 'src/main/java/ghidrassist/agent/react/AgenticTextBounds.java'
       - 'src/main/java/ghidrassist/agent/react/AgenticReviewDraft.java'
       - 'src/main/java/ghidrassist/agent/react/ReActPrompts.java'
@@ -16,15 +25,6 @@ on:
       - 'src/test/java/ghidrassist/agent/react/BoundedAgenticStreamSelfTest.java'
       - 'src/test/java/ghidrassist/agent/react/FindingsCacheBudgetSelfTest.java'
       - 'src/test/java/ghidrassist/agent/react/AgenticTextBoundsSelfTest.java'
-      - 'src/test/java/ghidrassist/agent/react/AgenticTextBoundsSelfTest.java'
-      - '.github/workflows/ga15-findings-context-bounds.yml'
-  push:
-    paths:
-      - 'src/main/java/ghidrassist/agent/react/FindingsCache.java'
-      - 'src/main/java/ghidrassist/agent/react/BoundedAgenticStream.java'
-      - 'src/main/java/ghidrassist/agent/react/ReActOrchestrator.java'
-      - 'src/test/java/ghidrassist/agent/react/BoundedAgenticStreamSelfTest.java'
-      - 'src/test/java/ghidrassist/agent/react/FindingsCacheBudgetSelfTest.java'
       - '.github/workflows/ga15-findings-context-bounds.yml'
   workflow_dispatch:
 jobs:
