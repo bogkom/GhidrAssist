@@ -409,11 +409,17 @@ def main():
                         # Every method has a closed parameter-name schema.
                         # Unknown fields must fail before endpoint execution rather
                         # than being silently ignored as a successful request.
+                        schema_probe_address=http_call(
+                            "listing.snapshot").get("address")
+                        if not schema_probe_address:
+                            raise RuntimeError(
+                                "Missing Listing address for strict parameter probe")
                         unknown_param_routes=(
                             ("session.status",{"unexpected":True}),
                             ("listing.snapshot",{"unexpected":"ignored-before"}),
-                            ("listing.range",{"address":pc,"offset":0,"limit":1,
-                                              "adress":pc}),
+                            ("listing.range",{
+                                "address":schema_probe_address,"offset":0,"limit":1,
+                                "adress":schema_probe_address}),
                             ("project.program.open",{
                                 "path":"/synthetic-mmio.bin","approved":True}),
                         )
