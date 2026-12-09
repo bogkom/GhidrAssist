@@ -1316,6 +1316,44 @@ def main():
                             raise RuntimeError(
                                 "Malformed UTF-8 Automation request was accepted")
                         print("GA-18 STRICT UNICODE RPC INPUT 3 REAL DENIALS PASS")
+
+                        canonical_payload=b'{"method":"session.status","params":{}}'
+                        canonical_base="http://127.0.0.1:%d"%receipt["port"]
+
+                        # The canonical media type may carry an explicit UTF-8
+                        # charset parameter and must still reach the RPC.
+                        charset_request=Request(
+                            canonical_base+"/rpc",
+                            data=canonical_payload,
+                            headers={"Authorization":"Bearer "+token,
+                                     "Content-Type":"application/json; charset=utf-8"},
+                            method="POST")
+                        with urlopen(charset_request,timeout=30) as reply:
+                            charset_reply=json.loads(reply.read())
+                        if charset_reply.get("status")!="READY":
+                            raise RuntimeError(
+                                "Canonical JSON charset request did not reach RPC")
+
+                        for label,url,content_type in (
+                            ("query-alias",canonical_base+"/rpc?alias=1",
+                             "application/json"),
+                            ("wrong-media-type",canonical_base+"/rpc",
+                             "text/plain"),
+                        ):
+                            envelope_request=Request(
+                                url,data=canonical_payload,
+                                headers={"Authorization":"Bearer "+token,
+                                         "Content-Type":content_type},
+                                method="POST")
+                            try:
+                                with urlopen(envelope_request,timeout=30) as reply:
+                                    reply.read()
+                            except HTTPError as error:
+                                if error.code!=400: raise
+                            else:
+                                raise RuntimeError(
+                                    "Noncanonical HTTP RPC envelope accepted: "+label)
+                        print("GA-18 CANONICAL HTTP ENVELOPE 2 REAL DENIALS PASS")
                         try:
                             http_call("hardware.cancel")
                         except HTTPError as error:

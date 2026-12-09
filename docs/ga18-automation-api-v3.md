@@ -80,6 +80,29 @@ Currently accepted JSON methods (POST /rpc, Bearer token):
 no filesystem writes to a Ghidra project through this API. Review/Apply,
 tables, cancel/tasks and Decompiler integration are future additions.
 
+### Canonical authenticated HTTP envelope
+
+The enabled Automation server accepts only the exact authenticated loopback
+envelope used by the shipped clients: `POST /rpc` with no query component,
+exact raw and decoded path `/rpc`, one `Authorization` header and one
+`Content-Type` header. The media type must be `application/json` or
+`application/json; charset=utf-8` (case-insensitive). Prefix aliases,
+query-bearing RPC URLs and non-JSON media types fail before dispatch.
+
+The session bearer is exactly 64 lowercase hexadecimal characters (256 random
+bits in the launcher via `secrets.token_hex(32)`). The server refuses to
+start with a noncanonical token, the client refuses a local session receipt
+with any other token shape, and the authenticated header is compared using
+`MessageDigest.isEqual` rather than ordinary String equality. Response
+metadata is `application/json; charset=utf-8`, `Cache-Control: no-store`
+and `X-Content-Type-Options: nosniff`. These rules do not grant any write
+capability; write policy and per-operation approval remain separate gates.
+
+The real CodeBrowser/Bearer regression accepts the charset-qualified canonical
+media type and rejects a query-bearing `/rpc?...` request and a
+`text/plain` body. Local transport tests also reject short, long, uppercase
+or non-hex session bearer receipts.
+
 ### Canonical bounded JSON string selectors
 
 Automation v3 treats every user-controlled textual selector as an actual JSON

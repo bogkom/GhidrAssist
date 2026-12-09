@@ -98,8 +98,8 @@ def load_session(path):
     if (not isinstance(session, dict)
             or type(session.get("schema")) is not int or session["schema"] != 3
             or type(port) is not int or not 0 < port < 65536
-            or not isinstance(token, str) or not 1 <= len(token) <= 256
-            or re.fullmatch(r"[A-Za-z0-9._~+/-]+={0,2}", token) is None):
+            or not isinstance(token, str)
+            or re.fullmatch(r"[0-9a-f]{64}", token) is None):
         raise ValueError("Invalid Automation session schema, port or bearer token")
     # Preserve launcher-specific metadata such as pid/mode; no new authority
     # or write permission is inferred from a locally edited receipt.
