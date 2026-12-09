@@ -26,8 +26,20 @@ public final class AutomationFunctionXrefs {
         return out;
     }
 
+    /**
+     * Historical first-page/internal signature. Continuation callers must use
+     * the scope-fenced overload below; a nonzero offset through this overload
+     * fails closed because expectedDirection is absent.
+     */
     public static JsonObject body(Program program, Function function, String direction,
             int offset, int limit, Long expectedRevision, String expectedEntry) {
+        return body(program,function,direction,offset,limit,
+            expectedRevision,expectedEntry,null);
+    }
+
+    public static JsonObject body(Program program, Function function, String direction,
+            int offset, int limit, Long expectedRevision, String expectedEntry,
+            String expectedDirection) {
         if(program==null || function==null)
             throw new IllegalStateException("No active function");
         if(!"incoming".equals(direction) && !"outgoing".equals(direction) &&
@@ -35,6 +47,15 @@ public final class AutomationFunctionXrefs {
             throw new IllegalArgumentException("Invalid body XREF direction");
         if(offset<0 || offset>4096 || limit<1 || limit>100)
             throw new IllegalArgumentException("Invalid body XREF pagination");
+        if(offset>0 && (expectedRevision==null ||
+                expectedEntry==null || expectedEntry.isBlank() ||
+                expectedDirection==null || expectedDirection.isBlank()))
+            throw new IllegalArgumentException(
+                "Subsequent body XREF page requires revision, function entry and direction");
+        if(expectedDirection!=null && !expectedDirection.isBlank() &&
+                !direction.equals(expectedDirection))
+            throw new IllegalStateException(
+                "Body XREF direction changed during pagination");
         long revision=program.getModificationNumber();
         if(expectedRevision!=null && revision!=expectedRevision.longValue())
             throw new IllegalStateException("Body XREF revision mismatch");
