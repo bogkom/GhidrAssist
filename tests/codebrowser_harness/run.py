@@ -1276,7 +1276,7 @@ def main():
                         # JSON escapes can encode an isolated UTF-16 surrogate
                         # even though the transport bytes themselves are ASCII.
                         # Reject it before any Ghidra/path/UI consumer sees it.
-                        malformed_selector="bad\\ud800"
+                        malformed_selector="bad\ud800"
                         try:
                             http_call("listing.range",{
                                 "address":malformed_selector,
@@ -1287,7 +1287,7 @@ def main():
                             raise RuntimeError(
                                 "Malformed UTF-16 selector was accepted")
                         try:
-                            http_call("bad\\ud800",{})
+                            http_call("bad\ud800",{})
                         except HTTPError as error:
                             if error.code!=400: raise
                         else:
