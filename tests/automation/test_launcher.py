@@ -1,12 +1,26 @@
 #!/usr/bin/env python3
 """Launcher contract: syntax, fixed-path option and fail-closed arguments."""
 import ast
+import importlib.machinery
+import json
+import os
 import pathlib
+import tempfile
+import types
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 LAUNCHER = ROOT / "tools/ghidrassist-agent-start"
 WRAPPER = ROOT / "tools/ga18-wyse-test.sh"
+
+
+
+def load_launcher():
+    loader=importlib.machinery.SourceFileLoader("ghidrassist_launcher_receipts",str(LAUNCHER))
+    module=types.ModuleType(loader.name)
+    module.__file__=str(LAUNCHER)
+    loader.exec_module(module)
+    return module
 
 
 class LauncherContract(unittest.TestCase):
@@ -29,6 +43,45 @@ class LauncherContract(unittest.TestCase):
         self.assertIn("Readiness PID is still running", code)
         self.assertIn("Readiness receipt invalid", code)
         self.assertIn('archive.mkdir(mode=0o700', code)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX receipt file contract")
+    def test_local_receipts_are_regular_and_session_is_private(self):
+        launcher=load_launcher()
+        with tempfile.TemporaryDirectory() as folder:
+            root=pathlib.Path(folder)
+            receipt=root/"session.json"
+            payload={"schema":3,"port":37351,"pid":1234}
+            receipt.write_text(json.dumps(payload),encoding="utf-8")
+            receipt.chmod(0o600)
+            self.assertEqual(
+                launcher._read_local_receipt(receipt,private=True),payload)
+
+            receipt.chmod(0o644)
+            with self.assertRaisesRegex(ValueError,"permissions must be private"):
+                launcher._read_local_receipt(receipt,private=True)
+            self.assertEqual(
+                launcher._read_local_receipt(receipt,private=False),payload)
+            receipt.chmod(0o600)
+
+            link=root/"session-link.json"
+            link.symlink_to(receipt)
+            with self.assertRaisesRegex(ValueError,"regular file"):
+                launcher._read_local_receipt(link,private=True)
+
+            directory=root/"session-dir"
+            directory.mkdir()
+            with self.assertRaisesRegex(ValueError,"regular file"):
+                launcher._read_local_receipt(directory)
+
+            fifo=root/"session-fifo"
+            os.mkfifo(fifo,0o600)
+            with self.assertRaisesRegex(ValueError,"regular file"):
+                launcher._read_local_receipt(fifo)
+
+        code=LAUNCHER.read_text(encoding="utf-8")
+        self.assertIn("_read_local_receipt(session_file, private=True)",code)
+        self.assertIn('getattr(os, "O_NOFOLLOW", 0)',code)
+        self.assertIn("(before.st_dev, before.st_ino)",code)
 
     def test_manager_is_isolated_from_automation(self):
         code = WRAPPER.read_text(encoding="utf-8")
