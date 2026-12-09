@@ -110,6 +110,39 @@ class ApiCompletion(unittest.TestCase):
             self.assertIn("AutomationFunctionLocation.require(",branch)
             self.assertNotIn("getFunctionContaining(",branch)
 
+    def test_rpc_string_selectors_are_json_strings_and_bounded(self):
+        pagination=(ROOT/"src/main/java/ghidrassist/automation/AutomationRpcPagination.java").read_text()
+        server=(ROOT/"src/main/java/ghidrassist/automation/AutomationServer.java").read_text()
+
+        self.assertIn("static String requiredString(JsonObject args,String field,",pagination)
+        self.assertIn("Required JSON string field missing:",pagination)
+        self.assertIn("Expected JSON string field:",pagination)
+        self.assertIn("Invalid bounded string field:",pagination)
+
+        # User-controlled string selectors must never use Gson getAsString()
+        # directly; that API coerces JSON numbers/booleans into text.
+        self.assertNotIn("args.get(",server)
+        self.assertIn(
+            'AutomationRpcPagination.requiredString(\n            request,"method",64,false)',
+            server)
+        for token in (
+            'args,"address","",128,true',
+            'args,"address",128,false',
+            'args,"origin","reset",16,false',
+            'args,"entry","",128,true',
+            'args,"expected_root","",128,true',
+            'args,"expected_origin","",16,true',
+            'args,"expected_entry","",128,true',
+            'args,"token",128,false',
+            'args,"name",4096,true',
+            'args,"tab",128,false',
+            'args,"path",1024,false',
+            'args,"table",64,false',
+            'args,"format","markdown",32,false',
+            'args,"profile",64,false',
+        ):
+            self.assertIn(token,server)
+
     def test_listing_range_and_body_xref_contract(self):
         listing=(ROOT/"src/main/java/ghidrassist/automation/AutomationListing.java").read_text()
         body=(ROOT/"src/main/java/ghidrassist/automation/AutomationFunctionXrefs.java").read_text()
