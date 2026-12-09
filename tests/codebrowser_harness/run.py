@@ -1435,8 +1435,30 @@ def main():
                         if (links.get("entry") not in ("00000020","0x00000020") or
                                 links.get("rows") is None or links.get("limit")!=10):
                             raise RuntimeError("Active function XREF snapshot invalid: "+str(links))
+                        high_entry=http_call("function.xrefs",{
+                            "offset":8001,"limit":1,
+                            "expected_revision":links.get("revision"),
+                            "expected_entry":links.get("entry")}).get("xrefs",{})
+                        if (high_entry.get("offset")!=8001 or
+                                high_entry.get("rows")!=[] or
+                                high_entry.get("has_more") is not False or
+                                high_entry.get("total_known") is not True or
+                                high_entry.get("total")!=links.get("total")):
+                            raise RuntimeError(
+                                "Entry XREF did not expose post-8000 bounded offset: "+
+                                str(high_entry))
+                        try:
+                            http_call("function.xrefs",{
+                                "offset":8192,"limit":1,
+                                "expected_revision":links.get("revision"),
+                                "expected_entry":links.get("entry")})
+                        except HTTPError as error:
+                            if error.code!=400: raise
+                        else:
+                            raise RuntimeError("Entry XREF accepted offset beyond scan budget")
                         (out/"api-function-xrefs.json").write_text(json.dumps(
-                            {"schema":3,"function":active,"xrefs":links},indent=2))
+                            {"schema":3,"function":active,"xrefs":links,
+                             "post_8000_page":high_entry},indent=2))
                         requested=http_call("decompiler.start").get("decompiler",{})
                         task_id=requested.get("task_id")
                         if requested.get("state")!="RUNNING" or not task_id:
