@@ -7,6 +7,45 @@ This checkpoint does not convert static evidence into runtime MCU proof and does
 not reactivate historical Wyse/Precision/Supervisor workers. Detailed exact-head
 evidence remains in the formal acceptance sections below.
 
+
+## POST-ACCEPTANCE CHECKPOINT — bounded Automation pagination hardening (2026-12-09)
+
+GA-01–GA-18 remain **18/18 DONE**; this checkpoint records post-acceptance
+GA-18/API hardening and does not widen any acceptance claim or write authority.
+
+- [PR #488](https://github.com/bogkom/GhidrAssist/pull/488), exact HEAD
+  `05ecfa6093a4f7ad986669a3c521baa255b9d8c1`, **7/7 pull-request workflows
+  SUCCESS**, squash-merged as
+  `fec121637881894455393187b7838bd070c0aae5`. `function.xrefs` now exposes
+  every reference actually visited inside its existing 8192-reference scan
+  budget (offsets 0..8191), reports `total_is_lower_bound` when source exists
+  beyond the bounded scan, and never advertises an unusable terminal cursor.
+  Real CodeBrowser/Bearer RPC regression covers post-8000 access and rejects
+  offset 8192.
+- [PR #489](https://github.com/bogkom/GhidrAssist/pull/489), exact HEAD
+  `59970270c4486ce08f37d66b503907911e625ec9`, **10/10 pull-request workflows
+  SUCCESS**, squash-merged as
+  `9404f7b2624d47611980742364fe65ba7092dc62`. `listing.range` now exposes
+  all offsets 0..4159 already reachable inside the historical worst-case
+  `4096 + 64` decoded-instruction traversal, without increasing the scan
+  budget. It reports visited/known/lower-bound/truncation state and terminates
+  at the last retrievable page instead of returning a cursor rejected by its
+  own API. Real Ghidra 12.1.4 CodeBrowser/Bearer RPC covers offset 4097 and
+  rejection of 4160.
+- Audit after these merges found no equivalent dead-cursor defect in
+  `analysis.paths`, `function.mmio.refs`, report/export, source-pair,
+  Agentic findings/history, MMIO or Review pagination: their retained-row
+  bounds include a legal terminal offset and their existing loss/generation
+  receipts remain intact. No speculative code change was made where the
+  contract was already self-consistent.
+
+**Scope/limits:** both changes are read-only transfer/completeness hardening.
+They do not prove instruction execution, active SIMCR/MM, VBR/ISR state,
+physical CS mapping or private ECU411 behavior; they do not enable production
+writes or reactivate Wyse/Precision/Supervisor execution. Existing formal
+GA-01–GA-18 acceptance remains the controlling criterion set.
+
+
 ## GA-14 — formalny odbiór source-safe firmware configuration comparison DONE (2026-12-08)
 
 **GA-14: DONE według kryterium roadmapy „Assess Ghidra Version Tracking first; later CS/VBR/peripheral diff”.** Pakiet funkcjonalny [PR #471](https://github.com/bogkom/GhidrAssist/pull/471) ustanowił niezależny, bounded, read-only schemat porównania dwóch jawnie wybranych MC68332 Analyze results i decyzję, że Ghidra Version Tracking może służyć wyłącznie jako opcjonalna korelacja kodu, nie jako źródło prawdy o konfiguracji sprzętu. Pakiet domykający [PR #472](https://github.com/bogkom/GhidrAssist/pull/472) został squash-merged jako `d035a74f9ae2062e813d84737b59507c84092544` z exact HEAD `1f967d129839d02660ef2bcf88537d9cb8c44068`; **71/71 pull-request workflow runs SUCCESS**, bez nierozwiązanych wątków review.
