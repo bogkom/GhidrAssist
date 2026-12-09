@@ -89,6 +89,27 @@ def _read_local_receipt(path, private=False):
     return _parse_unambiguous_json(raw)
 
 
+def _validate_session_record(record):
+    """Validate the complete private bearer-session identity before use/removal."""
+    token = record.get("token") if isinstance(record, dict) else None
+    if (not isinstance(record, dict)
+            or type(record.get("schema")) is not int or record["schema"] != 3
+            or type(record.get("port")) is not int
+            or not 0 < record["port"] < 65536
+            or type(record.get("pid")) is not int or record["pid"] <= 0
+            or not isinstance(token, str) or len(token) != 64
+            or any(ch not in "0123456789abcdef" for ch in token)
+            or record.get("mode") not in ("test", "trusted")):
+        raise ValueError(
+            "Invalid Automation session schema, port, PID, bearer token or mode")
+    return record
+
+
+def _validated_session_receipt(path):
+    """Read one bounded private session and require its complete identity."""
+    return _validate_session_record(_read_local_receipt(path, private=True))
+
+
 def _validated_ready_receipt(path):
     """Read one structurally complete readiness receipt."""
     record = _read_local_receipt(path)
@@ -120,7 +141,8 @@ def _prepare_private_real_directory(path, label):
 
 
 def _publish_private_session_receipt(path, session):
-    """Atomically publish the bearer session inside one verified parent inode."""
+    """Atomically publish one fully validated bearer session."""
+    _validate_session_record(session)
     destination = Path(path)
     parent = destination.parent
     if not parent.is_dir() or parent.is_symlink() or not destination.name:
@@ -355,10 +377,8 @@ def main():
         session_file.parent, "Session directory")
     if os.path.lexists(session_file):
         try:
-            old = _read_local_receipt(session_file, private=True)
-            pid = old.get("pid")
-            if type(pid) is not int or pid <= 0 or type(old.get("schema")) is not int or old["schema"] != 3:
-                parser.error("Existing session is malformed; inspect before removal")
+            old = _validated_session_receipt(session_file)
+            pid = old["pid"]
             try:
                 os.kill(pid, 0)
             except ProcessLookupError:
