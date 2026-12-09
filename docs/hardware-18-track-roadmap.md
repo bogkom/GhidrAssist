@@ -297,6 +297,39 @@ not widen any acceptance claim or write authority.
   `MOVE.W #$D084,$FFFA04` source line and requires SYNCR W/X/Y/EDIV fields
   while explicitly refusing SIMCR MM/IARB leakage. This remains static source
   evidence and does not assert an active clock configuration.
+- [PR #529](https://github.com/bogkom/GhidrAssist/pull/529), exact HEAD
+  `3869d05b54fc2c037b54cb7779b70f6dd23975a7`, **10/10 pull-request
+  workflows SUCCESS**, squash-merged as
+  `38cd1da0a33034d94ece491194aa8d0dbab1adbc`. The Automation server now
+  validates an optional single `Content-Length` before reading the request
+  body. A declared body above the 65536-byte RPC ceiling, malformed decimal
+  length or duplicate length header fails before body read; chunked/unknown
+  length remains protected by the independent bounded read. A real Ghidra
+  12.1.4 CodeBrowser raw-socket probe declares 65537 bytes, sends no body and
+  requires HTTP 400 without consuming a bounded worker waiting for payload.
+- [PR #530](https://github.com/bogkom/GhidrAssist/pull/530), exact HEAD
+  `cd7b21cff003cc760b7a7a56c8d9290630fbee63`, **30/30 pull-request
+  workflows SUCCESS**, squash-merged as
+  `d337ceb83b7e54c87846f4db74981d31bb489c7a`. The selected MC68332
+  profile now models SYPCR's reviewed whole-register programming rule as
+  `WRITE_ONCE_AFTER_RESET` instead of `UNKNOWN`, while retaining all six
+  D-10/PDF224 field-level write-once flags. Profile/decoder/pinned witness,
+  official publisher-PDF and full Ghidra 12.1.4 gates passed. This metadata
+  does not assert that a first write was reached or accepted, nor watchdog
+  runtime operation.
+- [PR #531](https://github.com/bogkom/GhidrAssist/pull/531), exact HEAD
+  `f4fdff86c0bda704bd32ad520ba5a4e988d101e7`, **2/2 pull-request
+  workflows SUCCESS**, squash-merged as
+  `7f78bcede3d7e7ab9e9c0f68128c00fd4acddd98`. Launcher publication and
+  stale-receipt inspection now share one complete private-session validator
+  covering schema, port, PID, lowercase 256-bit bearer and test/trusted mode.
+  Malformed credentials are not auto-deleted merely because their PID is
+  absent; live/uninspectable PIDs remain fail-closed. The launcher's local
+  receipt/server-reply parser also rejects structural nesting beyond 64 levels,
+  matching the CLI, so deeply nested new readiness candidates stay inside the
+  bounded polling failure path instead of escaping as recursion failures.
+  Real review-copy prepare/apply/undo and source-pair/checkpoint regressions
+  passed on the exact HEAD.
 
 **Scope/limits:** the hardening changes recorded in this checkpoint are
 transfer/completeness/source-isolation/input-contract, local-file/transport,
