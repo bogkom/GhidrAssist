@@ -149,7 +149,19 @@ device/inode identity. On POSIX the receipt must be owned by the current user
 and expose no group/other permission bits; the launcher's existing `0600`
 file satisfies this contract. Symlinks, directories and FIFOs are rejected
 before reading, so an explicitly supplied session path cannot redirect or
-block the client through a special file. Reads remain bounded to 16 KiB.
+block the client through a special file. Reads remain bounded to 16 KiB and
+the launcher's local receipt/server-reply parser rejects structural nesting
+beyond 64 levels before `json.loads`; duplicate keys and non-finite/oversized
+numeric tokens remain rejected as before. A deeply nested newly appearing
+readiness candidate therefore stays fail-closed inside the bounded poll rather
+than escaping as a parser recursion failure.
+Before publishing a new private session, and before deciding that an existing
+session may be removed because its PID is gone, the launcher also validates
+the complete credential identity: schema 3, loopback port range, positive PID,
+exact 64-character lowercase hexadecimal bearer token, and launcher mode
+`test` or `trusted`. A malformed existing credential therefore fails closed
+for operator inspection instead of being auto-deleted on the strength of a
+dead PID alone. A live PID is still never taken over automatically.
 
 Private local publication uses the same fail-closed filesystem policy for
 offline checkpoints **and for the launcher bearer session receipt**. On POSIX,

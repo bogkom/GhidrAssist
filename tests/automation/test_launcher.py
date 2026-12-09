@@ -47,6 +47,78 @@ class LauncherContract(unittest.TestCase):
         self.assertIn('archive = _prepare_private_real_directory(', code)
         self.assertIn('"Readiness diagnostics directory"', code)
 
+    def test_local_receipt_json_nesting_is_bounded_and_ready_poll_fails_closed(self):
+        launcher=load_launcher()
+        accepted=(
+            '{"schema":3,"port":37351,"pid":1234,"x":' +
+            '['*63 + '0' + ']'*63 + '}').encode()
+        parsed=launcher._parse_unambiguous_json(accepted)
+        self.assertEqual(parsed["schema"],3)
+
+        excessive=(
+            '{"schema":3,"port":37351,"pid":1234,"x":' +
+            '['*64 + '0' + ']'*64 + '}').encode()
+        with self.assertRaisesRegex(ValueError,"nesting exceeds 64"):
+            launcher._parse_unambiguous_json(excessive)
+
+        with tempfile.TemporaryDirectory() as folder:
+            ready=pathlib.Path(folder)/"session.ready"
+            ready.write_bytes(excessive)
+            self.assertIsNone(launcher._read_ready_candidate(ready),
+                "deep new readiness receipt must be treated as not ready")
+            with self.assertRaisesRegex(ValueError,"nesting exceeds 64"):
+                launcher._validated_ready_receipt(ready)
+
+        with self.assertRaisesRegex(ValueError,"Malformed Automation"):
+            launcher._parse_unambiguous_json(b'{"schema":3,\xff}')
+
+    def test_private_session_requires_complete_identity_before_removal_or_publish(self):
+        launcher=load_launcher()
+        valid={"schema":3,"port":37351,"pid":1234,
+               "token":"a"*64,"mode":"test"}
+        self.assertEqual(launcher._validate_session_record(dict(valid)),valid)
+
+        invalid=[
+            dict(valid,schema="3"),
+            dict(valid,port=0),
+            dict(valid,port=65536),
+            dict(valid,pid=0),
+            dict(valid,token="a"*63),
+            dict(valid,token="A"*64),
+            dict(valid,token="g"*64),
+            dict(valid,mode="auto-safe"),
+        ]
+        for record in invalid:
+            with self.subTest(record=record):
+                with self.assertRaisesRegex(ValueError,"Invalid Automation session"):
+                    launcher._validate_session_record(record)
+
+        with tempfile.TemporaryDirectory() as folder:
+            root=pathlib.Path(folder)
+            receipt=root/"session.json"
+            receipt.write_text(json.dumps(valid),encoding="utf-8")
+            receipt.chmod(0o600)
+            self.assertEqual(
+                launcher._validated_session_receipt(receipt),valid)
+
+            malformed=dict(valid,token="bad")
+            receipt.write_text(json.dumps(malformed),encoding="utf-8")
+            receipt.chmod(0o600)
+            with self.assertRaisesRegex(ValueError,"Invalid Automation session"):
+                launcher._validated_session_receipt(receipt)
+
+            target=root/"new-session.json"
+            with self.assertRaisesRegex(ValueError,"Invalid Automation session"):
+                launcher._publish_private_session_receipt(target,malformed)
+            self.assertFalse(target.exists(),
+                "invalid bearer session must fail before publication")
+
+        code=LAUNCHER.read_text(encoding="utf-8")
+        existing=code.split("if os.path.lexists(session_file):",1)[1].split(
+            "ready = session_file.with_suffix",1)[0]
+        self.assertIn("_validated_session_receipt(session_file)",existing)
+        self.assertNotIn("_read_local_receipt(session_file",existing)
+
     @unittest.skipUnless(os.name == "posix", "POSIX receipt file contract")
     def test_local_receipts_are_regular_and_session_is_private(self):
         launcher=load_launcher()
@@ -89,7 +161,11 @@ class LauncherContract(unittest.TestCase):
                 launcher._read_local_receipt(fifo)
 
         code=LAUNCHER.read_text(encoding="utf-8")
-        self.assertIn("_read_local_receipt(session_file, private=True)",code)
+        self.assertIn("_validated_session_receipt(session_file)",code)
+        self.assertIn(
+            "_read_local_receipt(path, private=True)",
+            code.split("def _validated_session_receipt",1)[1].split(
+                "def _validated_ready_receipt",1)[0])
         self.assertIn("if os.path.lexists(session_file):",code)
         self.assertIn("if os.path.lexists(ready):",code)
         self.assertIn('getattr(os, "O_NOFOLLOW", 0)',code)

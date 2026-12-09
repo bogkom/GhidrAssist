@@ -23,7 +23,7 @@ BOOTSTRAP_RPC_MAX_BYTES = 1048576
 
 
 def _parse_unambiguous_json(raw):
-    """A bounded receipt or local server reply must have one interpretation."""
+    """Decode one bounded local receipt/reply with one structural meaning."""
     def unique_object(pairs):
         values = {}
         for name, value in pairs:
@@ -48,13 +48,38 @@ def _parse_unambiguous_json(raw):
             raise ValueError("Non-finite Automation JSON number")
         return number
 
-    value = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object,
-                       parse_int=bounded_integer, parse_float=bounded_float,
-                       parse_constant=reject_constant)
+    try:
+        decoded = raw.decode("utf-8")
+        depth = 0
+        quoted = False
+        escaped = False
+        for char in decoded:
+            if quoted:
+                if escaped:
+                    escaped = False
+                elif char == "\\":
+                    escaped = True
+                elif char == '"':
+                    quoted = False
+            elif char == '"':
+                quoted = True
+            elif char in "[{":
+                depth += 1
+                if depth > 64:
+                    raise ValueError("Automation JSON nesting exceeds 64")
+            elif char in "]}":
+                depth -= 1
+                if depth < 0:
+                    raise ValueError("Invalid Automation JSON bracket")
+        value = json.loads(decoded, object_pairs_hook=unique_object,
+                           parse_int=bounded_integer, parse_float=bounded_float,
+                           parse_constant=reject_constant)
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError,
+            OverflowError) as error:
+        raise ValueError("Malformed Automation receipt/response JSON") from error
     if not isinstance(value, dict):
         raise ValueError("Automation receipt/response must be a JSON object")
     return value
-
 
 def _read_local_receipt(path, private=False):
     """Read one bounded regular local receipt without following special files."""
@@ -89,6 +114,27 @@ def _read_local_receipt(path, private=False):
     return _parse_unambiguous_json(raw)
 
 
+def _validate_session_record(record):
+    """Validate the complete private bearer-session identity before use/removal."""
+    token = record.get("token") if isinstance(record, dict) else None
+    if (not isinstance(record, dict)
+            or type(record.get("schema")) is not int or record["schema"] != 3
+            or type(record.get("port")) is not int
+            or not 0 < record["port"] < 65536
+            or type(record.get("pid")) is not int or record["pid"] <= 0
+            or not isinstance(token, str) or len(token) != 64
+            or any(ch not in "0123456789abcdef" for ch in token)
+            or record.get("mode") not in ("test", "trusted")):
+        raise ValueError(
+            "Invalid Automation session schema, port, PID, bearer token or mode")
+    return record
+
+
+def _validated_session_receipt(path):
+    """Read one bounded private session and require its complete identity."""
+    return _validate_session_record(_read_local_receipt(path, private=True))
+
+
 def _validated_ready_receipt(path):
     """Read one structurally complete readiness receipt."""
     record = _read_local_receipt(path)
@@ -120,7 +166,8 @@ def _prepare_private_real_directory(path, label):
 
 
 def _publish_private_session_receipt(path, session):
-    """Atomically publish the bearer session inside one verified parent inode."""
+    """Atomically publish one fully validated bearer session."""
+    _validate_session_record(session)
     destination = Path(path)
     parent = destination.parent
     if not parent.is_dir() or parent.is_symlink() or not destination.name:
@@ -355,10 +402,8 @@ def main():
         session_file.parent, "Session directory")
     if os.path.lexists(session_file):
         try:
-            old = _read_local_receipt(session_file, private=True)
-            pid = old.get("pid")
-            if type(pid) is not int or pid <= 0 or type(old.get("schema")) is not int or old["schema"] != 3:
-                parser.error("Existing session is malformed; inspect before removal")
+            old = _validated_session_receipt(session_file)
+            pid = old["pid"]
             try:
                 os.kill(pid, 0)
             except ProcessLookupError:
