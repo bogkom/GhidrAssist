@@ -189,12 +189,49 @@ def _publish_private_session_receipt(path, session):
             raise ValueError("Session receipt was not published")
         return destination
 
-    descriptor = os.open(
-        destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    with os.fdopen(descriptor, "wb") as stream:
-        stream.write(raw)
-        stream.flush()
-        os.fsync(stream.fileno())
+    # Portable fallback without dir_fd support. Keep the final pathname
+    # absent until the complete private receipt has been written and fsynced.
+    before = os.stat(parent, follow_symlinks=False)
+    temporary = None
+    published = False
+    try:
+        for _ in range(32):
+            temporary = parent / (
+                ".ghidrassist-session-" + secrets.token_hex(16) + ".tmp")
+            try:
+                descriptor = os.open(
+                    temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+                break
+            except FileExistsError:
+                temporary = None
+        if temporary is None:
+            raise FileExistsError("Could not allocate private session temp file")
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+
+        current = os.stat(parent, follow_symlinks=False)
+        if (not stat.S_ISDIR(current.st_mode)
+                or (before.st_dev, before.st_ino) !=
+                   (current.st_dev, current.st_ino)):
+            raise ValueError("Session directory changed during publication")
+        os.link(temporary, destination)
+        published = True
+        current = os.stat(parent, follow_symlinks=False)
+        if ((before.st_dev, before.st_ino) !=
+                (current.st_dev, current.st_ino)):
+            destination.unlink(missing_ok=True)
+            published = False
+            raise ValueError("Session directory changed during publication")
+    finally:
+        if temporary is not None:
+            try:
+                Path(temporary).unlink()
+            except FileNotFoundError:
+                pass
+    if not published:
+        raise ValueError("Session receipt was not published")
     return destination
 
 
