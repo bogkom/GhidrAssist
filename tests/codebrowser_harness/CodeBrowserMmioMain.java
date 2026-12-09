@@ -930,7 +930,13 @@ public final class CodeBrowserMmioMain {
             });
             // Regression: the optional project opener must NEVER launch from
             // an actual CodeBrowser tool, even if launcher properties persist.
-            // Before the fix, its Timer recursively launched more CodeBrowsers.
+            // Preserve any real Automation identity receipt around this local
+            // negative opener probe; clearing it would silently weaken later
+            // synthetic write/sidecar authorization in the same JVM.
+            String priorAutomationProject=System.getProperty(
+                "ghidrassist.automation.project");
+            String priorAutomationProgram=System.getProperty(
+                "ghidrassist.automation.openProgram");
             System.setProperty("ghidrassist.automation.project",
                 project.getProjectLocator().getLocation()+"/"+
                 project.getProjectLocator().getName()+".gpr");
@@ -946,8 +952,16 @@ public final class CodeBrowserMmioMain {
                 });
                 result.addProperty("agent_opener_codebrowser_recursion_blocked",true);
             } finally {
-                System.clearProperty("ghidrassist.automation.project");
-                System.clearProperty("ghidrassist.automation.openProgram");
+                if(priorAutomationProject==null)
+                    System.clearProperty("ghidrassist.automation.project");
+                else
+                    System.setProperty(
+                        "ghidrassist.automation.project",priorAutomationProject);
+                if(priorAutomationProgram==null)
+                    System.clearProperty("ghidrassist.automation.openProgram");
+                else
+                    System.setProperty(
+                        "ghidrassist.automation.openProgram",priorAutomationProgram);
             }
             require(tool[0].getService(GoToService.class)!=null,
                 "Real GoToService absent");

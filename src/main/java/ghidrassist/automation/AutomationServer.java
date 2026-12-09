@@ -229,9 +229,19 @@ public final class AutomationServer implements AutoCloseable {
                         // Session status is observational: do not elevate or leak token.
                     }
                     result.addProperty("review_copy_authorized",copyAuthorized);
+                    boolean syntheticAuthorized=false;
+                    try {
+                        AutomationWritePolicy.requireSyntheticSafe(
+                            program,plugin.getTool().getProject());
+                        syntheticAuthorized=true;
+                    } catch(IllegalStateException denied) {
+                        // Capability flags without exact project identity are not authority.
+                    }
                     result.addProperty("synthetic_write_pilot_enabled",
-                        AutomationWritePolicy.mode()!=AutomationWritePolicy.Mode.READ_ONLY &&
+                        AutomationWritePolicy.mode()==AutomationWritePolicy.Mode.AUTO_SAFE &&
                         Boolean.getBoolean("ghidrassist.automation.syntheticWrites"));
+                    result.addProperty(
+                        "synthetic_write_pilot_authorized",syntheticAuthorized);
                 } else if ("listing.snapshot".equals(method)) {
                     var viewer=plugin.getTool().getService(ghidra.app.services.CodeViewerService.class);
                     ProgramLocation loc=viewer==null ? null : viewer.getCurrentLocation();

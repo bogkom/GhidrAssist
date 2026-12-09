@@ -299,7 +299,10 @@ def main():
                         " -Dghidrassist.automation.reviewCopySha256="+
                         ("0"*64 if args.review_copy_bad_sha else sha256(work/"synthetic-mmio.bin")))
                 else:
-                    env["JAVA_TOOL_OPTIONS"] += " -Dghidrassist.automation.syntheticWrites=true"
+                    env["JAVA_TOOL_OPTIONS"] += (
+                        " -Dghidrassist.automation.syntheticWrites=true"
+                        " -Dghidrassist.automation.project="+str(project)+
+                        " -Dghidrassist.automation.openProgram=synthetic-mmio.bin")
                     if args.agentic_react_probe and args.agentic_react_scenario=="normal":
                         # Deliberately isolated opt-in sidecar creation; the
                         # production API remains disabled by default.
@@ -443,6 +446,8 @@ def main():
                         if (policy.get("write_mode")!="AUTO_SAFE" or
                                 policy.get("production_writes_enabled") is not False or
                                 policy.get("synthetic_write_pilot_enabled") is not (not args.review_copy_probe) or
+                                policy.get("synthetic_write_pilot_authorized") is not
+                                (not args.review_copy_probe) or
                                 policy.get("review_copy_enabled") is not args.review_copy_probe or
                                 policy.get("review_copy_authorized") is not
                                 (args.review_copy_probe and not args.review_copy_bad_sha)):

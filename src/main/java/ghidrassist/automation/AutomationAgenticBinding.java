@@ -101,7 +101,8 @@ public final class AutomationAgenticBinding {
         // Never permit production files. Only an explicitly opted-in
         // synthetic fixture or an independently attested isolated copy.
         if(Boolean.getBoolean("ghidrassist.automation.syntheticWrites"))
-            AutomationWritePolicy.requireSyntheticSafe(program);
+            AutomationWritePolicy.requireSyntheticSafe(
+                program,plugin.getTool().getProject());
         else
             AutomationWritePolicy.requireReviewCopy(
                 program,plugin.getTool().getProject());
