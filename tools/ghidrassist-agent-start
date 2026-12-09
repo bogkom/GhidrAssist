@@ -173,8 +173,11 @@ def main():
                 args.project is None or args.project.expanduser().resolve() != fixture):
             parser.error("Synthetic writes require the exact isolated AutomationFixture project in test mode")
     session_file = args.session.expanduser().absolute()
-    session_file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.chmod(session_file.parent, 0o700)
+    session_parent = session_file.parent
+    session_parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if session_parent.is_symlink() or not session_parent.is_dir():
+        parser.error("Session directory must be a real directory, not a symlink")
+    os.chmod(session_parent, 0o700)
     if os.path.lexists(session_file):
         try:
             old = _read_local_receipt(session_file, private=True)
@@ -207,8 +210,11 @@ def main():
                 os.kill(pid, 0)
             except ProcessLookupError:
                 # Preserve the failed-start evidence; never overwrite history.
-                archive = session_file.parent / "reports" / "diagnostics"
+                archive = session_parent / "reports" / "diagnostics"
                 archive.mkdir(mode=0o700, parents=True, exist_ok=True)
+                if archive.is_symlink() or not archive.is_dir():
+                    parser.error(
+                        "Readiness diagnostics directory must be real, not a symlink")
                 os.chmod(archive, 0o700)
                 target = archive / ("session-ready-stale-" +
                                     str(time.time_ns()) + ".json")
