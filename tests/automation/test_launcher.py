@@ -8,6 +8,7 @@ import pathlib
 import tempfile
 import types
 import unittest
+from unittest.mock import patch
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 LAUNCHER = ROOT / "tools/ghidrassist-agent-start"
@@ -119,6 +120,47 @@ class LauncherContract(unittest.TestCase):
         code=LAUNCHER.read_text(encoding="utf-8")
         self.assertIn("_prepare_private_real_directory(\n        session_file.parent",code)
         self.assertIn('session_parent / "reports" / "diagnostics"',code)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX session publication fence")
+    def test_session_receipt_refuses_parent_directory_swap(self):
+        launcher=load_launcher()
+        with tempfile.TemporaryDirectory() as folder:
+            root=pathlib.Path(folder)
+            state=root/"state"
+            state.mkdir()
+            moved=root/"state-moved"
+            target=state/"session.json"
+            payload={"schema":3,"port":37351,"pid":1234,
+                     "token":"a"*64,"mode":"test"}
+            real_link=os.link
+
+            def swap_then_link(source,destination,**kwargs):
+                state.rename(moved)
+                state.mkdir()
+                return real_link(source,destination,**kwargs)
+
+            with patch.object(launcher.os,"link",side_effect=swap_then_link):
+                with self.assertRaisesRegex(
+                        ValueError,"Session directory changed during publication"):
+                    launcher._publish_private_session_receipt(target,payload)
+
+            self.assertFalse(target.exists())
+            self.assertFalse((moved/"session.json").exists())
+            self.assertEqual(list(state.iterdir()),[])
+            self.assertEqual(list(moved.iterdir()),[])
+
+        code=LAUNCHER.read_text(encoding="utf-8")
+        publisher=code.split(
+            "def _publish_private_session_receipt",1)[1].split(
+            "\ndef verify_patched_project_opener",1)[0]
+        self.assertIn("src_dir_fd=directory_fd",publisher)
+        self.assertIn("dst_dir_fd=directory_fd",publisher)
+        self.assertGreaterEqual(
+            publisher.count("directory_path_is_stable()"),2)
+        self.assertIn(
+            "_publish_private_session_receipt(session_file, session)",code)
+        self.assertNotIn(
+            "os.open(session_file, os.O_CREAT | os.O_EXCL | os.O_WRONLY",code)
 
     def test_manager_is_isolated_from_automation(self):
         code = WRAPPER.read_text(encoding="utf-8")
