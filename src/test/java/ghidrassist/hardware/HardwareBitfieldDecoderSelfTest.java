@@ -159,8 +159,10 @@ public final class HardwareBitfieldDecoderSelfTest {
         check(syp.status()==HardwareBitfieldDecoder.Status.DECODED &&
                 syp.fields().size()==6 && syp.unspecifiedMask()==0 &&
                 syp.fields().stream().allMatch(x->x.writeOnceAfterReset()) &&
+                mc.register("SYPCR").writePolicy==
+                    HardwareProfiles.WritePolicy.WRITE_ONCE_AFTER_RESET &&
                 syp.summary().contains("first accepted write NOT PROVEN"),
-            "SYPCR six 8-bit sourced fields with WRITE-ONCE caution");
+            "SYPCR six sourced fields agree with whole-register WRITE-ONCE policy without runtime claim");
         var sypVals=new java.util.HashMap<String,Integer>();
         for(var v:syp.fields())sypVals.put(v.name(),v.value());
         check(sypVals.get("SWE")==1 && sypVals.get("SWP")==0 &&

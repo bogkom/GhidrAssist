@@ -338,9 +338,11 @@ SIMCR/SYNCR source witness remains isolated; the 10 new fields are
 reviewed by `HardwareSimProtectionTimerWitness` and its own CI gate.
 
 The SYPCR register can be **written once following power-on or reset**.
-The profile exposes that note on all its documented fields but does not
-assert the first accepted write, current watchdog state or an actual
-timeout. The apparent reset bits are not used to populate automatic
+The selected MC68332 profile now represents that source-backed whole-register
+constraint explicitly as `WritePolicy.WRITE_ONCE_AFTER_RESET`, in addition to
+retaining the write-once flag on all six documented fields. This is metadata
+about the programming rule only: it does not assert that a first write was
+reached or accepted, current watchdog state or an actual timeout. The apparent reset bits are not used to populate automatic
 reset-value assertions (e.g. SWP and PTP depend on MODCLK conditions).
 PICR vector fields do **not** imply interrupt enablement or an active
 ISR. PITR modulus and prescaler do **not** prove a running timer.

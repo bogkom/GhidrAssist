@@ -92,8 +92,10 @@ public final class HardwareProfilesSelfTest {
         check(m.register("SYPCR").offset==0x0a21 &&
                 m.register("SYPCR").widthBits==8 &&
                 m.register("SYPCR").fields.size()==6 &&
+                m.register("SYPCR").writePolicy==
+                    HardwareProfiles.WritePolicy.WRITE_ONCE_AFTER_RESET &&
                 m.register("SYPCR").resetValue==null,
-            "SYPCR byte-oriented six sourced fields, reset conditional");
+            "SYPCR byte-oriented six sourced fields, whole-register write-once policy, reset conditional");
         check(m.register("PICR").fields.size()==2 &&
                 m.register("PITR").fields.size()==2 &&
                 m.register("PICR").resetValue==null &&
