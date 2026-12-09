@@ -20,9 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import java.security.MessageDigest;
 import java.util.concurrent.ThreadPoolExecutor;
-import java.util.regex.Pattern;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -31,17 +29,18 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class AutomationServer implements AutoCloseable {
     private static final Gson JSON = new Gson();
-    private static final Pattern SESSION_TOKEN=Pattern.compile("[0-9a-f]{64}");
     private final HttpServer server;
     private final GhidrAssistPlugin plugin;
     private final ThreadPoolExecutor rpcExecutor;
+    private final String sessionToken;
     private final AutomationDecompiler decompiler=new AutomationDecompiler();
 
     private AutomationServer(GhidrAssistPlugin plugin, HttpServer server,
-            ThreadPoolExecutor rpcExecutor) {
+            ThreadPoolExecutor rpcExecutor, String sessionToken) {
         this.plugin = plugin;
         this.server = server;
         this.rpcExecutor = rpcExecutor;
+        this.sessionToken = sessionToken;
     }
 
     private static String strictUtf8(byte[] raw) {
@@ -60,13 +59,6 @@ public final class AutomationServer implements AutoCloseable {
         return values!=null && values.size()==1 ? values.get(0) : null;
     }
 
-    private static boolean bearerMatches(String token,String authorization) {
-        if(authorization==null)return false;
-        byte[] expected=("Bearer "+token).getBytes(StandardCharsets.US_ASCII);
-        byte[] provided=authorization.getBytes(StandardCharsets.UTF_8);
-        return MessageDigest.isEqual(expected,provided);
-    }
-
     private static boolean jsonMediaType(String contentType) {
         if(contentType==null)return false;
         String[] parts=contentType.split(";",-1);
@@ -80,14 +72,20 @@ public final class AutomationServer implements AutoCloseable {
     public static AutomationServer start(GhidrAssistPlugin plugin) throws IOException {
         if (!Boolean.getBoolean("ghidrassist.automation.enabled")) return null;
         String token = System.getenv().getOrDefault("GHIDRASSIST_AUTOMATION_TOKEN", "");
-        if(!SESSION_TOKEN.matcher(token).matches())
+        if(!AutomationTransportPolicy.validToken(token))
             throw new IOException(
                 "Automation requires a 64-character lowercase hexadecimal session token");
-        int port = Integer.getInteger("ghidrassist.automation.port", 0);
-        if (port < 0 || port > 65535) throw new IOException("Invalid Automation port");
+        int port;
+        try {
+            port=AutomationTransportPolicy.parsePort(
+                System.getProperty("ghidrassist.automation.port"));
+        } catch(IllegalArgumentException invalid) {
+            throw new IOException(invalid.getMessage(),invalid);
+        }
         HttpServer http = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 8);
         ThreadPoolExecutor rpcExecutor=AutomationRpcExecutor.create();
-        AutomationServer service = new AutomationServer(plugin, http, rpcExecutor);
+        AutomationServer service =
+            new AutomationServer(plugin,http,rpcExecutor,token);
         http.createContext("/rpc", service::handle);
         http.setExecutor(rpcExecutor);
         http.start();
@@ -113,10 +111,9 @@ public final class AutomationServer implements AutoCloseable {
         try {
             if(!"POST".equals(exchange.getRequestMethod()))
                 throw new IllegalArgumentException("POST required");
-            String token=System.getenv().getOrDefault(
-                "GHIDRASSIST_AUTOMATION_TOKEN","");
             String authorization=singleHeader(exchange,"Authorization");
-            if(!bearerMatches(token,authorization)) {
+            if(!AutomationTransportPolicy.bearerMatches(
+                    sessionToken,authorization)) {
                 code=401;
                 throw new IllegalArgumentException("Unauthorized");
             }

@@ -1,0 +1,65 @@
+package ghidrassist.automation;
+
+/** Pure Java deterministic GA-18 startup/auth transport regression. */
+public final class AutomationTransportPolicySelfTest {
+    private static int assertions;
+
+    public static void main(String[] args) {
+        canonicalPorts();
+        boundedBearer();
+        System.out.println("AUTOMATION TRANSPORT POLICY PASS: assertions="+assertions);
+    }
+
+    private static void canonicalPorts() {
+        eq(0,AutomationTransportPolicy.parsePort(null),"absent property uses ephemeral port");
+        eq(0,AutomationTransportPolicy.parsePort("0"),"explicit zero");
+        eq(1,AutomationTransportPolicy.parsePort("1"),"lowest fixed port");
+        eq(65535,AutomationTransportPolicy.parsePort("65535"),"highest fixed port");
+        for(String invalid:new String[]{
+                "", "00", "01", "+1", "-1", " 1", "1 ", "0x10", "010",
+                "65536", "999999", "abc", "1_000"}) {
+            rejects(()->AutomationTransportPolicy.parsePort(invalid),
+                "reject noncanonical port "+invalid);
+        }
+    }
+
+    private static void boundedBearer() {
+        String token="a".repeat(AutomationTransportPolicy.TOKEN_HEX_CHARS);
+        check(AutomationTransportPolicy.validToken(token),"canonical token accepted");
+        check(AutomationTransportPolicy.bearerMatches(token,"Bearer "+token),
+            "canonical bearer accepted");
+        check(!AutomationTransportPolicy.bearerMatches(token,
+            "Bearer "+"b".repeat(AutomationTransportPolicy.TOKEN_HEX_CHARS)),
+            "wrong same-length token rejected");
+        for(String invalid:new String[]{
+                null,
+                token,
+                "bearer "+token,
+                "Bearer "+token+"0",
+                "Bearer "+token.substring(1),
+                "Bearer "+"A".repeat(AutomationTransportPolicy.TOKEN_HEX_CHARS),
+                "Bearer "+"ż".repeat(AutomationTransportPolicy.TOKEN_HEX_CHARS)}) {
+            check(!AutomationTransportPolicy.bearerMatches(token,invalid),
+                "malformed bearer rejected");
+        }
+        check(!AutomationTransportPolicy.validToken("A".repeat(64)),
+            "uppercase token rejected");
+        check(!AutomationTransportPolicy.validToken("a".repeat(63)),
+            "short token rejected");
+    }
+
+    private static void rejects(Runnable action,String label) {
+        boolean failed=false;
+        try{action.run();}catch(IllegalArgumentException expected){failed=true;}
+        check(failed,label);
+    }
+
+    private static void eq(int expected,int actual,String label) {
+        check(expected==actual,label);
+    }
+
+    private static void check(boolean condition,String label) {
+        assertions++;
+        if(!condition)throw new AssertionError(label);
+    }
+}

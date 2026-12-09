@@ -92,11 +92,26 @@ query-bearing RPC URLs and non-JSON media types fail before dispatch.
 The session bearer is exactly 64 lowercase hexadecimal characters (256 random
 bits in the launcher via `secrets.token_hex(32)`). The server refuses to
 start with a noncanonical token, the client refuses a local session receipt
-with any other token shape, and the authenticated header is compared using
-`MessageDigest.isEqual` rather than ordinary String equality. Response
-metadata is `application/json; charset=utf-8`, `Cache-Control: no-store`
-and `X-Content-Type-Options: nosniff`. These rules do not grant any write
-capability; write policy and per-operation approval remain separate gates.
+with any other token shape, and the authenticated token bytes are compared
+using `MessageDigest.isEqual` rather than ordinary String equality. Before
+that comparison the public Authorization shape is bounded to exactly
+`Bearer ` plus 64 characters; oversized, truncated or differently prefixed
+headers fail without allocating byte arrays proportional to attacker input.
+The canonical token is captured into the Automation server instance after
+startup validation and every request compares against that same session token;
+the handler does not re-read environment state between requests.
+
+The optional JVM port property is also fail-closed. If
+`ghidrassist.automation.port` is absent, port 0 retains the documented
+ephemeral-port behavior. If the property is explicitly present, it must be
+canonical unsigned decimal `0..65535`: whitespace, signs, leading zeroes
+(other than exactly `0`), Java hex/octal forms and malformed text are
+rejected rather than silently falling back to an ephemeral port.
+
+Response metadata is `application/json; charset=utf-8`,
+`Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. These
+rules do not grant any write capability; write policy and per-operation
+approval remain separate gates.
 
 The real CodeBrowser/Bearer regression accepts the charset-qualified canonical
 media type and rejects a query-bearing `/rpc?...` request and a
