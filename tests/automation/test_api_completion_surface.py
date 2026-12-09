@@ -370,6 +370,8 @@ class ApiCompletion(unittest.TestCase):
             "mmio_has_more",
             "reference_scan_truncated",
             'addProperty("complete",complete)',
+            "!mmioHasMore &&",
+            "mmioTotalKnown",
             "STALE_REVISION: Program or function changed during analysis bundle collection",
         ):
             self.assertIn(token,bundle)
