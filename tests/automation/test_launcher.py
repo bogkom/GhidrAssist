@@ -92,6 +92,32 @@ class LauncherContract(unittest.TestCase):
         self.assertIn('getattr(os, "O_NOFOLLOW", 0)',code)
         self.assertIn("(before.st_dev, before.st_ino)",code)
 
+    @unittest.skipUnless(os.name == "posix", "POSIX launcher state directory contract")
+    def test_launcher_state_directory_is_private_and_not_symlinked(self):
+        launcher=load_launcher()
+        with tempfile.TemporaryDirectory() as folder:
+            root=pathlib.Path(folder)
+            state=root/"state"
+            prepared=launcher._prepare_private_real_directory(
+                state,"Session directory")
+            self.assertEqual(prepared,state)
+            self.assertTrue(state.is_dir())
+            self.assertEqual(state.stat().st_mode & 0o777,0o700)
+
+            real=root/"real-state"
+            real.mkdir()
+            linked=root/"linked-state"
+            linked.symlink_to(real,target_is_directory=True)
+            with self.assertRaisesRegex(ValueError,"not a symlink"):
+                launcher._prepare_private_real_directory(
+                    linked,"Session directory")
+            self.assertEqual(real.stat().st_mode & 0o777,0o755,
+                "refusal must occur before chmod follows the symlink")
+
+        code=LAUNCHER.read_text(encoding="utf-8")
+        self.assertIn("_prepare_private_real_directory(\n        session_file.parent",code)
+        self.assertIn('session_parent / "reports" / "diagnostics"',code)
+
     def test_manager_is_isolated_from_automation(self):
         code = WRAPPER.read_text(encoding="utf-8")
         manager = code.split("  manager)")[1].split("    ;;", 1)[0]
