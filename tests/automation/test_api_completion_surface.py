@@ -26,13 +26,20 @@ class ApiCompletion(unittest.TestCase):
         self.assertIn("Subsequent pseudocode page requires decompiler task_id",source)
         self.assertIn("MAX_RETAINED_CHARACTERS=262144",source)
         self.assertIn("MAX_PAGE_CHARACTERS=8192",source)
+        self.assertIn("retainBoundedOutput(String text)",source)
+        self.assertGreaterEqual(
+            source.count("HardwareReportPagination.slice("),2,
+            "retention and transfer paging must share the UTF-16-safe slicer")
+        self.assertNotIn("text.substring(0,MAX_RETAINED_CHARACTERS)",source)
+        self.assertNotIn("output.substring(",source)
         for token in (
             'result.addProperty("retained_characters",retained)',
             'result.addProperty("source_characters_known",completed)',
             'result.addProperty("output_truncated",completed && outputTruncated)',
             'result.addProperty("source_complete",completed && !outputTruncated)',
+            'result.addProperty("offset_unit","utf16_code_units")',
             'result.addProperty("next_offset",nextOffset)',
-            'result.addProperty("has_more",nextOffset<retained)',
+            'result.addProperty("has_more",hasMore)',
             'result.addProperty("state","STALE")',
         ):
             self.assertIn(token,source)
