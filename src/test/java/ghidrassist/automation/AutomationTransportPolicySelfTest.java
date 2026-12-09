@@ -7,6 +7,7 @@ public final class AutomationTransportPolicySelfTest {
     public static void main(String[] args) {
         canonicalPorts();
         boundedBearer();
+        declaredRequestLengths();
         System.out.println("AUTOMATION TRANSPORT POLICY PASS: assertions="+assertions);
     }
 
@@ -20,6 +21,21 @@ public final class AutomationTransportPolicySelfTest {
                 "65536", "999999", "abc", "1_000"}) {
             rejects(()->AutomationTransportPolicy.parsePort(invalid),
                 "reject noncanonical port "+invalid);
+        }
+    }
+
+    private static void declaredRequestLengths() {
+        AutomationTransportPolicy.requireDeclaredRequestLength(null);
+        AutomationTransportPolicy.requireDeclaredRequestLength("0");
+        AutomationTransportPolicy.requireDeclaredRequestLength("00001");
+        AutomationTransportPolicy.requireDeclaredRequestLength(
+            Integer.toString(AutomationTransportPolicy.MAX_REQUEST_BYTES));
+        for(String invalid:new String[]{
+                "", "-1", "+1", " 1", "1 ", "1.0", "abc",
+                Integer.toString(AutomationTransportPolicy.MAX_REQUEST_BYTES+1),
+                "9999999999999999999", "1".repeat(20)}) {
+            rejects(()->AutomationTransportPolicy.requireDeclaredRequestLength(invalid),
+                "reject invalid/oversized declared request length "+invalid);
         }
     }
 

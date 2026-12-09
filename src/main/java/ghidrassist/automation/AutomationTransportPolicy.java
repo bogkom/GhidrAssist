@@ -21,6 +21,27 @@ public final class AutomationTransportPolicy {
             throw new IllegalArgumentException("Automation request too large");
     }
 
+    /**
+     * Fail before reading a body whose declared HTTP length already exceeds
+     * the bounded RPC envelope. Null preserves valid chunked/unknown-length
+     * requests, which remain protected by the independent readNBytes cap.
+     */
+    public static void requireDeclaredRequestLength(String contentLength) {
+        if(contentLength==null)return;
+        if(!contentLength.matches("[0-9]{1,19}"))
+            throw new IllegalArgumentException(
+                "Invalid Automation Content-Length");
+        final long declared;
+        try {
+            declared=Long.parseLong(contentLength);
+        } catch(NumberFormatException invalid) {
+            throw new IllegalArgumentException(
+                "Invalid Automation Content-Length",invalid);
+        }
+        if(declared>MAX_REQUEST_BYTES)
+            throw new IllegalArgumentException("Automation request too large");
+    }
+
     public static void requireResponseBytes(int bytes) {
         if(bytes<0 || bytes>MAX_RESPONSE_BYTES)
             throw new IllegalStateException("Automation response too large");

@@ -65,6 +65,15 @@ public final class AutomationServer implements AutoCloseable {
         return values!=null && values.size()==1 ? values.get(0) : null;
     }
 
+    private static String optionalSingleHeader(HttpExchange exchange,String name) {
+        var values=exchange.getRequestHeaders().get(name);
+        if(values==null)return null;
+        if(values.size()!=1)
+            throw new IllegalArgumentException(
+                "Duplicate Automation "+name+" header");
+        return values.get(0);
+    }
+
     private static boolean jsonMediaType(String contentType) {
         if(contentType==null)return false;
         String[] parts=contentType.split(";",-1);
@@ -132,9 +141,8 @@ public final class AutomationServer implements AutoCloseable {
             if(!jsonMediaType(singleHeader(exchange,"Content-Type")))
                 throw new IllegalArgumentException(
                     "Content-Type application/json required");
-            if(exchange.getRequestBody().available() >
-                    AutomationTransportPolicy.MAX_REQUEST_BYTES)
-                throw new IllegalArgumentException("Automation request too large");
+            AutomationTransportPolicy.requireDeclaredRequestLength(
+                optionalSingleHeader(exchange,"Content-Length"));
             byte[] raw=exchange.getRequestBody().readNBytes(
                 AutomationTransportPolicy.MAX_REQUEST_BYTES+1);
             AutomationTransportPolicy.requireRequestBytes(raw.length);
