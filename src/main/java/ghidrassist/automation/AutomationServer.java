@@ -96,7 +96,8 @@ public final class AutomationServer implements AutoCloseable {
     }
 
     private JsonObject dispatch(JsonObject request) throws Exception {
-        String method = request.get("method").getAsString();
+        String method=AutomationRpcPagination.requiredString(
+            request,"method",64,false);
         JsonObject args = request.has("params") ? request.getAsJsonObject("params") : new JsonObject();
         if ("agentic.review.binding.create".equals(method)) {
             // The native full-input fingerprint can scan bounded memory,
@@ -196,7 +197,8 @@ public final class AutomationServer implements AutoCloseable {
                         args,"limit",32,1,AutomationListing.MAX_LIMIT);
                     Long expectedRevision=AutomationRpcPagination.optionalRevision(
                         args,"expected_revision");
-                    String start=args.has("address") ? args.get("address").getAsString() : "";
+                    String start=AutomationRpcPagination.boundedString(
+                        args,"address","",128,true);
                     if(offset>0 && (expectedRevision==null || start.isBlank()))
                         throw new IllegalArgumentException(
                             "Subsequent Listing page requires explicit start address and Program revision");
@@ -204,7 +206,8 @@ public final class AutomationServer implements AutoCloseable {
                         program,location,start,offset,limit,expectedRevision));
                 } else if ("listing.goto".equals(method)) {
                     if (program == null) throw new IllegalStateException("No active program");
-                    String address = args.get("address").getAsString();
+                    String address=AutomationRpcPagination.requiredString(
+                        args,"address",128,false);
                     var target = program.getAddressFactory().getAddress(address);
                     if (target == null || !program.getMemory().contains(target)) throw new IllegalArgumentException("Invalid program address");
                     GoToService go = plugin.getTool().getService(GoToService.class);
@@ -231,10 +234,10 @@ public final class AutomationServer implements AutoCloseable {
                         program,taskId,offset,limit));
                 } else if ("analysis.paths".equals(method)) {
                     if(program==null) throw new IllegalStateException("No active program");
-                    String origin=args.has("origin") ?
-                        args.get("origin").getAsString() : "reset";
-                    String entry=args.has("entry") ?
-                        args.get("entry").getAsString() : "";
+                    String origin=AutomationRpcPagination.boundedString(
+                        args,"origin","reset",16,false);
+                    String entry=AutomationRpcPagination.boundedString(
+                        args,"entry","",128,true);
                     int depth=AutomationRpcPagination.pageInt(
                         args,"max_depth",8,0,32);
                     int offset=AutomationRpcPagination.pageInt(
@@ -243,10 +246,10 @@ public final class AutomationServer implements AutoCloseable {
                         args,"limit",50,1,100);
                     Long revision=AutomationRpcPagination.optionalRevision(
                         args,"expected_revision");
-                    String expectedRoot=args.has("expected_root") ?
-                        args.get("expected_root").getAsString() : "";
-                    String expectedOrigin=args.has("expected_origin") ?
-                        args.get("expected_origin").getAsString() : "";
+                    String expectedRoot=AutomationRpcPagination.boundedString(
+                        args,"expected_root","",128,true);
+                    String expectedOrigin=AutomationRpcPagination.boundedString(
+                        args,"expected_origin","",16,true);
                     Integer expectedDepth=args.has("expected_max_depth") ?
                         AutomationRpcPagination.pageInt(
                             args,"expected_max_depth",0,0,32) : null;
@@ -314,8 +317,8 @@ public final class AutomationServer implements AutoCloseable {
                         AutomationFunctionMmioRefs.MAX_LIMIT);
                     Long revision=AutomationRpcPagination.optionalRevision(
                         args,"expected_revision");
-                    String entry=args.has("expected_entry") ?
-                        args.get("expected_entry").getAsString() : "";
+                    String entry=AutomationRpcPagination.boundedString(
+                        args,"expected_entry","",128,true);
                     if(offset>0 && (revision==null || entry.isBlank()))
                         throw new IllegalArgumentException(
                             "Subsequent function MMIO page requires revision and function entry");
@@ -332,8 +335,8 @@ public final class AutomationServer implements AutoCloseable {
                         AutomationEntryXrefs.MAX_LIMIT);
                     Long revision=AutomationRpcPagination.optionalRevision(
                         args,"expected_revision");
-                    String entry=args.has("expected_entry") ?
-                        args.get("expected_entry").getAsString() : "";
+                    String entry=AutomationRpcPagination.boundedString(
+                        args,"expected_entry","",128,true);
                     if(offset>0 && (revision==null || entry.isBlank()))
                         throw new IllegalArgumentException(
                             "Subsequent entry XREF page requires revision and function entry");
@@ -349,7 +352,8 @@ public final class AutomationServer implements AutoCloseable {
                             AutomationRpcPagination.requiredIndex(args,"index",4096)));
                     } else if("hardware.review.apply".equals(method)) {
                         result.add("apply",provider.getUI().automationReviewCommit(
-                            args.get("token").getAsString(),args.get("name").getAsString()));
+                            AutomationRpcPagination.requiredString(args,"token",128,false),
+                            AutomationRpcPagination.requiredString(args,"name",4096,true)));
                     } else {
                         result.add("undo",provider.getUI().automationReviewUndo());
                     }
@@ -363,20 +367,22 @@ public final class AutomationServer implements AutoCloseable {
                         result.add("approval",provider.getUI().automationApplyPrepare(index));
                     } else if("hardware.apply.commit".equals(method)) {
                         result.add("apply",provider.getUI().automationApplyCommit(
-                            args.get("token").getAsString(),args.get("name").getAsString()));
+                            AutomationRpcPagination.requiredString(args,"token",128,false),
+                            AutomationRpcPagination.requiredString(args,"name",4096,true)));
                     } else {
                         result.add("undo",provider.getUI().automationApplyUndo());
                     }
                 } else if ("ui.tab.select".equals(method)) {
                     GhidrAssistProvider provider=plugin.getAutomationProvider();
                     if(provider==null) throw new IllegalStateException("GhidrAssist UI unavailable");
-                    if(!args.has("tab")) throw new IllegalArgumentException("Tab required");
-                    result.add("ui",provider.getUI().automationSelectTab(args.get("tab").getAsString()));
+                    String tab=AutomationRpcPagination.requiredString(
+                        args,"tab",128,false);
+                    result.add("ui",provider.getUI().automationSelectTab(tab));
                 } else if ("project.program.open".equals(method)) {
                     if(!Boolean.getBoolean("ghidrassist.automation.allowProgramSwitch"))
                         throw new IllegalStateException("Program switching not enabled for this session");
-                    if(!args.has("path")) throw new IllegalArgumentException("Project program path required");
-                    String path=args.get("path").getAsString();
+                    String path=AutomationRpcPagination.requiredString(
+                        args,"path",1024,false);
                     if(!path.startsWith("/") || path.length()<2 ||
                             path.contains("..") || path.contains("\\") ||
                             path.contains(":") || path.contains("//"))
@@ -402,10 +408,12 @@ public final class AutomationServer implements AutoCloseable {
                 } else if ("ui.table.select".equals(method)) {
                     GhidrAssistProvider provider=plugin.getAutomationProvider();
                     if(provider==null) throw new IllegalStateException("GhidrAssist UI unavailable");
-                    if(!args.has("table") || !args.has("row"))
+                    if(!args.has("row"))
                         throw new IllegalArgumentException("Table and row required");
+                    String table=AutomationRpcPagination.requiredString(
+                        args,"table",64,false);
                     result.add("selection",provider.getUI().automationSelectTableRow(
-                        args.get("table").getAsString(),AutomationRpcPagination.requiredIndex(args,"row",4096)));
+                        table,AutomationRpcPagination.requiredIndex(args,"row",4096)));
                 } else if ("hardware.cancel".equals(method)) {
                     GhidrAssistProvider provider=plugin.getAutomationProvider();
                     if(provider==null) throw new IllegalStateException("GhidrAssist UI unavailable");
@@ -439,7 +447,8 @@ public final class AutomationServer implements AutoCloseable {
                 } else if ("analysis.report".equals(method) || "analysis.export".equals(method)) {
                     GhidrAssistProvider provider=plugin.getAutomationProvider();
                     if(provider==null) throw new IllegalStateException("GhidrAssist UI unavailable");
-                    String format=args.has("format") ? args.get("format").getAsString() : "markdown";
+                    String format=AutomationRpcPagination.boundedString(
+                        args,"format","markdown",32,false);
                     int offset=AutomationRpcPagination.pageInt(args,"offset",0,0,2147483647);
                     int limit=AutomationRpcPagination.pageInt(args,"limit",4096,1,8192);
                     // Export is a paginated transfer to the authenticated client,
@@ -459,7 +468,8 @@ public final class AutomationServer implements AutoCloseable {
                 } else if ("hardware.profile.select".equals(method)) {
                     GhidrAssistProvider provider = plugin.getAutomationProvider();
                     if (provider == null) throw new IllegalStateException("GhidrAssist UI unavailable");
-                    String profile = args.get("profile").getAsString();
+                    String profile=AutomationRpcPagination.requiredString(
+                        args,"profile",64,false);
                     provider.getUI().automationSelectProfile(profile);
                     result.add("ui", provider.getUI().automationSnapshot());
                 } else if ("hardware.task".equals(method) || "hardware.mmio.rows".equals(method) || "hardware.review.preview".equals(method)) {

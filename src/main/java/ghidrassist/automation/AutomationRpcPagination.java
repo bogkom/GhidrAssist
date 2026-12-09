@@ -112,6 +112,14 @@ final class AutomationRpcPagination {
         return value;
     }
 
+    static String requiredString(JsonObject args,String field,
+            int maxLength,boolean allowBlank) {
+        if(!args.has(field))
+            throw new IllegalArgumentException(
+                "Required JSON string field missing: "+field);
+        return boundedString(args,field,null,maxLength,allowBlank);
+    }
+
     static String optionalString(JsonObject args,String field,
             int maxLength,boolean allowBlank) {
         return args.has(field)?

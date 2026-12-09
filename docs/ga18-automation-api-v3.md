@@ -80,6 +80,29 @@ Currently accepted JSON methods (POST /rpc, Bearer token):
 no filesystem writes to a Ghidra project through this API. Review/Apply,
 tables, cancel/tasks and Decompiler integration are future additions.
 
+### Canonical bounded JSON string selectors
+
+Automation v3 treats every user-controlled textual selector as an actual JSON
+**string**, never as a value that Gson may coerce to text. JSON numbers,
+booleans, nulls, arrays and objects are rejected before address parsing,
+Program lookup, profile/UI selection or a protected Review/Apply operation.
+The RPC `method` itself is nonblank and bounded to 64 UTF-16 code units.
+
+Current selector bounds are deliberately finite: Listing addresses and
+function entries are at most 128 units; path origin 16; report format 32;
+table 64; tab 128; hardware profile 64; project-relative Program path 1024;
+single-use Review/Apply token 128 and its proposed name 4096. Existing
+endpoint-specific allow-lists, address/memory checks, path traversal checks,
+generation/revision fences and write-policy checks still apply after the
+transport bound. Oversized or non-string selectors fail with HTTP 400.
+
+The real CodeBrowser/Bearer regression sends non-string values through the
+production HTTP endpoint, including numeric Listing addresses that older
+`getAsString()` handling could reinterpret as valid address text, and also
+checks representative over-limit selectors and an oversized method name.
+This is input/transport hardening only: it adds no write authority and proves
+neither instruction execution nor MCU runtime state.
+
 CI currently uses the existing isolated CodeBrowser Xvfb test and
 a synthetic CPU32 fixture to probe the production HTTP `ui.snapshot`.
 Existing file-based v2 automation remains separate, preserving legacy tests.
