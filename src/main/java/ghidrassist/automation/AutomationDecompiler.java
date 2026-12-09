@@ -12,6 +12,9 @@ import java.util.concurrent.Executors;
 
 /** Bounded read-only decompilation, never performed on the Swing EDT. */
 public final class AutomationDecompiler implements AutoCloseable {
+    public static final int MAX_RETAINED_CHARACTERS=262144;
+    public static final int MAX_PAGE_CHARACTERS=8192;
+
     private final ExecutorService worker=Executors.newSingleThreadExecutor(r->{
         Thread t=new Thread(r,"GhidrAssist-automation-decompiler");
         t.setDaemon(true);
@@ -21,6 +24,8 @@ public final class AutomationDecompiler implements AutoCloseable {
     private volatile String state="IDLE";
     private volatile String output="";
     private volatile String error="";
+    private volatile int sourceCharacters;
+    private volatile boolean outputTruncated;
     private volatile Program source;
     private volatile long revision;
     private volatile String functionEntry="";
@@ -34,13 +39,16 @@ public final class AutomationDecompiler implements AutoCloseable {
         source=program;
         revision=program.getModificationNumber();
         functionEntry=function.getEntryPoint().toString();
-        output=""; error=""; state="RUNNING";
+        output=""; error=""; sourceCharacters=0; outputTruncated=false;
+        state="RUNNING";
         taskId=UUID.randomUUID().toString();
         final String id=taskId;
         final long expected=revision;
         worker.execute(()->{
             String text="";
             String failure="";
+            int originalCharacters=0;
+            boolean truncated=false;
             DecompInterface decompiler=new DecompInterface();
             try {
                 if(!decompiler.openProgram(program))
@@ -51,7 +59,9 @@ public final class AutomationDecompiler implements AutoCloseable {
                 text=result.getDecompiledFunction().getC();
                 if(text==null) throw new IllegalStateException("Empty Decompiler result");
                 // Store a bounded response. No unbounded LLM context expansion.
-                if(text.length()>262144) text=text.substring(0,262144);
+                originalCharacters=text.length();
+                truncated=originalCharacters>MAX_RETAINED_CHARACTERS;
+                if(truncated) text=text.substring(0,MAX_RETAINED_CHARACTERS);
             }catch(Exception ex){
                 failure=ex.getClass().getSimpleName()+": "+ex.getMessage();
             } finally { decompiler.dispose(); }
@@ -62,9 +72,13 @@ public final class AutomationDecompiler implements AutoCloseable {
                     state="STALE";
                 }else if(!failure.isEmpty()){
                     error=failure;
+                    sourceCharacters=0;
+                    outputTruncated=false;
                     state="FAILED";
                 }else{
                     output=text;
+                    sourceCharacters=originalCharacters;
+                    outputTruncated=truncated;
                     state="COMPLETED";
                 }
             }
@@ -74,14 +88,19 @@ public final class AutomationDecompiler implements AutoCloseable {
 
     public synchronized JsonObject status(Program activeProgram, String expectedTaskId,
                                           int offset, int limit) {
-        if(offset<0 || limit<0 || limit>8192)
+        if(offset<0 || limit<0 || limit>MAX_PAGE_CHARACTERS)
             throw new IllegalArgumentException("Invalid pseudocode page");
-        if(expectedTaskId!=null && !expectedTaskId.isBlank() && !taskId.equals(expectedTaskId))
+        if(offset>0 && (expectedTaskId==null || expectedTaskId.isBlank()))
+            throw new IllegalArgumentException(
+                "Subsequent pseudocode page requires decompiler task_id");
+        if(expectedTaskId!=null && !expectedTaskId.isBlank() &&
+                !taskId.equals(expectedTaskId))
             throw new IllegalArgumentException("Decompiler task_id mismatch");
         JsonObject result=new JsonObject();
         result.addProperty("task_id",taskId);
         result.addProperty("state",state);
         result.addProperty("entry",functionEntry);
+        result.addProperty("source_revision",revision);
         // Switching the active program must never expose old pseudocode,
         // even when the two programs share the same modification number.
         if(source!=null && activeProgram!=source) {
@@ -94,11 +113,23 @@ public final class AutomationDecompiler implements AutoCloseable {
             result.addProperty("error","Program revision changed");
             return result;
         }
-        result.addProperty("total_characters",output.length());
+        int retained=output.length();
+        String page=offset>=retained ? "" :
+            output.substring(offset,Math.min(retained,offset+limit));
+        int nextOffset=offset+page.length();
+        boolean completed="COMPLETED".equals(state);
+        result.addProperty("total_characters",retained);
+        result.addProperty("retained_characters",retained);
+        result.addProperty("source_characters_known",completed);
+        if(completed)result.addProperty("source_characters",sourceCharacters);
+        result.addProperty("output_truncated",completed && outputTruncated);
+        result.addProperty("source_complete",completed && !outputTruncated);
         result.addProperty("offset",offset);
         result.addProperty("limit",limit);
-        result.addProperty("text",offset>=output.length() ? "" :
-            output.substring(offset,Math.min(output.length(),offset+limit)));
+        result.addProperty("returned",page.length());
+        result.addProperty("next_offset",nextOffset);
+        result.addProperty("has_more",nextOffset<retained);
+        result.addProperty("text",page);
         if(!error.isEmpty())result.addProperty("error",error);
         return result;
     }
