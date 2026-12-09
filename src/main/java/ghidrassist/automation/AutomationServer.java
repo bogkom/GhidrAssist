@@ -154,6 +154,10 @@ public final class AutomationServer implements AutoCloseable {
             }
             byte[] raw=exchange.getRequestBody().readNBytes(
                 AutomationTransportPolicy.MAX_REQUEST_BYTES+1);
+            if(raw.length>AutomationTransportPolicy.MAX_REQUEST_BYTES)
+                // The bounded read deliberately leaves any further body bytes
+                // unread. Do not reuse this HTTP/1.1 connection.
+                exchange.getResponseHeaders().set("Connection","close");
             AutomationTransportPolicy.requireRequestBytes(raw.length);
             JsonObject request=AutomationJsonRequest.parse(strictUtf8(raw));
             JsonObject answer=dispatch(request);
