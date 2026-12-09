@@ -42,7 +42,8 @@ class LauncherContract(unittest.TestCase):
         self.assertIn("ready.rename(target)", code)
         self.assertIn("Readiness PID is still running", code)
         self.assertIn("Readiness receipt invalid", code)
-        self.assertIn('archive.mkdir(mode=0o700', code)
+        self.assertIn('archive = _prepare_private_real_directory(', code)
+        self.assertIn('"Readiness diagnostics directory"', code)
 
     @unittest.skipUnless(os.name == "posix", "POSIX receipt file contract")
     def test_local_receipts_are_regular_and_session_is_private(self):
