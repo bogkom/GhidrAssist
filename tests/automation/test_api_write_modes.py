@@ -22,6 +22,7 @@ class WriteModes(unittest.TestCase):
     def test_write_calls_share_policy_and_remain_synthetic(self):
         policy=(ROOT/"src/main/java/ghidrassist/automation/AutomationWritePolicy.java").read_text()
         hw=(ROOT/"src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java").read_text()
+        binding=(ROOT/"src/main/java/ghidrassist/automation/AutomationAgenticBinding.java").read_text()
         server=(ROOT/"src/main/java/ghidrassist/automation/AutomationServer.java").read_text()
         self.assertIn("READ_ONLY, AUTO_SAFE, FULL_CONTROL",policy)
         self.assertIn('Boolean.getBoolean("ghidrassist.automation.syntheticWrites")',policy)
@@ -36,6 +37,9 @@ class WriteModes(unittest.TestCase):
         self.assertIn("Production agent writes not enabled",policy)
         self.assertEqual(hw.count("AutomationWritePolicy.requireSyntheticSafe("),3)
         self.assertGreaterEqual(hw.count("program,plugin.getTool().getProject())"),3)
+        self.assertEqual(binding.count("AutomationWritePolicy.requireSyntheticSafe("),1)
+        self.assertIn("program,plugin.getTool().getProject())",binding)
+        self.assertNotIn("requireSyntheticSafe(program);",hw+binding)
         self.assertIn('"production_writes_enabled",false',server)
         self.assertIn('"synthetic_write_pilot_authorized",syntheticAuthorized',server)
         self.assertIn('"write_mode",AutomationWritePolicy.mode().name()',server)
