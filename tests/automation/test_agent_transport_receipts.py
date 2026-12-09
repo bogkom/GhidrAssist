@@ -114,6 +114,63 @@ class SessionAndWire(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "regular file"):
                 client.load_session(fifo)
 
+    def test_private_checkpoint_publication_is_exclusive_and_private(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            target = root / "receipt.json"
+            published = client._publish_private_checkpoint(
+                target, b'{"ok":true}\n', ".checkpoint-test-",
+                "checkpoint directory must be real")
+            self.assertEqual(published, target)
+            self.assertEqual(target.read_bytes(), b'{"ok":true}\n')
+            if os.name == "posix":
+                self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(list(root.glob(".checkpoint-test-*")), [])
+
+            with self.assertRaises(FileExistsError):
+                client._publish_private_checkpoint(
+                    target, b"replacement", ".checkpoint-test-",
+                    "checkpoint directory must be real")
+            self.assertEqual(target.read_bytes(), b'{"ok":true}\n')
+            self.assertEqual(list(root.glob(".checkpoint-test-*")), [])
+
+            if os.name == "posix":
+                protected = root / "protected.json"
+                protected.write_bytes(b"do-not-change")
+                linked_target = root / "linked-target.json"
+                linked_target.symlink_to(protected)
+                with self.assertRaises(FileExistsError):
+                    client._publish_private_checkpoint(
+                        linked_target, b"replacement", ".checkpoint-test-",
+                        "checkpoint directory must be real")
+                self.assertTrue(linked_target.is_symlink())
+                self.assertEqual(protected.read_bytes(), b"do-not-change")
+                self.assertEqual(list(root.glob(".checkpoint-test-*")), [])
+
+    @unittest.skipUnless(os.name == "posix", "POSIX symlink output guard")
+    def test_checkpoint_publishers_refuse_symlinked_output_directory(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            real = root / "real"
+            real.mkdir()
+            linked = root / "linked"
+            linked.symlink_to(real, target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, "must be real"):
+                client._publish_private_checkpoint(
+                    linked / "receipt.json", b"evidence",
+                    ".checkpoint-test-", "checkpoint directory must be real")
+            self.assertFalse((real / "receipt.json").exists())
+            self.assertEqual(list(real.iterdir()), [])
+
+        source = (ROOT / "tools" / "ghidrassist-agent").read_text()
+        source_writer = source.split(
+            "def capture_source_pairs_checkpoint", 1)[1].split(
+            "def verify_source_pairs_checkpoint", 1)[0]
+        self.assertIn("_publish_private_checkpoint(", source_writer)
+        self.assertIn("not be symlink", source_writer)
+        self.assertEqual(source.count("tempfile.mkstemp("), 1)
+        self.assertEqual(source.count("_publish_private_checkpoint("), 7)
+
     def test_rpc_one_bounded_loopback_request_accepts_normal_object(self):
         session = {"port": 37351, "token": TOKEN}
         def response(request, timeout):

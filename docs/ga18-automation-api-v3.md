@@ -1148,9 +1148,14 @@ ghidrassist-agent agentic-read --input /path/to/isolated/private/agentic-evidenc
 The checkpoint command fetches **every retained page** with strict
 run/Program/evidence-revision and count checks, refuses races/oversized
 responses, emits a canonical SHA-256 digest of the bounded JSON payload,
-and creates a local file atomically with mode 0600. It does not overwrite
-existing files, upload data, create an AI task, re-run the model or write
-anything into the Ghidra Program. The digest detects accidental local
+and creates a local file atomically with mode 0600. All shipped durable CLI
+checkpoint publishers (source-pairs, single report, report-set, Agentic
+evidence, Review draft and iteration history) use one create-no-overwrite
+publication path: the parent must be an existing real directory rather than
+a symlink, the temporary file is flushed and fsynced, POSIX mode is forced to
+0600, and a pre-existing destination file or symlink is never replaced. It
+does not overwrite existing files, upload data, create an AI task, re-run the
+model or write anything into the Ghidra Program. The digest detects accidental local
 file corruption, **not** malicious modification or authenticated
 authorship. Omitted/pruned source is identified and never reconstructed.
 A checkpoint is a durable **read-only evidence handoff**, not a
