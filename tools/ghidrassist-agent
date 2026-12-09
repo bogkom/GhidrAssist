@@ -168,6 +168,30 @@ def rpc(session, method, params=None):
     return response
 
 
+def _publish_private_checkpoint(destination, data, prefix, directory_error):
+    """Durably create one private local receipt without following directory symlinks."""
+    dest = Path(destination).expanduser()
+    parent = dest.parent
+    if not parent.is_dir() or parent.is_symlink():
+        raise ValueError(directory_error)
+    temporary = None
+    try:
+        descriptor, temporary = tempfile.mkstemp(prefix=prefix, dir=parent)
+        if os.name == "posix":
+            os.fchmod(descriptor, 0o600)
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        # Publish with create-no-overwrite semantics. Existing files or
+        # symlinks at the destination are never replaced.
+        os.link(temporary, dest)
+    finally:
+        if temporary is not None:
+            os.unlink(temporary)
+    return dest
+
+
 def _source_pairs_metadata(page, legacy=False):
     """Immutable source-generation identity and bounded inventory counters."""
     fields = ("schema", "revision", "generation", "import_sha256",
@@ -330,20 +354,9 @@ def capture_source_pairs_checkpoint(session, output, page_size=32):
     data=(json.dumps(envelope,indent=2,ensure_ascii=False)+"\n").encode("utf-8")
     if len(data)>1024*1024:
         raise ValueError("Source checkpoint exceeds 1 MiB cap")
-    dest=Path(output).expanduser()
-    if not dest.parent.is_dir():
-        raise ValueError("Checkpoint directory must already exist")
-    temp=None
-    try:
-        fd,temp=tempfile.mkstemp(prefix=".ghidrassist-source-pairs-",dir=dest.parent)
-        with os.fdopen(fd,"wb") as handle:
-            handle.write(data)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.link(temp,dest)
-    finally:
-        if temp is not None:
-            os.unlink(temp)
+    dest=_publish_private_checkpoint(
+        output,data,".ghidrassist-source-pairs-",
+        "Checkpoint directory must already exist and not be symlink")
     return {"saved":str(dest),"total_pairs":len(rows),
             "bounded_source_complete":complete,"payload_sha256":digest}
 
@@ -797,21 +810,9 @@ def capture_report_checkpoint(session, output, fmt="markdown", page_size=4096):
                        indent=2,ensure_ascii=True)+"\n").encode("utf-8")
     if len(data) > REPORT_MAX_BYTES:
         raise ValueError("Report checkpoint exceeds 2.5 MB")
-    target = Path(output).expanduser()
-    if not target.parent.is_dir() or target.parent.is_symlink():
-        raise ValueError("Report output directory must be an existing real directory")
-    temp = None
-    try:
-        descriptor, temp = tempfile.mkstemp(prefix=".ghidrassist-report-",dir=target.parent)
-        with os.fdopen(descriptor,"wb") as stream:
-            stream.write(data)
-            stream.flush()
-            os.fsync(stream.fileno())
-        # Exclusive local publication, never overwrite a reviewed receipt.
-        os.link(temp,target)
-    finally:
-        if temp is not None:
-            os.unlink(temp)
+    target = _publish_private_checkpoint(
+        output,data,".ghidrassist-report-",
+        "Report output directory must be an existing real directory")
     return {"saved":str(target),"report_sha256":digest,
             "report_generation":metadata["generation"],
             "total_characters":offset,
@@ -982,20 +983,9 @@ def capture_report_set_checkpoint(session,output,page_size=4096):
                      indent=2,ensure_ascii=True)+"\n").encode("utf-8")
     if len(data)>REPORT_SET_MAX_BYTES:
         raise ValueError("Combined report checkpoint exceeds byte cap")
-    dest=Path(output).expanduser()
-    if not dest.parent.is_dir() or dest.parent.is_symlink():
-        raise ValueError("Report-set directory must already exist and not be symlink")
-    temp=None
-    try:
-        fd,temp=tempfile.mkstemp(prefix=".ghidrassist-report-set-",dir=dest.parent)
-        with os.fdopen(fd,"wb") as stream:
-            stream.write(data)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.link(temp,dest)
-    finally:
-        if temp is not None:
-            os.unlink(temp)
+    dest=_publish_private_checkpoint(
+        output,data,".ghidrassist-report-set-",
+        "Report-set directory must already exist and not be symlink")
     return {"saved":str(dest),"payload_sha256":digest,"complete":True,
             "read_only":True,"apply_authorized":False,
             "formats":list(REPORT_SET_FORMATS),
@@ -1203,21 +1193,9 @@ def capture_agentic_checkpoint(session, output, page_size=100, parent=None):
     data=(json.dumps(envelope,indent=2,ensure_ascii=False)+"\n").encode("utf-8")
     if len(data)>8*1024*1024:
         raise ValueError("Agentic checkpoint exceeds local 8 MiB cap")
-    dest=Path(output).expanduser()
-    if not dest.parent.is_dir() or dest.parent.is_symlink():
-        raise ValueError("Agentic checkpoint requires a real existing directory")
-    temp=None
-    try:
-        fd,temp=tempfile.mkstemp(prefix=".ghidrassist-agentic-",dir=dest.parent)
-        with os.fdopen(fd,"wb") as fp:
-            fp.write(data)
-            fp.flush()
-            os.fsync(fp.fileno())
-        # Atomic create-no-overwrite; no truncating existing user reports.
-        os.link(temp,dest)
-    finally:
-        if temp is not None:
-            os.unlink(temp)
+    dest=_publish_private_checkpoint(
+        output,data,".ghidrassist-agentic-",
+        "Agentic checkpoint requires a real existing directory")
     return {"saved":str(dest),"complete":complete,"retained_count":len(rows),
             "payload_sha256":envelope["payload_sha256"]}
 
@@ -1446,20 +1424,9 @@ def create_agentic_review_draft(session, source, destination, query, ancestors=N
     data = (json.dumps(envelope, indent=2, ensure_ascii=False)+"\n").encode()
     if len(data) > 128*1024:
         raise ValueError("Oversized reviewed analysis draft")
-    dest = Path(destination).expanduser()
-    if not dest.parent.is_dir() or dest.parent.is_symlink():
-        raise ValueError("Review draft requires a real existing directory")
-    temporary = None
-    try:
-        fd, temporary = tempfile.mkstemp(prefix=".ghidrassist-review-",dir=dest.parent)
-        with os.fdopen(fd,"wb") as stream:
-            stream.write(data)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.link(temporary, dest)
-    finally:
-        if temporary is not None:
-            os.unlink(temporary)
+    dest = _publish_private_checkpoint(
+        destination,data,".ghidrassist-review-",
+        "Review draft requires a real existing directory")
     return {"saved":str(dest), "state":"AWAITING_NEW_REVIEW",
             "payload_sha256":envelope["payload_sha256"],
             "source_checkpoint_sha256":digest,
@@ -1711,20 +1678,9 @@ def capture_agentic_history_checkpoint(session, output, page_size=100):
                      indent=2,ensure_ascii=False)+"\n").encode("utf-8")
     if len(data)>_HISTORY_MAX_BYTES:
         raise ValueError("Oversized iteration history checkpoint")
-    dest=Path(output).expanduser()
-    if not dest.parent.is_dir() or dest.parent.is_symlink():
-        raise ValueError("History checkpoint requires a real existing directory")
-    temp=None
-    try:
-        fd,temp=tempfile.mkstemp(prefix=".ghidrassist-history-",dir=dest.parent)
-        with os.fdopen(fd,"wb") as fp:
-            fp.write(data)
-            fp.flush()
-            os.fsync(fp.fileno())
-        os.link(temp,dest)
-    finally:
-        if temp is not None:
-            os.unlink(temp)
+    dest=_publish_private_checkpoint(
+        output,data,".ghidrassist-history-",
+        "History checkpoint requires a real existing directory")
     result=_history_status(meta,digest)
     result.update(saved=str(dest),offline=False)
     return result
