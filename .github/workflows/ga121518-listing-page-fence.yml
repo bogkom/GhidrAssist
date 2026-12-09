@@ -11,6 +11,8 @@ on:
       - 'src/main/java/ghidrassist/automation/AutomationRpcPagination.java'
       - 'src/main/java/ghidrassist/automation/AutomationServer.java'
       - 'src/main/java/ghidrassist/automation/AutomationJsonRequest.java'
+      - 'src/main/java/ghidrassist/automation/AutomationRpcParams.java'
+      - 'src/test/java/ghidrassist/automation/AutomationRpcParamsSelfTest.java'
       - 'src/main/java/ghidrassist/automation/AutomationTransportPolicy.java'
       - 'src/test/java/ghidrassist/automation/AutomationTransportPolicySelfTest.java'
       - 'src/main/java/ghidrassist/automation/AutomationRpcExecutor.java'
@@ -39,6 +41,8 @@ on:
       - 'src/main/java/ghidrassist/automation/AutomationRpcPagination.java'
       - 'src/main/java/ghidrassist/automation/AutomationServer.java'
       - 'src/main/java/ghidrassist/automation/AutomationJsonRequest.java'
+      - 'src/main/java/ghidrassist/automation/AutomationRpcParams.java'
+      - 'src/test/java/ghidrassist/automation/AutomationRpcParamsSelfTest.java'
       - 'src/main/java/ghidrassist/automation/AutomationTransportPolicy.java'
       - 'src/test/java/ghidrassist/automation/AutomationTransportPolicySelfTest.java'
       - 'src/main/java/ghidrassist/automation/AutomationRpcExecutor.java'
@@ -97,6 +101,16 @@ jobs:
           java -cp "$RUNNER_TEMP/transport-policy" \
             ghidrassist.automation.AutomationTransportPolicySelfTest | tee "$RUNNER_TEMP/transport-policy.log"
           grep -Fq 'AUTOMATION TRANSPORT POLICY PASS:' "$RUNNER_TEMP/transport-policy.log"
+      - name: Verify closed Automation RPC parameter schemas
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/rpc-param-schemas"
+          javac --release 21 -d "$RUNNER_TEMP/rpc-param-schemas" \
+            src/main/java/ghidrassist/automation/AutomationRpcParams.java \
+            src/test/java/ghidrassist/automation/AutomationRpcParamsSelfTest.java
+          java -cp "$RUNNER_TEMP/rpc-param-schemas" \
+            ghidrassist.automation.AutomationRpcParamsSelfTest | tee "$RUNNER_TEMP/rpc-param-schemas.log"
+          grep -Fq 'AUTOMATION RPC PARAM SCHEMAS PASS:' "$RUNNER_TEMP/rpc-param-schemas.log"
       - name: Validate CLI source, bounded collectors and explicit page-anchor refusals
         run: |
           set -euo pipefail

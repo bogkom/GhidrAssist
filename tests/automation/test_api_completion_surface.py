@@ -199,6 +199,31 @@ class ApiCompletion(unittest.TestCase):
         self.assertIn("AutomationRpcExecutorSelfTest.java",workflow)
         self.assertIn("AUTOMATION RPC EXECUTOR PASS:",workflow)
 
+    def test_rpc_parameter_names_are_closed_before_dispatch(self):
+        params=(ROOT/"src/main/java/ghidrassist/automation/AutomationRpcParams.java").read_text()
+        server=(ROOT/"src/main/java/ghidrassist/automation/AutomationServer.java").read_text()
+        workflow=(ROOT/".github/workflows/ga121518-listing-page-fence.yml").read_text()
+
+        self.assertIn("AutomationRpcParams.validate(method,args.keySet())",server)
+        validate_at=server.index("AutomationRpcParams.validate(method,args.keySet())")
+        binding_at=server.index('"agentic.review.binding.create".equals(method)')
+        self.assertLess(validate_at,binding_at,
+            "unknown fields must fail before special non-EDT binding execution")
+        for token in (
+            'Map.entry("session.status",NONE)',
+            'Map.entry("hardware.review.prepare",Set.of("index"))',
+            'Map.entry("hardware.review.apply",Set.of("token","name"))',
+            'Map.entry("hardware.apply.commit",Set.of("token","name"))',
+            'Map.entry("analysis.paths",Set.of(',
+            'Map.entry("hardware.mmio.rows",Set.of(',
+            'Map.entry("agentic.review.binding.create",Set.of(',
+            '"Unknown Automation parameter for "+method',
+        ):
+            self.assertIn(token,params)
+        self.assertNotIn('"+key',params)
+        self.assertIn("AutomationRpcParamsSelfTest.java",workflow)
+        self.assertIn("AUTOMATION RPC PARAM SCHEMAS PASS:",workflow)
+
     def test_rpc_request_json_is_unambiguous_and_structurally_bounded(self):
         parser=(ROOT/"src/main/java/ghidrassist/automation/AutomationJsonRequest.java").read_text()
         server=(ROOT/"src/main/java/ghidrassist/automation/AutomationServer.java").read_text()

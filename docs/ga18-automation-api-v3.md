@@ -160,6 +160,30 @@ unknown root data, non-object params, a non-object root, NaN, trailing JSON,
 a 65-digit integer and 70 nested arrays. All must fail with HTTP 400 before
 method execution.
 
+### Closed method parameter schemas
+
+Every Automation v3 method now has an explicit allow-list of parameter names.
+The server validates the decoded `params` key set immediately after the
+method name is parsed and **before** dispatch, including the special
+non-EDT `agentic.review.binding.create` path. Unknown fields and misspelled
+aliases fail with HTTP 400 instead of being silently ignored. The error
+identifies the bounded method but deliberately does not reflect the
+attacker-controlled unknown field name into the HTTP response.
+
+This layer does not replace endpoint validation: required/optional status,
+JSON type, UTF-16/string bounds, revision/generation receipts, write policy
+and Review/Apply approval checks remain enforced by the existing method code.
+It only closes the parameter-name surface. No-argument methods such as
+`session.status`, `listing.snapshot`, `decompiler.start`,
+`hardware.cancel`, `hardware.task`, `ui.snapshot` and
+`hardware.analyze` require an empty `params` object.
+
+A deterministic Java regression enumerates all 35 current v3 methods and
+checks representative protected/paginated schemas. The real authenticated
+CodeBrowser regression additionally sends unknown fields to no-argument,
+Listing and project-open methods and requires HTTP 400 before endpoint
+execution. This does not add any write authority.
+
 ### Canonical bounded JSON string selectors
 
 Automation v3 treats every user-controlled textual selector as an actual JSON

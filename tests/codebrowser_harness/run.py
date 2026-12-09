@@ -406,6 +406,39 @@ def main():
                                 if error.code!=400: raise
                             else:
                                 raise RuntimeError("Unsafe/missing project program path accepted")
+                        # Every method has a closed parameter-name schema.
+                        # Unknown fields must fail before endpoint execution rather
+                        # than being silently ignored as a successful request.
+                        schema_probe_address=http_call(
+                            "listing.snapshot").get("address")
+                        if not schema_probe_address:
+                            raise RuntimeError(
+                                "Missing Listing address for strict parameter probe")
+                        unknown_param_routes=(
+                            ("session.status",{"unexpected":True}),
+                            ("listing.snapshot",{"unexpected":"ignored-before"}),
+                            ("listing.range",{
+                                "address":schema_probe_address,"offset":0,"limit":1,
+                                "adress":schema_probe_address}),
+                            ("project.program.open",{
+                                "path":"/synthetic-mmio.bin","approved":True}),
+                        )
+                        unknown_denials=0
+                        for method,bad_params in unknown_param_routes:
+                            try:
+                                http_call(method,bad_params)
+                            except HTTPError as error:
+                                if error.code!=400: raise
+                            else:
+                                raise RuntimeError(
+                                    "Unknown Automation parameter was ignored: "+
+                                    method+" "+str(bad_params))
+                            unknown_denials+=1
+                        if unknown_denials!=len(unknown_param_routes):
+                            raise RuntimeError(
+                                "Missing strict Automation parameter denials")
+                        print("GA-18 CLOSED RPC PARAM SCHEMAS REAL HTTP PASS")
+
                         policy=http_call("session.status")
                         if (policy.get("write_mode")!="AUTO_SAFE" or
                                 policy.get("production_writes_enabled") is not False or

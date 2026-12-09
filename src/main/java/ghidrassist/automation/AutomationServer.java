@@ -149,6 +149,7 @@ public final class AutomationServer implements AutoCloseable {
             request,"method",64,false);
         JsonObject args=request.has("params") ?
             request.getAsJsonObject("params") : new JsonObject();
+        AutomationRpcParams.validate(method,args.keySet());
         if ("agentic.review.binding.create".equals(method)) {
             // The native full-input fingerprint can scan bounded memory,
             // Listing, P-code and references. Running this on Swing EDT
