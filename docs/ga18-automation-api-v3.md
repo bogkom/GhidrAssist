@@ -60,9 +60,11 @@ ephemeral port in the readiness receipt. The launcher never promotes that
 filesystem receipt directly into a bearer session: **every** launch, including
 one without `--program`, must first complete an authenticated
 `session.status` RPC using the fresh bearer token and receive
-`schema=3,status=READY`. When `--program` is supplied, the same probe also
-requires the expected Program to be active and writable. A stale or forged
-`{port,pid}` ready file therefore cannot by itself create a usable session.
+`schema=3,status=READY` **and the exact JVM `server_pid` recorded in the
+filesystem readiness receipt**. When `--program` is supplied, the same probe
+also requires the expected Program to be active and writable. A stale,
+cross-process or forged `{port,pid}` ready file therefore cannot by itself
+create a usable session.
 The token and session JSON are local-only; never publish them as Actions
 artifacts or GitHub issue comments.
 
