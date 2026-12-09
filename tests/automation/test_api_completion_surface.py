@@ -171,6 +171,7 @@ class ApiCompletion(unittest.TestCase):
         self.assertIn("AutomationTransportPolicy.requireRequestFraming(",server)
         self.assertIn('optionalSingleHeader(exchange,"Content-Length")',server)
         self.assertIn('optionalSingleHeader(exchange,"Transfer-Encoding")',server)
+        self.assertIn('exchange.getResponseHeaders().set("Connection","close")',server)
         self.assertIn('"Duplicate Automation "+name+" header"',server)
         self.assertNotIn("exchange.getRequestBody().available()",server)
         self.assertIn("private final String sessionToken",server)
