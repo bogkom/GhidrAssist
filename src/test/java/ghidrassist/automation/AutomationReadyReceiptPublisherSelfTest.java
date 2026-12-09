@@ -23,9 +23,12 @@ public final class AutomationReadyReceiptPublisherSelfTest {
                 "published receipt is regular");
             check(Arrays.equals(receipt,Files.readAllBytes(target)),
                 "published receipt bytes exact");
-            check(Files.list(root).noneMatch(path->
-                path.getFileName().toString().startsWith(".ghidrassist-ready-")),
-                "temporary receipt removed");
+            try(var entries=Files.list(root)) {
+                check(entries.noneMatch(path->
+                    path.getFileName().toString().startsWith(
+                        ".ghidrassist-ready-")),
+                    "temporary receipt removed");
+            }
 
             boolean collision=false;
             try {
