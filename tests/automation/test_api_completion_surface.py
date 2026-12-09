@@ -220,14 +220,13 @@ class ApiCompletion(unittest.TestCase):
 
     def test_http_rpc_envelope_is_exact_and_secret_comparison_is_bounded(self):
         server=(ROOT/"src/main/java/ghidrassist/automation/AutomationServer.java").read_text()
+        policy=(ROOT/"src/main/java/ghidrassist/automation/AutomationTransportPolicy.java").read_text()
         client=(ROOT/"tools/ghidrassist-agent").read_text()
         launcher=(ROOT/"tools/ghidrassist-agent-start").read_text()
         ast.parse(client)
         ast.parse(launcher)
 
         for token in (
-            'Pattern.compile("[0-9a-f]{64}")',
-            "MessageDigest.isEqual(expected,provided)",
             'singleHeader(exchange,"Authorization")',
             'singleHeader(exchange,"Content-Type")',
             '"Exact /rpc URI required"',
@@ -239,7 +238,14 @@ class ApiCompletion(unittest.TestCase):
             '"X-Content-Type-Options","nosniff"',
         ):
             self.assertIn(token,server)
+        for token in (
+            'Pattern.compile("[0-9a-f]{64}")',
+            "MessageDigest.isEqual(expected,provided)",
+            "authorization.length()!=AUTHORIZATION_CHARS",
+        ):
+            self.assertIn(token,policy)
         self.assertNotIn('("Bearer " + token).equals(authorization)',server)
+        self.assertNotIn('("Bearer " + token).equals(authorization)',policy)
         self.assertIn('re.fullmatch(r"[0-9a-f]{64}", token)',client)
         self.assertIn("token = secrets.token_hex(32)",launcher)
 
