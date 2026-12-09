@@ -178,6 +178,29 @@ def _publish_private_session_receipt(path, session):
     return destination
 
 
+def _authenticated_ready_status(record, token, expected_program=None):
+    """Prove that a readiness receipt belongs to the server holding our token."""
+    request = Request(
+        "http://127.0.0.1:%d/rpc" % record["port"],
+        data=b'{"method":"session.status"}',
+        headers={"Authorization":"Bearer "+token,
+                 "Content-Type":"application/json"},
+        method="POST")
+    with urlopen(request, timeout=2) as reply:
+        response = reply.read(BOOTSTRAP_RPC_MAX_BYTES + 1)
+    if not response or len(response) > BOOTSTRAP_RPC_MAX_BYTES:
+        raise ValueError("Invalid bounded bootstrap RPC response")
+    observed = _parse_unambiguous_json(response)
+    if (type(observed.get("schema")) is not int or observed["schema"] != 3
+            or observed.get("status") != "READY"):
+        raise ValueError("Automation server did not authenticate readiness")
+    if expected_program is not None and (
+            observed.get("program") != Path(expected_program).name or
+            observed.get("program_writable") is not True):
+        raise ValueError("Expected writable CodeBrowser Program is not active")
+    return observed
+
+
 def verify_patched_project_opener(env):
     """Fail closed before spawning GUI if the installed extension can recurse."""
     options=shlex.split(env.get("JAVA_TOOL_OPTIONS",""))
@@ -358,24 +381,11 @@ def main():
                     not 0 < record["port"] < 65536 or
                     type(record.get("pid")) is not int or record["pid"] <= 0):
                 raise RuntimeError("Invalid GhidrAssist ready receipt")
-            if args.program:
-                request = Request("http://127.0.0.1:%d/rpc" % record["port"],
-                    data=b'{"method":"session.status"}',
-                    headers={"Authorization":"Bearer "+token,
-                             "Content-Type":"application/json"}, method="POST")
-                try:
-                    with urlopen(request, timeout=2) as reply:
-                        response = reply.read(BOOTSTRAP_RPC_MAX_BYTES + 1)
-                        if not response or len(response) > BOOTSTRAP_RPC_MAX_BYTES:
-                            raise ValueError("Invalid bounded bootstrap RPC response")
-                        observed = _parse_unambiguous_json(response)
-                except (OSError, ValueError):
-                    time.sleep(0.1)
-                    continue
-                if (observed.get("program") != Path(args.program).name or
-                        observed.get("program_writable") is not True):
-                    time.sleep(0.1)
-                    continue
+            try:
+                _authenticated_ready_status(record,token,args.program)
+            except (OSError, ValueError):
+                time.sleep(0.1)
+                continue
             session = dict(record, token=token, mode=args.mode)
             _publish_private_session_receipt(session_file, session)
             ready.unlink()

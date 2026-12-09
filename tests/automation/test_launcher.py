@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Launcher contract: syntax, fixed-path option and fail-closed arguments."""
 import ast
+import io
 import importlib.machinery
 import json
 import os
@@ -161,6 +162,49 @@ class LauncherContract(unittest.TestCase):
             "_publish_private_session_receipt(session_file, session)",code)
         self.assertNotIn(
             "os.open(session_file, os.O_CREAT | os.O_EXCL | os.O_WRONLY",code)
+
+    def test_every_ready_receipt_requires_authenticated_server_status(self):
+        launcher=load_launcher()
+        record={"schema":3,"port":37351,"pid":1234}
+        token="a"*64
+        calls=[]
+
+        def ready(request,timeout):
+            calls.append(request)
+            self.assertEqual(timeout,2)
+            self.assertEqual(request.full_url,"http://127.0.0.1:37351/rpc")
+            self.assertEqual(request.get_header("Authorization"),"Bearer "+token)
+            self.assertEqual(request.get_method(),"POST")
+            return io.BytesIO(
+                b'{"schema":3,"status":"READY","program":"","program_writable":false}')
+
+        with patch.object(launcher,"urlopen",side_effect=ready):
+            observed=launcher._authenticated_ready_status(record,token)
+        self.assertEqual(observed["status"],"READY")
+        self.assertEqual(len(calls),1)
+
+        with patch.object(
+                launcher,"urlopen",
+                return_value=io.BytesIO(b'{"schema":3,"status":"STARTING"}')):
+            with self.assertRaisesRegex(ValueError,"authenticate readiness"):
+                launcher._authenticated_ready_status(record,token)
+
+        with patch.object(
+                launcher,"urlopen",
+                return_value=io.BytesIO(
+                    b'{"schema":3,"status":"READY","program":"other.bin",'
+                    b'"program_writable":true}')):
+            with self.assertRaisesRegex(ValueError,"Program is not active"):
+                launcher._authenticated_ready_status(
+                    record,token,"synthetic-mmio.bin")
+
+        code=LAUNCHER.read_text(encoding="utf-8")
+        loop=code.split("for attempt in range(600):",1)[1]
+        self.assertIn(
+            "_authenticated_ready_status(record,token,args.program)",loop)
+        probe_prefix=loop.split(
+            "_authenticated_ready_status(record,token,args.program)",1)[0]
+        self.assertNotIn("if args.program:",probe_prefix[-300:])
 
     def test_manager_is_isolated_from_automation(self):
         code = WRAPPER.read_text(encoding="utf-8")

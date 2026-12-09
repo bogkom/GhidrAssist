@@ -56,8 +56,15 @@ The GhidrAssist plugin starts a local loopback HTTP server only when explicitly
 launched with JVM properties `ghidrassist.automation.enabled=true`,
 environment variable `GHIDRASSIST_AUTOMATION_TOKEN=<64-char-random-token>` and optionally
 `ghidrassist.automation.ready=<writable-new-file>`. The server reports its
-ephemeral port in the session receipt. The token and session JSON are local-only;
-never publish them as Actions artifacts or GitHub issue comments.
+ephemeral port in the readiness receipt. The launcher never promotes that
+filesystem receipt directly into a bearer session: **every** launch, including
+one without `--program`, must first complete an authenticated
+`session.status` RPC using the fresh bearer token and receive
+`schema=3,status=READY`. When `--program` is supplied, the same probe also
+requires the expected Program to be active and writable. A stale or forged
+`{port,pid}` ready file therefore cannot by itself create a usable session.
+The token and session JSON are local-only; never publish them as Actions
+artifacts or GitHub issue comments.
 
 `tools/ghidrassist-agent-start --ghidra /path/ghidra_12.1.4_PUBLIC --project /path/project.gpr --mode trusted`
 starts a separate GUI instance with these properties, and
