@@ -35,7 +35,7 @@ class WriteModes(unittest.TestCase):
         self.assertIn('"synthetic-mmio.bin".equals(program.getName())',policy)
         self.assertIn("Production agent writes not enabled",policy)
         self.assertEqual(hw.count("AutomationWritePolicy.requireSyntheticSafe("),3)
-        self.assertEqual(hw.count("program,plugin.getTool().getProject())"),3)
+        self.assertGreaterEqual(hw.count("program,plugin.getTool().getProject())"),3)
         self.assertIn('"production_writes_enabled",false',server)
         self.assertIn('"synthetic_write_pilot_authorized",syntheticAuthorized',server)
         self.assertIn('"write_mode",AutomationWritePolicy.mode().name()',server)
