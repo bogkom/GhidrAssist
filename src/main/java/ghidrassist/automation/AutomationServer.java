@@ -226,6 +226,7 @@ public final class AutomationServer implements AutoCloseable {
                     result.addProperty("read_only",true);
                 } else if ("session.status".equals(method)) {
                     result.addProperty("status", "READY");
+                    result.addProperty("server_pid",ProcessHandle.current().pid());
                     result.addProperty("write_mode",AutomationWritePolicy.mode().name());
                     result.addProperty("production_writes_enabled",false);
                     result.addProperty("review_copy_enabled",Boolean.getBoolean("ghidrassist.automation.reviewCopy") &&
