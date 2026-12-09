@@ -12,6 +12,11 @@ import java.util.HexFormat;
 public final class AutomationListing {
     private static final int MAX_REFERENCES = 16;
     private static final int MAX_BYTES = 32;
+    public static final int MAX_LIMIT=64;
+    // Preserve the historical worst-case scan (offset 4096 + limit 64)
+    // while making every visited decoded instruction page-retrievable.
+    public static final int MAX_VISITED=4096+MAX_LIMIT;
+    public static final int MAX_OFFSET=MAX_VISITED-1;
 
     private AutomationListing() {}
 
@@ -22,7 +27,7 @@ public final class AutomationListing {
         if(program==null)throw new IllegalStateException("No active program");
         if(location!=null && location.getProgram()!=program)
             throw new IllegalStateException("Stale Listing location belongs to a different program");
-        if(offset<0 || offset>4096 || limit<1 || limit>64)
+        if(offset<0 || offset>MAX_OFFSET || limit<1 || limit>MAX_LIMIT)
             throw new IllegalArgumentException("Invalid Listing range pagination");
         // CodeBrowser cursor movement does not change Program modification.
         // Subsequent pages must retain the first response's explicit start
@@ -43,15 +48,21 @@ public final class AutomationListing {
         JsonArray rows=new JsonArray();
         var iterator=program.getListing().getInstructions(start,true);
         int scanned=0;
-        while(iterator.hasNext() && scanned<offset+limit) {
+        int budget=Math.min(MAX_VISITED,offset+limit+1);
+        while(iterator.hasNext() && scanned<budget) {
             var instruction=iterator.next();
-            if(scanned>=offset) {
+            if(scanned>=offset && rows.size()<limit) {
                 JsonObject evidence=snapshot(program,
                     new ProgramLocation(program,instruction.getAddress()));
                 rows.add(evidence);
             }
             scanned++;
         }
+        boolean iteratorHasMore=iterator.hasNext();
+        boolean lookahead=scanned>offset+rows.size();
+        boolean scanTruncated=iteratorHasMore && scanned==MAX_VISITED;
+        boolean hasMore=lookahead || (iteratorHasMore && !scanTruncated);
+        boolean totalKnown=!iteratorHasMore;
         JsonObject result=new JsonObject();
         result.addProperty("start",start.toString());
         result.addProperty("revision",revision);
@@ -59,7 +70,12 @@ public final class AutomationListing {
         result.addProperty("limit",limit);
         result.addProperty("returned",rows.size());
         result.addProperty("next_offset",offset+rows.size());
-        result.addProperty("has_more",iterator.hasNext());
+        result.addProperty("has_more",hasMore);
+        result.addProperty("visited",scanned);
+        result.addProperty("total_known",totalKnown);
+        result.addProperty("total_is_lower_bound",!totalKnown);
+        if(totalKnown) result.addProperty("total",scanned);
+        result.addProperty("scan_truncated",scanTruncated);
         result.addProperty("offset_unit","decoded_instructions");
         result.add("rows",rows);
         result.addProperty("evidence",

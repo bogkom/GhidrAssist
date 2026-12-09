@@ -500,9 +500,22 @@ def main():
                              "expected_revision":revision}).get("listing_range",{})
                         if next_page.get("offset")!=1 or next_page.get("revision")!=revision:
                             raise RuntimeError("HTTP Listing page cursor/revision mismatch")
+                        high_listing=http_call("listing.range",{
+                            "address":pc,"offset":4097,"limit":1,
+                            "expected_revision":revision}).get("listing_range",{})
+                        if (high_listing.get("offset")!=4097 or
+                                high_listing.get("rows")!=[] or
+                                high_listing.get("has_more") is not False or
+                                high_listing.get("total_known") is not True or
+                                not isinstance(high_listing.get("total"),int)):
+                            raise RuntimeError(
+                                "Listing range did not expose post-4096 bounded offset: "+
+                                str(high_listing))
                         from urllib.error import HTTPError
                         for invalid in (
                             {"address":pc,"offset":0,"limit":65},
+                            {"address":pc,"offset":4160,"limit":1,
+                             "expected_revision":revision},
                             {"address":pc,"offset":0,"limit":1,
                              "expected_revision":revision+1}):
                             try:
