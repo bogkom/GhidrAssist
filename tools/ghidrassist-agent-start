@@ -189,8 +189,15 @@ def _publish_private_session_receipt(path, session):
             raise ValueError("Session receipt was not published")
         return destination
 
-    # Portable fallback without dir_fd support. Keep the final pathname
-    # absent until the complete private receipt has been written and fsynced.
+    return _publish_private_session_receipt_fallback(destination,parent,raw)
+
+
+def _publish_private_session_receipt_fallback(destination, parent, raw):
+    """Atomic create-no-overwrite fallback for platforms without dir_fd."""
+    # Keep the final pathname absent until the complete private receipt has
+    # been written and fsynced in the same directory.
+    destination = Path(destination)
+    parent = Path(parent)
     before = os.stat(parent, follow_symlinks=False)
     temporary = None
     published = False
@@ -227,13 +234,12 @@ def _publish_private_session_receipt(path, session):
     finally:
         if temporary is not None:
             try:
-                Path(temporary).unlink()
+                temporary.unlink()
             except FileNotFoundError:
                 pass
     if not published:
         raise ValueError("Session receipt was not published")
     return destination
-
 
 def _authenticated_ready_status(record, token, expected_program=None):
     """Prove that a readiness receipt belongs to the server holding our token."""
