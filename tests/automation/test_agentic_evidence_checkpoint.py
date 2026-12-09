@@ -780,11 +780,68 @@ class LocalAgenticCheckpoint(unittest.TestCase):
                     counterfeit,Path(work)/"counterfeit-review.json",
                     "Independently inspect MMIO references")
 
+    def test_review_draft_uses_java_utf16_unit_bounds(self):
+        rocket="\U0001F680"
+        fact="F"*511+rocket+"TAIL"
+        evidence="E"*511+rocket+"TAIL"
+        row={"fact":fact,"evidence":evidence,"toolUsed":"listing",
+             "relevance":9,"timestamp":1}
+
+        def unicode_rpc(_session,method,args):
+            self.assertEqual(method,"agentic.findings.page")
+            offset,limit=args["offset"],args["limit"]
+            rows=[row]
+            subset=rows[offset:offset+limit]
+            complete=offset==0 and offset+limit>=1
+            return {"read_only":True,"agentic":{
+                "run":"unicode-review-run","programRevision":12,
+                "importSha256":"a"*64,"state":"SUCCESS",
+                "complete":complete,"runSourceComplete":True,
+                "findings":{"revision":7,"offset":offset,"limit":limit,
+                    "retainedCount":1,"acceptedCount":1,"evictedCount":0,
+                    "sourceIncomplete":False,
+                    "hasMore":offset+len(subset)<1,
+                    "complete":complete,"rows":subset}}}
+
+        self.assertEqual(cli._utf16_units("Q"*510+rocket),512)
+        self.assertEqual(cli._utf16_prefix("F"*511+rocket+"TAIL",512),"F"*511)
+        with self.assertRaisesRegex(ValueError,"Malformed UTF-16 Agentic text"):
+            cli._utf16_prefix("bad\ud83d",512)
+
+        with tempfile.TemporaryDirectory() as work,patch.object(
+                cli,"rpc",unicode_rpc):
+            root=Path(work)
+            source=root/"unicode-checkpoint.json"
+            review=root/"unicode-review.json"
+            cli.capture_agentic_checkpoint({},source,1)
+            status=cli.create_agentic_review_draft(
+                {},source,review,"Q"*510+rocket)
+            self.assertEqual(status["state"],"AWAITING_NEW_REVIEW")
+            payload=json.loads(review.read_text())["payload"]
+            self.assertEqual(cli._utf16_units(payload["new_objective"]),512)
+            self.assertEqual(payload["untrusted_source_observations"][0]["fact"],
+                "F"*511)
+            self.assertEqual(
+                payload["untrusted_source_observations"][0]["evidence"],
+                "E"*511)
+            self.assertLessEqual(cli._utf16_units(
+                payload["untrusted_source_observations"][0]["fact"]),512)
+            self.assertNotIn(rocket,
+                payload["untrusted_source_observations"][0]["fact"])
+
+            rejected=root/"oversized-objective.json"
+            with self.assertRaisesRegex(ValueError,"8..512 readable UTF-16 units"):
+                cli.create_agentic_review_draft(
+                    {},source,rejected,"Q"*511+rocket)
+            self.assertFalse(rejected.exists())
+
     def test_gui_review_import_routes_through_explicit_plan_and_policy(self):
         tab=(ROOT/"src/main/java/ghidrassist/ui/tabs/QueryTab.java").read_text()
         controller=(ROOT/"src/main/java/ghidrassist/core/TabController.java").read_text()
         policy=(ROOT/"src/main/java/ghidrassist/ui/common/TaskToolPolicyPanel.java").read_text()
         bridge=(ROOT/"src/main/java/ghidrassist/agent/react/AgenticReviewDraft.java").read_text()
+        prompts=(ROOT/"src/main/java/ghidrassist/agent/react/ReActPrompts.java").read_text()
+        bounds=(ROOT/"src/main/java/ghidrassist/agent/react/AgenticTextBounds.java").read_text()
         self.assertIn("Import Review Draft",tab)
         self.assertIn("handleAgenticReviewDraftImport",tab)
         self.assertIn("stageNewAgenticReviewQuery",controller)
@@ -792,6 +849,12 @@ class LocalAgenticCheckpoint(unittest.TestCase):
         self.assertIn("Mode.READ_ONLY, Lifetime.NEXT_TASK",policy)
         self.assertIn("new Settings(Mode.READ_ONLY",policy)
         self.assertIn("AgenticEvidenceRegistry",bridge)
+        self.assertIn("AgenticTextBounds.requireWellFormed(value)",bridge)
+        self.assertIn("AgenticTextBounds.prefix(text,max)",bridge)
+        self.assertNotIn("text.substring(0,Math.min(text.length(),max))",bridge)
+        self.assertEqual(prompts.count("AgenticTextBounds.prefix(initialContext"),2)
+        self.assertNotIn("initialContext.substring(",prompts)
+        self.assertIn("Malformed UTF-16 Agentic text",bounds)
         self.assertIn("public void handleAgentPlanApproved()",controller)
         self.assertNotIn("executeApprovedAgenticQuery(",bridge)
 
