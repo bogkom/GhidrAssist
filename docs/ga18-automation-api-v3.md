@@ -97,6 +97,9 @@ using `MessageDigest.isEqual` rather than ordinary String equality. Before
 that comparison the public Authorization shape is bounded to exactly
 `Bearer ` plus 64 characters; oversized, truncated or differently prefixed
 headers fail without allocating byte arrays proportional to attacker input.
+The canonical token is captured into the Automation server instance after
+startup validation and every request compares against that same session token;
+the handler does not re-read environment state between requests.
 
 The optional JVM port property is also fail-closed. If
 `ghidrassist.automation.port` is absent, port 0 retains the documented
