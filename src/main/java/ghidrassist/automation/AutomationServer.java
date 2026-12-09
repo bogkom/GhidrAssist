@@ -2,7 +2,6 @@ package ghidrassist.automation;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import ghidrassist.GhidrAssistPlugin;
@@ -131,7 +130,7 @@ public final class AutomationServer implements AutoCloseable {
             if (exchange.getRequestBody().available() > 65536) throw new IllegalArgumentException("Request too large");
             byte[] raw = exchange.getRequestBody().readNBytes(65537);
             if (raw.length > 65536) throw new IllegalArgumentException("Request too large");
-            JsonObject request=JsonParser.parseString(strictUtf8(raw)).getAsJsonObject();
+            JsonObject request=AutomationJsonRequest.parse(strictUtf8(raw));
             JsonObject answer = dispatch(request);
             response = JSON.toJson(answer).getBytes(StandardCharsets.UTF_8);
         } catch (Exception error) {
@@ -151,7 +150,8 @@ public final class AutomationServer implements AutoCloseable {
     private JsonObject dispatch(JsonObject request) throws Exception {
         String method=AutomationRpcPagination.requiredString(
             request,"method",64,false);
-        JsonObject args = request.has("params") ? request.getAsJsonObject("params") : new JsonObject();
+        JsonObject args=request.has("params") ?
+            request.getAsJsonObject("params") : new JsonObject();
         if ("agentic.review.binding.create".equals(method)) {
             // The native full-input fingerprint can scan bounded memory,
             // Listing, P-code and references. Running this on Swing EDT
