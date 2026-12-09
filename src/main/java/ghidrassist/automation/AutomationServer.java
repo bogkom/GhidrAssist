@@ -141,8 +141,9 @@ public final class AutomationServer implements AutoCloseable {
             if(!jsonMediaType(singleHeader(exchange,"Content-Type")))
                 throw new IllegalArgumentException(
                     "Content-Type application/json required");
-            AutomationTransportPolicy.requireDeclaredRequestLength(
-                optionalSingleHeader(exchange,"Content-Length"));
+            AutomationTransportPolicy.requireRequestFraming(
+                optionalSingleHeader(exchange,"Content-Length"),
+                optionalSingleHeader(exchange,"Transfer-Encoding"));
             byte[] raw=exchange.getRequestBody().readNBytes(
                 AutomationTransportPolicy.MAX_REQUEST_BYTES+1);
             AutomationTransportPolicy.requireRequestBytes(raw.length);
