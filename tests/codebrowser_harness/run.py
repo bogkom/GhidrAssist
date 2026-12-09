@@ -1354,6 +1354,49 @@ def main():
                                 raise RuntimeError(
                                     "Noncanonical HTTP RPC envelope accepted: "+label)
                         print("GA-18 CANONICAL HTTP ENVELOPE 2 REAL DENIALS PASS")
+
+                        # Request JSON must have one structural interpretation
+                        # before method dispatch. Raw fixtures are necessary:
+                        # json.dumps() cannot emit duplicate object keys.
+                        ambiguous_requests=(
+                            ("duplicate-method",
+                             b'{"method":"session.status","method":"listing.snapshot","params":{}}'),
+                            ("escaped-duplicate-method",
+                             b'{"method":"session.status","m\\u0065thod":"listing.snapshot","params":{}}'),
+                            ("duplicate-address",
+                             b'{"method":"listing.range","params":{"address":"00000020","\\u0061ddress":"00000022","offset":0,"limit":1}}'),
+                            ("unknown-root-field",
+                             b'{"method":"session.status","params":{},"extra":1}'),
+                            ("params-not-object",
+                             b'{"method":"session.status","params":[]}'),
+                            ("root-not-object",b'[]'),
+                            ("nonfinite-number",
+                             b'{"method":"session.status","params":{"ignored":NaN}}'),
+                            ("trailing-json",
+                             b'{"method":"session.status","params":{}} {}'),
+                            ("oversized-integer",
+                             b'{"method":"session.status","params":{"ignored":'+
+                             b'9'*65+b'}}'),
+                            ("excessive-nesting",
+                             b'{"method":"session.status","params":{"ignored":'+
+                             b'['*70+b'0'+b']'*70+b'}}'),
+                        )
+                        for label,payload in ambiguous_requests:
+                            structural_request=Request(
+                                canonical_base+"/rpc",
+                                data=payload,
+                                headers={"Authorization":"Bearer "+token,
+                                         "Content-Type":"application/json"},
+                                method="POST")
+                            try:
+                                with urlopen(structural_request,timeout=30) as reply:
+                                    reply.read()
+                            except HTTPError as error:
+                                if error.code!=400: raise
+                            else:
+                                raise RuntimeError(
+                                    "Ambiguous/unbounded JSON request accepted: "+label)
+                        print("GA-18 UNAMBIGUOUS JSON REQUEST 10 REAL DENIALS PASS")
                         try:
                             http_call("hardware.cancel")
                         except HTTPError as error:

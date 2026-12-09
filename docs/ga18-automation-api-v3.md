@@ -103,6 +103,30 @@ media type and rejects a query-bearing `/rpc?...` request and a
 `text/plain` body. Local transport tests also reject short, long, uppercase
 or non-hex session bearer receipts.
 
+### Unambiguous bounded request JSON
+
+Before Gson constructs the dispatch tree, Automation v3 performs a separate
+strict streaming preflight over the already size-bounded, strict-UTF-8 request.
+Object names are compared **after JSON escape decoding**, so duplicate names
+and escaped aliases of the same name are rejected at every object depth rather
+than relying on last-key-wins behavior. Structural nesting is capped at 64;
+integer and floating-point lexical tokens are capped at 64 and 128 characters
+respectively; malformed/non-finite syntax and trailing JSON are refused.
+
+The top-level request is exactly one JSON object with `method` and optional
+object-valued `params`; unknown top-level fields are rejected. This root
+contract does not impose a universal parameter allow-list: each method keeps
+its own existing bounded/type-safe parameter validation and authorization
+rules. The streaming preflight exists to ensure those method validators see
+one structural interpretation.
+
+The real CodeBrowser/Bearer regression sends raw JSON fixtures that normal
+`json.dumps()` cannot produce, including duplicate `method`, an
+escape-spelled duplicate method, an escape-spelled duplicate Listing address,
+unknown root data, non-object params, a non-object root, NaN, trailing JSON,
+a 65-digit integer and 70 nested arrays. All must fail with HTTP 400 before
+method execution.
+
 ### Canonical bounded JSON string selectors
 
 Automation v3 treats every user-controlled textual selector as an actual JSON
