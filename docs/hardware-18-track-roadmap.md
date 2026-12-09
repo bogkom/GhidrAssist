@@ -97,11 +97,26 @@ claim or write authority.
   the CodeBrowser workflow; full integration, review-copy/source-pairs and
   ReAct Program-switch workflows also passed.
 
-**Scope/limits:** all six changes are read-only transfer/completeness/source-
-isolation hardening. They do not prove instruction execution, active SIMCR/MM,
-VBR/ISR state, physical CS mapping or private ECU411 behavior; they do not
-enable production writes or reactivate Wyse/Precision/Supervisor execution.
-Existing formal GA-01–GA-18 acceptance remains the controlling criterion set.
+- [PR #498](https://github.com/bogkom/GhidrAssist/pull/498), exact HEAD
+  `dc86e06bec02b1b7c3ad279b6500bb8c76a4b4ef`, **10/10 pull-request
+  workflows SUCCESS**, squash-merged as
+  `96cde387735769093170e7d20e9bf757c762f908`. Automation v3 now requires
+  user-controlled textual selectors to be actual bounded JSON strings instead
+  of accepting Gson number/Boolean coercion through `getAsString()`.
+  Addresses, function/page identities, project paths, UI/profile/report
+  selectors and protected Review/Apply token/name fields have explicit
+  transport bounds before their existing semantic/authorization checks.
+  The real Bearer-authenticated CodeBrowser regression rejects 70 non-string
+  selector cases, representative over-limit selectors and an oversized RPC
+  method name; full Java25/Ghidra 12.1.4 integration, review-copy/source-pairs
+  and ReAct/Program-switch workflows passed on the same HEAD.
+
+**Scope/limits:** all seven changes are transfer/completeness/source-isolation/
+input-contract hardening. They do not prove instruction execution, active
+SIMCR/MM, VBR/ISR state, physical CS mapping or private ECU411 behavior; they
+do not enable new production writes or reactivate Wyse/Precision/Supervisor
+execution. Existing formal GA-01–GA-18 acceptance remains the controlling
+criterion set.
 
 
 ## GA-14 — formalny odbiór source-safe firmware configuration comparison DONE (2026-12-08)
