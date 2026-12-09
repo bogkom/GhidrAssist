@@ -77,6 +77,7 @@ public final class AutomationAnalysisBundle {
             mmioPage.get("reference_scan_truncated").getAsBoolean());
         boolean complete=!incomingHasMore &&
             !entryXrefs.get("scan_truncated").getAsBoolean() &&
+            !mmioHasMore &&
             mmioTotalKnown;
         bundle.addProperty("complete",complete);
         bundle.addProperty("complete_scope",
