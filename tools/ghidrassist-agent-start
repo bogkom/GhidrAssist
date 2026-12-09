@@ -8,6 +8,7 @@ from pathlib import Path
 import secrets
 import subprocess
 import shlex
+import stat
 import zipfile
 import sys
 import time
@@ -55,12 +56,47 @@ def _parse_unambiguous_json(raw):
     return value
 
 
-def _read_local_receipt(path):
-    with Path(path).open("rb") as stream:
-        raw = stream.read(LOCAL_RECEIPT_MAX_BYTES + 1)
+def _read_local_receipt(path, private=False):
+    """Read one bounded regular local receipt without following special files."""
+    location = Path(path).expanduser()
+    before = os.lstat(location)
+    if not stat.S_ISREG(before.st_mode):
+        raise ValueError("Local Automation receipt must be a regular file")
+    flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0)
+    flags |= getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(location, flags)
+    try:
+        opened = os.fstat(descriptor)
+        if (not stat.S_ISREG(opened.st_mode)
+                or (before.st_dev, before.st_ino) !=
+                   (opened.st_dev, opened.st_ino)):
+            raise ValueError("Local Automation receipt changed during open")
+        if private and os.name == "posix":
+            if hasattr(os, "getuid") and opened.st_uid != os.getuid():
+                raise ValueError(
+                    "Automation session receipt must be owned by this user")
+            if opened.st_mode & 0o077:
+                raise ValueError(
+                    "Automation session receipt permissions must be private")
+        if opened.st_size <= 0 or opened.st_size > LOCAL_RECEIPT_MAX_BYTES:
+            raise ValueError("Missing or oversized local Automation receipt")
+        with os.fdopen(descriptor, "rb", closefd=False) as stream:
+            raw = stream.read(LOCAL_RECEIPT_MAX_BYTES + 1)
+    finally:
+        os.close(descriptor)
     if not raw or len(raw) > LOCAL_RECEIPT_MAX_BYTES:
         raise ValueError("Missing or oversized local Automation receipt")
     return _parse_unambiguous_json(raw)
+
+
+def _prepare_private_real_directory(path, label):
+    """Create/use one launcher state directory without following a final symlink."""
+    directory = Path(path)
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if directory.is_symlink() or not directory.is_dir():
+        raise ValueError(label + " must be a real directory, not a symlink")
+    os.chmod(directory, 0o700)
+    return directory
 
 
 def verify_patched_project_opener(env):
@@ -147,11 +183,11 @@ def main():
                 args.project is None or args.project.expanduser().resolve() != fixture):
             parser.error("Synthetic writes require the exact isolated AutomationFixture project in test mode")
     session_file = args.session.expanduser().absolute()
-    session_file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.chmod(session_file.parent, 0o700)
-    if session_file.exists():
+    session_parent = _prepare_private_real_directory(
+        session_file.parent, "Session directory")
+    if os.path.lexists(session_file):
         try:
-            old = _read_local_receipt(session_file)
+            old = _read_local_receipt(session_file, private=True)
             pid = old.get("pid")
             if type(pid) is not int or pid <= 0 or type(old.get("schema")) is not int or old["schema"] != 3:
                 parser.error("Existing session is malformed; inspect before removal")
@@ -169,7 +205,7 @@ def main():
         except (OSError, ValueError, KeyError) as exc:
             parser.error("Cannot validate existing session: " + str(exc))
     ready = session_file.with_suffix(".ready")
-    if ready.exists():
+    if os.path.lexists(ready):
         try:
             receipt = _read_local_receipt(ready)
             pid = receipt.get("pid")
@@ -181,9 +217,9 @@ def main():
                 os.kill(pid, 0)
             except ProcessLookupError:
                 # Preserve the failed-start evidence; never overwrite history.
-                archive = session_file.parent / "reports" / "diagnostics"
-                archive.mkdir(mode=0o700, parents=True, exist_ok=True)
-                os.chmod(archive, 0o700)
+                archive = _prepare_private_real_directory(
+                    session_parent / "reports" / "diagnostics",
+                    "Readiness diagnostics directory")
                 target = archive / ("session-ready-stale-" +
                                     str(time.time_ns()) + ".json")
                 ready.rename(target)
@@ -236,7 +272,7 @@ def main():
     # ghidraRun is a bootstrapper: it may exit while the GUI JVM continues.
     # The server receipt, not bootstrapper liveness, establishes readiness.
     for attempt in range(600):
-        if ready.exists():
+        if os.path.lexists(ready):
             record = _read_local_receipt(ready)
             if (type(record.get("schema")) is not int or record["schema"] != 3
                     or type(record.get("port")) is not int or
