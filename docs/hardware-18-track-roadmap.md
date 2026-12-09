@@ -8,11 +8,11 @@ not reactivate historical Wyse/Precision/Supervisor workers. Detailed exact-head
 evidence remains in the formal acceptance sections below.
 
 
-## POST-ACCEPTANCE CHECKPOINT — bounded Automation transfer/source-isolation hardening (2026-12-09)
+## POST-ACCEPTANCE CHECKPOINT — bounded Automation and sourced-report hardening (2026-12-09)
 
 GA-01–GA-18 remain **18/18 DONE**; this checkpoint records post-acceptance
-GA-12/18 read-only transfer/API hardening and does not widen any acceptance
-claim or write authority.
+GA-10/12/16/18 transfer/API and sourced-report correctness hardening and does
+not widen any acceptance claim or write authority.
 
 - [PR #488](https://github.com/bogkom/GhidrAssist/pull/488), exact HEAD
   `05ecfa6093a4f7ad986669a3c521baa255b9d8c1`, **7/7 pull-request workflows
@@ -267,9 +267,41 @@ claim or write authority.
   exact HEAD, after which the complete 9/9 set passed including real
   CodeBrowser/Xvfb and review-copy paths.
 
+- [PR #525](https://github.com/bogkom/GhidrAssist/pull/525), exact HEAD
+  `a72c45981cbc3e1e2a3243cd6f5374b09307f772`, **9/9 pull-request
+  workflows SUCCESS**, squash-merged as
+  `11a82f4ca8c1080e02fdd529d11ccb0111e4c6bb`. The Java Automation
+  server now writes and fsyncs a private temporary readiness receipt before
+  create-no-overwrite hard-link publication, so launcher polling never treats
+  a partially written final pathname as a complete candidate. The launcher
+  permits only a newly appearing transiently incomplete candidate during the
+  bounded startup poll; a malformed receipt that existed before launch still
+  fails closed.
+- [PR #526](https://github.com/bogkom/GhidrAssist/pull/526), exact HEAD
+  `6c81180045726fb88478a9e41c3fd7492a2ba32e`, **2/2 pull-request
+  workflows SUCCESS**, squash-merged as
+  `e7e478b4c1c9107b1e60907ff6ef0ada56843a0d`. The launcher's non-POSIX
+  bearer-session publication fallback now also writes/fsyncs a private
+  same-directory temporary file and exposes the final pathname only by an
+  exclusive hard link. The deterministic regression exercises that portable
+  helper directly and verifies complete-before-link, cleanup and
+  create-no-overwrite behavior; real review-copy Ghidra 12.1.4 also passed.
+- [PR #527](https://github.com/bogkom/GhidrAssist/pull/527), exact HEAD
+  `35090fc3e4f127f0d9f5389327cc589a60f847a5`, **41/41 pull-request
+  workflows SUCCESS**, squash-merged as
+  `a137d73d235e5b85c7f125f166c79eae04d93e26`. Full Evidence previously
+  accepted both SIMCR and SYNCR literal word writes but always invoked the
+  sourced bitfield decoder as `SIMCR`; a real SYNCR site could therefore be
+  rendered with SIMCR fields. The renderer now passes the actual site register.
+  The genuine Ghidra 12.1.4 CodeBrowser fixture isolates the real
+  `MOVE.W #$D084,$FFFA04` source line and requires SYNCR W/X/Y/EDIV fields
+  while explicitly refusing SIMCR MM/IARB leakage. This remains static source
+  evidence and does not assert an active clock configuration.
+
 **Scope/limits:** the hardening changes recorded in this checkpoint are
 transfer/completeness/source-isolation/input-contract, local-file/transport,
-launcher process-identity and synthetic-test capability hardening. They do not
+launcher process-identity, synthetic-test capability and sourced-report
+correctness hardening. They do not
 prove instruction execution, active SIMCR/MM, VBR/ISR state, physical CS
 mapping or private ECU411 behavior; they do not enable new production writes
 or reactivate Wyse/Precision/Supervisor execution. Existing formal GA-01–GA-18
