@@ -134,6 +134,19 @@ class SessionAndWire(unittest.TestCase):
             self.assertEqual(target.read_bytes(), b'{"ok":true}\n')
             self.assertEqual(list(root.glob(".checkpoint-test-*")), [])
 
+            if os.name == "posix":
+                protected = root / "protected.json"
+                protected.write_bytes(b"do-not-change")
+                linked_target = root / "linked-target.json"
+                linked_target.symlink_to(protected)
+                with self.assertRaises(FileExistsError):
+                    client._publish_private_checkpoint(
+                        linked_target, b"replacement", ".checkpoint-test-",
+                        "checkpoint directory must be real")
+                self.assertTrue(linked_target.is_symlink())
+                self.assertEqual(protected.read_bytes(), b"do-not-change")
+                self.assertEqual(list(root.glob(".checkpoint-test-*")), [])
+
     @unittest.skipUnless(os.name == "posix", "POSIX symlink output guard")
     def test_checkpoint_publishers_refuse_symlinked_output_directory(self):
         with tempfile.TemporaryDirectory() as folder:
