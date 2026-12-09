@@ -15,7 +15,7 @@ class ApiCompletion(unittest.TestCase):
         for cmd in ("tab-select","table-select","program-open","cancel","report","export"):
             self.assertIn('"'+cmd+'"',content)
 
-    def test_decompiler_status_binds_active_program_and_task(self):
+    def test_decompiler_status_binds_active_program_task_and_pages(self):
         source=(ROOT/"src/main/java/ghidrassist/automation/AutomationDecompiler.java").read_text()
         server=(ROOT/"src/main/java/ghidrassist/automation/AutomationServer.java").read_text()
         cli=(ROOT/"tools/ghidrassist-agent").read_text()
@@ -23,10 +23,35 @@ class ApiCompletion(unittest.TestCase):
         self.assertIn("status(Program activeProgram, String expectedTaskId,",source)
         self.assertIn("activeProgram!=source",source)
         self.assertIn("Decompiler task_id mismatch",source)
-        self.assertIn('result.addProperty("state","STALE")',source)
-        self.assertIn("decompiler.status(program,taskId,offset,limit)",server)
-        self.assertIn('"task_id": args.task_id',cli)
+        self.assertIn("Subsequent pseudocode page requires decompiler task_id",source)
+        self.assertIn("MAX_RETAINED_CHARACTERS=262144",source)
+        self.assertIn("MAX_PAGE_CHARACTERS=8192",source)
+        for token in (
+            'result.addProperty("retained_characters",retained)',
+            'result.addProperty("source_characters_known",completed)',
+            'result.addProperty("output_truncated",completed && outputTruncated)',
+            'result.addProperty("source_complete",completed && !outputTruncated)',
+            'result.addProperty("next_offset",nextOffset)',
+            'result.addProperty("has_more",nextOffset<retained)',
+            'result.addProperty("state","STALE")',
+        ):
+            self.assertIn(token,source)
+        self.assertIn('optionalUuid(\n                        args,"task_id")',server)
+        self.assertIn("Subsequent pseudocode page requires decompiler task_id",server)
+        self.assertIn("decompiler.status(\n                        program,taskId,offset,limit)",server)
         self.assertIn('parser.add_argument("--task-id"',cli)
+        self.assertIn("decompile-status: nonzero offset requires --task-id",cli)
+        self.assertIn('**({"task_id":args.task_id} if args.task_id else {})',cli)
+
+        completed=subprocess.run(
+            [sys.executable,str(ROOT/"tools/ghidrassist-agent"),
+             "decompile-status","--offset","1","--limit","1"],
+            capture_output=True,text=True,check=False)
+        self.assertEqual(2,completed.returncode)
+        self.assertIn(
+            "decompile-status: nonzero offset requires --task-id "
+            "from decompiler.start/first status page",
+            completed.stderr)
 
     def test_listing_instruction_evidence_is_read_only_and_bounded(self):
         listing=(ROOT/"src/main/java/ghidrassist/automation/AutomationListing.java").read_text()
