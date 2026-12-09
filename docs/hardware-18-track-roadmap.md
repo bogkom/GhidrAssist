@@ -188,12 +188,54 @@ claim or write authority.
   the retained 100-row MMIO page still has `mmio_has_more=true`; source-scan
   completeness can no longer mask display-level evidence loss.
 
+- [PR #513](https://github.com/bogkom/GhidrAssist/pull/513), exact HEAD
+  `2bffa4e9d76250123a459a54a82e3a6565837925`, **8/8 pull-request
+  workflows SUCCESS**, squash-merged as
+  `7c7b266e7ec6ba03262fd306e18b9025d6382943`. All six durable CLI
+  evidence publishers (source-pairs, report, report-set, Agentic evidence,
+  Review draft and iteration history) now share one private
+  create-no-overwrite path: real non-symlink parent, flushed/fsynced temporary
+  file, POSIX 0600, hard-link publication and cleanup. Existing files or
+  symlink destinations are never replaced.
+- [PR #516](https://github.com/bogkom/GhidrAssist/pull/516), exact HEAD
+  `6ca1eb9834a044b28a560939e2a1e3e4781f87e6`, **8/8 pull-request
+  workflows SUCCESS**, squash-merged as
+  `66f49e5d73a5c6765672b05c665e08da11cfe845`. The matching offline
+  readers use a single bounded regular-file open with no-follow/open-inode
+  identity checks; symlinks, directories and FIFOs are rejected before read.
+  Ordinary evidence may remain non-secret, while the bearer session keeps the
+  stricter current-user/private-permission gate. The first review-copy build
+  attempt was externally blocked by Maven Central HTTP 429; only the failed
+  workflow was rerun on the same HEAD and then passed.
+- [PR #517](https://github.com/bogkom/GhidrAssist/pull/517), exact HEAD
+  `a6b1f10f93fcfffa9873abe7d76a8f7f50a3c3a9`, **2/2 pull-request
+  workflows SUCCESS**, squash-merged as
+  `61ee6130fe1b8ce7c9ba848e9da4ccfa1fcd4879`. Launcher reads of bearer
+  session/readiness receipts now reject symlinks, broken symlinks, directories
+  and FIFOs before read; an existing session receipt must be current-user
+  private. Launcher state/diagnostic directories are likewise created or used
+  only as real non-symlink directories before chmod, preventing a symlinked
+  state path from redirecting credentials or permission changes.
+- [PR #518](https://github.com/bogkom/GhidrAssist/pull/518), exact HEAD
+  `b4635895f3320c2c1a50c3f4a03102ce129e1d50`, **23/23 pull-request
+  workflows SUCCESS**, squash-merged as
+  `2579ad01abd73ae807ad4fd0fbc98f7e175fe4bd`. The legacy synthetic-only
+  Apply/Undo pilot no longer treats a writable file named
+  `synthetic-mmio.bin` as sufficient authority. AUTO_SAFE synthetic
+  prepare/commit/Undo and synthetic Agentic sidecar creation revalidate the
+  active Ghidra Project locator and exact `/synthetic-mmio.bin` DomainFile
+  against launch/test receipts, and cannot coexist with review-copy.
+  `session.status` separates requested pilot enablement from actual identity
+  authorization. Real CodeBrowser, ReAct/CLI, Agentic bridge, review-copy and
+  full Java25/Ghidra 12.1.4 integration all passed on the exact HEAD.
+
 **Scope/limits:** the hardening changes recorded in this checkpoint are
-transfer/completeness/source-isolation/input-contract and local-transport
-hardening. They do not prove instruction execution, active SIMCR/MM, VBR/ISR
-state, physical CS mapping or private ECU411 behavior; they do not enable new
-production writes or reactivate Wyse/Precision/Supervisor execution. Existing
-formal GA-01–GA-18 acceptance remains the controlling criterion set.
+transfer/completeness/source-isolation/input-contract, local-file/transport
+and synthetic-test capability hardening. They do not prove instruction
+execution, active SIMCR/MM, VBR/ISR state, physical CS mapping or private
+ECU411 behavior; they do not enable new production writes or reactivate
+Wyse/Precision/Supervisor execution. Existing formal GA-01–GA-18 acceptance
+remains the controlling criterion set.
 
 
 ## GA-14 — formalny odbiór source-safe firmware configuration comparison DONE (2026-12-08)
