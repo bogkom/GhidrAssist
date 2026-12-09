@@ -89,6 +89,16 @@ def _read_local_receipt(path, private=False):
     return _parse_unambiguous_json(raw)
 
 
+def _prepare_private_real_directory(path, label):
+    """Create/use one launcher state directory without following a final symlink."""
+    directory = Path(path)
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if directory.is_symlink() or not directory.is_dir():
+        raise ValueError(label + " must be a real directory, not a symlink")
+    os.chmod(directory, 0o700)
+    return directory
+
+
 def verify_patched_project_opener(env):
     """Fail closed before spawning GUI if the installed extension can recurse."""
     options=shlex.split(env.get("JAVA_TOOL_OPTIONS",""))
@@ -173,11 +183,8 @@ def main():
                 args.project is None or args.project.expanduser().resolve() != fixture):
             parser.error("Synthetic writes require the exact isolated AutomationFixture project in test mode")
     session_file = args.session.expanduser().absolute()
-    session_parent = session_file.parent
-    session_parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if session_parent.is_symlink() or not session_parent.is_dir():
-        parser.error("Session directory must be a real directory, not a symlink")
-    os.chmod(session_parent, 0o700)
+    session_parent = _prepare_private_real_directory(
+        session_file.parent, "Session directory")
     if os.path.lexists(session_file):
         try:
             old = _read_local_receipt(session_file, private=True)
@@ -210,12 +217,9 @@ def main():
                 os.kill(pid, 0)
             except ProcessLookupError:
                 # Preserve the failed-start evidence; never overwrite history.
-                archive = session_parent / "reports" / "diagnostics"
-                archive.mkdir(mode=0o700, parents=True, exist_ok=True)
-                if archive.is_symlink() or not archive.is_dir():
-                    parser.error(
-                        "Readiness diagnostics directory must be real, not a symlink")
-                os.chmod(archive, 0o700)
+                archive = _prepare_private_real_directory(
+                    session_parent / "reports" / "diagnostics",
+                    "Readiness diagnostics directory")
                 target = archive / ("session-ready-stale-" +
                                     str(time.time_ns()) + ".json")
                 ready.rename(target)
