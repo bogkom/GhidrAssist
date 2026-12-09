@@ -134,7 +134,10 @@ also single-valued: a normal bounded `Content-Length` request is accepted,
 and HTTP/1.1 `Transfer-Encoding: chunked` remains accepted only when no
 `Content-Length` is present. Mixed Content-Length/Transfer-Encoding framing,
 duplicate framing headers, or other transfer codings fail before RPC dispatch
-instead of relying on implementation-specific precedence. This prevents a new
+instead of relying on implementation-specific precedence. Because framing
+preflight fails before the body is consumed, the error response explicitly
+closes the HTTP/1.1 connection so unread or ambiguous bytes cannot become a
+subsequent request. This prevents a new
 or accidentally widened endpoint from producing a response the official
 client cannot consume and avoids ambiguous request framing. These rules do not
 grant any write capability; write policy and per-operation approval remain
