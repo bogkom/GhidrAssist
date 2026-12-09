@@ -1210,6 +1210,68 @@ def main():
                         if page_denials!=len(page_routes)*2*len(illegal_page_values):
                             raise RuntimeError("Missing deterministic page selector denials")
                         print("GA-12/18 BOUNDED JSON OFFSET/LIMIT 180 REAL RPC DENIALS PASS")
+
+                        # String selectors are actual bounded JSON strings.
+                        # Gson getAsString() would otherwise coerce numbers and
+                        # booleans; numeric Listing addresses are especially
+                        # dangerous because e.g. 32 can parse as a real address.
+                        string_routes=(
+                            ("listing.range",{"offset":0,"limit":1},"address"),
+                            ("listing.goto",{},"address"),
+                            ("analysis.paths",{"offset":0,"limit":1,
+                                               "max_depth":4},"origin"),
+                            ("function.xrefs",{"offset":0,"limit":1},
+                                               "expected_entry"),
+                            ("function.mmio.refs",{"offset":0,"limit":1},
+                                                   "expected_entry"),
+                            ("ui.tab.select",{},"tab"),
+                            ("project.program.open",{},"path"),
+                            ("ui.table.select",{"row":0},"table"),
+                            ("analysis.report",{"offset":0,"limit":1},"format"),
+                            ("hardware.profile.select",{},"profile"),
+                        )
+                        illegal_string_values=(32,1.5,True,False,None,[],{})
+                        string_denials=0
+                        for method,base,field in string_routes:
+                            for value in illegal_string_values:
+                                try:
+                                    http_call(method,{**base,field:value})
+                                except HTTPError as error:
+                                    if error.code!=400: raise
+                                else:
+                                    raise RuntimeError(
+                                        "Non-string RPC selector was coerced: "+
+                                        method+" "+field+" "+str(value))
+                                string_denials+=1
+                        if string_denials!=len(string_routes)*len(illegal_string_values):
+                            raise RuntimeError("Missing canonical string selector denials")
+
+                        oversized_strings=(
+                            ("listing.range",{"offset":0,"limit":1},
+                                "address","A"*129),
+                            ("ui.tab.select",{},"tab","T"*129),
+                            ("project.program.open",{},"path","/"+("p"*1024)),
+                            ("analysis.report",{"offset":0,"limit":1},
+                                "format","f"*33),
+                            ("hardware.profile.select",{},"profile","p"*65),
+                        )
+                        for method,base,field,value in oversized_strings:
+                            try:
+                                http_call(method,{**base,field:value})
+                            except HTTPError as error:
+                                if error.code!=400: raise
+                            else:
+                                raise RuntimeError(
+                                    "Oversized RPC selector was accepted: "+
+                                    method+" "+field)
+                        try:
+                            http_call("m"*65,{})
+                        except HTTPError as error:
+                            if error.code!=400: raise
+                        else:
+                            raise RuntimeError("Oversized RPC method name was accepted")
+                        print("GA-18 CANONICAL STRING SELECTOR REAL RPC DENIALS PASS: "+
+                              str(string_denials+len(oversized_strings)+1))
                         try:
                             http_call("hardware.cancel")
                         except HTTPError as error:
