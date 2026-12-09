@@ -11,7 +11,8 @@ evidence remains in the formal acceptance sections below.
 ## POST-ACCEPTANCE CHECKPOINT — bounded Automation pagination hardening (2026-12-09)
 
 GA-01–GA-18 remain **18/18 DONE**; this checkpoint records post-acceptance
-GA-18/API hardening and does not widen any acceptance claim or write authority.
+GA-12/18 read-only transfer/API hardening and does not widen any acceptance
+claim or write authority.
 
 - [PR #488](https://github.com/bogkom/GhidrAssist/pull/488), exact HEAD
   `05ecfa6093a4f7ad986669a3c521baa255b9d8c1`, **7/7 pull-request workflows
@@ -32,18 +33,35 @@ GA-18/API hardening and does not widen any acceptance claim or write authority.
   at the last retrievable page instead of returning a cursor rejected by its
   own API. Real Ghidra 12.1.4 CodeBrowser/Bearer RPC covers offset 4097 and
   rejection of 4160.
-- Audit after these merges found no equivalent dead-cursor defect in
+- The dead-cursor audit after #488/#489 found no equivalent cursor defect in
   `analysis.paths`, `function.mmio.refs`, report/export, source-pair,
   Agentic findings/history, MMIO or Review pagination: their retained-row
   bounds include a legal terminal offset and their existing loss/generation
-  receipts remain intact. No speculative code change was made where the
-  contract was already self-consistent.
+  receipts remain intact. A separate transport-boundary audit then found that
+  report/export paging could split a Java UTF-16 surrogate pair before the
+  page was serialized to JSON/UTF-8; this was not a dead-cursor defect.
+- [PR #491](https://github.com/bogkom/GhidrAssist/pull/491), exact HEAD
+  `a97c234d2af03b7a2a649794a9782443c125e216`, **43/43 pull-request
+  workflows SUCCESS**, squash-merged as
+  `5742b2a9a0d7fa8e291b44bec78ab1af27afc6eb`. `analysis.report` /
+  `analysis.export` now preserve UTF-16 code-point boundaries before
+  JSON/UTF-8 transport, reject a continuation cursor inside a surrogate pair
+  and malformed UTF-16, and publish exact `returned_characters` /
+  `next_offset` receipts that the CLI validates before stitching a
+  checkpoint. Java 21 unit regressions cover surrogate boundaries and
+  per-page UTF-8 round trips; Python regressions cover receipt tampering and
+  malformed text; exact-head Ghidra 12.1.4 / Java 25 build, real CodeBrowser,
+  report-set/checkpoint and JSON-RPC/CLI regressions all passed. One
+  review-copy run initially hit Maven Central HTTP 429 while resolving
+  unrelated dependencies; a single failed-job rerun on the **same HEAD**
+  succeeded without a code change and the final exact-head set is 43/43
+  SUCCESS.
 
-**Scope/limits:** both changes are read-only transfer/completeness hardening.
-They do not prove instruction execution, active SIMCR/MM, VBR/ISR state,
-physical CS mapping or private ECU411 behavior; they do not enable production
-writes or reactivate Wyse/Precision/Supervisor execution. Existing formal
-GA-01–GA-18 acceptance remains the controlling criterion set.
+**Scope/limits:** all three changes are read-only transfer/completeness
+hardening. They do not prove instruction execution, active SIMCR/MM, VBR/ISR
+state, physical CS mapping or private ECU411 behavior; they do not enable
+production writes or reactivate Wyse/Precision/Supervisor execution. Existing
+formal GA-01–GA-18 acceptance remains the controlling criterion set.
 
 
 ## GA-14 — formalny odbiór source-safe firmware configuration comparison DONE (2026-12-08)
