@@ -141,9 +141,17 @@ public final class AutomationServer implements AutoCloseable {
             if(!jsonMediaType(singleHeader(exchange,"Content-Type")))
                 throw new IllegalArgumentException(
                     "Content-Type application/json required");
-            AutomationTransportPolicy.requireRequestFraming(
-                optionalSingleHeader(exchange,"Content-Length"),
-                optionalSingleHeader(exchange,"Transfer-Encoding"));
+            try {
+                AutomationTransportPolicy.requireRequestFraming(
+                    optionalSingleHeader(exchange,"Content-Length"),
+                    optionalSingleHeader(exchange,"Transfer-Encoding"));
+            } catch(IllegalArgumentException invalidFraming) {
+                // A framing error is rejected before the request body is
+                // consumed. Never leave unread/ambiguous bytes on a reusable
+                // HTTP/1.1 connection.
+                exchange.getResponseHeaders().set("Connection","close");
+                throw invalidFraming;
+            }
             byte[] raw=exchange.getRequestBody().readNBytes(
                 AutomationTransportPolicy.MAX_REQUEST_BYTES+1);
             AutomationTransportPolicy.requireRequestBytes(raw.length);
