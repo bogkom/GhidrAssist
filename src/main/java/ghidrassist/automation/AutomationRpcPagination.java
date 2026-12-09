@@ -15,6 +15,22 @@ final class AutomationRpcPagination {
     private static final Pattern UUID=Pattern.compile(
         "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
 
+    private static void requireWellFormedUtf16(String field,String value) {
+        for(int i=0;i<value.length();i++) {
+            char current=value.charAt(i);
+            if(Character.isHighSurrogate(current)) {
+                if(i+1>=value.length() ||
+                        !Character.isLowSurrogate(value.charAt(i+1)))
+                    throw new IllegalArgumentException(
+                        "Malformed UTF-16 string field: "+field);
+                i++;
+            } else if(Character.isLowSurrogate(current)) {
+                throw new IllegalArgumentException(
+                    "Malformed UTF-16 string field: "+field);
+            }
+        }
+    }
+
     /**
      * Every paged selector is an actual (unquoted) JSON integer, not a Gson
      * coercion. Validate endpoint bounds BEFORE any scan or page allocation;
@@ -109,6 +125,7 @@ final class AutomationRpcPagination {
         if(value.length()>maxLength || !allowBlank && value.isBlank())
             throw new IllegalArgumentException(
                 "Invalid bounded string field: "+field);
+        requireWellFormedUtf16(field,value);
         return value;
     }
 
