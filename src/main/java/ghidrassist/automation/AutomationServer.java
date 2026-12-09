@@ -14,6 +14,9 @@ import ghidra.program.util.ProgramLocation;
 import javax.swing.SwingUtilities;
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -34,6 +37,17 @@ public final class AutomationServer implements AutoCloseable {
     private AutomationServer(GhidrAssistPlugin plugin, HttpServer server) {
         this.plugin = plugin;
         this.server = server;
+    }
+
+    private static String strictUtf8(byte[] raw) {
+        try {
+            return StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(raw)).toString();
+        } catch(CharacterCodingException invalid) {
+            throw new IllegalArgumentException("Invalid UTF-8 Automation request",invalid);
+        }
     }
 
     public static AutomationServer start(GhidrAssistPlugin plugin) throws IOException {
@@ -81,7 +95,7 @@ public final class AutomationServer implements AutoCloseable {
             if (exchange.getRequestBody().available() > 65536) throw new IllegalArgumentException("Request too large");
             byte[] raw = exchange.getRequestBody().readNBytes(65537);
             if (raw.length > 65536) throw new IllegalArgumentException("Request too large");
-            JsonObject request = JsonParser.parseString(new String(raw, StandardCharsets.UTF_8)).getAsJsonObject();
+            JsonObject request=JsonParser.parseString(strictUtf8(raw)).getAsJsonObject();
             JsonObject answer = dispatch(request);
             response = JSON.toJson(answer).getBytes(StandardCharsets.UTF_8);
         } catch (Exception error) {

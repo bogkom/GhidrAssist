@@ -118,6 +118,14 @@ class ApiCompletion(unittest.TestCase):
         self.assertIn("Required JSON string field missing:",pagination)
         self.assertIn("Expected JSON string field:",pagination)
         self.assertIn("Invalid bounded string field:",pagination)
+        self.assertIn("requireWellFormedUtf16(String field,String value)",pagination)
+        self.assertIn("Malformed UTF-16 string field:",pagination)
+        self.assertIn("CodingErrorAction.REPORT",server)
+        self.assertIn("strictUtf8(raw)",server)
+        self.assertIn("Invalid UTF-8 Automation request",server)
+        self.assertNotIn(
+            "new String(raw, StandardCharsets.UTF_8)",server,
+            "malformed request bytes must not be replacement-decoded")
 
         # User-controlled string selectors must never use Gson getAsString()
         # directly; that API coerces JSON numbers/booleans into text.

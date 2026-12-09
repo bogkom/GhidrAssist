@@ -372,6 +372,8 @@ def main():
                                 raise RuntimeError("Actual ReAct+HTTP+CLI source proof incomplete")
                         def http_call(method,params=None):
                             message=json.dumps({"method":method,"params":params or {}}).encode()
+                            trace_method=method.encode(
+                                "ascii","backslashreplace").decode("ascii")
                             call=Request(
                                 "http://127.0.0.1:%d/rpc"%receipt["port"],
                                 data=message,
@@ -383,12 +385,12 @@ def main():
                                     data=json.loads(reply.read())
                                 if args.source_pairs_probe:
                                     with (out/"source-pairs-rpc-methods.log").open("a") as trace:
-                                        trace.write(method+" OK"+chr(10))
+                                        trace.write(trace_method+" OK"+chr(10))
                                 return data
                             except HTTPError as failure:
                                 if args.source_pairs_probe:
                                     with (out/"source-pairs-rpc-methods.log").open("a") as trace:
-                                        trace.write(method+" HTTP "+str(failure.code)+chr(10))
+                                        trace.write(trace_method+" HTTP "+str(failure.code)+chr(10))
                                 raise
                         # Idempotent same-project open, with no reload/DB edit.
                         current_open=http_call("project.program.open",
@@ -1272,6 +1274,48 @@ def main():
                             raise RuntimeError("Oversized RPC method name was accepted")
                         print("GA-18 CANONICAL STRING SELECTOR REAL RPC DENIALS PASS: "+
                               str(string_denials+len(oversized_strings)+1))
+
+                        # JSON escapes can encode an isolated UTF-16 surrogate
+                        # even though the transport bytes themselves are ASCII.
+                        # Reject it before any Ghidra/path/UI consumer sees it.
+                        malformed_selector="bad\ud800"
+                        try:
+                            http_call("listing.range",{
+                                "address":malformed_selector,
+                                "offset":0,"limit":1})
+                        except HTTPError as error:
+                            if error.code!=400: raise
+                        else:
+                            raise RuntimeError(
+                                "Malformed UTF-16 selector was accepted")
+                        try:
+                            http_call("bad\ud800",{})
+                        except HTTPError as error:
+                            if error.code!=400: raise
+                        else:
+                            raise RuntimeError(
+                                "Malformed UTF-16 RPC method was accepted")
+
+                        # Invalid UTF-8 bytes must be rejected, not silently
+                        # replacement-decoded into U+FFFD by java.lang.String.
+                        malformed_bytes=(
+                            b'{"method":"session.status","params":{"x":"' +
+                            bytes([0xff]) + b'"}}')
+                        malformed_request=Request(
+                            "http://127.0.0.1:%d/rpc"%receipt["port"],
+                            data=malformed_bytes,
+                            headers={"Authorization":"Bearer "+token,
+                                     "Content-Type":"application/json"},
+                            method="POST")
+                        try:
+                            with urlopen(malformed_request,timeout=30) as reply:
+                                reply.read()
+                        except HTTPError as error:
+                            if error.code!=400: raise
+                        else:
+                            raise RuntimeError(
+                                "Malformed UTF-8 Automation request was accepted")
+                        print("GA-18 STRICT UNICODE RPC INPUT 3 REAL DENIALS PASS")
                         try:
                             http_call("hardware.cancel")
                         except HTTPError as error:
