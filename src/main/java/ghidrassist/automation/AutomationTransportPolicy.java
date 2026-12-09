@@ -42,6 +42,24 @@ public final class AutomationTransportPolicy {
             throw new IllegalArgumentException("Automation request too large");
     }
 
+    /**
+     * Keep HTTP request framing single-valued before the body is consumed.
+     * Chunked remains supported when Content-Length is absent; mixed framing
+     * is refused instead of relying on implementation-specific precedence.
+     */
+    public static void requireRequestFraming(
+            String contentLength,String transferEncoding) {
+        if(transferEncoding!=null) {
+            if(contentLength!=null)
+                throw new IllegalArgumentException(
+                    "Ambiguous Automation request framing");
+            if(!"chunked".equalsIgnoreCase(transferEncoding))
+                throw new IllegalArgumentException(
+                    "Unsupported Automation Transfer-Encoding");
+        }
+        requireDeclaredRequestLength(contentLength);
+    }
+
     public static void requireResponseBytes(int bytes) {
         if(bytes<0 || bytes>MAX_RESPONSE_BYTES)
             throw new IllegalStateException("Automation response too large");
