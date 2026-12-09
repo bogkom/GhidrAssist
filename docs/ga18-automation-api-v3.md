@@ -297,8 +297,14 @@ Ghidra transaction/Undo regression with unchanged firmware.
 New RPC methods `hardware.apply.prepare`, `hardware.apply.commit`,
 and `hardware.apply.undo` are **disabled by default**. They require the
 separate JVM property `-Dghidrassist.automation.syntheticWrites=true`,
-an active writable `synthetic-mmio.bin`, an explicit MC68332 selection,
-and fresh completed analysis. Prepare accepts one exact proposal index
+`AUTO_SAFE` mode, and an active writable `synthetic-mmio.bin` whose
+Ghidra Project locator and DomainFile path exactly match the launcher/test
+receipts `ghidrassist.automation.project` and
+`ghidrassist.automation.openProgram=synthetic-mmio.bin`. The identity is
+rechecked independently at prepare, commit and Undo; a familiar filename in
+another project is not sufficient. They additionally require an explicit
+MC68332 selection and fresh completed analysis. Prepare accepts one exact
+proposal index
 and returns a single-use unpredictable approval token with its name and
 location. Commit requires that exact token and name, no intervening
 revision change, and a fresh READY/default-safe preflight check. Only
@@ -817,10 +823,12 @@ Use `ghidrassist-agent-start --write-mode read-only` for ordinary work.
 For the isolated test fixture only, use `--mode test --write-mode auto-safe
 --synthetic-writes` with the exact known project and program. Query
 `session.status` to see `write_mode`,
-`production_writes_enabled: false`, and whether the synthetic pilot is
-enabled. The synthetic pilot also accepts legacy direct JVM activation,
-where `syntheticWrites=true` without an explicit mode maps to `AUTO_SAFE`
-for existing CI compatibility.
+`production_writes_enabled: false`, the requested
+`synthetic_write_pilot_enabled` flag and the separately evaluated
+`synthetic_write_pilot_authorized` identity result. The synthetic pilot
+also accepts legacy direct JVM activation where `syntheticWrites=true`
+without an explicit mode maps to `AUTO_SAFE`, but that compatibility path
+still requires the exact project/program receipt before any write.
 
 Stage 2 requires a per-project allowlist/consent receipt, review of exact
 proposals and full preflight after consent, and isolated-copy tests of the
