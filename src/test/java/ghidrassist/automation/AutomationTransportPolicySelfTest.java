@@ -8,6 +8,7 @@ public final class AutomationTransportPolicySelfTest {
         canonicalPorts();
         boundedBearer();
         declaredRequestLengths();
+        requestFraming();
         System.out.println("AUTOMATION TRANSPORT POLICY PASS: assertions="+assertions);
     }
 
@@ -37,6 +38,25 @@ public final class AutomationTransportPolicySelfTest {
             rejects(()->AutomationTransportPolicy.requireDeclaredRequestLength(invalid),
                 "reject invalid/oversized declared request length "+invalid);
         }
+    }
+
+    private static void requestFraming() {
+        AutomationTransportPolicy.requireRequestFraming(null,null);
+        AutomationTransportPolicy.requireRequestFraming("0",null);
+        AutomationTransportPolicy.requireRequestFraming("65536",null);
+        AutomationTransportPolicy.requireRequestFraming(null,"chunked");
+        AutomationTransportPolicy.requireRequestFraming(null,"ChUnKeD");
+        rejects(()->AutomationTransportPolicy.requireRequestFraming(
+                "1","chunked"),
+            "Content-Length plus Transfer-Encoding is ambiguous");
+        for(String invalid:new String[]{"gzip","gzip, chunked","identity",""}) {
+            rejects(()->AutomationTransportPolicy.requireRequestFraming(
+                    null,invalid),
+                "unsupported transfer coding "+invalid);
+        }
+        rejects(()->AutomationTransportPolicy.requireRequestFraming(
+                "65537",null),
+            "declared-size ceiling retained by framing policy");
     }
 
     private static void boundedBearer() {
