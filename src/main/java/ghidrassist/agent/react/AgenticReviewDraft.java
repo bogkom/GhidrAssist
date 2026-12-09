@@ -69,6 +69,7 @@ public final class AgenticReviewDraft {
         String value=node.get(key).getAsString();
         if(value.length()>max)
             throw new IllegalArgumentException("Oversized review field: "+key);
+        AgenticTextBounds.requireWellFormed(value);
         return value;
     }
 
@@ -211,7 +212,8 @@ public final class AgenticReviewDraft {
             throw new IllegalArgumentException("Select an active Program and checkpoint");
         if(objective==null || objective.length()<8 || objective.length()>512 ||
                 objective.codePoints().anyMatch(ch->ch<32 && ch!='\n' && ch!='\t'))
-            throw new IllegalArgumentException("Provide a new 8..512 character objective");
+            throw new IllegalArgumentException("Provide a new 8..512 UTF-16 unit objective");
+        AgenticTextBounds.requireWellFormed(objective);
         byte[] raw;
         try(InputStream in=Files.newInputStream(source)) {
             raw=in.readNBytes(8*1024*1024+1);
@@ -308,7 +310,7 @@ public final class AgenticReviewDraft {
     }
 
     private static String truncate(String text,int max) {
-        return text==null?"":text.substring(0,Math.min(text.length(),max));
+        return AgenticTextBounds.prefix(text,max);
     }
 
     private static String quote(String content) {

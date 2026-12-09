@@ -69,9 +69,9 @@ public class ReActPrompts {
 
         if (initialContext != null && !initialContext.isEmpty()) {
             sb.append("**Available Context**:\n```\n");
-            String truncated = initialContext.length() > 1000
-                ? initialContext.substring(0, 1000) + "\n... [truncated]"
-                : initialContext;
+            String truncated=AgenticTextBounds.prefix(initialContext,1000);
+            if(initialContext.length()>truncated.length())
+                truncated += "\n... [truncated]";
             sb.append(truncated);
             sb.append("\n```\n\n");
         }
@@ -111,10 +111,10 @@ public class ReActPrompts {
         if (initialContext != null && !initialContext.isEmpty() && iteration == 1) {
             // Only show initial context on first iteration
             sb.append("**Initial Context**:\n```\n");
-            // Truncate if too long
-            String truncated = initialContext.length() > 2000
-                ? initialContext.substring(0, 2000) + "\n... [truncated]"
-                : initialContext;
+            // Keep the legacy UTF-16 unit budget without splitting a pair.
+            String truncated=AgenticTextBounds.prefix(initialContext,2000);
+            if(initialContext.length()>truncated.length())
+                truncated += "\n... [truncated]";
             sb.append(truncated);
             sb.append("\n```\n\n");
         }

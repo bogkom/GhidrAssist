@@ -633,6 +633,27 @@ def _utf16_units(content):
         raise ValueError("Malformed UTF-16 report text") from error
 
 
+def _utf16_prefix(content, max_units):
+    """Bound a Python string to Java UTF-16 units without splitting a code point."""
+    if not isinstance(content, str) or type(max_units) is not int or max_units < 0:
+        raise ValueError("Invalid UTF-16 text bound")
+    # Validate the entire candidate first. A review draft must never persist
+    # escaped isolated surrogates merely because they are after the prefix.
+    try:
+        _utf16_units(content)
+    except ValueError as error:
+        raise ValueError("Malformed UTF-16 Agentic text") from error
+    units = 0
+    kept = []
+    for character in content:
+        width = 2 if ord(character) > 0xffff else 1
+        if units + width > max_units:
+            break
+        kept.append(character)
+        units += width
+    return "".join(kept)
+
+
 def _report_identity(page):
     if not isinstance(page, dict):
         raise ValueError("Invalid report page")
@@ -1319,9 +1340,15 @@ def check_agentic_resume_preflight(session, source):
 
 def create_agentic_review_draft(session, source, destination, query, ancestors=None):
     """Create a new human-review proposal; never import prior approvals."""
-    if not isinstance(query, str) or not 8 <= len(query) <= 512 or any(
+    if not isinstance(query, str):
+        raise ValueError("New analysis objective must be text")
+    try:
+        query_units = _utf16_units(query)
+    except ValueError as error:
+        raise ValueError("New analysis objective contains malformed UTF-16") from error
+    if not 8 <= query_units <= 512 or any(
             ord(ch) < 32 and ch not in "\t\n" for ch in query):
-        raise ValueError("New analysis objective must be 8..512 readable characters")
+        raise ValueError("New analysis objective must be 8..512 readable UTF-16 units")
     # Linked historical data must carry every predecessor back to an
     # unlinked root. A single rehashed child file is not verified ancestry.
     ancestry = list(ancestors or [])
@@ -1347,9 +1374,9 @@ def create_agentic_review_draft(session, source, destination, query, ancestors=N
     # Treat each fact as untrusted *data*, never free-form instructions or
     # an inherited TODO/plan; budget both row count and individual fields.
     evidence = [{
-        "fact": (row.get("fact") or "")[:512],
-        "evidence": (row.get("evidence") or "")[:512],
-        "tool_used": (row.get("toolUsed") or "")[:128],
+        "fact": _utf16_prefix((row.get("fact") or ""), 512),
+        "evidence": _utf16_prefix((row.get("evidence") or ""), 512),
+        "tool_used": _utf16_prefix((row.get("toolUsed") or ""), 128),
     } for row in payload["rows"][:20]]
     draft = {
         "schema": 1, "kind": "ghidrassist-new-investigation-review-draft",
