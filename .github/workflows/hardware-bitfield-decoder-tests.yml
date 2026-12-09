@@ -86,6 +86,17 @@ jobs:
             src/main/java/ghidrassist/hardware/ManualPdfPageClaim.java \
             src/test/java/ghidrassist/hardware/HardwareBitfieldDecoderSelfTest.java \
             src/test/java/ghidrassist/hardware/ManualPdfPageClaimSelfTest.java
+      - name: Verify inventory renders literals with their actual register layout
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          source=Path("src/main/java/ghidrassist/hardware/HardwareInventoryService.java").read_text()
+          good='profile,site.register,site.literal,16'
+          bad='profile,"SIMCR",site.literal,16'
+          if good not in source or bad in source:
+              raise SystemExit("HardwareInventoryService must decode SIMCR/SYNCR with the actual site register")
+          print("HARDWARE INVENTORY REGISTER-SPECIFIC BITFIELD DECODE PASS")
+          PY
       - name: Verify known bits, source references and UNKNOWN cases
         run: java -cp "$RUNNER_TEMP/bitfields" ghidrassist.hardware.HardwareBitfieldDecoderSelfTest
       - name: Verify shared physical PDF page-claim validation

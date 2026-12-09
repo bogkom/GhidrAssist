@@ -300,7 +300,7 @@ public final class HardwareInventoryService {
                                 .matches("MOVE\\.W\\s+#.*")) {
                         md.append("; ")
                           .append(HardwareBitfieldDecoder.decode(
-                              profile,"SIMCR",site.literal,16).summary());
+                              profile,site.register,site.literal,16).summary());
                     }
                     md.append("\n");
                 }
