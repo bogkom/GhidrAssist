@@ -8,7 +8,7 @@ not reactivate historical Wyse/Precision/Supervisor workers. Detailed exact-head
 evidence remains in the formal acceptance sections below.
 
 
-## POST-ACCEPTANCE CHECKPOINT — bounded Automation pagination hardening (2026-12-09)
+## POST-ACCEPTANCE CHECKPOINT — bounded Automation transfer hardening (2026-12-09)
 
 GA-01–GA-18 remain **18/18 DONE**; this checkpoint records post-acceptance
 GA-12/18 read-only transfer/API hardening and does not widen any acceptance
@@ -56,8 +56,25 @@ claim or write authority.
   unrelated dependencies; a single failed-job rerun on the **same HEAD**
   succeeded without a code change and the final exact-head set is 43/43
   SUCCESS.
+- [PR #493](https://github.com/bogkom/GhidrAssist/pull/493), exact HEAD
+  `daeef0d1a81f4dc76fc65789155f62ad2836a39d`, **6/6 pull-request workflows
+  SUCCESS**, squash-merged as
+  `00843e470b781bff074dba81811674817c6137df`. The Decompiler's existing
+  262144-code-unit retention cap and every positive-size
+  `decompiler.status` page now reuse the same Unicode-safe boundary used by
+  report/export. A cap/page never publishes half of a supplementary code
+  point before JSON/UTF-8 transport; a cursor inside a pair, malformed
+  retained UTF-16, or a one-unit page that cannot contain the next
+  supplementary code point fails closed. `offset_unit=utf16_code_units`
+  makes the legacy Java-`String` coordinate system explicit, while
+  `limit=0` remains a status-only poll. The full Java25/Ghidra 12.1.4
+  integration build passed, including the production
+  `GA18VerifyDecompilerTaskBinding` real-Ghidra synthetic regression
+  expanded from 8 to 16 assertions for Unicode page boundaries, malformed
+  data and the retention-cap boundary; ReAct/CLI, review-copy and GUI/CodeBrowser
+  workflows also passed on the exact HEAD.
 
-**Scope/limits:** all three changes are read-only transfer/completeness
+**Scope/limits:** all four changes are read-only transfer/completeness
 hardening. They do not prove instruction execution, active SIMCR/MM, VBR/ISR
 state, physical CS mapping or private ECU411 behavior; they do not enable
 production writes or reactivate Wyse/Precision/Supervisor execution. Existing
