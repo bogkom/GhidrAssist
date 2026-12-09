@@ -124,7 +124,21 @@ claim or write authority.
   the **same exact HEAD** completed SUCCESS, while the other nine workflows
   also completed SUCCESS.
 
-**Scope/limits:** all eight changes are transfer/completeness/source-isolation/
+- [PR #502](https://github.com/bogkom/GhidrAssist/pull/502), exact HEAD
+  `378e5b78c29fc3e9deb5e210b705b34059a33863`, **10/10 pull-request
+  workflows SUCCESS**, squash-merged as
+  `e497dddb3fd71fbad44155d2901ae6fa1289adcb`. The opt-in Automation HTTP
+  server now requires the canonical envelope already emitted by shipped
+  clients: exact `POST /rpc` with no query, JSON media type (optionally
+  `charset=utf-8`), exactly one Authorization/Content-Type header and an
+  exact 64-character lowercase hexadecimal bearer receipt. Bearer comparison
+  uses `MessageDigest.isEqual`; responses add `no-store` and `nosniff`.
+  Real Ghidra 12.1.4 CodeBrowser/Bearer regression accepted the canonical
+  charset-qualified request and rejected both `/rpc?alias=1` and
+  `text/plain`; launcher/session, review-copy, ReAct/CLI and the full
+  Java25 integration build passed on the same HEAD.
+
+**Scope/limits:** all nine changes are transfer/completeness/source-isolation/
 input-contract hardening. They do not prove instruction execution, active
 SIMCR/MM, VBR/ISR state, physical CS mapping or private ECU411 behavior; they
 do not enable new production writes or reactivate Wyse/Precision/Supervisor
