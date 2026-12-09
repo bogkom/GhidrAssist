@@ -471,14 +471,42 @@ public final class AutomationServer implements AutoCloseable {
                     if ("hardware.task".equals(method)) {
                         result.add("task",provider.getUI().automationTask());
                     } else if ("hardware.review.preview".equals(method)) {
-                        int offset=AutomationRpcPagination.pageInt(args,"offset",0,0,1000000);
-                        int limit=AutomationRpcPagination.pageInt(args,"limit",50,1,100);
-                        result.add("review",provider.getUI().automationReviewPreview(offset,limit));
+                        int offset=AutomationRpcPagination.pageInt(
+                            args,"offset",0,0,1000000);
+                        int limit=AutomationRpcPagination.pageInt(
+                            args,"limit",50,1,100);
+                        Long revision=AutomationRpcPagination.optionalRevision(
+                            args,"expected_revision");
+                        String generation=AutomationRpcPagination.optionalUuid(
+                            args,"expected_generation");
+                        if(offset>0 && (revision==null || generation==null))
+                            throw new IllegalArgumentException(
+                                "Subsequent Review preview page requires revision and generation");
+                        result.add("review",provider.getUI().automationReviewPreview(
+                            offset,limit,revision,generation));
                     } else {
-                        String filter = args.has("filter") ? args.get("filter").getAsString() : "";
-                        int offset=AutomationRpcPagination.pageInt(args,"offset",0,0,1000000);
-                        int limit=AutomationRpcPagination.pageInt(args,"limit",100,1,200);
-                        result.add("table",provider.getUI().automationMmioRows(filter,offset,limit));
+                        String filter=AutomationRpcPagination.boundedString(
+                            args,"filter","",256,true)
+                            .strip().toLowerCase(java.util.Locale.ROOT);
+                        int offset=AutomationRpcPagination.pageInt(
+                            args,"offset",0,0,1000000);
+                        int limit=AutomationRpcPagination.pageInt(
+                            args,"limit",100,1,200);
+                        Long revision=AutomationRpcPagination.optionalRevision(
+                            args,"expected_revision");
+                        String generation=AutomationRpcPagination.optionalUuid(
+                            args,"expected_generation");
+                        String expectedFilter=AutomationRpcPagination.optionalString(
+                            args,"expected_filter",256,true);
+                        if(expectedFilter!=null)
+                            expectedFilter=expectedFilter.strip()
+                                .toLowerCase(java.util.Locale.ROOT);
+                        if(offset>0 && (revision==null || generation==null ||
+                                expectedFilter==null))
+                            throw new IllegalArgumentException(
+                                "Subsequent MMIO page requires revision, generation and filter");
+                        result.add("table",provider.getUI().automationMmioRows(
+                            filter,offset,limit,revision,generation,expectedFilter));
                     }
                 } else if ("ui.snapshot".equals(method) || "hardware.analyze".equals(method)) {
                     GhidrAssistProvider provider = plugin.getAutomationProvider();

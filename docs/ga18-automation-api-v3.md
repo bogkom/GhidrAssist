@@ -256,6 +256,55 @@ CLI: `bash "$HOME/Projekty/Codex/ga-automation-test/ga18-test.sh" bundle`,
 followed by `decompile-status --offset 0 --limit 512`. The synthetic function
 `FUN_00000020` must already exist in the test project.
 
+## Analyze-generation fences for Hardware UI pages (GA-12/18)
+
+The paged read-only endpoints `hardware.mmio.rows` and
+`hardware.review.preview` are bound to one **completed Hardware Analyze
+publication**, not merely to a Program that happens to have the same imported
+bytes or modification counter.
+
+Every successfully published Analyze now receives an unguessable
+`analysis_generation` UUID. It is retired when a new Analyze starts, when
+the Program/profile becomes stale, and after Automation Apply/Undo retires the
+published evidence. First-page MMIO and Review responses expose:
+
+- the existing opaque `revision` string for compatibility;
+- numeric Ghidra `program_revision`;
+- `generation`;
+- `returned`, `next_offset` and `has_more`.
+
+A nonzero Review page requires `expected_revision` equal to
+`program_revision` plus `expected_generation`. A nonzero MMIO page requires
+those two receipts **and** `expected_filter`. MMIO filters are bounded to 256
+characters and canonicalized with Unicode whitespace stripping plus lowercase
+before filtering and before receipt comparison. Changing `SIMCR` to
+`SYNCR`, even at the same Program revision and Analyze generation, therefore
+cannot splice a different filtered result set into the old offset stream.
+
+The server validates JSON string types for filters rather than relying on
+Gson coercion. Each page rechecks the current Program/revision/generation after
+building its rows. These endpoints remain read-only: Review preview performs
+only preflight classification and MMIO rows are presentation of retained
+static Analyze sites; neither can mint Apply authority.
+
+CLI continuation examples:
+
+```sh
+ghidrassist-agent mmio --filter SIMCR --offset 0 --limit 1
+ghidrassist-agent mmio --filter SIMCR --offset 1 --limit 1 \
+  --expected-revision 7 \
+  --expected-generation 12345678-1234-1234-1234-123456789abc \
+  --expected-filter simcr
+
+ghidrassist-agent review-preview --offset 1 --limit 1 \
+  --expected-revision 7 \
+  --expected-generation 12345678-1234-1234-1234-123456789abc
+```
+
+The CLI refuses an unanchored nonzero page before reading its local bearer
+session receipt. A new Analyze at the same Program revision still produces a
+new generation and invalidates the old page cursor.
+
 ## Paged function MMIO-reference evidence (GA-15/18)
 
 `analysis.bundle` previously exposed at most 100 MMIO-candidate reference

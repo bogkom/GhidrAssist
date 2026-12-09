@@ -180,12 +180,29 @@ public class GhidrAssistUI extends JPanel {
         return hardwareAnalysisTab.automationApplyUndo();
     }
 
-    public com.google.gson.JsonObject automationReviewPreview(int offset,int limit) {
-        return hardwareAnalysisTab.automationReviewPreview(offset,limit);
+    public com.google.gson.JsonObject automationReviewPreview(
+            int offset,int limit,Long expectedProgramRevision,
+            String expectedGeneration) {
+        return hardwareAnalysisTab.automationReviewPreview(
+            offset,limit,expectedProgramRevision,expectedGeneration);
     }
 
-    public com.google.gson.JsonObject automationMmioRows(String filter,int offset,int limit) {
-        return hardwareAnalysisTab.automationMmioRows(filter,offset,limit);
+    public com.google.gson.JsonObject automationReviewPreview(
+            int offset,int limit) {
+        return automationReviewPreview(offset,limit,null,null);
+    }
+
+    public com.google.gson.JsonObject automationMmioRows(
+            String filter,int offset,int limit,Long expectedProgramRevision,
+            String expectedGeneration,String expectedFilter) {
+        return hardwareAnalysisTab.automationMmioRows(
+            filter,offset,limit,expectedProgramRevision,
+            expectedGeneration,expectedFilter);
+    }
+
+    public com.google.gson.JsonObject automationMmioRows(
+            String filter,int offset,int limit) {
+        return automationMmioRows(filter,offset,limit,null,null,null);
     }
 
     public com.google.gson.JsonObject automationTask() {

@@ -118,6 +118,8 @@ public final class HardwareAnalysisTab extends JPanel {
     // protects generic CPU32 and legacy-restored reports with no JSR inventory.
     private volatile java.util.Map<String,String> latestReportGenerations=
         java.util.Map.of();
+    /** One unguessable cursor shared by MMIO/Review pages from one completed Analyze. */
+    private volatile String latestAnalysisGeneration;
     private volatile long latestJointStageEpoch=-1;
     private volatile ghidra.util.task.TaskMonitorAdapter activeMonitor;
     private volatile boolean latestConcrete;
@@ -197,6 +199,9 @@ public final class HardwareAnalysisTab extends JPanel {
         final Program source=latestProgram;
         final long epoch=latestJointStageEpoch;
         final java.util.Map<String,String> generations=latestReportGenerations;
+        final String analysisGeneration=latestAnalysisGeneration;
+        if(analysisGeneration==null || analysisGeneration.isBlank())
+            throw new IllegalStateException("Completed Analyze generation missing");
         com.google.gson.JsonObject formats=new com.google.gson.JsonObject();
         java.util.Map<String,String> contents=java.util.Map.of(
             "markdown",latestMarkdown,
@@ -219,6 +224,7 @@ public final class HardwareAnalysisTab extends JPanel {
         response.addProperty("kind","ghidrassist-hardware-report-set-manifest");
         response.addProperty("revision",captured.toString());
         response.addProperty("program_revision",captured.modificationNumber());
+        response.addProperty("analysis_generation",analysisGeneration);
         response.addProperty("stage_epoch",epoch);
         response.addProperty("program_path",source.getDomainFile()==null?
             "UNKNOWN":source.getDomainFile().getPathname());
@@ -231,7 +237,8 @@ public final class HardwareAnalysisTab extends JPanel {
         response.add("formats",formats);
         if(!currentScan() || latestRevision!=captured ||
                 latestProgram!=source || latestJointStageEpoch!=epoch ||
-                !latestReportGenerations.equals(generations))
+                !latestReportGenerations.equals(generations) ||
+                !analysisGeneration.equals(latestAnalysisGeneration))
             throw new IllegalStateException(
                 "Program, stage or report data changed while generating manifest");
         return response;
@@ -391,18 +398,42 @@ public final class HardwareAnalysisTab extends JPanel {
      * Read-only proposal review. Never calls Apply or opens a modal confirmation.
      * Concrete MCU profile and matching program revision are mandatory.
      */
-    public com.google.gson.JsonObject automationReviewPreview(int offset,int limit) {
-        if (!SwingUtilities.isEventDispatchThread()) throw new IllegalStateException("EDT required");
-        if (offset<0 || limit<1 || limit>100) throw new IllegalArgumentException("Invalid pagination");
+    public com.google.gson.JsonObject automationReviewPreview(
+            int offset,int limit,Long expectedProgramRevision,
+            String expectedGeneration) {
+        if(!SwingUtilities.isEventDispatchThread())
+            throw new IllegalStateException("EDT required");
+        if(offset<0 || limit<1 || limit>100)
+            throw new IllegalArgumentException("Invalid pagination");
         Program program=plugin.getCurrentProgram();
-        if (program==null || !currentScan() || latestMarkdown==null)
+        if(program==null || !currentScan() || latestMarkdown==null)
             throw new IllegalStateException("Hardware review is stale; rerun Analyze");
-        if (!latestConcrete)
-            throw new IllegalStateException("Explicit MC68332 profile required for Review");
+        if(!latestConcrete)
+            throw new IllegalStateException(
+                "Explicit MC68332 profile required for Review");
+        final ghidrassist.hardware.HardwareAnalysisRevision captured=latestRevision;
+        final String generation=latestAnalysisGeneration;
+        if(captured==null || generation==null || generation.isBlank())
+            throw new IllegalStateException("Completed Analyze generation missing");
+        long programRevision=captured.modificationNumber();
+        if(expectedProgramRevision!=null &&
+                expectedProgramRevision.longValue()!=programRevision)
+            throw new IllegalStateException(
+                "STALE_REVISION: Review preview Program revision changed");
+        if(expectedGeneration!=null &&
+                !generation.equals(expectedGeneration))
+            throw new IllegalStateException(
+                "STALE_GENERATION: Review preview Analyze rerun");
+        if(offset>0 && (expectedProgramRevision==null ||
+                expectedGeneration==null))
+            throw new IllegalArgumentException(
+                "Subsequent Review preview page requires revision and generation");
+
         List<HardwareApplyPlan.Item> candidates=
-            new ArrayList<>(HardwareApplyPlan.mc68332Mm1Candidates(0,csbarEvidence()));
+            new ArrayList<>(HardwareApplyPlan.mc68332Mm1Candidates(
+                0,csbarEvidence()));
         com.google.gson.JsonArray rows=new com.google.gson.JsonArray();
-        for (int i=offset;i<candidates.size() && i-offset<limit;i++) {
+        for(int i=offset;i<candidates.size() && i-offset<limit;i++) {
             HardwareApplyPlan.Item item=candidates.get(i);
             HardwareApplyService.Decision decision=
                 HardwareApplyService.preflight(program,item,candidates);
@@ -417,15 +448,32 @@ public final class HardwareAnalysisTab extends JPanel {
             row.addProperty("description",decision.description);
             rows.add(row);
         }
-        if (!currentScan())
-            throw new IllegalStateException("Program revision changed during Review preview");
+        int nextOffset=offset+rows.size();
         com.google.gson.JsonObject answer=new com.google.gson.JsonObject();
-        answer.addProperty("scope","MC68332 EXPLICIT PROFILE; PREVIEW ONLY; NO DB EDITS");
+        answer.addProperty("scope",
+            "MC68332 EXPLICIT PROFILE; PREVIEW ONLY; NO DB EDITS");
+        answer.addProperty("revision",captured.toString());
+        answer.addProperty("program_revision",programRevision);
+        answer.addProperty("generation",generation);
         answer.addProperty("total",candidates.size());
         answer.addProperty("offset",offset);
         answer.addProperty("limit",limit);
+        answer.addProperty("returned",rows.size());
+        answer.addProperty("next_offset",nextOffset);
+        answer.addProperty("has_more",nextOffset<candidates.size());
         answer.add("rows",rows);
+        if(!currentScan() || latestRevision!=captured ||
+                latestProgram!=program ||
+                !generation.equals(latestAnalysisGeneration))
+            throw new IllegalStateException(
+                "STALE_REVISION: Review preview changed while reading");
         return answer;
+    }
+
+    /** Legacy/internal first-page callers get a fresh generation receipt. */
+    public com.google.gson.JsonObject automationReviewPreview(
+            int offset,int limit) {
+        return automationReviewPreview(offset,limit,null,null);
     }
 
     // One-use, exact-revision approval. Never persist an approval across a scan.
@@ -443,6 +491,7 @@ public final class HardwareAnalysisTab extends JPanel {
     // a matching modification counter. Only a NEW Analyze may issue tokens.
     private void retirePublishedHardwarePages() {
         latestReportGenerations=java.util.Map.of();
+        latestAnalysisGeneration=null;
         latestJointGeneration=null;
         latestJointInventory=null;
         latestJointStageEpoch=-1;
@@ -581,21 +630,56 @@ public final class HardwareAnalysisTab extends JPanel {
     }
 
     /** A bounded, revision-checked snapshot of the same sites as MMIO Explorer. */
-    public com.google.gson.JsonObject automationMmioRows(String filter,int offset,int limit) {
-        if (!SwingUtilities.isEventDispatchThread()) throw new IllegalStateException("EDT required");
-        if (offset<0 || limit<1 || limit>200) throw new IllegalArgumentException("Invalid pagination");
-        if (!currentScan() || latestMarkdown==null)
-            throw new IllegalStateException("Hardware evidence is missing or stale; run Analyze");
-        List<ghidrassist.hardware.HardwareMmioExplorer.Observation> raw=new ArrayList<>();
-        for (HardwareInventoryService.Site site:latestSites)
+    public com.google.gson.JsonObject automationMmioRows(
+            String filter,int offset,int limit,Long expectedProgramRevision,
+            String expectedGeneration,String expectedFilter) {
+        if(!SwingUtilities.isEventDispatchThread())
+            throw new IllegalStateException("EDT required");
+        if(offset<0 || limit<1 || limit>200)
+            throw new IllegalArgumentException("Invalid pagination");
+        if(!currentScan() || latestMarkdown==null)
+            throw new IllegalStateException(
+                "Hardware evidence is missing or stale; run Analyze");
+        final ghidrassist.hardware.HardwareAnalysisRevision captured=latestRevision;
+        final Program program=latestProgram;
+        final String generation=latestAnalysisGeneration;
+        if(captured==null || generation==null || generation.isBlank())
+            throw new IllegalStateException("Completed Analyze generation missing");
+        long programRevision=captured.modificationNumber();
+        String canonicalFilter=filter==null?"":
+            filter.strip().toLowerCase(java.util.Locale.ROOT);
+        if(canonicalFilter.length()>256)
+            throw new IllegalArgumentException(
+                "MMIO filter exceeds 256 characters");
+        if(expectedProgramRevision!=null &&
+                expectedProgramRevision.longValue()!=programRevision)
+            throw new IllegalStateException(
+                "STALE_REVISION: MMIO page Program revision changed");
+        if(expectedGeneration!=null &&
+                !generation.equals(expectedGeneration))
+            throw new IllegalStateException(
+                "STALE_GENERATION: MMIO Analyze rerun");
+        if(expectedFilter!=null &&
+                !canonicalFilter.equals(expectedFilter))
+            throw new IllegalStateException(
+                "STALE_FILTER: MMIO filter changed between pages");
+        if(offset>0 && (expectedProgramRevision==null ||
+                expectedGeneration==null || expectedFilter==null))
+            throw new IllegalArgumentException(
+                "Subsequent MMIO page requires revision, generation and filter");
+
+        List<ghidrassist.hardware.HardwareMmioExplorer.Observation> raw=
+            new ArrayList<>();
+        for(HardwareInventoryService.Site site:latestSites)
             raw.add(new ghidrassist.hardware.HardwareMmioExplorer.Observation(
-                site.pc.getOffset(),site.registerAddress,site.register,site.function,
-                site.asm,site.write,site.literal));
-        var rows=ghidrassist.hardware.HardwareMmioExplorer.rows(raw,latestConcrete);
+                site.pc.getOffset(),site.registerAddress,site.register,
+                site.function,site.asm,site.write,site.literal));
+        var rows=ghidrassist.hardware.HardwareMmioExplorer.rows(
+            raw,latestConcrete);
         var page=ghidrassist.hardware.HardwareMmioExplorer.page(
-            rows,filter,offset,limit);
+            rows,canonicalFilter,offset,limit);
         com.google.gson.JsonArray entries=new com.google.gson.JsonArray();
-        for (var row:page.rows()) {
+        for(var row:page.rows()) {
             com.google.gson.JsonObject item=new com.google.gson.JsonObject();
             item.addProperty("pc",row.pcHex());
             item.addProperty("register",row.register());
@@ -608,13 +692,31 @@ public final class HardwareAnalysisTab extends JPanel {
             item.addProperty("scope",row.deviceScope());
             entries.add(item);
         }
+        int nextOffset=page.offset()+entries.size();
         com.google.gson.JsonObject result=new com.google.gson.JsonObject();
+        result.addProperty("revision",captured.toString());
+        result.addProperty("program_revision",programRevision);
+        result.addProperty("generation",generation);
+        result.addProperty("filter",canonicalFilter);
         result.addProperty("total",page.total());
         result.addProperty("offset",page.offset());
         result.addProperty("limit",page.limit());
-        result.addProperty("revision",latestRevision.toString());
+        result.addProperty("returned",entries.size());
+        result.addProperty("next_offset",nextOffset);
+        result.addProperty("has_more",nextOffset<page.total());
         result.add("rows",entries);
+        if(!currentScan() || latestRevision!=captured ||
+                latestProgram!=program ||
+                !generation.equals(latestAnalysisGeneration))
+            throw new IllegalStateException(
+                "STALE_REVISION: MMIO page changed while reading");
         return result;
+    }
+
+    /** Legacy/internal first-page callers get a fresh generation receipt. */
+    public com.google.gson.JsonObject automationMmioRows(
+            String filter,int offset,int limit) {
+        return automationMmioRows(filter,offset,limit,null,null,null);
     }
 
     public com.google.gson.JsonObject automationTask() {
@@ -1007,6 +1109,7 @@ public final class HardwareAnalysisTab extends JPanel {
         latestRevision=null;
         latestJointInventory=null;
         latestJointGeneration=null;
+        latestAnalysisGeneration=null;
         latestReportGenerations=java.util.Map.of();
         latestJointStageEpoch=-1;
         latestFunctionProposals=List.of();
@@ -1391,6 +1494,7 @@ public final class HardwareAnalysisTab extends JPanel {
         latestRevision=null;
         latestJointInventory=null;
         latestJointGeneration=null;
+        latestAnalysisGeneration=null;
         latestReportGenerations=java.util.Map.of();
         latestJointStageEpoch=-1;
         ghidrassist.hardware.HardwareEvidenceCache.clear(program);
@@ -1433,6 +1537,8 @@ public final class HardwareAnalysisTab extends JPanel {
                     latestConcrete=concrete;
                     latestJointInventory=finished.sourceInventory;
                     latestJointGeneration=finished.sourceInventory==null?null:
+                        java.util.UUID.randomUUID().toString();
+                    latestAnalysisGeneration=
                         java.util.UUID.randomUUID().toString();
                     latestReportGenerations=java.util.Map.of(
                         "markdown",java.util.UUID.randomUUID().toString(),
