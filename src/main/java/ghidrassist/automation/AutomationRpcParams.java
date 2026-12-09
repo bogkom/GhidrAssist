@@ -79,8 +79,10 @@ public final class AutomationRpcParams {
             throw new IllegalArgumentException("Unknown method: "+method);
         for(String key:keys)
             if(!allowed.contains(key))
+                // Do not reflect attacker-controlled parameter names into the
+                // HTTP error response. The method is already bounded to 64.
                 throw new IllegalArgumentException(
-                    "Unknown Automation parameter for "+method+": "+key);
+                    "Unknown Automation parameter for "+method);
     }
 
     static Set<String> allowedForTest(String method) {
