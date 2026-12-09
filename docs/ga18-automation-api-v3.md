@@ -174,6 +174,16 @@ with bounded `offset`/`limit` (limit 1..200, offset 0..8191), type and
 source/destination addresses. Neither endpoint mutates the database or
 consults an LLM. They return an error when CodeBrowser has no active function.
 
+All CodeBrowser function-based RPCs now share one active-function resolver:
+`decompiler.start`, `analysis.bundle`, `function.snapshot`,
+`function.xrefs.body`, `function.mmio.refs` and `function.xrefs`.
+The resolver requires the current `Program`, a nonempty Listing location,
+and exact `Program` object identity between that location and the current
+Program before resolving its address. A stale location from another open
+Program is rejected rather than being reinterpreted at the same numeric
+address in the new Program. This is source-isolation only; it does not prove
+that the selected function executes.
+
 Entry-XREF pagination is explicitly bounded and loss-aware. The collector
 visits at most `min(8192, offset + limit + 1)` references, so a first page
 does not walk an arbitrarily large reference set merely to calculate an exact
