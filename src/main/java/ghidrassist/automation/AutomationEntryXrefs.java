@@ -15,7 +15,7 @@ import ghidra.program.model.listing.Program;
  */
 public final class AutomationEntryXrefs {
     public static final int MAX_VISITED=8192;
-    public static final int MAX_OFFSET=8000;
+    public static final int MAX_OFFSET=MAX_VISITED-1;
     public static final int MAX_LIMIT=200;
 
     private AutomationEntryXrefs() {}
@@ -59,9 +59,11 @@ public final class AutomationEntryXrefs {
 
         boolean iteratorHasMore=iterator.hasNext();
         boolean lookahead=visited>offset+rows.size();
-        boolean hasMore=lookahead || iteratorHasMore;
-        boolean totalKnown=!iteratorHasMore;
         boolean scanTruncated=iteratorHasMore && visited==MAX_VISITED;
+        // A hard-budget truncation reports unknown evidence beyond the scan,
+        // but must not advertise a continuation offset that cannot advance.
+        boolean hasMore=lookahead || (iteratorHasMore && !scanTruncated);
+        boolean totalKnown=!iteratorHasMore;
 
         JsonObject result=new JsonObject();
         result.addProperty("entry",entry);
@@ -73,6 +75,7 @@ public final class AutomationEntryXrefs {
         result.addProperty("has_more",hasMore);
         result.addProperty("visited",visited);
         result.addProperty("total_known",totalKnown);
+        result.addProperty("total_is_lower_bound",!totalKnown);
         if(totalKnown) result.addProperty("total",visited);
         result.addProperty("scan_truncated",scanTruncated);
         result.add("rows",rows);
