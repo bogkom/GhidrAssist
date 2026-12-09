@@ -78,7 +78,7 @@ class ApiCompletion(unittest.TestCase):
 
         for token in (
             "location.getProgram()!=activeProgram",
-            "Stale "+scope+" location belongs to another program",
+            '"Stale "+scope+" location belongs to another program"',
             "getFunctionContaining(location.getAddress())",
             "No active program",
             "No active function",
