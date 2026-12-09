@@ -129,6 +129,30 @@ class SessionAndWire(unittest.TestCase):
             self.assertEqual(client.rpc(session, "session.status"),
                              {"status": "READY", "schema": 3})
 
+    def test_rpc_refuses_nonobject_and_oversized_request_before_transport(self):
+        session = {"port": 37351, "token": TOKEN}
+        for params in ("", [], (), 0, False):
+            with self.subTest(params=params), patch.object(
+                    client, "urlopen") as transport:
+                with self.assertRaisesRegex(ValueError, "params must be an object"):
+                    client.rpc(session, "session.status", params)
+                transport.assert_not_called()
+
+        oversized = {"blob": "X" * client.RPC_REQUEST_MAX_BYTES}
+        with patch.object(client, "urlopen") as transport:
+            with self.assertRaisesRegex(ValueError, "Oversized Automation JSON-RPC request"):
+                client.rpc(session, "session.status", oversized)
+            transport.assert_not_called()
+
+        seen = {}
+        def response(request, timeout):
+            seen["bytes"] = len(request.data)
+            return io.BytesIO(b'{"ok":true}')
+        with patch.object(client, "urlopen", side_effect=response):
+            reply = client.rpc(session, "session.status", {"probe": "ok"})
+        self.assertEqual(reply, {"ok": True})
+        self.assertLessEqual(seen["bytes"], client.RPC_REQUEST_MAX_BYTES)
+
     def test_rpc_refuses_ambiguous_invalid_and_oversized_response(self):
         session = {"port": 37351, "token": TOKEN}
         data = [
