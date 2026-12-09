@@ -159,9 +159,13 @@ addressed through that one directory descriptor. The named parent path is
 compared with the opened directory inode immediately before and after
 publication. If the directory is renamed or replaced during the operation,
 the just-published link is removed through the anchored descriptor and the
-operation fails instead of reporting a receipt at a newly resolved path. The
-destination itself still uses create-no-overwrite semantics; checkpoint and
-session files remain owner-private.
+operation fails instead of reporting a receipt at a newly resolved path.
+Platforms without that POSIX `dir_fd` path also write and fsync a private
+same-directory temporary file first, then expose the final session pathname
+with an exclusive hard link; the final JSON name is therefore never the file
+being incrementally written. The destination itself still uses
+create-no-overwrite semantics; checkpoint and session files remain
+owner-private.
 
 ### Bounded Automation HTTP workers
 

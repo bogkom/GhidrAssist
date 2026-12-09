@@ -163,6 +163,56 @@ class LauncherContract(unittest.TestCase):
         self.assertNotIn(
             "os.open(session_file, os.O_CREAT | os.O_EXCL | os.O_WRONLY",code)
 
+    def test_nonposix_session_publication_is_atomic_and_no_overwrite(self):
+        launcher=load_launcher()
+        with tempfile.TemporaryDirectory() as folder:
+            root=pathlib.Path(folder)
+            target=root/"session.json"
+            payload={"schema":3,"port":37351,"pid":1234,
+                     "token":"a"*64,"mode":"test"}
+            raw=(json.dumps(payload,separators=(",",":"))+"\n").encode("utf-8")
+            real_link=os.link
+            link_observations=[]
+
+            def observe_link(source,destination,*args,**kwargs):
+                destination=pathlib.Path(destination)
+                link_observations.append((
+                    pathlib.Path(source).read_bytes(),
+                    destination.exists()))
+                return real_link(source,destination,*args,**kwargs)
+
+            with patch.object(launcher.os,"link",side_effect=observe_link):
+                launcher._publish_private_session_receipt_fallback(
+                    target,root,raw)
+
+            self.assertTrue(target.is_file())
+            published=json.loads(target.read_text(encoding="utf-8"))
+            self.assertEqual(published,payload)
+            self.assertEqual(len(link_observations),1)
+            self.assertFalse(link_observations[0][1],
+                "final session path must be absent before publication link")
+            self.assertEqual(json.loads(link_observations[0][0]),payload)
+            self.assertEqual(
+                list(root.glob(".ghidrassist-session-*.tmp")),[])
+
+            original=target.read_bytes()
+            with self.assertRaises(FileExistsError):
+                launcher._publish_private_session_receipt_fallback(
+                    target,root,
+                    (json.dumps(dict(payload,port=37352))+"\n").encode())
+            self.assertEqual(target.read_bytes(),original,
+                "existing session must not be replaced")
+
+        code=LAUNCHER.read_text(encoding="utf-8")
+        publisher=code.split(
+            "def _publish_private_session_receipt_fallback",1)[1].split(
+            "\ndef _authenticated_ready_status",1)[0]
+        self.assertIn("os.link(temporary, destination)",publisher)
+        self.assertIn("os.fsync(stream.fileno())",publisher)
+        self.assertIn(
+            "return _publish_private_session_receipt_fallback(destination,parent,raw)",
+            code)
+
     def test_every_ready_receipt_requires_authenticated_server_status(self):
         launcher=load_launcher()
         record={"schema":3,"port":37351,"pid":1234}
