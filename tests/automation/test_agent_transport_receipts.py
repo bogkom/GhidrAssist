@@ -189,6 +189,43 @@ class SessionAndWire(unittest.TestCase):
                 self.assertEqual(protected.read_bytes(), b"do-not-change")
                 self.assertEqual(list(root.glob(".checkpoint-test-*")), [])
 
+    @unittest.skipUnless(os.name == "posix", "POSIX directory inode publication fence")
+    def test_private_checkpoint_refuses_directory_swap_during_publish(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            verified = root / "verified"
+            verified.mkdir()
+            target = verified / "receipt.json"
+            moved = root / "verified-moved"
+            real_link = os.link
+
+            def swap_then_link(source, destination, **kwargs):
+                verified.rename(moved)
+                verified.mkdir()
+                return real_link(source, destination, **kwargs)
+
+            with patch.object(client.os, "link", side_effect=swap_then_link):
+                with self.assertRaisesRegex(
+                        ValueError, "checkpoint directory must stay on one inode"):
+                    client._publish_private_checkpoint(
+                        target, b'{"ok":true}\n', ".checkpoint-race-",
+                        "checkpoint directory must stay on one inode")
+
+            self.assertFalse(target.exists())
+            self.assertFalse((moved / "receipt.json").exists())
+            self.assertEqual(list(verified.iterdir()), [])
+            self.assertEqual(list(moved.iterdir()), [])
+
+        source = (ROOT / "tools" / "ghidrassist-agent").read_text()
+        publisher = source.split(
+            "def _publish_private_checkpoint", 1)[1].split(
+            "\ndef _source_pairs_metadata", 1)[0]
+        self.assertIn("dir_fd=directory_fd", publisher)
+        self.assertIn("src_dir_fd=directory_fd", publisher)
+        self.assertIn("dst_dir_fd=directory_fd", publisher)
+        self.assertGreaterEqual(
+            publisher.count("directory_path_is_stable()"), 2)
+
     @unittest.skipUnless(os.name == "posix", "POSIX symlink output guard")
     def test_checkpoint_publishers_refuse_symlinked_output_directory(self):
         with tempfile.TemporaryDirectory() as folder:
