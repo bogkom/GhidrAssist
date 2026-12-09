@@ -429,10 +429,13 @@ The response preserves the older `incoming_total` field, but when
 `incoming_scan_truncated`, `mmio_candidates_total_known`,
 `mmio_candidates_total_is_lower_bound`, `mmio_display_truncated`,
 `instruction_scan_truncated` and `reference_scan_truncated` make every
-loss boundary explicit. `complete=true` means only that all entry references
-and decoded instruction references of the **active function** fit those
-budgets; `complete_scope` states that narrow scope. It never means complete
-executable/runtime coverage.
+loss boundary explicit. `complete=true` means that the bundle's retained
+first-page evidence is not display-truncated **and** that all entry references
+and decoded instruction references of the **active function** fit the bounded
+source scans. In particular, more than 100 MMIO candidates now makes
+`mmio_has_more=true` and `complete=false`; clients can continue through
+`function.mmio.refs`. `complete_scope` states that narrow scope. It never
+means complete executable/runtime coverage.
 
 Before the Decompiler task starts, the Program revision is checked again.
 A changed Program/function/revision during collection fails closed.
