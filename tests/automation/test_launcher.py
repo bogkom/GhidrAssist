@@ -68,6 +68,13 @@ class LauncherContract(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"regular file"):
                 launcher._read_local_receipt(link,private=True)
 
+            broken=root/"broken-session.json"
+            broken.symlink_to(root/"missing-target.json")
+            self.assertTrue(os.path.lexists(broken))
+            self.assertFalse(broken.exists())
+            with self.assertRaisesRegex(ValueError,"regular file"):
+                launcher._read_local_receipt(broken,private=True)
+
             directory=root/"session-dir"
             directory.mkdir()
             with self.assertRaisesRegex(ValueError,"regular file"):
@@ -80,6 +87,8 @@ class LauncherContract(unittest.TestCase):
 
         code=LAUNCHER.read_text(encoding="utf-8")
         self.assertIn("_read_local_receipt(session_file, private=True)",code)
+        self.assertIn("if os.path.lexists(session_file):",code)
+        self.assertIn("if os.path.lexists(ready):",code)
         self.assertIn('getattr(os, "O_NOFOLLOW", 0)',code)
         self.assertIn("(before.st_dev, before.st_ino)",code)
 
