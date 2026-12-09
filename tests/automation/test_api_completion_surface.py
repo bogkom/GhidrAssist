@@ -151,6 +151,28 @@ class ApiCompletion(unittest.TestCase):
         ):
             self.assertIn(token,server)
 
+    def test_transport_startup_port_and_bearer_are_canonical(self):
+        policy=(ROOT/"src/main/java/ghidrassist/automation/AutomationTransportPolicy.java").read_text()
+        server=(ROOT/"src/main/java/ghidrassist/automation/AutomationServer.java").read_text()
+        workflow=(ROOT/".github/workflows/ga121518-listing-page-fence.yml").read_text()
+
+        for token in (
+            "TOKEN_HEX_CHARS=64",
+            'Pattern.compile("[0-9a-f]{64}")',
+            'Pattern.compile("0|[1-9][0-9]{0,4}")',
+            "authorization.length()!=AUTHORIZATION_CHARS",
+            '!authorization.startsWith("Bearer ")',
+            "MessageDigest.isEqual(expected,provided)",
+            "Automation port must be canonical decimal 0..65535",
+        ):
+            self.assertIn(token,policy)
+        self.assertIn("AutomationTransportPolicy.validToken(token)",server)
+        self.assertIn("AutomationTransportPolicy.parsePort(",server)
+        self.assertIn("AutomationTransportPolicy.bearerMatches(token,authorization)",server)
+        self.assertNotIn("Integer.getInteger(\"ghidrassist.automation.port\"",server)
+        self.assertIn("AutomationTransportPolicySelfTest.java",workflow)
+        self.assertIn("AUTOMATION TRANSPORT POLICY PASS:",workflow)
+
     def test_rpc_executor_is_bounded_backpressured_and_closed(self):
         executor=(ROOT/"src/main/java/ghidrassist/automation/AutomationRpcExecutor.java").read_text()
         server=(ROOT/"src/main/java/ghidrassist/automation/AutomationServer.java").read_text()
