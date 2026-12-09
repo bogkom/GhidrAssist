@@ -47,6 +47,31 @@ class LauncherContract(unittest.TestCase):
         self.assertIn('archive = _prepare_private_real_directory(', code)
         self.assertIn('"Readiness diagnostics directory"', code)
 
+    def test_local_receipt_json_nesting_is_bounded_and_ready_poll_fails_closed(self):
+        launcher=load_launcher()
+        accepted=(
+            '{"schema":3,"port":37351,"pid":1234,"x":' +
+            '['*63 + '0' + ']'*63 + '}').encode()
+        parsed=launcher._parse_unambiguous_json(accepted)
+        self.assertEqual(parsed["schema"],3)
+
+        excessive=(
+            '{"schema":3,"port":37351,"pid":1234,"x":' +
+            '['*64 + '0' + ']'*64 + '}').encode()
+        with self.assertRaisesRegex(ValueError,"nesting exceeds 64"):
+            launcher._parse_unambiguous_json(excessive)
+
+        with tempfile.TemporaryDirectory() as folder:
+            ready=pathlib.Path(folder)/"session.ready"
+            ready.write_bytes(excessive)
+            self.assertIsNone(launcher._read_ready_candidate(ready),
+                "deep new readiness receipt must be treated as not ready")
+            with self.assertRaisesRegex(ValueError,"nesting exceeds 64"):
+                launcher._validated_ready_receipt(ready)
+
+        with self.assertRaisesRegex(ValueError,"Malformed Automation"):
+            launcher._parse_unambiguous_json(b'{"schema":3,\xff}')
+
     def test_private_session_requires_complete_identity_before_removal_or_publish(self):
         launcher=load_launcher()
         valid={"schema":3,"port":37351,"pid":1234,
