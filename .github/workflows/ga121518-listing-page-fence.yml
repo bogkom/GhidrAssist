@@ -11,6 +11,8 @@ on:
       - 'src/main/java/ghidrassist/automation/AutomationRpcPagination.java'
       - 'src/main/java/ghidrassist/automation/AutomationServer.java'
       - 'src/main/java/ghidrassist/automation/AutomationJsonRequest.java'
+      - 'src/main/java/ghidrassist/automation/AutomationTransportPolicy.java'
+      - 'src/test/java/ghidrassist/automation/AutomationTransportPolicySelfTest.java'
       - 'src/main/java/ghidrassist/automation/AutomationRpcExecutor.java'
       - 'src/test/java/ghidrassist/automation/AutomationRpcExecutorSelfTest.java'
       - 'src/main/java/ghidrassist/automation/AutomationFunctionLocation.java'
@@ -37,6 +39,8 @@ on:
       - 'src/main/java/ghidrassist/automation/AutomationRpcPagination.java'
       - 'src/main/java/ghidrassist/automation/AutomationServer.java'
       - 'src/main/java/ghidrassist/automation/AutomationJsonRequest.java'
+      - 'src/main/java/ghidrassist/automation/AutomationTransportPolicy.java'
+      - 'src/test/java/ghidrassist/automation/AutomationTransportPolicySelfTest.java'
       - 'src/main/java/ghidrassist/automation/AutomationRpcExecutor.java'
       - 'src/test/java/ghidrassist/automation/AutomationRpcExecutorSelfTest.java'
       - 'src/main/java/ghidrassist/automation/AutomationFunctionLocation.java'
@@ -83,6 +87,16 @@ jobs:
           java -cp "$RUNNER_TEMP/rpc-executor" \
             ghidrassist.automation.AutomationRpcExecutorSelfTest | tee "$RUNNER_TEMP/rpc-executor.log"
           grep -Fq 'AUTOMATION RPC EXECUTOR PASS:' "$RUNNER_TEMP/rpc-executor.log"
+      - name: Verify canonical Automation startup and Bearer policy
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/transport-policy"
+          javac --release 21 -d "$RUNNER_TEMP/transport-policy" \
+            src/main/java/ghidrassist/automation/AutomationTransportPolicy.java \
+            src/test/java/ghidrassist/automation/AutomationTransportPolicySelfTest.java
+          java -cp "$RUNNER_TEMP/transport-policy" \
+            ghidrassist.automation.AutomationTransportPolicySelfTest | tee "$RUNNER_TEMP/transport-policy.log"
+          grep -Fq 'AUTOMATION TRANSPORT POLICY PASS:' "$RUNNER_TEMP/transport-policy.log"
       - name: Validate CLI source, bounded collectors and explicit page-anchor refusals
         run: |
           set -euo pipefail
