@@ -65,7 +65,9 @@ public final class HardwareProfiles {
     }
 
     public enum Access { SUPERVISOR, CONFIGURABLE_SUPERVISOR_USER, UNKNOWN }
-    public enum WritePolicy { READ_WRITE, READ_ONLY, UNKNOWN }
+    public enum WritePolicy {
+        READ_WRITE, READ_ONLY, WRITE_ONCE_AFTER_RESET, UNKNOWN
+    }
 
     public static final class Register {
         public final String module;
@@ -282,7 +284,7 @@ public final class HardwareProfiles {
         r.add(new Register("SIM","SYPCR",0x0a21,8,sypcrFields,
             source+" ; MC68332UM Motorola 1995 D.2.12 (PDF 224)",
             "D-4 (PDF page 218)",Access.SUPERVISOR,
-            WritePolicy.UNKNOWN,null));
+            WritePolicy.WRITE_ONCE_AFTER_RESET,null));
         r.add(new Register("SIM","SWSR",0x0a27,8,List.of(),source,
             "D-4 (PDF page 218)",Access.SUPERVISOR,WritePolicy.UNKNOWN,null));
         // MC68332UM Motorola 1995 D.2.6--D.2.11, printed D-8/D-9,
