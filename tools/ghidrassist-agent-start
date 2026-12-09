@@ -23,7 +23,7 @@ BOOTSTRAP_RPC_MAX_BYTES = 1048576
 
 
 def _parse_unambiguous_json(raw):
-    """A bounded receipt or local server reply must have one interpretation."""
+    """Decode one bounded local receipt/reply with one structural meaning."""
     def unique_object(pairs):
         values = {}
         for name, value in pairs:
@@ -48,13 +48,38 @@ def _parse_unambiguous_json(raw):
             raise ValueError("Non-finite Automation JSON number")
         return number
 
-    value = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object,
-                       parse_int=bounded_integer, parse_float=bounded_float,
-                       parse_constant=reject_constant)
+    try:
+        decoded = raw.decode("utf-8")
+        depth = 0
+        quoted = False
+        escaped = False
+        for char in decoded:
+            if quoted:
+                if escaped:
+                    escaped = False
+                elif char == "\\":
+                    escaped = True
+                elif char == '"':
+                    quoted = False
+            elif char == '"':
+                quoted = True
+            elif char in "[{":
+                depth += 1
+                if depth > 64:
+                    raise ValueError("Automation JSON nesting exceeds 64")
+            elif char in "]}":
+                depth -= 1
+                if depth < 0:
+                    raise ValueError("Invalid Automation JSON bracket")
+        value = json.loads(decoded, object_pairs_hook=unique_object,
+                           parse_int=bounded_integer, parse_float=bounded_float,
+                           parse_constant=reject_constant)
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError,
+            OverflowError) as error:
+        raise ValueError("Malformed Automation receipt/response JSON") from error
     if not isinstance(value, dict):
         raise ValueError("Automation receipt/response must be a JSON object")
     return value
-
 
 def _read_local_receipt(path, private=False):
     """Read one bounded regular local receipt without following special files."""
