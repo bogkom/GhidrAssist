@@ -8,7 +8,7 @@ not reactivate historical Wyse/Precision/Supervisor workers. Detailed exact-head
 evidence remains in the formal acceptance sections below.
 
 
-## POST-ACCEPTANCE CHECKPOINT — bounded Automation transfer hardening (2026-12-09)
+## POST-ACCEPTANCE CHECKPOINT — bounded Automation transfer/source-isolation hardening (2026-12-09)
 
 GA-01–GA-18 remain **18/18 DONE**; this checkpoint records post-acceptance
 GA-12/18 read-only transfer/API hardening and does not widen any acceptance
@@ -74,11 +74,34 @@ claim or write authority.
   data and the retention-cap boundary; ReAct/CLI, review-copy and GUI/CodeBrowser
   workflows also passed on the exact HEAD.
 
-**Scope/limits:** all four changes are read-only transfer/completeness
-hardening. They do not prove instruction execution, active SIMCR/MM, VBR/ISR
-state, physical CS mapping or private ECU411 behavior; they do not enable
-production writes or reactivate Wyse/Precision/Supervisor execution. Existing
-formal GA-01–GA-18 acceptance remains the controlling criterion set.
+- [PR #495](https://github.com/bogkom/GhidrAssist/pull/495), exact HEAD
+  `45a1f9d8df42ecb6865776f17e76f2df39d34107`, **10/10 pull-request
+  workflows SUCCESS**, squash-merged as
+  `c74f9affaf02b5ffb7d5d4ff3c127e32929feb8e`. GA-12/15 Agentic text
+  bounds now use the same Java UTF-16-unit semantics across ReAct prompts,
+  persisted Review excerpts and the Python CLI. Supplementary code points are
+  never split at the 1000/2000/512-unit boundaries; malformed retained UTF-16
+  fails closed. Deterministic Java21/Python regressions, real CodeBrowser,
+  review-copy, ReAct/CLI and the full Java25/Ghidra 12.1.4 integration build
+  all passed on the exact HEAD.
+- [PR #496](https://github.com/bogkom/GhidrAssist/pull/496), exact HEAD
+  `ced982e9830f21b078a81e77aae48ec0f68ca996`, **10/10 pull-request
+  workflows SUCCESS**, squash-merged as
+  `703e39bd68eba2b05a08334685821798ff8f8017`. All six function-based
+  CodeBrowser RPCs now share one production resolver that requires exact
+  `Program` object identity between the current Program and its
+  `ProgramLocation` before resolving a Function. This closes the previous
+  inconsistency in `function.snapshot` and `decompiler.start` and prevents
+  a stale location from another open Program being reinterpreted at the same
+  numeric address. Real Ghidra 12.1.4 two-Program regression passed inside
+  the CodeBrowser workflow; full integration, review-copy/source-pairs and
+  ReAct Program-switch workflows also passed.
+
+**Scope/limits:** all six changes are read-only transfer/completeness/source-
+isolation hardening. They do not prove instruction execution, active SIMCR/MM,
+VBR/ISR state, physical CS mapping or private ECU411 behavior; they do not
+enable production writes or reactivate Wyse/Precision/Supervisor execution.
+Existing formal GA-01–GA-18 acceptance remains the controlling criterion set.
 
 
 ## GA-14 — formalny odbiór source-safe firmware configuration comparison DONE (2026-12-08)
