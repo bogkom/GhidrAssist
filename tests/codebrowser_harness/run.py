@@ -1422,26 +1422,62 @@ def main():
                         (out/"api-function-xrefs.json").write_text(json.dumps(
                             {"schema":3,"function":active,"xrefs":links},indent=2))
                         requested=http_call("decompiler.start").get("decompiler",{})
-                        if requested.get("state")!="RUNNING" or not requested.get("task_id"):
+                        task_id=requested.get("task_id")
+                        if requested.get("state")!="RUNNING" or not task_id:
                             raise RuntimeError("Decompiler task did not start")
                         decomp={}
                         for _ in range(40):
-                            decomp=http_call("decompiler.status",{"offset":0,"limit":128}).get("decompiler",{})
+                            decomp=http_call("decompiler.status",{
+                                "task_id":task_id,"offset":0,"limit":128
+                            }).get("decompiler",{})
                             if decomp.get("state")!="RUNNING":
                                 break
                             time.sleep(0.25)
                         if decomp.get("state")!="COMPLETED":
                             raise RuntimeError("Decompiler task not complete: "+str(decomp))
-                        if "FUN_00000020" not in decomp.get("text","") and not decomp.get("total_characters",0)>0:
+                        if ("FUN_00000020" not in decomp.get("text","") and
+                                not decomp.get("total_characters",0)>0):
                             raise RuntimeError("Decompiler empty function result")
-                        if len(decomp.get("text",""))>128:
-                            raise RuntimeError("Decompiler pagination limit exceeded")
-                        tail=http_call("decompiler.status",
-                                       {"offset":decomp["total_characters"],"limit":128}).get("decompiler",{})
-                        if tail.get("text")!="":
-                            raise RuntimeError("Decompiler end page not empty")
+                        if (len(decomp.get("text",""))>128 or
+                                decomp.get("task_id")!=task_id or
+                                decomp.get("source_characters_known") is not True or
+                                not isinstance(decomp.get("source_characters"),int) or
+                                decomp.get("source_characters",0)<
+                                    decomp.get("retained_characters",0) or
+                                decomp.get("returned")!=len(decomp.get("text","")) or
+                                decomp.get("next_offset")!=len(decomp.get("text",""))):
+                            raise RuntimeError(
+                                "Decompiler bounded/loss-aware first page invalid: "+str(decomp))
+                        tail=http_call("decompiler.status",{
+                            "task_id":task_id,
+                            "offset":decomp["retained_characters"],
+                            "limit":128}).get("decompiler",{})
+                        if (tail.get("text")!="" or tail.get("returned")!=0 or
+                                tail.get("has_more") is not False or
+                                tail.get("task_id")!=task_id):
+                            raise RuntimeError("Decompiler anchored end page invalid: "+str(tail))
+                        if decomp["retained_characters"]>0:
+                            try:
+                                http_call("decompiler.status",{
+                                    "offset":decomp["retained_characters"],
+                                    "limit":1})
+                            except HTTPError as error:
+                                if error.code!=400: raise
+                            else:
+                                raise RuntimeError(
+                                    "Unanchored Decompiler continuation was accepted")
+                        wrong_task=task_id[:-1]+("0" if task_id[-1]!="0" else "1")
+                        try:
+                            http_call("decompiler.status",{
+                                "task_id":wrong_task,"offset":0,"limit":1})
+                        except HTTPError as error:
+                            if error.code!=400: raise
+                        else:
+                            raise RuntimeError("Wrong Decompiler task UUID accepted")
                         (out/"api-decompiler.json").write_text(json.dumps(
-                            {"schema":3,"task":requested,"first_page":decomp,"end_page":tail},indent=2))
+                            {"schema":3,"task":requested,"first_page":decomp,
+                             "end_page":tail,"unanchored_continuation_rejected":True,
+                             "wrong_task_rejected":True},indent=2))
                         merged=http_call("analysis.bundle").get("analysis",{})
                         if (merged.get("entry") not in ("00000020","0x00000020") or
                                 merged.get("name")!="FUN_00000020" or
