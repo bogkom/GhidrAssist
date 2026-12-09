@@ -89,6 +89,25 @@ def _read_local_receipt(path, private=False):
     return _parse_unambiguous_json(raw)
 
 
+def _validated_ready_receipt(path):
+    """Read one structurally complete readiness receipt."""
+    record = _read_local_receipt(path)
+    if (type(record.get("schema")) is not int or record["schema"] != 3
+            or type(record.get("port")) is not int
+            or not 0 < record["port"] < 65536
+            or type(record.get("pid")) is not int or record["pid"] <= 0):
+        raise ValueError("Invalid GhidrAssist ready receipt")
+    return record
+
+
+def _read_ready_candidate(path):
+    """A newly appearing receipt may still be transiently unavailable."""
+    try:
+        return _validated_ready_receipt(path)
+    except (OSError, ValueError, KeyError):
+        return None
+
+
 def _prepare_private_real_directory(path, label):
     """Create/use one launcher state directory without following a final symlink."""
     directory = Path(path)
@@ -312,12 +331,8 @@ def main():
     ready = session_file.with_suffix(".ready")
     if os.path.lexists(ready):
         try:
-            receipt = _read_local_receipt(ready)
-            pid = receipt.get("pid")
-            if receipt.get("schema") != 3 or type(pid) is not int or pid <= 0 or (
-                    type(receipt.get("port")) is not int or
-                    not 0 < receipt["port"] < 65536):
-                parser.error("Readiness receipt invalid; inspect it before restarting")
+            receipt=_validated_ready_receipt(ready)
+            pid=receipt["pid"]
             try:
                 os.kill(pid, 0)
             except ProcessLookupError:
@@ -378,12 +393,10 @@ def main():
     # The server receipt, not bootstrapper liveness, establishes readiness.
     for attempt in range(600):
         if os.path.lexists(ready):
-            record = _read_local_receipt(ready)
-            if (type(record.get("schema")) is not int or record["schema"] != 3
-                    or type(record.get("port")) is not int or
-                    not 0 < record["port"] < 65536 or
-                    type(record.get("pid")) is not int or record["pid"] <= 0):
-                raise RuntimeError("Invalid GhidrAssist ready receipt")
+            record=_read_ready_candidate(ready)
+            if record is None:
+                time.sleep(0.1)
+                continue
             try:
                 _authenticated_ready_status(record,token,args.program)
             except (OSError, ValueError):
