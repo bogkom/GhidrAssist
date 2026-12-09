@@ -1460,7 +1460,7 @@ def main():
                                 "Content-Type: application/json\r\n"
                                 "Transfer-Encoding: chunked\r\n"
                                 "Content-Length: "+str(len(chunked_payload))+"\r\n"
-                                "Connection: close\r\n\r\n").encode("ascii")+
+                                "\r\n").encode("ascii")+
                                 ("%X\r\n"%len(chunked_payload)).encode("ascii")+
                                 chunked_payload+b"\r\n0\r\n\r\n")
                             mixed=b""
@@ -1471,10 +1471,11 @@ def main():
                                 if len(mixed)>1024:
                                     raise RuntimeError(
                                         "Mixed-framing response header unbounded")
-                        if not mixed.startswith(b"HTTP/1.1 400 "):
+                        if (not mixed.startswith(b"HTTP/1.1 400 ") or
+                                b"connection: close" not in mixed.lower()):
                             raise RuntimeError(
-                                "Content-Length plus Transfer-Encoding accepted: "+
-                                repr(mixed[:160]))
+                                "Ambiguous framing was not rejected with connection close: "+
+                                repr(mixed[:320]))
                         print("GA-18 UNAMBIGUOUS HTTP FRAMING REAL RPC PASS")
 
                         # Request JSON must have one structural interpretation
