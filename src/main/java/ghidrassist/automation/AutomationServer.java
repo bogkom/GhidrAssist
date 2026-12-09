@@ -216,10 +216,18 @@ public final class AutomationServer implements AutoCloseable {
                         program.getFunctionManager().getFunctionContaining(location.getAddress());
                     result.add("decompiler",decompiler.start(program,function));
                 } else if ("decompiler.status".equals(method)) {
-                    int offset=AutomationRpcPagination.pageInt(args,"offset",0,0,2147483647);
-                    int limit=AutomationRpcPagination.pageInt(args,"limit",4096,0,8192);
-                    String taskId=args.has("task_id") ? args.get("task_id").getAsString() : "";
-                    result.add("decompiler",decompiler.status(program,taskId,offset,limit));
+                    int offset=AutomationRpcPagination.pageInt(
+                        args,"offset",0,0,Integer.MAX_VALUE);
+                    int limit=AutomationRpcPagination.pageInt(
+                        args,"limit",4096,0,
+                        AutomationDecompiler.MAX_PAGE_CHARACTERS);
+                    String taskId=AutomationRpcPagination.optionalUuid(
+                        args,"task_id");
+                    if(offset>0 && taskId==null)
+                        throw new IllegalArgumentException(
+                            "Subsequent pseudocode page requires decompiler task_id");
+                    result.add("decompiler",decompiler.status(
+                        program,taskId,offset,limit));
                 } else if ("analysis.paths".equals(method)) {
                     if(program==null) throw new IllegalStateException("No active program");
                     String origin=args.has("origin") ?
