@@ -261,6 +261,8 @@ class SessionAndWire(unittest.TestCase):
             str(client.RPC_RESPONSE_MAX_BYTES), policy)
         self.assertIn("AutomationTransportPolicy.requireRequestBytes(raw.length)",server)
         self.assertIn('result.addProperty("server_pid",ProcessHandle.current().pid())',server)
+        self.assertIn("AutomationReadyReceiptPublisher.publish(target,receipt)",server)
+        self.assertNotIn("Files.writeString(target, JSON.toJson(new Ready",server)
         self.assertGreaterEqual(
             server.count("encodeBoundedResponse("),3,
             "helper declaration, successful reply and problem reply must be bounded")

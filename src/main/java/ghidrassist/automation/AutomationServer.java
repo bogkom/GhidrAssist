@@ -98,9 +98,11 @@ public final class AutomationServer implements AutoCloseable {
         String status = System.getProperty("ghidrassist.automation.ready", "");
         if (!status.isBlank()) {
             try {
-                Path target = Path.of(status);
-                Files.writeString(target, JSON.toJson(new Ready(3, http.getAddress().getPort(), ProcessHandle.current().pid())),
-                        StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
+                Path target=Path.of(status);
+                byte[] receipt=JSON.toJson(new Ready(
+                    3,http.getAddress().getPort(),ProcessHandle.current().pid()))
+                    .getBytes(StandardCharsets.UTF_8);
+                AutomationReadyReceiptPublisher.publish(target,receipt);
             } catch (Exception error) {
                 service.close();
                 throw new IOException("Could not publish Automation ready receipt", error);

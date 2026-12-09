@@ -218,6 +218,33 @@ class LauncherContract(unittest.TestCase):
             "_authenticated_ready_status(record,token,args.program)",1)[0]
         self.assertNotIn("if args.program:",probe_prefix[-300:])
 
+    def test_new_ready_candidate_can_be_transiently_incomplete(self):
+        launcher=load_launcher()
+        with tempfile.TemporaryDirectory() as folder:
+            ready=pathlib.Path(folder)/"session.ready"
+            ready.write_bytes(b'{"schema":3,"port":37351')
+            self.assertIsNone(launcher._read_ready_candidate(ready))
+
+            ready.write_text(json.dumps(
+                {"schema":3,"port":37351,"pid":1234}),encoding="utf-8")
+            self.assertEqual(
+                launcher._read_ready_candidate(ready),
+                {"schema":3,"port":37351,"pid":1234})
+
+            ready.write_text(json.dumps(
+                {"schema":3,"port":0,"pid":1234}),encoding="utf-8")
+            self.assertIsNone(launcher._read_ready_candidate(ready))
+            with self.assertRaisesRegex(ValueError,"Invalid GhidrAssist ready receipt"):
+                launcher._validated_ready_receipt(ready)
+
+        code=LAUNCHER.read_text(encoding="utf-8")
+        loop=code.split("for attempt in range(600):",1)[1]
+        self.assertIn("record=_read_ready_candidate(ready)",loop)
+        self.assertIn("if record is None:",loop)
+        preflight=code.split("if os.path.lexists(ready):",1)[1].split(
+            "if args.program:",1)[0]
+        self.assertIn("receipt=_validated_ready_receipt(ready)",preflight)
+
     def test_manager_is_isolated_from_automation(self):
         code = WRAPPER.read_text(encoding="utf-8")
         manager = code.split("  manager)")[1].split("    ;;", 1)[0]
