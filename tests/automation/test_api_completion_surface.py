@@ -114,11 +114,13 @@ class ApiCompletion(unittest.TestCase):
 
         for token in (
             "MAX_VISITED=8192",
-            "MAX_OFFSET=8000",
+            "MAX_OFFSET=MAX_VISITED-1",
             "MAX_LIMIT=200",
             "Subsequent entry XREF page requires revision and function entry",
             "Entry XREF revision mismatch",
             "total_known",
+            "total_is_lower_bound",
+            "boolean hasMore=lookahead || (iteratorHasMore && !scanTruncated)",
             "scan_truncated",
             "STALE_REVISION: Program or function changed during entry XREF collection",
         ):
@@ -159,6 +161,8 @@ class ApiCompletion(unittest.TestCase):
 
         self.assertIn("AutomationAnalysisBundle.capture(program,function)",server)
         self.assertIn("AutomationEntryXrefs.query(",server)
+        self.assertIn("AutomationEntryXrefs.MAX_OFFSET",server)
+        self.assertIn("AutomationEntryXrefs.MAX_LIMIT",server)
         self.assertIn('"function.mmio.refs".equals(method)',server)
         self.assertIn("AutomationFunctionMmioRefs.query(",server)
         self.assertIn("STALE_REVISION: Program changed before Decompiler task start",server)
