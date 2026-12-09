@@ -61,10 +61,16 @@ filesystem receipt directly into a bearer session: **every** launch, including
 one without `--program`, must first complete an authenticated
 `session.status` RPC using the fresh bearer token and receive
 `schema=3,status=READY` **and the exact JVM `server_pid` recorded in the
-filesystem readiness receipt**. When `--program` is supplied, the same probe
-also requires the expected Program to be active and writable. A stale,
-cross-process or forged `{port,pid}` ready file therefore cannot by itself
-create a usable session.
+filesystem readiness receipt**. The Java server writes that small receipt
+to a temporary file, flushes it with `FileChannel.force(true)`, and only then
+publishes the final pathname with create-no-overwrite hard-link semantics.
+The polling launcher therefore cannot normally observe a half-written JSON
+receipt; if a newly appearing candidate is transiently unreadable or malformed
+it is treated as "not ready yet" and retried. A malformed receipt that already
+exists before launch remains an immediate fail-closed condition. When
+`--program` is supplied, the authenticated probe also requires the expected
+Program to be active and writable. A stale, cross-process or forged
+`{port,pid}` ready file therefore cannot by itself create a usable session.
 The token and session JSON are local-only; never publish them as Actions
 artifacts or GitHub issue comments.
 
