@@ -3,6 +3,7 @@
 import importlib.machinery
 import io
 import json
+import os
 from pathlib import Path
 import tempfile
 import types
@@ -35,6 +36,7 @@ class SessionAndWire(unittest.TestCase):
                  "pid": 1234, "mode": "test", "write_mode": "READ_ONLY"},
             ):
                 target.write_text(json.dumps(value), encoding="utf-8")
+                target.chmod(0o600)
                 self.assertEqual(client.load_session(target), value)
                 self.assertEqual(launcher._read_local_receipt(target), value)
 
@@ -60,6 +62,7 @@ class SessionAndWire(unittest.TestCase):
             for data in cases:
                 with self.subTest(data=data):
                     file.write_text(json.dumps(data), encoding="utf-8")
+                    file.chmod(0o600)
                     with self.assertRaises(ValueError):
                         client.load_session(file)
             raw = json.dumps({"schema": 3, "port": 37351,
@@ -79,6 +82,37 @@ class SessionAndWire(unittest.TestCase):
             file.write_bytes(raw.encode() + b" " * client.SESSION_MAX_BYTES)
             with self.assertRaisesRegex(ValueError, "oversized"):
                 client.load_session(file)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX receipt permissions")
+    def test_client_refuses_symlink_special_and_public_session_receipts(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            target = root / "session.json"
+            target.write_text(json.dumps(
+                {"schema": 3, "port": 37351, "token": TOKEN}),
+                encoding="utf-8")
+            target.chmod(0o600)
+            self.assertEqual(client.load_session(target)["token"], TOKEN)
+
+            link = root / "session-link.json"
+            link.symlink_to(target)
+            with self.assertRaisesRegex(ValueError, "regular file"):
+                client.load_session(link)
+
+            target.chmod(0o644)
+            with self.assertRaisesRegex(ValueError, "permissions must be private"):
+                client.load_session(target)
+            target.chmod(0o600)
+
+            directory = root / "session-dir"
+            directory.mkdir()
+            with self.assertRaisesRegex(ValueError, "regular file"):
+                client.load_session(directory)
+
+            fifo = root / "session-fifo"
+            os.mkfifo(fifo, 0o600)
+            with self.assertRaisesRegex(ValueError, "regular file"):
+                client.load_session(fifo)
 
     def test_rpc_one_bounded_loopback_request_accepts_normal_object(self):
         session = {"port": 37351, "token": TOKEN}
