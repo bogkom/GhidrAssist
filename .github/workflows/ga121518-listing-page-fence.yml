@@ -11,6 +11,8 @@ on:
       - 'src/main/java/ghidrassist/automation/AutomationRpcPagination.java'
       - 'src/main/java/ghidrassist/automation/AutomationServer.java'
       - 'src/main/java/ghidrassist/automation/AutomationJsonRequest.java'
+      - 'src/main/java/ghidrassist/automation/AutomationRpcExecutor.java'
+      - 'src/test/java/ghidrassist/automation/AutomationRpcExecutorSelfTest.java'
       - 'src/main/java/ghidrassist/automation/AutomationFunctionLocation.java'
       - 'src/main/java/ghidrassist/automation/AutomationDecompiler.java'
       - 'src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java'
@@ -35,6 +37,8 @@ on:
       - 'src/main/java/ghidrassist/automation/AutomationRpcPagination.java'
       - 'src/main/java/ghidrassist/automation/AutomationServer.java'
       - 'src/main/java/ghidrassist/automation/AutomationJsonRequest.java'
+      - 'src/main/java/ghidrassist/automation/AutomationRpcExecutor.java'
+      - 'src/test/java/ghidrassist/automation/AutomationRpcExecutorSelfTest.java'
       - 'src/main/java/ghidrassist/automation/AutomationFunctionLocation.java'
       - 'src/main/java/ghidrassist/automation/AutomationDecompiler.java'
       - 'src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java'
@@ -69,6 +73,16 @@ jobs:
           java -cp "$RUNNER_TEMP/report-pagination" \
             ghidrassist.hardware.HardwareReportPaginationSelfTest | tee "$RUNNER_TEMP/report-pagination.log"
           grep -Fq 'HARDWARE REPORT UTF16 PAGINATION PASS:' "$RUNNER_TEMP/report-pagination.log"
+      - name: Verify bounded Automation RPC executor and caller backpressure
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/rpc-executor"
+          javac --release 21 -d "$RUNNER_TEMP/rpc-executor" \
+            src/main/java/ghidrassist/automation/AutomationRpcExecutor.java \
+            src/test/java/ghidrassist/automation/AutomationRpcExecutorSelfTest.java
+          java -cp "$RUNNER_TEMP/rpc-executor" \
+            ghidrassist.automation.AutomationRpcExecutorSelfTest | tee "$RUNNER_TEMP/rpc-executor.log"
+          grep -Fq 'AUTOMATION RPC EXECUTOR PASS:' "$RUNNER_TEMP/rpc-executor.log"
       - name: Validate CLI source, bounded collectors and explicit page-anchor refusals
         run: |
           set -euo pipefail
