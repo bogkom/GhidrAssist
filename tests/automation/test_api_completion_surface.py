@@ -151,6 +151,28 @@ class ApiCompletion(unittest.TestCase):
         ):
             self.assertIn(token,server)
 
+    def test_rpc_executor_is_bounded_backpressured_and_closed(self):
+        executor=(ROOT/"src/main/java/ghidrassist/automation/AutomationRpcExecutor.java").read_text()
+        server=(ROOT/"src/main/java/ghidrassist/automation/AutomationServer.java").read_text()
+        workflow=(ROOT/".github/workflows/ga121518-listing-page-fence.yml").read_text()
+
+        for token in (
+            "MAX_THREADS=4",
+            "QUEUE_CAPACITY=32",
+            "new ArrayBlockingQueue<>(QUEUE_CAPACITY)",
+            "new ThreadPoolExecutor.CallerRunsPolicy()",
+            "executor.allowCoreThreadTimeOut(true)",
+            '"GhidrAssist-automation-rpc-"',
+        ):
+            self.assertIn(token,executor)
+        self.assertIn("AutomationRpcExecutor.create()",server)
+        self.assertIn("http.setExecutor(rpcExecutor)",server)
+        self.assertIn("rpcExecutor.shutdownNow()",server)
+        self.assertIn("service.close()",server)
+        self.assertNotIn("Executors.newCachedThreadPool",server)
+        self.assertIn("AutomationRpcExecutorSelfTest.java",workflow)
+        self.assertIn("AUTOMATION RPC EXECUTOR PASS:",workflow)
+
     def test_rpc_request_json_is_unambiguous_and_structurally_bounded(self):
         parser=(ROOT/"src/main/java/ghidrassist/automation/AutomationJsonRequest.java").read_text()
         server=(ROOT/"src/main/java/ghidrassist/automation/AutomationServer.java").read_text()

@@ -21,7 +21,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.regex.Pattern;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -34,11 +34,14 @@ public final class AutomationServer implements AutoCloseable {
     private static final Pattern SESSION_TOKEN=Pattern.compile("[0-9a-f]{64}");
     private final HttpServer server;
     private final GhidrAssistPlugin plugin;
+    private final ThreadPoolExecutor rpcExecutor;
     private final AutomationDecompiler decompiler=new AutomationDecompiler();
 
-    private AutomationServer(GhidrAssistPlugin plugin, HttpServer server) {
+    private AutomationServer(GhidrAssistPlugin plugin, HttpServer server,
+            ThreadPoolExecutor rpcExecutor) {
         this.plugin = plugin;
         this.server = server;
+        this.rpcExecutor = rpcExecutor;
     }
 
     private static String strictUtf8(byte[] raw) {
@@ -83,13 +86,10 @@ public final class AutomationServer implements AutoCloseable {
         int port = Integer.getInteger("ghidrassist.automation.port", 0);
         if (port < 0 || port > 65535) throw new IOException("Invalid Automation port");
         HttpServer http = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 8);
-        AutomationServer service = new AutomationServer(plugin, http);
+        ThreadPoolExecutor rpcExecutor=AutomationRpcExecutor.create();
+        AutomationServer service = new AutomationServer(plugin, http, rpcExecutor);
         http.createContext("/rpc", service::handle);
-        http.setExecutor(Executors.newCachedThreadPool(r -> {
-            Thread t = new Thread(r, "GhidrAssist-automation-rpc");
-            t.setDaemon(true);
-            return t;
-        }));
+        http.setExecutor(rpcExecutor);
         http.start();
         String status = System.getProperty("ghidrassist.automation.ready", "");
         if (!status.isBlank()) {
@@ -98,7 +98,7 @@ public final class AutomationServer implements AutoCloseable {
                 Files.writeString(target, JSON.toJson(new Ready(3, http.getAddress().getPort(), ProcessHandle.current().pid())),
                         StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
             } catch (Exception error) {
-                http.stop(0);
+                service.close();
                 throw new IOException("Could not publish Automation ready receipt", error);
             }
         }
@@ -583,5 +583,9 @@ public final class AutomationServer implements AutoCloseable {
         return answer.get();
     }
 
-    @Override public void close() { decompiler.close(); server.stop(0); }
+    @Override public void close() {
+        decompiler.close();
+        server.stop(0);
+        rpcExecutor.shutdownNow();
+    }
 }
