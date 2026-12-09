@@ -136,7 +136,11 @@ class LauncherContract(unittest.TestCase):
                 launcher._read_local_receipt(fifo)
 
         code=LAUNCHER.read_text(encoding="utf-8")
-        self.assertIn("_read_local_receipt(session_file, private=True)",code)
+        self.assertIn("_validated_session_receipt(session_file)",code)
+        self.assertIn(
+            "_read_local_receipt(path, private=True)",
+            code.split("def _validated_session_receipt",1)[1].split(
+                "def _validated_ready_receipt",1)[0])
         self.assertIn("if os.path.lexists(session_file):",code)
         self.assertIn("if os.path.lexists(ready):",code)
         self.assertIn('getattr(os, "O_NOFOLLOW", 0)',code)
