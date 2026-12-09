@@ -788,10 +788,11 @@ snapshot logic without opening a second GUI or modifying a project.
 
 ## Bounded Listing pages and whole-function XREFs (GA-18)
 
-New read-only RPC `listing.range` accepts optional `address` **only
-on its first page** (otherwise the active Listing location), `offset`
-in decoded instructions (0..4159), `limit` (1..64, default 32), and
-`expected_revision` from the first page (**mandatory for nonzero offsets**).
+New read-only RPC `listing.range` accepts optional `address` at
+offset zero (otherwise the active Listing location). Every **nonzero** offset
+requires an explicit `address` equal to the first response's `start`, plus
+`expected_revision` from that first page. `offset` is counted in decoded
+instructions (0..4159) and `limit` is 1..64 (default 32).
 The 4160-instruction hard scan budget is exactly the previous worst-case
 `4096 + 64` traversal; this change does not increase per-request scan work.
 It instead makes every decoded instruction already reachable inside that
