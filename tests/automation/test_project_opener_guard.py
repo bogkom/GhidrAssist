@@ -48,6 +48,9 @@ class ProjectOpenerRecursion(unittest.TestCase):
         self.assertIn("new ghidrassist.automation.AgentProjectOpenPlugin(tool[0])",native)
         self.assertIn("Recursive CodeBrowser opener armed",native)
         self.assertIn("agent_opener_codebrowser_recursion_blocked",native)
+        self.assertIn("priorAutomationProject",native)
+        self.assertIn("priorAutomationProgram",native)
+        self.assertIn("Preserve any real Automation identity receipt",native)
         self.assertIn('"agent_opener_codebrowser_recursion_blocked"',runner)
 
 if __name__=="__main__":unittest.main()
