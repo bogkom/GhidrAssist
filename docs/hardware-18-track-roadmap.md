@@ -138,12 +138,62 @@ claim or write authority.
   `text/plain`; launcher/session, review-copy, ReAct/CLI and the full
   Java25 integration build passed on the same HEAD.
 
-**Scope/limits:** all nine changes are transfer/completeness/source-isolation/
-input-contract hardening. They do not prove instruction execution, active
-SIMCR/MM, VBR/ISR state, physical CS mapping or private ECU411 behavior; they
-do not enable new production writes or reactivate Wyse/Precision/Supervisor
-execution. Existing formal GA-01–GA-18 acceptance remains the controlling
-criterion set.
+- [PR #504](https://github.com/bogkom/GhidrAssist/pull/504), exact HEAD
+  `c8cac882fac7a0cb1a6c622cd9cd11f36a09899e`, **10/10 pull-request
+  workflows SUCCESS**, squash-merged as
+  `3ddf8dc6ef70541fdd44c5a46722be0e1930fa43`. Automation request JSON is
+  structurally preflighted before dispatch: duplicate decoded keys, excessive
+  nesting, oversized numeric tokens, non-object roots/params and trailing JSON
+  are rejected instead of relying on permissive Gson tree semantics.
+- [PR #505](https://github.com/bogkom/GhidrAssist/pull/505), exact HEAD
+  `6393310a55b6870198499a1bfc27524bd582a5c5`, **9/9 pull-request
+  workflows SUCCESS**, squash-merged as
+  `496e26ecf8617544af62497396913aca09a02fb3`. The loopback Automation
+  server now owns a bounded worker pool and queue with explicit lifecycle
+  shutdown, preventing unbounded request-thread growth.
+- [PR #506](https://github.com/bogkom/GhidrAssist/pull/506), exact HEAD
+  `6ccee9325ab5d907e905573fc51a2c78ea3c1476`, **9/9 pull-request
+  workflows SUCCESS**, squash-merged as
+  `9901e41c730e39a68294cd2cd0129f5602b757d0`. Startup now rejects
+  noncanonical explicit port text instead of silently falling back to an
+  ephemeral port, and Bearer/header preflight is bounded before comparison.
+- [PR #507](https://github.com/bogkom/GhidrAssist/pull/507), exact HEAD
+  `85dbf286bb533524282932859f05f7de2e4336d2`, **10/10 pull-request
+  workflows SUCCESS**, squash-merged as
+  `75933983aedb7a8ce9d685d30295351cbf73ff08`. Every Automation API v3
+  method now has a closed parameter-name schema, so misspelled or unexpected
+  fields fail instead of being silently ignored.
+- [PR #508](https://github.com/bogkom/GhidrAssist/pull/508), exact HEAD
+  `7b823b2cad67ee1f716b0b4789ab53c22c23733d`, **8/8 pull-request
+  workflows SUCCESS**, squash-merged as
+  `1a85dfd3605ea30551193f61ee7e2f77013c3fb6`. The CLI treats the local
+  Automation session receipt as a credential: it requires a regular file,
+  refuses symlinks/special files, verifies pre/open inode identity and on
+  POSIX requires current-user ownership with no group/other permission bits.
+  The first full-build attempt was externally rate-limited by Maven Central
+  HTTP 429; only that failed job was rerun on the same HEAD and then passed.
+- [PR #510](https://github.com/bogkom/GhidrAssist/pull/510), exact HEAD
+  `4f4bbee663407f4282da3890090d65116fd0b665`, **8/8 pull-request
+  workflows SUCCESS**, squash-merged as
+  `12562a83fc344ea7533b9d0914d989b1381abc75`. The shipped CLI now
+  requires RPC `params` to originate from a real object/dict and refuses an
+  encoded request above the server's 64 KiB body ceiling before opening the
+  loopback connection; falsey lists/strings/booleans are no longer rewritten
+  to an empty parameter object.
+- [PR #511](https://github.com/bogkom/GhidrAssist/pull/511), exact HEAD
+  `7923f912a043ec3d2107c54d6d9e21bb776ccc01`, **6/6 pull-request
+  workflows SUCCESS**, squash-merged as
+  `48075af6776693de33489bb562c815326bcfaf2b`. `analysis.bundle` now
+  reports `complete=false` when its bounded MMIO scan is known-complete but
+  the retained 100-row MMIO page still has `mmio_has_more=true`; source-scan
+  completeness can no longer mask display-level evidence loss.
+
+**Scope/limits:** the hardening changes recorded in this checkpoint are
+transfer/completeness/source-isolation/input-contract and local-transport
+hardening. They do not prove instruction execution, active SIMCR/MM, VBR/ISR
+state, physical CS mapping or private ECU411 behavior; they do not enable new
+production writes or reactivate Wyse/Precision/Supervisor execution. Existing
+formal GA-01–GA-18 acceptance remains the controlling criterion set.
 
 
 ## GA-14 — formalny odbiór source-safe firmware configuration comparison DONE (2026-12-08)
