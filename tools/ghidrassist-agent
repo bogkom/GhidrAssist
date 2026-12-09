@@ -625,8 +625,12 @@ REPORT_IDENTITY = ("format", "revision", "program_revision", "generation",
 
 
 def _utf16_units(content):
-    # Ghidra's String.length()/substring offsets count UTF-16 code units.
-    return len(content.encode("utf-16-le", "surrogatepass")) // 2
+    # Ghidra String offsets are UTF-16 code units. Isolated surrogates cannot
+    # be losslessly transported as UTF-8 report evidence, so reject them.
+    try:
+        return len(content.encode("utf-16-le")) // 2
+    except UnicodeEncodeError as error:
+        raise ValueError("Malformed UTF-16 report text") from error
 
 
 def _report_identity(page):
@@ -666,11 +670,16 @@ def _report_page_check(page, expected, offset, page_size):
     text = page.get("text")
     if (type(page.get("offset")) != int or page["offset"] != offset
             or type(page.get("limit")) != int or page["limit"] != page_size
+            or type(page.get("returned_characters")) != int
+            or type(page.get("next_offset")) != int
             or type(page.get("more")) != bool or not isinstance(text, str)):
         raise ValueError("Inconsistent report page cursor")
     units = _utf16_units(text)
     next_offset = offset + units
-    if (units > page_size or next_offset > expected["total_characters"]
+    if (page["returned_characters"] != units
+            or page["next_offset"] != next_offset
+            or units > page_size
+            or next_offset > expected["total_characters"]
             or page["more"] != (next_offset < expected["total_characters"])):
         raise ValueError("Incomplete or overlong report fragment")
     if page["more"] and units == 0:
@@ -711,8 +720,8 @@ def capture_report_checkpoint(session, output, fmt="markdown", page_size=4096):
     if (_report_page_check(terminal, metadata, offset, page_size) != 0
             or terminal["more"] or terminal["text"]):
         raise ValueError("Changed or trailing report after final page")
-    # Normalize any UTF-16 surrogate pair split across two Ghidra pages.
-    content = "".join(fragments).encode("utf-16-le", "surrogatepass").decode("utf-16-le")
+    # Server pages are individually valid Unicode and never split pairs.
+    content = "".join(fragments)
     if _utf16_units(content) != offset:
         raise ValueError("Report UTF-16 content changed after stitching")
     payload = {
@@ -860,8 +869,7 @@ def _collect_report_set_section(session,fmt,manifest,page_size):
             "format":fmt,"offset":offset,"limit":page_size,
             "expected_revision":meta["revision"],
             "expected_generation":meta["generation"]})["report"]
-    content="".join(fragments).encode(
-        "utf-16-le","surrogatepass").decode("utf-16-le")
+    content="".join(fragments)
     if (_utf16_units(content)!=meta["total_characters"] or
             hashlib.sha256(content.encode("utf-8")).hexdigest()!=
             section["sha256_utf8"]):
