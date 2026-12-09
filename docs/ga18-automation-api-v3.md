@@ -166,7 +166,9 @@ Every Automation v3 method now has an explicit allow-list of parameter names.
 The server validates the decoded `params` key set immediately after the
 method name is parsed and **before** dispatch, including the special
 non-EDT `agentic.review.binding.create` path. Unknown fields and misspelled
-aliases fail with HTTP 400 instead of being silently ignored.
+aliases fail with HTTP 400 instead of being silently ignored. The error
+identifies the bounded method but deliberately does not reflect the
+attacker-controlled unknown field name into the HTTP response.
 
 This layer does not replace endpoint validation: required/optional status,
 JSON type, UTF-16/string bounds, revision/generation receipts, write policy
