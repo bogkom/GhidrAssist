@@ -16,6 +16,9 @@ on:
       - 'tools/tests/test_checkpoint_json_strict.py'
       - 'tools/ghidrassist-agent'
       - 'src/main/java/ghidrassist/agent/react/AgenticReviewDraft.java'
+      - 'src/main/java/ghidrassist/agent/react/AgenticReviewProgramBinding.java'
+      - 'src/main/java/ghidrassist/agent/react/AgenticJsonInput.java'
+      - 'src/test/java/ghidrassist/agent/react/AgenticJsonInputSelfTest.java'
       - 'src/main/java/ghidrassist/core/TabController.java'
       - 'src/main/java/ghidrassist/ui/tabs/QueryTab.java'
       - 'src/main/java/ghidrassist/ui/common/TaskToolPolicyPanel.java'
@@ -45,12 +48,15 @@ jobs:
             src/main/java/ghidrassist/agent/react/FindingsCache.java \
             src/main/java/ghidrassist/agent/react/BoundedAgenticStream.java \
             src/main/java/ghidrassist/agent/react/AgenticEvidenceRegistry.java \
+            src/main/java/ghidrassist/agent/react/AgenticJsonInput.java \
             src/test/java/ghidrassist/agent/react/FindingsCacheBudgetSelfTest.java \
+            src/test/java/ghidrassist/agent/react/AgenticJsonInputSelfTest.java \
             src/test/java/ghidrassist/agent/react/BoundedAgenticStreamSelfTest.java \
             src/test/java/ghidrassist/agent/react/AgenticEvidenceRegistrySelfTest.java
           java -ea -cp "$RUNNER_TEMP/agentic" ghidrassist.agent.react.FindingsCacheBudgetSelfTest
           java -ea -cp "$RUNNER_TEMP/agentic" ghidrassist.agent.react.BoundedAgenticStreamSelfTest
           java -ea -cp "$RUNNER_TEMP/agentic" ghidrassist.agent.react.AgenticEvidenceRegistrySelfTest
+          java -ea -cp "$RUNNER_TEMP/agentic" ghidrassist.agent.react.AgenticJsonInputSelfTest
       - name: Python3 local Agentic CLI checkpoint and source dispatch contract
         shell: bash
         run: |
