@@ -879,11 +879,22 @@ public final class CodeBrowserMmioMain {
                 "Read-only scanner did not recognize separate SYNCR full-word literal");
             require(scan.overviewMarkdown.contains("SYNCR clock sites: 1"),
                 "SYNCR candidate not included in focused MCU overview");
-            require(scan.detailsMarkdown.contains("SYNCR") &&
-                    scan.detailsMarkdown.contains("W=1") &&
-                    scan.detailsMarkdown.contains("source-page-claimed") &&
-                    scan.detailsMarkdown.contains("| SYNCR | STEXT |"),
-                "SYNCR bitfield interpretation not sourced in real Ghidra Full Evidence");
+            String syncrSiteLine=scan.detailsMarkdown.lines()
+                .filter(line->line.contains(clockSite.toString()) &&
+                    line.contains("SYNCR"))
+                .findFirst().orElseThrow(()->
+                    new AssertionError("SYNCR source-site line missing from Full Evidence"));
+            require(syncrSiteLine.contains("W=1") &&
+                    syncrSiteLine.contains("X=1") &&
+                    syncrSiteLine.contains("Y=0x10") &&
+                    syncrSiteLine.contains("EDIV=1") &&
+                    !syncrSiteLine.contains("MM=") &&
+                    !syncrSiteLine.contains("IARB="),
+                "SYNCR source-site literal was decoded with a non-SYNCR layout: "+
+                syncrSiteLine);
+            require(scan.detailsMarkdown.contains("| SYNCR | STEXT |") &&
+                    scan.detailsMarkdown.contains("source-page-claimed"),
+                "SYNCR bitfield source ledger missing in real Ghidra Full Evidence");
             result.addProperty("synthetic_syncr_full_word_sourced",true);
             result.addProperty("synthetic_simcr_site",true);
             String before=instruction.toString();
