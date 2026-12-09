@@ -114,6 +114,48 @@ class SessionAndWire(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "regular file"):
                 client.load_session(fifo)
 
+    @unittest.skipUnless(os.name == "posix", "POSIX offline evidence file contract")
+    def test_offline_checkpoint_reads_refuse_symlink_and_special_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            evidence = root / "evidence.json"
+            evidence.write_bytes(b'{"payload":"untrusted"}')
+            evidence.chmod(0o644)
+            self.assertEqual(
+                client._read_regular_local_file(
+                    evidence, 128, "Offline checkpoint"),
+                b'{"payload":"untrusted"}')
+
+            link = root / "evidence-link.json"
+            link.symlink_to(evidence)
+            with self.assertRaisesRegex(ValueError, "regular file"):
+                client._read_regular_local_file(
+                    link, 128, "Offline checkpoint")
+
+            directory = root / "evidence-dir"
+            directory.mkdir()
+            with self.assertRaisesRegex(ValueError, "regular file"):
+                client._read_regular_local_file(
+                    directory, 128, "Offline checkpoint")
+
+            fifo = root / "evidence-fifo"
+            os.mkfifo(fifo, 0o600)
+            with self.assertRaisesRegex(ValueError, "regular file"):
+                client._read_regular_local_file(
+                    fifo, 128, "Offline checkpoint")
+
+        source = (ROOT / "tools" / "ghidrassist-agent").read_text()
+        self.assertNotIn('.open("rb")', source)
+        self.assertEqual(source.count("_read_regular_local_file("), 7)
+        for function in (
+                "verify_source_pairs_checkpoint",
+                "verify_report_checkpoint",
+                "verify_report_set_checkpoint",
+                "load_verified_agentic_payload",
+                "_load_history_checkpoint"):
+            body = source.split("def " + function, 1)[1].split("\ndef ", 1)[0]
+            self.assertIn("_read_regular_local_file(", body)
+
     def test_private_checkpoint_publication_is_exclusive_and_private(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
