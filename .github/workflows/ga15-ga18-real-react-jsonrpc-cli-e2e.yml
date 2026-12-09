@@ -8,6 +8,7 @@ on:
       - 'src/main/java/ghidrassist/agent/react/ReActOrchestrator.java'
       - 'src/main/java/ghidrassist/agent/react/AgenticEvidenceRegistry.java'
       - 'src/main/java/ghidrassist/automation/AutomationServer.java'
+      - 'src/main/java/ghidrassist/automation/AutomationRpcPagination.java'
       - 'src/main/java/ghidrassist/automation/AutomationFunctionLocation.java'
       - 'src/main/java/ghidrassist/automation/AutomationDecompiler.java'
       - 'src/main/java/ghidrassist/automation/AutomationCallPaths.java'
