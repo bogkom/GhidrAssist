@@ -72,6 +72,44 @@ class ApiCompletion(unittest.TestCase):
         self.assertIn("MAX_BYTES = 32",listing)
         self.assertIn("location.getProgram() != program",listing)
 
+    def test_active_function_rpc_routes_share_program_location_fence(self):
+        helper=(ROOT/"src/main/java/ghidrassist/automation/AutomationFunctionLocation.java").read_text()
+        server=(ROOT/"src/main/java/ghidrassist/automation/AutomationServer.java").read_text()
+
+        for token in (
+            "location.getProgram()!=activeProgram",
+            "Stale "+scope+" location belongs to another program",
+            "getFunctionContaining(location.getAddress())",
+            "No active program",
+            "No active function",
+        ):
+            self.assertIn(token,helper)
+        self.assertNotIn("startTransaction(",helper)
+        self.assertNotIn("setCurrentProgram(",helper)
+
+        # All six CodeBrowser-function RPC surfaces must use the same resolver.
+        self.assertGreaterEqual(
+            server.count("AutomationFunctionLocation.require("),6)
+        for method in (
+            '"decompiler.start".equals(method)',
+            '"analysis.bundle".equals(method)',
+            '"function.snapshot".equals(method)',
+            '"function.xrefs.body".equals(method)',
+            '"function.mmio.refs".equals(method)',
+            '"function.xrefs".equals(method)',
+        ):
+            self.assertIn(method,server)
+
+        decompiler=server.split('"decompiler.start".equals(method)')[1].split(
+            '"decompiler.status".equals(method)')[0]
+        bundle=server.split('"analysis.bundle".equals(method)')[1].split(
+            '"function.snapshot".equals(method)')[0]
+        snapshot=server.split('"function.snapshot".equals(method)')[1].split(
+            '"function.xrefs.body".equals(method)')[0]
+        for branch in (decompiler,bundle,snapshot):
+            self.assertIn("AutomationFunctionLocation.require(",branch)
+            self.assertNotIn("getFunctionContaining(",branch)
+
     def test_listing_range_and_body_xref_contract(self):
         listing=(ROOT/"src/main/java/ghidrassist/automation/AutomationListing.java").read_text()
         body=(ROOT/"src/main/java/ghidrassist/automation/AutomationFunctionXrefs.java").read_text()
