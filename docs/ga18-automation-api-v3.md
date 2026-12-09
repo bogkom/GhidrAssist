@@ -779,7 +779,7 @@ are rejected. The original `listing.snapshot` response is unchanged.
 
 New read-only `function.xrefs.body` uses the current CodeBrowser function,
 `direction` (`incoming`, `outgoing`, or `both`, default `both`),
-`offset` (0..4096), `limit` (1..100, default 50), optional
+`offset` (0..8191), `limit` (1..100, default 50), optional
 `expected_revision`, `expected_entry` and `expected_direction`.
 A nonzero offset requires all three values copied from the first page:
 Program revision, exact function entry and the original direction. Changing
@@ -790,10 +790,16 @@ including offcut targets; outgoing uses reference sources in that set.
 `both` orders incoming then outgoing; internal body references may appear
 twice with distinct direction. Rows have `from`, `to`, `type`,
 `direction`, `source_in_body`, `target_in_body`. The result reports
-`next_offset`, `has_more`, `total_known` and `scan_truncated`;
-iteration never exceeds the bounded 8192-reference scan budget. This does not
-infer unresolved indirect calls. The original `function.xrefs` remains
-incoming-entry-only and unchanged.
+`next_offset`, `has_more`, `visited`, `total_known`,
+`total_is_lower_bound` and `scan_truncated`. Iteration never exceeds the
+bounded 8192-reference scan budget. Every reference actually visited within
+that budget is page-retrievable, including offsets above 4096. If further
+source exists beyond the hard budget, `scan_truncated=true` and
+`total_is_lower_bound=true`; the response does **not** advertise a
+non-advancing next page for evidence that was never scanned. Exactly 8192
+references are still complete when the underlying iterator is genuinely
+exhausted at that boundary. This does not infer unresolved indirect calls.
+The original `function.xrefs` remains incoming-entry-only and unchanged.
 
 CLI examples (matching updated client required):
 
