@@ -83,6 +83,7 @@ def _decode_checkpoint_json(raw):
 
 
 SESSION_MAX_BYTES = 16384
+RPC_REQUEST_MAX_BYTES = 65536
 RPC_RESPONSE_MAX_BYTES = 1048576
 
 
@@ -140,8 +141,14 @@ def load_session(path):
 
 def rpc(session, method, params=None):
     """One bounded loopback Bearer JSON-RPC exchange; never guess truncation."""
-    payload = json.dumps({"method": method, "params": params or {}},
+    if params is None:
+        params = {}
+    elif not isinstance(params, dict):
+        raise ValueError("Automation RPC params must be an object")
+    payload = json.dumps({"method": method, "params": params},
                          allow_nan=False).encode("utf-8")
+    if len(payload) > RPC_REQUEST_MAX_BYTES:
+        raise ValueError("Oversized Automation JSON-RPC request")
     req = Request(
         "http://127.0.0.1:%d/rpc" % session["port"],
         data=payload,
