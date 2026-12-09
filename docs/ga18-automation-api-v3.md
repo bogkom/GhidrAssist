@@ -109,9 +109,15 @@ canonical unsigned decimal `0..65535`: whitespace, signs, leading zeroes
 rejected rather than silently falling back to an ephemeral port.
 
 Response metadata is `application/json; charset=utf-8`,
-`Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. These
-rules do not grant any write capability; write policy and per-operation
-approval remain separate gates.
+`Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. The Java
+server and shipped Python client also share explicit byte ceilings for the
+wire envelope: at most 65536 request bytes and 1048576 response bytes.
+The server rejects an oversized request before dispatch and refuses an
+oversized serialized success/error response before sending it; the client
+independently rejects a reply beyond the same 1 MiB cap. This prevents a new
+or accidentally widened endpoint from producing a response the official
+client cannot consume. These rules do not grant any write capability; write
+policy and per-operation approval remain separate gates.
 
 The real CodeBrowser/Bearer regression accepts the charset-qualified canonical
 media type and rejects a query-bearing `/rpc?...` request and a
