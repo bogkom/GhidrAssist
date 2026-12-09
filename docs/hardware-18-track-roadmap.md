@@ -111,7 +111,20 @@ claim or write authority.
   method name; full Java25/Ghidra 12.1.4 integration, review-copy/source-pairs
   and ReAct/Program-switch workflows passed on the same HEAD.
 
-**Scope/limits:** all seven changes are transfer/completeness/source-isolation/
+- [PR #500](https://github.com/bogkom/GhidrAssist/pull/500), exact HEAD
+  `5ee1b764aee566780ed04ffe57cc28c65e5cc045`, **10/10 pull-request
+  workflows SUCCESS**, squash-merged as
+  `3fb3e55585f19ee4a8b52912e26419a3ff1e5ecc`. Automation HTTP requests
+  now fail closed on malformed UTF-8 bytes before Gson parsing and every
+  bounded textual selector rejects isolated UTF-16 surrogates while preserving
+  valid supplementary code points. Real Bearer-authenticated CodeBrowser tests
+  reject a lone-surrogate Listing selector, a lone-surrogate RPC method and a
+  raw invalid UTF-8 byte sequence. One first-attempt Agentic bridge build was
+  externally blocked by Maven Central HTTP 429; a single failed-job rerun on
+  the **same exact HEAD** completed SUCCESS, while the other nine workflows
+  also completed SUCCESS.
+
+**Scope/limits:** all eight changes are transfer/completeness/source-isolation/
 input-contract hardening. They do not prove instruction execution, active
 SIMCR/MM, VBR/ISR state, physical CS mapping or private ECU411 behavior; they
 do not enable new production writes or reactivate Wyse/Precision/Supervisor
