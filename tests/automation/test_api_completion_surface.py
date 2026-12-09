@@ -168,8 +168,13 @@ class ApiCompletion(unittest.TestCase):
             self.assertIn(token,policy)
         self.assertIn("AutomationTransportPolicy.validToken(token)",server)
         self.assertIn("AutomationTransportPolicy.parsePort(",server)
-        self.assertIn("AutomationTransportPolicy.requireDeclaredRequestLength(",server)
+        self.assertIn("AutomationTransportPolicy.requireRequestFraming(",server)
         self.assertIn('optionalSingleHeader(exchange,"Content-Length")',server)
+        self.assertIn('optionalSingleHeader(exchange,"Transfer-Encoding")',server)
+        self.assertGreaterEqual(
+            server.count('exchange.getResponseHeaders().set("Connection","close")'),2)
+        self.assertIn(
+            "if(raw.length>AutomationTransportPolicy.MAX_REQUEST_BYTES)",server)
         self.assertIn('"Duplicate Automation "+name+" header"',server)
         self.assertNotIn("exchange.getRequestBody().available()",server)
         self.assertIn("private final String sessionToken",server)
