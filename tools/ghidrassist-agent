@@ -87,13 +87,14 @@ RPC_REQUEST_MAX_BYTES = 65536
 RPC_RESPONSE_MAX_BYTES = 1048576
 
 
-def _read_private_session_receipt(path):
-    """Open one local bearer receipt without following special files."""
+def _read_regular_local_file(path, max_bytes, label, private=False):
+    """Bounded read of one stable regular local file; never follow special files."""
+    if type(max_bytes) is not int or max_bytes < 1:
+        raise ValueError("Invalid local file bound")
     location = Path(path).expanduser()
     before = os.lstat(location)
     if not stat.S_ISREG(before.st_mode):
-        raise ValueError("Automation session receipt must be a regular file")
-
+        raise ValueError(label + " must be a regular file")
     flags = os.O_RDONLY
     flags |= getattr(os, "O_CLOEXEC", 0)
     flags |= getattr(os, "O_NOFOLLOW", 0)
@@ -103,20 +104,22 @@ def _read_private_session_receipt(path):
         if (not stat.S_ISREG(opened.st_mode)
                 or (before.st_dev, before.st_ino) !=
                    (opened.st_dev, opened.st_ino)):
-            raise ValueError("Automation session receipt changed during open")
-        if os.name == "posix":
+            raise ValueError(label + " changed during open")
+        if private and os.name == "posix":
             if hasattr(os, "getuid") and opened.st_uid != os.getuid():
-                raise ValueError(
-                    "Automation session receipt must be owned by this user")
+                raise ValueError(label + " must be owned by this user")
             if opened.st_mode & 0o077:
-                raise ValueError(
-                    "Automation session receipt permissions must be private")
-        if opened.st_size <= 0 or opened.st_size > SESSION_MAX_BYTES:
-            raise ValueError("Missing or oversized Automation session receipt")
+                raise ValueError(label + " permissions must be private")
         with os.fdopen(descriptor, "rb", closefd=False) as stream:
-            raw = stream.read(SESSION_MAX_BYTES + 1)
+            return stream.read(max_bytes + 1)
     finally:
         os.close(descriptor)
+
+
+def _read_private_session_receipt(path):
+    """Open one local bearer receipt without following special files."""
+    raw = _read_regular_local_file(
+        path, SESSION_MAX_BYTES, "Automation session receipt", private=True)
     if not raw or len(raw) > SESSION_MAX_BYTES:
         raise ValueError("Missing or oversized Automation session receipt")
     return raw
@@ -363,9 +366,8 @@ def capture_source_pairs_checkpoint(session, output, page_size=32):
 
 def verify_source_pairs_checkpoint(source, _include_payload=False):
     """Offline hash/count/provenance integrity check; never authorizes replay."""
-    path=Path(source).expanduser()
-    with path.open("rb") as handle:
-        raw=handle.read(1024*1024+1)
+    raw=_read_regular_local_file(
+        source,1024*1024,"Source checkpoint")
     if len(raw)>1024*1024:
         raise ValueError("Oversized source checkpoint")
     envelope=_decode_checkpoint_json(raw)
@@ -821,8 +823,8 @@ def capture_report_checkpoint(session, output, fmt="markdown", page_size=4096):
 
 def verify_report_checkpoint(source):
     """Offline read-only verification; SHA-256 is NOT an actor signature."""
-    with Path(source).expanduser().open("rb") as handle:
-        raw = handle.read(REPORT_MAX_BYTES + 1)
+    raw = _read_regular_local_file(
+        source, REPORT_MAX_BYTES, "Report checkpoint")
     if not raw or len(raw)>REPORT_MAX_BYTES:
         raise ValueError("Missing or oversized report checkpoint")
     envelope = _decode_checkpoint_json(raw)
@@ -996,8 +998,8 @@ def capture_report_set_checkpoint(session,output,page_size=4096):
 
 def verify_report_set_checkpoint(source):
     """Offline bounded content SHA, metadata and disabled authorization check."""
-    with Path(source).expanduser().open("rb") as stream:
-        raw=stream.read(REPORT_SET_MAX_BYTES+1)
+    raw=_read_regular_local_file(
+        source,REPORT_SET_MAX_BYTES,"Report-set checkpoint")
     if not raw or len(raw)>REPORT_SET_MAX_BYTES:
         raise ValueError("Missing or oversized report-set checkpoint")
     obj=_decode_checkpoint_json(raw)
@@ -1202,11 +1204,9 @@ def capture_agentic_checkpoint(session, output, page_size=100, parent=None):
 
 def load_verified_agentic_payload(source):
     """Read and validate one bounded offline snapshot; never contacts Ghidra."""
-    src=Path(source).expanduser()
-    # Bound the actual read, not only a prior stat(): the file may grow
-    # between metadata inspection and open. Never consume an unbounded file.
-    with src.open("rb") as handle:
-        raw=handle.read(8*1024*1024+1)
+    # Bound the actual descriptor read and reject symlink/special-file input.
+    raw=_read_regular_local_file(
+        source,8*1024*1024,"Agentic checkpoint")
     if len(raw)>8*1024*1024:
         raise ValueError("Oversized local Agentic checkpoint")
     # One captured buffer prevents mixing different file generations.
@@ -1687,8 +1687,8 @@ def capture_agentic_history_checkpoint(session, output, page_size=100):
 
 
 def _load_history_checkpoint(source):
-    with Path(source).expanduser().open("rb") as fp:
-        raw=fp.read(_HISTORY_MAX_BYTES+1)
+    raw=_read_regular_local_file(
+        source,_HISTORY_MAX_BYTES,"Iteration history checkpoint")
     if len(raw)>_HISTORY_MAX_BYTES:
         raise ValueError("Oversized iteration history checkpoint")
     envelope=_decode_checkpoint_json(raw)
