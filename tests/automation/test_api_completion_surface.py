@@ -345,7 +345,28 @@ class ApiCompletion(unittest.TestCase):
         self.assertIn("cancelScan.doClick()",hw)
         self.assertIn("currentScan()",hw)
         self.assertIn("limit>8192",hw)
-        self.assertIn("content.substring(start,end)",hw)
+        self.assertIn("HardwareReportPagination.slice(",hw)
+        self.assertIn('addProperty("returned_characters",page.text().length())',hw)
+        self.assertIn('addProperty("next_offset",page.nextOffset())',hw)
+        self.assertNotIn("content.substring(start,end)",hw)
+        report_paging=(ROOT/"src/main/java/ghidrassist/hardware/HardwareReportPagination.java").read_text()
+        for token in (
+            "Character.isLowSurrogate",
+            "Character.isHighSurrogate",
+            "Report offset splits UTF-16 surrogate pair",
+            "Report page limit cannot contain next Unicode code point",
+            "Report contains malformed UTF-16",
+        ):
+            self.assertIn(token,report_paging)
+        for token in (
+            "Malformed UTF-16 report text",
+            'type(page.get("returned_characters")) != int',
+            'type(page.get("next_offset")) != int',
+            'page["returned_characters"] != units',
+            'page["next_offset"] != next_offset',
+        ):
+            self.assertIn(token,cli)
+        self.assertNotIn('"surrogatepass"',cli)
         self.assertIn("No cancellable Analyze task",hw)
         self.assertIn("ghidrassist.automation.allowProgramSwitch",server)
         self.assertIn("Save or revert existing program edits before switching",server)
