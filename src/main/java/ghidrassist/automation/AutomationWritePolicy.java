@@ -27,15 +27,43 @@ public final class AutomationWritePolicy {
         }
     }
 
-    public static void requireSyntheticSafe(Program program) {
-        if(mode()==Mode.READ_ONLY)
-            throw new IllegalStateException("Automation session is READ_ONLY");
-        if(!Boolean.getBoolean("ghidrassist.automation.syntheticWrites"))
-            throw new IllegalStateException("Synthetic write tests not enabled");
-        if(program==null || !"synthetic-mmio.bin".equals(program.getName()) ||
-                program.getDomainFile()==null || !program.getDomainFile().canSave() ||
+    public static void requireSyntheticSafe(Program program, Project project) {
+        if(mode()!=Mode.AUTO_SAFE)
+            throw new IllegalStateException(
+                "Synthetic writes require AUTO_SAFE automation mode");
+        if(!Boolean.getBoolean("ghidrassist.automation.syntheticWrites") ||
+                Boolean.getBoolean("ghidrassist.automation.reviewCopy"))
+            throw new IllegalStateException(
+                "Synthetic write test capability not exclusively enabled");
+        if(program==null || project==null || program.getDomainFile()==null ||
+                !program.getDomainFile().canSave() ||
                 program.getDomainFile().isReadOnly())
-            throw new IllegalStateException("Only the writable synthetic-mmio.bin fixture is permitted");
+            throw new IllegalStateException(
+                "Writable synthetic project and program required");
+
+        // The JVM capability flag is not an identity receipt. Bind every
+        // prepare/commit/undo to the exact project and domain path selected
+        // by the launcher/test harness, not merely a familiar filename.
+        String expectedProject=System.getProperty(
+            "ghidrassist.automation.project","");
+        String expectedProgram=System.getProperty(
+            "ghidrassist.automation.openProgram","");
+        if(expectedProject.isBlank() || expectedProgram.isBlank() ||
+                expectedProgram.startsWith("/") || expectedProgram.contains("..") ||
+                expectedProgram.contains("\\") || expectedProgram.contains(":") ||
+                expectedProgram.contains("//"))
+            throw new IllegalStateException(
+                "Synthetic project/program identity receipt incomplete");
+        Path actualProject=Path.of(project.getProjectLocator().getLocation(),
+            project.getProjectLocator().getName()+".gpr")
+            .toAbsolutePath().normalize();
+        String actualProgram=program.getDomainFile().getPathname();
+        if(!actualProject.equals(
+                Path.of(expectedProject).toAbsolutePath().normalize()) ||
+                !("/"+expectedProgram).equals(actualProgram) ||
+                !"synthetic-mmio.bin".equals(program.getName()))
+            throw new IllegalStateException(
+                "Active synthetic project/program differs from launch receipt");
     }
 
     /**
