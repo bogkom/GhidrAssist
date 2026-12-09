@@ -175,7 +175,7 @@ def main():
     session_file = args.session.expanduser().absolute()
     session_file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(session_file.parent, 0o700)
-    if session_file.exists():
+    if os.path.lexists(session_file):
         try:
             old = _read_local_receipt(session_file, private=True)
             pid = old.get("pid")
@@ -195,7 +195,7 @@ def main():
         except (OSError, ValueError, KeyError) as exc:
             parser.error("Cannot validate existing session: " + str(exc))
     ready = session_file.with_suffix(".ready")
-    if ready.exists():
+    if os.path.lexists(ready):
         try:
             receipt = _read_local_receipt(ready)
             pid = receipt.get("pid")
@@ -262,7 +262,7 @@ def main():
     # ghidraRun is a bootstrapper: it may exit while the GUI JVM continues.
     # The server receipt, not bootstrapper liveness, establishes readiness.
     for attempt in range(600):
-        if ready.exists():
+        if os.path.lexists(ready):
             record = _read_local_receipt(ready)
             if (type(record.get("schema")) is not int or record["schema"] != 3
                     or type(record.get("port")) is not int or
