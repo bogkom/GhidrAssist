@@ -151,6 +151,29 @@ class ApiCompletion(unittest.TestCase):
         ):
             self.assertIn(token,server)
 
+    def test_rpc_request_json_is_unambiguous_and_structurally_bounded(self):
+        parser=(ROOT/"src/main/java/ghidrassist/automation/AutomationJsonRequest.java").read_text()
+        server=(ROOT/"src/main/java/ghidrassist/automation/AutomationServer.java").read_text()
+
+        for token in (
+            "MAX_NESTING=64",
+            "MAX_INTEGER_TOKEN=64",
+            "MAX_FLOAT_TOKEN=128",
+            "Duplicate Automation JSON key:",
+            "Automation JSON nesting exceeds ",
+            "Oversized Automation JSON number",
+            "Trailing Automation JSON content",
+            "Automation JSON request must be an object",
+            "Unknown Automation request field:",
+            "Automation params must be an object",
+            "reader.setLenient(false)",
+            "reader.nextName()",
+        ):
+            self.assertIn(token,parser)
+        self.assertIn("AutomationJsonRequest.parse(strictUtf8(raw))",server)
+        self.assertNotIn("JsonParser.parseString(strictUtf8(raw))",server)
+        self.assertNotIn("import com.google.gson.JsonParser;",server)
+
     def test_http_rpc_envelope_is_exact_and_secret_comparison_is_bounded(self):
         server=(ROOT/"src/main/java/ghidrassist/automation/AutomationServer.java").read_text()
         client=(ROOT/"tools/ghidrassist-agent").read_text()
