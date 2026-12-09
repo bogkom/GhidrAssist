@@ -7,6 +7,7 @@ import tempfile
 import json
 import os
 import re
+import stat
 from pathlib import Path
 import sys
 from urllib.request import Request, urlopen
@@ -85,13 +86,44 @@ SESSION_MAX_BYTES = 16384
 RPC_RESPONSE_MAX_BYTES = 1048576
 
 
-def load_session(path):
-    """Read only a bounded local Automation v3 bearer session receipt."""
+def _read_private_session_receipt(path):
+    """Open one local bearer receipt without following special files."""
     location = Path(path).expanduser()
-    with location.open("rb") as stream:
-        raw = stream.read(SESSION_MAX_BYTES + 1)
+    before = os.lstat(location)
+    if not stat.S_ISREG(before.st_mode):
+        raise ValueError("Automation session receipt must be a regular file")
+
+    flags = os.O_RDONLY
+    flags |= getattr(os, "O_CLOEXEC", 0)
+    flags |= getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(location, flags)
+    try:
+        opened = os.fstat(descriptor)
+        if (not stat.S_ISREG(opened.st_mode)
+                or (before.st_dev, before.st_ino) !=
+                   (opened.st_dev, opened.st_ino)):
+            raise ValueError("Automation session receipt changed during open")
+        if os.name == "posix":
+            if hasattr(os, "getuid") and opened.st_uid != os.getuid():
+                raise ValueError(
+                    "Automation session receipt must be owned by this user")
+            if opened.st_mode & 0o077:
+                raise ValueError(
+                    "Automation session receipt permissions must be private")
+        if opened.st_size <= 0 or opened.st_size > SESSION_MAX_BYTES:
+            raise ValueError("Missing or oversized Automation session receipt")
+        with os.fdopen(descriptor, "rb", closefd=False) as stream:
+            raw = stream.read(SESSION_MAX_BYTES + 1)
+    finally:
+        os.close(descriptor)
     if not raw or len(raw) > SESSION_MAX_BYTES:
         raise ValueError("Missing or oversized Automation session receipt")
+    return raw
+
+
+def load_session(path):
+    """Read only a bounded, private local Automation v3 bearer receipt."""
+    raw = _read_private_session_receipt(path)
     session = _decode_checkpoint_json(raw)
     port = session.get("port") if isinstance(session, dict) else None
     token = session.get("token") if isinstance(session, dict) else None
