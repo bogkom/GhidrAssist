@@ -790,12 +790,22 @@ snapshot logic without opening a second GUI or modifying a project.
 
 New read-only RPC `listing.range` accepts optional `address` **only
 on its first page** (otherwise the active Listing location), `offset`
-in decoded instructions (0..4096), `limit` (1..64, default 32), and
-`expected_revision` from the first page (**mandatory for nonzero offsets**). The result `listing_range` includes `start`, `revision`,
-`offset`, `limit`, `returned`, `next_offset`, `has_more`,
-`offset_unit`, and `rows` (each row uses the existing single-instruction
-`listing.snapshot` schema, retaining bytes/ref caps). Use the **same
-explicit start** with a new offset and the original revision on later pages.
+in decoded instructions (0..4159), `limit` (1..64, default 32), and
+`expected_revision` from the first page (**mandatory for nonzero offsets**).
+The 4160-instruction hard scan budget is exactly the previous worst-case
+`4096 + 64` traversal; this change does not increase per-request scan work.
+It instead makes every decoded instruction already reachable inside that
+bounded traversal page-retrievable. The result `listing_range` includes
+`start`, `revision`, `offset`, `limit`, `returned`, `next_offset`,
+`has_more`, `visited`, `total_known`, `total_is_lower_bound`,
+`scan_truncated`, `offset_unit`, and `rows` (each row uses the existing
+single-instruction `listing.snapshot` schema, retaining bytes/ref caps).
+When decoded instructions exist beyond the hard budget,
+`scan_truncated=true` / `total_is_lower_bound=true`; the last retrievable
+page reports `has_more=false` rather than an unusable continuation. Exactly
+4160 decoded instructions remain complete when the iterator is genuinely
+exhausted at that boundary. Use the **same explicit start** with a new offset
+and the original revision on later pages.
 The RPC server, underlying Listing-range method and agent CLI now reject a
 nonzero-offset page request **without an explicit start**. Moving the
 CodeBrowser cursor does not change the Program revision; the older
