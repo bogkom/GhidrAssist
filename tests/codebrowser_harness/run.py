@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import signal
+import socket
 import struct
 import zlib
 import subprocess
@@ -1392,6 +1393,34 @@ def main():
                                 raise RuntimeError(
                                     "Noncanonical HTTP RPC envelope accepted: "+label)
                         print("GA-18 CANONICAL HTTP ENVELOPE 2 REAL DENIALS PASS")
+
+                        # A declared oversize body is knowably invalid from
+                        # headers alone. Do not spend one of the bounded RPC
+                        # workers waiting for a slow/missing request body.
+                        with socket.create_connection(
+                                ("127.0.0.1",receipt["port"]),timeout=5) as raw_rpc:
+                            raw_rpc.settimeout(5)
+                            raw_rpc.sendall((
+                                "POST /rpc HTTP/1.1\r\n"
+                                "Host: 127.0.0.1\r\n"
+                                "Authorization: Bearer "+token+"\r\n"
+                                "Content-Type: application/json\r\n"
+                                "Content-Length: 65537\r\n"
+                                "Connection: close\r\n\r\n").encode("ascii"))
+                            first_line=b""
+                            while b"\r\n" not in first_line:
+                                chunk=raw_rpc.recv(256)
+                                if not chunk:
+                                    break
+                                first_line+=chunk
+                                if len(first_line)>1024:
+                                    raise RuntimeError(
+                                        "Oversize Content-Length response header unbounded")
+                        if not first_line.startswith(b"HTTP/1.1 400 "):
+                            raise RuntimeError(
+                                "Oversize declared RPC body was not rejected before body read: "+
+                                repr(first_line[:160]))
+                        print("GA-18 OVERSIZE CONTENT-LENGTH FAIL-FAST REAL HTTP PASS")
 
                         # Request JSON must have one structural interpretation
                         # before method dispatch. Raw fixtures are necessary:
