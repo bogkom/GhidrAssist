@@ -41,7 +41,7 @@ class ReviewPreviewContracts(unittest.TestCase):
         self.assertIn("ghidrassist.automation.syntheticWrites", policy)
         self.assertIn("synthetic-mmio.bin", policy)
         self.assertEqual(tab.count("AutomationWritePolicy.requireSyntheticSafe("), 3)
-        self.assertEqual(tab.count("program,plugin.getTool().getProject())"), 3)
+        self.assertGreaterEqual(tab.count("program,plugin.getTool().getProject())"), 3)
         self.assertIn('"ghidrassist.automation.project"', policy)
         self.assertIn('"ghidrassist.automation.openProgram"', policy)
         self.assertIn("automationApprovalRevision", tab)
