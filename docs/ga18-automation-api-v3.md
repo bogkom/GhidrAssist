@@ -137,7 +137,9 @@ duplicate framing headers, or other transfer codings fail before RPC dispatch
 instead of relying on implementation-specific precedence. Because framing
 preflight fails before the body is consumed, the error response explicitly
 closes the HTTP/1.1 connection so unread or ambiguous bytes cannot become a
-subsequent request. This prevents a new
+subsequent request. The same close rule applies when the bounded body read
+reaches byte 65537 (including chunked input), because additional request bytes
+may still remain unread. This prevents a new
 or accidentally widened endpoint from producing a response the official
 client cannot consume and avoids ambiguous request framing. These rules do not
 grant any write capability; write policy and per-operation approval remain
