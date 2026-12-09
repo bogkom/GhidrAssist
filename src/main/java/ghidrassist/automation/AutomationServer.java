@@ -287,15 +287,21 @@ public final class AutomationServer implements AutoCloseable {
                         program.getFunctionManager().getFunctionContaining(location.getAddress());
                     int offset=AutomationRpcPagination.pageInt(args,"offset",0,0,4096);
                     int limit=AutomationRpcPagination.pageInt(args,"limit",50,1,100);
-                    String direction=args.has("direction") ? args.get("direction").getAsString() : "both";
-                    String entry=args.has("expected_entry") ? args.get("expected_entry").getAsString() : "";
+                    String direction=AutomationRpcPagination.boundedString(
+                        args,"direction","both",8,false);
+                    String entry=AutomationRpcPagination.boundedString(
+                        args,"expected_entry","",128,true);
                     Long revision=AutomationRpcPagination.optionalRevision(
                         args,"expected_revision");
-                    if(offset>0 && (revision==null || entry.isBlank()))
+                    String expectedDirection=AutomationRpcPagination.optionalString(
+                        args,"expected_direction",8,false);
+                    if(offset>0 && (revision==null || entry.isBlank() ||
+                            expectedDirection==null))
                         throw new IllegalArgumentException(
-                            "Subsequent function XREF page requires revision and function entry");
+                            "Subsequent function XREF page requires revision, function entry and direction");
                     result.add("body_xrefs",AutomationFunctionXrefs.body(
-                        program,function,direction,offset,limit,revision,entry));
+                        program,function,direction,offset,limit,revision,entry,
+                        expectedDirection));
                 } else if ("function.mmio.refs".equals(method)) {
                     if(program==null) throw new IllegalStateException("No active program");
                     var viewer=plugin.getTool().getService(ghidra.app.services.CodeViewerService.class);
