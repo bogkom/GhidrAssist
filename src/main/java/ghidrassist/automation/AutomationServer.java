@@ -32,13 +32,15 @@ public final class AutomationServer implements AutoCloseable {
     private final HttpServer server;
     private final GhidrAssistPlugin plugin;
     private final ThreadPoolExecutor rpcExecutor;
+    private final String sessionToken;
     private final AutomationDecompiler decompiler=new AutomationDecompiler();
 
     private AutomationServer(GhidrAssistPlugin plugin, HttpServer server,
-            ThreadPoolExecutor rpcExecutor) {
+            ThreadPoolExecutor rpcExecutor, String sessionToken) {
         this.plugin = plugin;
         this.server = server;
         this.rpcExecutor = rpcExecutor;
+        this.sessionToken = sessionToken;
     }
 
     private static String strictUtf8(byte[] raw) {
@@ -82,7 +84,8 @@ public final class AutomationServer implements AutoCloseable {
         }
         HttpServer http = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 8);
         ThreadPoolExecutor rpcExecutor=AutomationRpcExecutor.create();
-        AutomationServer service = new AutomationServer(plugin, http, rpcExecutor);
+        AutomationServer service =
+            new AutomationServer(plugin,http,rpcExecutor,token);
         http.createContext("/rpc", service::handle);
         http.setExecutor(rpcExecutor);
         http.start();
@@ -108,10 +111,9 @@ public final class AutomationServer implements AutoCloseable {
         try {
             if(!"POST".equals(exchange.getRequestMethod()))
                 throw new IllegalArgumentException("POST required");
-            String token=System.getenv().getOrDefault(
-                "GHIDRASSIST_AUTOMATION_TOKEN","");
             String authorization=singleHeader(exchange,"Authorization");
-            if(!AutomationTransportPolicy.bearerMatches(token,authorization)) {
+            if(!AutomationTransportPolicy.bearerMatches(
+                    sessionToken,authorization)) {
                 code=401;
                 throw new IllegalArgumentException("Unauthorized");
             }
