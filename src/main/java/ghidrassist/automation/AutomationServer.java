@@ -21,7 +21,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.security.MessageDigest;
 import java.util.concurrent.Executors;
+import java.util.regex.Pattern;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -30,6 +32,7 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class AutomationServer implements AutoCloseable {
     private static final Gson JSON = new Gson();
+    private static final Pattern SESSION_TOKEN=Pattern.compile("[0-9a-f]{64}");
     private final HttpServer server;
     private final GhidrAssistPlugin plugin;
     private final AutomationDecompiler decompiler=new AutomationDecompiler();
@@ -50,10 +53,34 @@ public final class AutomationServer implements AutoCloseable {
         }
     }
 
+    private static String singleHeader(HttpExchange exchange,String name) {
+        var values=exchange.getRequestHeaders().get(name);
+        return values!=null && values.size()==1 ? values.get(0) : null;
+    }
+
+    private static boolean bearerMatches(String token,String authorization) {
+        if(authorization==null)return false;
+        byte[] expected=("Bearer "+token).getBytes(StandardCharsets.US_ASCII);
+        byte[] provided=authorization.getBytes(StandardCharsets.UTF_8);
+        return MessageDigest.isEqual(expected,provided);
+    }
+
+    private static boolean jsonMediaType(String contentType) {
+        if(contentType==null)return false;
+        String[] parts=contentType.split(";",-1);
+        if(parts.length<1 || parts.length>2 ||
+                !"application/json".equalsIgnoreCase(parts[0].trim()))
+            return false;
+        return parts.length==1 ||
+            "charset=utf-8".equalsIgnoreCase(parts[1].trim());
+    }
+
     public static AutomationServer start(GhidrAssistPlugin plugin) throws IOException {
         if (!Boolean.getBoolean("ghidrassist.automation.enabled")) return null;
         String token = System.getenv().getOrDefault("GHIDRASSIST_AUTOMATION_TOKEN", "");
-        if (token.length() < 32) throw new IOException("Automation requires a session token of at least 32 characters");
+        if(!SESSION_TOKEN.matcher(token).matches())
+            throw new IOException(
+                "Automation requires a 64-character lowercase hexadecimal session token");
         int port = Integer.getInteger("ghidrassist.automation.port", 0);
         if (port < 0 || port > 65535) throw new IOException("Invalid Automation port");
         HttpServer http = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 8);
@@ -85,13 +112,22 @@ public final class AutomationServer implements AutoCloseable {
         byte[] response;
         int code = 200;
         try {
-            if (!"POST".equals(exchange.getRequestMethod())) throw new IllegalArgumentException("POST required");
-            String authorization = exchange.getRequestHeaders().getFirst("Authorization");
-            String token = System.getenv().getOrDefault("GHIDRASSIST_AUTOMATION_TOKEN", "");
-            if (!("Bearer " + token).equals(authorization)) {
-                code = 401;
+            if(!"POST".equals(exchange.getRequestMethod()))
+                throw new IllegalArgumentException("POST required");
+            String token=System.getenv().getOrDefault(
+                "GHIDRASSIST_AUTOMATION_TOKEN","");
+            String authorization=singleHeader(exchange,"Authorization");
+            if(!bearerMatches(token,authorization)) {
+                code=401;
                 throw new IllegalArgumentException("Unauthorized");
             }
+            var uri=exchange.getRequestURI();
+            if(!"/rpc".equals(uri.getPath()) || !"/rpc".equals(uri.getRawPath()) ||
+                    uri.getRawQuery()!=null)
+                throw new IllegalArgumentException("Exact /rpc URI required");
+            if(!jsonMediaType(singleHeader(exchange,"Content-Type")))
+                throw new IllegalArgumentException(
+                    "Content-Type application/json required");
             if (exchange.getRequestBody().available() > 65536) throw new IllegalArgumentException("Request too large");
             byte[] raw = exchange.getRequestBody().readNBytes(65537);
             if (raw.length > 65536) throw new IllegalArgumentException("Request too large");
@@ -104,7 +140,10 @@ public final class AutomationServer implements AutoCloseable {
             problem.addProperty("error", error.getMessage() == null ? "Automation request failed" : error.getMessage());
             response = JSON.toJson(problem).getBytes(StandardCharsets.UTF_8);
         }
-        exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+        exchange.getResponseHeaders().set(
+            "Content-Type","application/json; charset=utf-8");
+        exchange.getResponseHeaders().set("Cache-Control","no-store");
+        exchange.getResponseHeaders().set("X-Content-Type-Options","nosniff");
         exchange.sendResponseHeaders(code, response.length);
         try (var output = exchange.getResponseBody()) { output.write(response); }
     }
