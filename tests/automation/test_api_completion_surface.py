@@ -217,9 +217,10 @@ class ApiCompletion(unittest.TestCase):
             'Map.entry("analysis.paths",Set.of(',
             'Map.entry("hardware.mmio.rows",Set.of(',
             'Map.entry("agentic.review.binding.create",Set.of(',
-            '"Unknown Automation parameter for "+method+": "+key',
+            '"Unknown Automation parameter for "+method',
         ):
             self.assertIn(token,params)
+        self.assertNotIn('"+key',params)
         self.assertIn("AutomationRpcParamsSelfTest.java",workflow)
         self.assertIn("AUTOMATION RPC PARAM SCHEMAS PASS:",workflow)
 
