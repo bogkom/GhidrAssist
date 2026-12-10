@@ -46,9 +46,8 @@ public final class HardwareTpuRamGeometryEvidence {
     }
 
     public static boolean isTpuRamRegisterName(String name) {
-        if(name==null)return false;
-        for(Spec spec:specs())if(spec.name().equals(name))return true;
-        return false;
+        return "TRAMMCR".equals(name) || "TRAMTST".equals(name) ||
+            "TRAMBAR".equals(name);
     }
 
     public static Report inspect(HardwareProfiles.Profile profile) {
