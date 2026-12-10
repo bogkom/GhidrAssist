@@ -198,3 +198,16 @@ exceptions remain only for workflows whose purpose does not emit the standard
 `PASSED_SYNTHETIC_REAL_GHIDRA_HEADLESS` status marker; a newly discovered
 workflow is fail-closed by default.
 
+### 2026-12-10 — mixed-failure 429 classification fails closed
+
+The bounded Gradle retry helper now treats HTTP 429 as retryable only when the
+failed build remains a pure dependency-resolution throttle. If the same log
+also contains an independent compiler, test, Gradle configuration, missing
+dependency, authentication/authorization, or TLS/certificate failure, the
+helper exits after the first wrapper invocation.
+
+Deterministic no-network regressions cover mixed 429+compile, 429+test,
+429+configuration, 429+401, 429+missing-dependency and 429+TLS cases. None may
+consume a retry attempt. The existing positive throttle/recovery controls and
+three-attempt cap remain unchanged.
+
