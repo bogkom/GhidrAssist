@@ -315,8 +315,10 @@ _SOURCE_PAIR_NOTICE = (
     "STATIC SOURCE-ONLY: not executable CALL, MM/VBR, ISR, Apply or cross-revision resume")
 _SOURCE_PAIR_LEGACY_ROW_FIELDS = frozenset(
     ("function","indirectPc","indirectTarget","vbrPc","mayMm","uncertain"))
-_SOURCE_PAIR_CURRENT_ROW_FIELDS = _SOURCE_PAIR_LEGACY_ROW_FIELDS | frozenset(
-    ("candidateVbrBase","resetRelation","resetGraphIncomplete"))
+_SOURCE_PAIR_CURRENT_BASE_ROW_FIELDS = _SOURCE_PAIR_LEGACY_ROW_FIELDS | frozenset(
+    ("resetRelation","resetGraphIncomplete"))
+_SOURCE_PAIR_CURRENT_ROW_FIELDS = _SOURCE_PAIR_CURRENT_BASE_ROW_FIELDS | frozenset(
+    ("candidateVbrBase",))
 _SOURCE_PAIR_COVERAGE_FIELDS = frozenset((
     "functions_with_both_sources","indirect_only_functions",
     "movec_only_functions","indirect_only_sites","movec_only_sites",
@@ -336,6 +338,7 @@ def _validate_source_pair_row(row):
     fields=frozenset(row)
     if fields not in (
             _SOURCE_PAIR_LEGACY_ROW_FIELDS,
+            _SOURCE_PAIR_CURRENT_BASE_ROW_FIELDS,
             _SOURCE_PAIR_CURRENT_ROW_FIELDS):
         raise ValueError("Unexpected selected-CPU32 source row fields: "+
                          ",".join(sorted(str(key) for key in fields)))
@@ -348,8 +351,10 @@ def _validate_source_pair_row(row):
             or type(row.get("mayMm")) != bool
             or type(row.get("uncertain")) != bool):
         raise ValueError("Invalid selected-CPU32 source row")
-    if fields==_SOURCE_PAIR_CURRENT_ROW_FIELDS:
-        candidate=row["candidateVbrBase"]
+    if fields in (
+            _SOURCE_PAIR_CURRENT_BASE_ROW_FIELDS,
+            _SOURCE_PAIR_CURRENT_ROW_FIELDS):
+        candidate=row.get("candidateVbrBase")
         if (candidate is not None and
                 (type(candidate) is not int or not 0 <= candidate <= 0xffffff)
                 or row["resetRelation"] not in (
