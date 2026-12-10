@@ -157,6 +157,30 @@ public final class HardwareContextSelectorSelfTest {
             !rsrRag.contains("EXT=") && !rsrRag.contains("POW="),
             "focused RSR RAG retains source reference without fabricated status byte");
 
+        String simAuxReport="## SIM auxiliary Table D-2 geometry source references\n\n"+
+            "- `00000200` SIMTR `0xFFFA02` — WRITE SOURCE; width 16; access SUPERVISOR; "+
+            "source D-4 (PDF page 218); `MOVE.W #0x1234,(0x00FFFA02).L`; "+
+            "GEOMETRY ONLY; register value, test/control meaning and runtime SIM state UNKNOWN\n"+
+            "- `00000210` PORTC `0xFFFA41` — WRITE SOURCE; width 8; "+
+            "access CONFIGURABLE_SUPERVISOR_USER; source D-4 (PDF page 218); "+
+            "`MOVE.B #0x5A,(0x00FFFA41).L`; GEOMETRY ONLY; register value, "+
+            "test/control meaning and runtime SIM state UNKNOWN\n"+
+            "- `00000220` SIMCR `0xFFFA00` — WRITE; 0x40CA\n";
+        String simtrRag=HardwareContextSelector.select(
+            simAuxReport,"#hardware SIMTR test register",1800);
+        ok(simtrRag.contains("SIMTR") && simtrRag.contains("00000200") &&
+            simtrRag.contains("GEOMETRY ONLY") &&
+            simtrRag.contains("D-4 (PDF page 218)") &&
+            !simtrRag.contains("00000210") && !simtrRag.contains("00000220"),
+            "focused SIMTR RAG keeps only auxiliary geometry source");
+        String portcRag=HardwareContextSelector.select(
+            simAuxReport,"#hardware PORTC register",1800);
+        ok(portcRag.contains("PORTC") && portcRag.contains("00000210") &&
+            portcRag.contains("CONFIGURABLE_SUPERVISOR_USER") &&
+            portcRag.contains("GEOMETRY ONLY") &&
+            !portcRag.contains("00000200") && !portcRag.contains("00000220"),
+            "focused PORTC RAG keeps only auxiliary geometry source");
+
         String swsrReport="## Software-watchdog service source writes (SWSR)\n\n"+
             "- STATIC SOURCE ORDER ONLY; no execution/timing/success is inferred\n"+
             "- `00000190` SWSR `0xFFFA27` — WRITE SOURCE; source literal 0x55; "+
