@@ -235,23 +235,31 @@ class ApiCompletion(unittest.TestCase):
 
     def test_rpc_request_json_is_unambiguous_and_structurally_bounded(self):
         parser=(ROOT/"src/main/java/ghidrassist/automation/AutomationJsonRequest.java").read_text()
+        strict=(ROOT/"src/main/java/ghidrassist/core/StrictJson.java").read_text()
         server=(ROOT/"src/main/java/ghidrassist/automation/AutomationServer.java").read_text()
 
+        for token in (
+            "MAX_NESTING=StrictJson.MAX_NESTING",
+            "MAX_INTEGER_TOKEN=StrictJson.MAX_INTEGER_TOKEN",
+            "MAX_FLOAT_TOKEN=StrictJson.MAX_FLOAT_TOKEN",
+            'StrictJson.parseObject(decoded,"Automation")',
+            "Unknown Automation request field:",
+            "Automation params must be an object",
+        ):
+            self.assertIn(token,parser)
         for token in (
             "MAX_NESTING=64",
             "MAX_INTEGER_TOKEN=64",
             "MAX_FLOAT_TOKEN=128",
-            "Duplicate Automation JSON key:",
-            "Automation JSON nesting exceeds ",
-            "Oversized Automation JSON number",
-            "Trailing Automation JSON content",
-            "Automation JSON request must be an object",
-            "Unknown Automation request field:",
-            "Automation params must be an object",
+            '"Duplicate "+scope+" JSON key: "+name',
+            'scope+" JSON nesting exceeds "+MAX_NESTING',
+            '"Oversized "+scope+" JSON number"',
+            '"Trailing "+scope+" JSON content"',
             "reader.setLenient(false)",
             "reader.nextName()",
+            "requireWellFormedUtf16",
         ):
-            self.assertIn(token,parser)
+            self.assertIn(token,strict)
         self.assertIn("AutomationJsonRequest.parse(strictUtf8(raw))",server)
         self.assertNotIn("JsonParser.parseString(strictUtf8(raw))",server)
         self.assertNotIn("import com.google.gson.JsonParser;",server)
