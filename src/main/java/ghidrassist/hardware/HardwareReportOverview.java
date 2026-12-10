@@ -83,13 +83,17 @@ public final class HardwareReportOverview {
         if(input.size()>200000)
             throw new IllegalArgumentException(
                 "Oversized overview evidence: counts not known to be complete");
-        int visible=0,hidden=0,rsr=0,simcr=0,syncr=0,sypcr=0,picr=0,pitr=0,ports=0,tram=0,csbar=0,csor=0,known=0,unknown=0;
+        int visible=0,hidden=0,rsr=0,swsr=0,simcr=0,syncr=0,sypcr=0,picr=0,pitr=0,ports=0,tram=0,csbar=0,csor=0,known=0,unknown=0;
         for(Site site:input) {
             if(site==null || site.register()==null || site.register().isBlank() ||
                     (site.literalKnown() && !site.writeCandidate()))
                 throw new IllegalArgumentException("Invalid/inconsistent overview evidence row");
             if(HardwareReportScope.isReadOnlyStatusRegister(site.register())) {
                 rsr++;
+                continue;
+            }
+            if(HardwareReportScope.isWatchdogServiceRegister(site.register())) {
+                swsr++;
                 continue;
             }
             if(!HardwareReportScope.isInitializationRegister(site.register())) {
@@ -183,7 +187,9 @@ public final class HardwareReportOverview {
             "## 2. Register write history — static evidence\n\n"+
             "- Read-only RSR Listing/XREF references: "+rsr+
             "; runtime RSR byte and actual reset cause UNKNOWN; these references are "+
-            "not initialization writes or device readback.\n"+
+            "not initialization writes or device readback.\n"+            "- SWSR watchdog-service Listing/XREF references: "+swsr+
+            "; source-order $55->$AA pairing is reported only in Full Evidence for "+
+            "an explicitly selected MC68332; no SWE/execution/timing/service state is inferred.\n"+
             "- Focused write candidates with direct full-register literal values: "+known+
             "; writes with UNKNOWN literal: "+unknown+
             "; unresolved register-indirect stores in bounded CFG pass: "+
