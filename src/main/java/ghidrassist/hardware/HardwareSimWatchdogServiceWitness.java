@@ -17,6 +17,9 @@ import java.util.Map;
 public final class HardwareSimWatchdogServiceWitness {
     private HardwareSimWatchdogServiceWitness() {}
 
+    /** Values are source semantics only; using them never proves execution. */
+    public static final int FIRST_SERVICE_BYTE=0x55;
+    public static final int SECOND_SERVICE_BYTE=0xaa;
     public static final int SERVICE_PHYSICAL_PAGE=46;
     public static final int REGISTER_PHYSICAL_PAGE=225;
     public static final int MAX_PAGE_CHARS=256*1024;
