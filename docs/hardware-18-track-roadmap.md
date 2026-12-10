@@ -411,6 +411,35 @@ not widen any acceptance claim or write authority.
   was rerun on the **same exact HEAD**, after which the full real-Ghidra VBR
   regression passed. No Review/Apply authority was added.
 
+- [PR #544](https://github.com/bogkom/GhidrAssist/pull/544), exact HEAD
+  `fb068e4f2a6699f635337c2a9a01e92234b6cede`, **26/26 pull-request
+  workflows SUCCESS**, squash-merged as
+  `e043b3775d64d6727bffb4a69f39ba9bc382a3d8`. MC68332 SWSR service
+  semantics are pinned independently to the authenticated publisher manual:
+  printed page 4-6 / physical PDF 46 requires ordered writes `$55` then
+  `$AA`, while D-11 / physical PDF 225 identifies SWSR at `$YFFA27`
+  and states reads return `$00`. The witness is source-only and does not
+  authenticate arbitrary caller text or prove watchdog execution.
+- [PR #546](https://github.com/bogkom/GhidrAssist/pull/546), exact HEAD
+  `de28861c39baae0f23d9e07b20638cf14a5e0177`, **44/44 pull-request
+  workflows SUCCESS**, squash-merged as
+  `f2a23eb370b7671f485eee68c988a3d271bffeb7`. Hardware Analyze/RAG now
+  publishes SWSR as a separate watchdog-service source category rather than
+  initialization/configuration state. A `55-AA SOURCE-ORDER CANDIDATE`
+  requires adjacent SWSR writes in source-PC order within the same recognized
+  Ghidra function, exact byte literals `$55` then `$AA`, and the same
+  candidate SWSR address; an intervening SWSR write, reversed order, separate
+  or unknown function ownership, cross-MM-window addresses or unknown literal
+  refuses the pair. Generic CPU32 survey mode retains source bytes but applies
+  **no MC68332 55-AA service semantics**. SWSR is excluded from sourced
+  bitfield decoding, initialization counts, function-role inference and the
+  Listing/CFG startup-configuration merge. The genuine Ghidra 12.1.4
+  CodeBrowser fixture retains four SWSR writes (one `55 -> NOP -> AA`
+  function and one independent reversed `AA -> NOP -> 55`) and requires
+  exactly one static candidate plus focused RAG isolation. Even that candidate
+  does not prove execution, feasible control flow, SWE=1, completion before
+  timeout, successful service, reset avoidance or hardware readback.
+
 **Scope/limits:** the hardening changes recorded in this checkpoint are
 transfer/completeness/source-isolation/input-contract, local-file/transport,
 launcher process-identity, synthetic-test capability, strict local/RPC JSON
