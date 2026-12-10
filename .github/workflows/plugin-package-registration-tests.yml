@@ -17,6 +17,8 @@ on:
       - 'src/test/java/ghidrassist/GhidrAssistPluginPackageSelfTest.java'
       - 'src/test/java/ghidrassist/GhidrAssistPluginPackageDiscoveryMain.java'
       - '.github/workflows/plugin-package-registration-tests.yml'
+      - 'tools/ci/ghidra-gradle-ci-network.sh'
+      - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
   workflow_dispatch:
 
 permissions:
