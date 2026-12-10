@@ -1446,6 +1446,11 @@ public final class CodeBrowserMmioMain {
                     scan.detailsMarkdown.contains(
                         "active TPURAM base/test mode"),
                 "TPURAM geometry-only source section/caveat missing");
+            require(scan.detailsMarkdown.contains(
+                    "TPURAM additional geometry-only reference sites shown: 2") &&
+                    !scan.detailsMarkdown.contains(
+                        "Other MCU register references: 2 (retained internally"),
+                "TRAMMCR/TRAMTST must not remain misclassified as Other references");
             String tramTstLine=scan.detailsMarkdown.lines()
                 .filter(line->line.contains(tramTstSite.toString()) &&
                     line.contains("TRAMTST"))
