@@ -5,7 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import ghidrassist.core.StrictJson;
 import ghidra.program.model.listing.Program;
 
 import java.io.IOException;
@@ -109,8 +109,7 @@ public final class AgenticReviewDraft {
         }
         if(raw.length>MAX_BYTES)
             throw new IllegalArgumentException("Oversized review draft");
-        JsonObject envelope=JsonParser.parseString(
-            AgenticJsonInput.decode(raw)).getAsJsonObject();
+        JsonObject envelope=StrictJson.parseObject(AgenticJsonInput.decode(raw),"Agentic");
         JsonObject payload=envelope.getAsJsonObject("payload");
         if(payload==null)
             throw new IllegalArgumentException("Missing review payload");
@@ -220,8 +219,7 @@ public final class AgenticReviewDraft {
         }
         if(raw.length>8*1024*1024)
             throw new IllegalArgumentException("Oversized Agentic checkpoint");
-        JsonObject envelope=JsonParser.parseString(
-            AgenticJsonInput.decode(raw)).getAsJsonObject();
+        JsonObject envelope=StrictJson.parseObject(AgenticJsonInput.decode(raw),"Agentic");
         JsonObject payload=envelope.getAsJsonObject("payload");
         if(payload==null || count(payload,"schema")!=1 ||
                 !"ghidrassist-agentic-retained-evidence".equals(
