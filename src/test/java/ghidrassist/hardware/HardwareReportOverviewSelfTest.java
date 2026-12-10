@@ -228,6 +228,14 @@ public final class HardwareReportOverviewSelfTest {
                 ports.contains("do not establish physical pin logic") &&
                 ports.contains("bus-control, IRQ or MODCLK state"),
             "Port E/F overview must expose bounded byte sources without runtime pin claims");
+        String rsr=HardwareReportOverview.render(true,1,0,0,0,false,
+            List.of(new HardwareReportOverview.Site("RSR",false,false)));
+        require(rsr.contains("focused initialization register sites: 0") &&
+                rsr.contains("Read-only RSR Listing/XREF references: 1") &&
+                rsr.contains("runtime RSR byte and actual reset cause UNKNOWN") &&
+                rsr.contains("Other/omitted register references (including CSPAR): 0") &&
+                rsr.contains("direct full-register literal values: 0"),
+            "RSR reference must remain separate from initialization/write evidence");
         String clockGeneric=HardwareReportOverview.render(false,2,1,0,0,false,
             List.of(new HardwareReportOverview.Site("SYNCR",true,true)));
         require(clockGeneric.contains("SYNCR clock sites: 1") &&
