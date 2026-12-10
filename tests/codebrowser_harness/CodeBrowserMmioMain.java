@@ -1574,6 +1574,13 @@ public final class CodeBrowserMmioMain {
                     cspar1Rag.contains("0x00AA") &&
                     !cspar1Rag.contains(cspar0Site.toString()),
                 "Focused real-Ghidra CSPAR1 RAG mixed shared source sites");
+            require(scan.detailsMarkdown.contains(
+                    "SIM evidence partition audit: 50 of 50 modeled SIM rows classified exactly once") &&
+                    scan.detailsMarkdown.contains(
+                        "Modeled SIM rows: 50; initialization: 37; read-only status: 1; watchdog service: 1; CSPAR pin-assignment: 2; geometry-only: 9.") &&
+                    scan.detailsMarkdown.contains(
+                        "SOURCE/PRESENTATION PARTITION ONLY"),
+                "SIM evidence partition audit missing or inconsistent in real Ghidra Full Evidence");
             require(scan.overviewMarkdown.contains(
                     "Geometry-only peripheral references: SIM auxiliary 9") &&
                     scan.detailsMarkdown.contains(
