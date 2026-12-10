@@ -182,6 +182,8 @@ public final class HardwareInventoryService {
             HardwareFlowStageCache.loadOrAnalyze(program,revision,monitor);
         monitor.checkCancelled();
         HardwareProfiles.Profile profile=HardwareProfiles.mc68332();
+        var simAuxGeometry=HardwareSimAuxGeometryEvidence.inspect(concreteDevice?
+            profile:HardwareProfiles.cpu32Family());
         var tpuRamGeometry=HardwareTpuRamGeometryEvidence.inspect(concreteDevice?
             profile:HardwareProfiles.cpu32Family());
         var tpuGeometry=HardwareTpuGeometryEvidence.inspect(concreteDevice?
@@ -298,6 +300,10 @@ public final class HardwareInventoryService {
             .append(concreteDevice ? sites.stream().filter(s->
                 HardwareReportScope.isChipSelectPinAssignmentRegister(
                     s.register)).count() : 0)
+            .append("\n")
+          .append("- SIM auxiliary D-2 geometry-only reference sites shown: ")
+            .append(sites.stream().filter(s->
+                simAuxGeometry.row(s.register)!=null).count())
             .append("\n")
           .append("- TPURAM additional geometry-only reference sites shown: ")
             .append(sites.stream().filter(s->
@@ -503,6 +509,34 @@ public final class HardwareInventoryService {
                       .append("; arbitrary non-SWSR instructions may lie between, ")
                       .append("but no execution/timing/success is inferred");
                 md.append("\n");
+            }
+            md.append("\n");
+        }
+        List<Site> simAuxSites=sites.stream().filter(s->
+            simAuxGeometry.row(s.register)!=null).toList();
+        if(!simAuxSites.isEmpty()) {
+            md.append("## SIM auxiliary Table D-2 geometry source references\n\n")
+              .append("- **GEOMETRY ONLY, EXPLICIT MC68332 PROFILE**. ")
+              .append("Table D-2 address/width/access provenance is independently ")
+              .append("checked in publisher-SHA CI. These rows do not decode ")
+              .append("test/control semantics, establish reset values, prove ")
+              .append("instruction execution or expose live SIM/test state.\n")
+              .append("- Matched firmware reference sites: ").append(simAuxSites.size())
+              .append("; canonical profile rows available: ")
+              .append(simAuxGeometry.rows().size()).append(" of ")
+              .append(HardwareSimAuxGeometryEvidence.EXPECTED_ROWS).append(".\n");
+            for(Site site:simAuxSites) {
+                var row=simAuxGeometry.row(site.register);
+                md.append("- `").append(site.pc).append("` ")
+                  .append(site.register).append(" `")
+                  .append(hex(site.registerAddress,6)).append("` — ")
+                  .append(site.write?"WRITE SOURCE":"READ/REFERENCE SOURCE")
+                  .append("; width ").append(row.widthBits())
+                  .append("; access ").append(row.access())
+                  .append("; source ").append(row.sourcePage())
+                  .append("; `").append(site.asm).append("`; ")
+                  .append("GEOMETRY ONLY; register value, test/control meaning ")
+                  .append("and runtime SIM state UNKNOWN\n");
             }
             md.append("\n");
         }
