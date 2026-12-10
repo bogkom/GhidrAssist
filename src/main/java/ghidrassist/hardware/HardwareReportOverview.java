@@ -188,9 +188,11 @@ public final class HardwareReportOverview {
             "- Read-only RSR Listing/XREF references: "+rsr+
             "; runtime RSR byte and actual reset cause UNKNOWN; these references are "+
             "not initialization writes or device readback.\n"+
-            "- SWSR watchdog-service write/reference sites: "+swsr+
-            "; 55-AA source ordering is reported only in Full evidence and does NOT "+
-            "prove execution, SWE=1, timeout timing or successful service.\n"+
+            "- SWSR watchdog-service write/reference sites: "+swsr+"; "+
+            (userSelectedMc68332?
+                "55-AA source ordering is reported only in Full evidence and does NOT "+
+                "prove execution, SWE=1, timeout timing or successful service.\n":
+                "generic CPU32 address survey does not apply MC68332 55-AA service semantics.\n")+
             "- Focused write candidates with direct full-register literal values: "+known+
             "; writes with UNKNOWN literal: "+unknown+
             "; unresolved register-indirect stores in bounded CFG pass: "+
