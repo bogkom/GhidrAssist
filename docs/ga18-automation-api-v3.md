@@ -1316,14 +1316,20 @@ Compatibility is explicit rather than permissive. Source-pair checkpoints
 accept exactly the historical no-coverage schema or the current schema with
 the seven coverage fields. Agentic findings checkpoints accept exactly the
 legacy form without `run_source_complete` or the current form, with either
-form optionally carrying the complete three-field lineage tuple. No other key
-combinations are accepted. Canonical safety notices are part of the verified
-schema and cannot be replaced by a rehashed claim that Resume or Apply is
-authorized.
+form optionally carrying the complete three-field lineage tuple. One concrete
+pre-closed-schema restart lineage form also retains its historical
+`New reviewed findings, never restored AI state` notice; that alternate notice
+is accepted only for the legacy lineage shape. No other key combinations are
+accepted. Canonical safety notices are part of the verified schema and cannot
+be replaced by a rehashed claim that Resume or Apply is authorized.
 
-Source-pair rows accept only the six documented CPU32 identity/uncertainty
-fields. Agentic finding rows accept only `fact`, `evidence`, `toolUsed`,
-`relevance` and `timestamp`; relevance must match the production 0..10
+Source-pair rows accept exactly one of two documented shapes: the historical
+six-field CPU32 identity/uncertainty row, or the current nine-field row that
+adds `candidateVbrBase`, `resetRelation` and `resetGraphIncomplete`.
+The current-only fields are type/range checked and a RESET_ROOT_UNKNOWN row
+must carry graph incompleteness. Agentic finding rows accept only `fact`,
+`evidence`, `toolUsed`, `relevance` and `timestamp`; relevance must
+match the production 0..10
 range, timestamps stay within nonnegative Java-long range, and text bounds use
 Java-compatible UTF-16 code units. The same row validator runs during live
 capture and offline verification, so a malformed live response cannot be
