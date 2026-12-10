@@ -115,6 +115,10 @@ def fixture(path, with_simcr):
             "13fc005500fffa274e7113fc00aa00fffa274e75")
         data[0x1b0:0x1c4]=bytes.fromhex(
             "13fc00aa00fffa274e7113fc005500fffa274e75")
+        # TPU geometry-only references. No TPU field/value/channel semantics:
+        # exact control-register start and final conventional parameter word.
+        data[0x1d0:0x1da]=bytes.fromhex("33fc123400fffe004e75")
+        data[0x1e0:0x1ea]=bytes.fromhex("33fc567800fffffe4e75")
     path.write_bytes(data)
 
 
@@ -2203,6 +2207,7 @@ def main():
                       "synthetic_port_ef_full_byte_sourced",
                       "synthetic_rsr_read_reference_sourced",
                       "synthetic_swsr_service_source_sourced",
+                      "synthetic_tpu_geometry_sources_sourced",
                       "hardware_analyze_gui",
                       "overview_full_export_rag_consistent",
                       "ga04_real_cs_table_source_verified",

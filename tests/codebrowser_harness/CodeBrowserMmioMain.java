@@ -578,6 +578,10 @@ public final class CodeBrowserMmioMain {
                 .getAddress(0x190);
             Address swsrReverseSite=first.getAddressFactory().getDefaultAddressSpace()
                 .getAddress(0x1b0);
+            Address tpuControlSite=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x1d0);
+            Address tpuParameterSite=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x1e0);
             long[] portSiteOffsets={0x100L,0x110L,0x120L,0x130L,
                 0x140L,0x150L,0x160L,0x170L};
             String[] portRegisters={"PORTE0","PORTE1","DDRE","PEPAR",
@@ -701,6 +705,26 @@ public final class CodeBrowserMmioMain {
                         swsrReverseSite,swsrReverseSite.add(0x13)),
                     ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
                     "Failed to create synthetic reversed SWSR function");
+                for(Address tpuSite:new Address[]{tpuControlSite,tpuParameterSite}) {
+                    require(new DisassembleCommand(tpuSite,null,false)
+                        .applyTo(first,TaskMonitor.DUMMY),
+                        "Failed to disassemble synthetic TPU geometry MOVE.W");
+                    require(new DisassembleCommand(tpuSite.add(8),null,false)
+                        .applyTo(first,TaskMonitor.DUMMY),
+                        "Failed to disassemble synthetic TPU geometry RTS");
+                }
+                require(first.getFunctionManager().createFunction(
+                    "FUN_000001D0",tpuControlSite,
+                    new ghidra.program.model.address.AddressSet(
+                        tpuControlSite,tpuControlSite.add(9)),
+                    ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
+                    "Failed to create synthetic TPUMCR geometry function");
+                require(first.getFunctionManager().createFunction(
+                    "FUN_000001E0",tpuParameterSite,
+                    new ghidra.program.model.address.AddressSet(
+                        tpuParameterSite,tpuParameterSite.add(9)),
+                    ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
+                    "Failed to create synthetic final TPU parameter geometry function");
                 require(new DisassembleCommand(csbarSite,null,false)
                     .applyTo(first,TaskMonitor.DUMMY),
                     "Failed to decode synthetic MC68332 CSBAR0 MOVE.W");
@@ -1228,6 +1252,60 @@ public final class CodeBrowserMmioMain {
                     !swsrRag.contains(rsrSite.toString()) &&
                     !swsrRag.contains(sypcrSite.toString()),
                 "Focused real-Ghidra SWSR RAG lost conservative source isolation");
+            require(scan.sites.stream().anyMatch(s->
+                    s.pc.equals(tpuControlSite) &&
+                    s.register.equals("TPUMCR") && s.write) &&
+                    scan.sites.stream().anyMatch(s->
+                    s.pc.equals(tpuParameterSite) &&
+                    s.register.equals("TPU_CH15_P7") && s.write),
+                "Read-only scanner did not retain both TPU geometry fixture references");
+            require(scan.detailsMarkdown.contains(
+                    "TPU register/parameter geometry source references") &&
+                    scan.detailsMarkdown.contains(
+                        "canonical profile rows available: 120 of 120") &&
+                    scan.detailsMarkdown.contains(
+                        "do not authenticate a local PDF"),
+                "TPU geometry-only source section/caveat missing");
+            String tpumcrLine=scan.detailsMarkdown.lines()
+                .filter(line->line.contains(tpuControlSite.toString()) &&
+                    line.contains("TPUMCR"))
+                .findFirst().orElseThrow(()->
+                    new AssertionError("TPUMCR geometry source line missing"));
+            require(tpumcrLine.contains("width 16") &&
+                    tpumcrLine.contains("access SUPERVISOR") &&
+                    tpumcrLine.contains("D-30 (PDF page 244)") &&
+                    tpumcrLine.contains("GEOMETRY ONLY") &&
+                    tpumcrLine.contains("runtime TPU state UNKNOWN"),
+                "TPUMCR source was promoted beyond geometry: "+tpumcrLine);
+            String tpuParamLine=scan.detailsMarkdown.lines()
+                .filter(line->line.contains(tpuParameterSite.toString()) &&
+                    line.contains("TPU_CH15_P7"))
+                .findFirst().orElseThrow(()->
+                    new AssertionError("Final TPU parameter geometry source line missing"));
+            require(tpuParamLine.contains("width 16") &&
+                    tpuParamLine.contains("access UNKNOWN") &&
+                    tpuParamLine.contains("D-37 (PDF page 251)") &&
+                    tpuParamLine.contains("parameter content") &&
+                    tpuParamLine.contains("runtime TPU state UNKNOWN"),
+                "TPU_CH15_P7 source was promoted beyond table geometry: "+
+                    tpuParamLine);
+            String tpumcrRag=ghidrassist.hardware.HardwareContextSelector.select(
+                scan.markdown,"#hardware TPU TPUMCR geometry",2800);
+            require(tpumcrRag.contains(tpuControlSite.toString()) &&
+                    tpumcrRag.contains("TPUMCR") &&
+                    tpumcrRag.contains("D-30 (PDF page 244)") &&
+                    tpumcrRag.contains("runtime TPU state UNKNOWN") &&
+                    !tpumcrRag.contains(tpuParameterSite.toString()),
+                "Focused real-Ghidra TPUMCR geometry RAG lost source isolation");
+            String tpuParamRag=ghidrassist.hardware.HardwareContextSelector.select(
+                scan.markdown,"#hardware TPU TPU_CH15_P7 parameter geometry",2800);
+            require(tpuParamRag.contains(tpuParameterSite.toString()) &&
+                    tpuParamRag.contains("TPU_CH15_P7") &&
+                    tpuParamRag.contains("D-37 (PDF page 251)") &&
+                    tpuParamRag.contains("access UNKNOWN") &&
+                    !tpuParamRag.contains(tpuControlSite.toString()),
+                "Focused real-Ghidra TPU parameter RAG lost source isolation");
+            result.addProperty("synthetic_tpu_geometry_sources_sourced",true);
             result.addProperty("synthetic_swsr_service_source_sourced",true);
             result.addProperty("synthetic_rsr_read_reference_sourced",true);
             result.addProperty("synthetic_port_ef_full_byte_sourced",true);

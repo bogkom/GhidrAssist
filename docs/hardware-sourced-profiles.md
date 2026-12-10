@@ -20,3 +20,33 @@ The profile tracks register widths, module membership, access policy, write poli
 - Private firmware is never committed to public CI.
 
 Tests verify register containment, module aperture arithmetic, `RSR` byte addressing and write policy, `MM` write-once metadata, and unknown reset handling. Full GitHub Actions must pass before merge.
+
+## 2026-12-10 — TPU geometry-only firmware references in Analyze/RAG
+
+The already source-verified MC68332 TPU catalog is now exposed to Hardware
+Analyze only as **geometry/reference evidence** after explicit MC68332
+selection. The product view fail-closes unless the profile contains exactly
+20 D-5 control registers and 100 D-6 conventional parameter words with the
+reviewed offsets, 16-bit widths, D-30/PDF244 or D-37/PDF251 source folio,
+D-5 access class for controls, UNKNOWN per-word parameter access, no bitfields,
+no reset value and UNKNOWN write policy.
+
+When the firmware Listing/XREF inventory references one of those 120 names,
+Full Evidence reports the source PC, absolute candidate address, 16-bit width,
+table access metadata, source folio and original instruction. It deliberately
+does **not** interpret a source literal as a TPU register value or parameter
+content and does not infer a channel function, service request, timing,
+interrupt, execution or live TPU state. Generic CPU32 survey mode cannot
+publish the MC68332 TPU geometry view.
+
+Focused Hardware RAG recognizes TPU control names and canonical
+`TPU_CHx_Py` parameter names only in TPU-focused queries, retaining the same
+geometry-only caveat. The genuine Ghidra 12.1.4 fixture includes a TPUMCR
+reference at the first D-5 control offset and a `TPU_CH15_P7` reference at
+the final conventional D-6 word, checking both endpoints without assigning
+field semantics.
+
+This runtime view does not authenticate local PDF bytes. The independent
+`HardwareTpuTableWitness` and SHA-pinned publisher-PDF CI remain the source
+authentication boundary for all 120 D-5/D-6 rows.
+
