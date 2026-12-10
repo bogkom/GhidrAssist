@@ -2245,6 +2245,7 @@ def main():
                       "synthetic_qsm_geometry_sources_sourced",
                       "synthetic_tpuram_geometry_sources_sourced",
                       "synthetic_cspar_source_rows_sourced",
+                      "synthetic_sim_aux_geometry_sources_sourced",
                       "synthetic_geometry_only_startup_isolation",
                       "hardware_analyze_gui",
                       "overview_full_export_rag_consistent",
