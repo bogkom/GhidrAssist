@@ -25,7 +25,8 @@ public final class HardwareReportOverviewSelfTest {
             selected.indexOf("## 2. Register write history") <
             selected.indexOf("## 3. Chip Select map"),"stable three-part order");
         require(selected.contains("focused initialization register sites: 6") &&
-            selected.contains("SIMCR/MM sites: 2") &&\n            selected.contains("SYPCR protection/watchdog sites: 1") &&
+            selected.contains("SIMCR/MM sites: 2") &&
+            selected.contains("SYPCR protection/watchdog sites: 1") &&
             selected.contains("CSBAR sites: 1") &&
             selected.contains("CSOR sites: 1") &&
             selected.contains("Other/omitted register references (including CSPAR): 2"),
