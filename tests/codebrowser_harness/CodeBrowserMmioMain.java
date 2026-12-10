@@ -582,6 +582,12 @@ public final class CodeBrowserMmioMain {
                 .getAddress(0x1d0);
             Address tpuParameterSite=first.getAddressFactory().getDefaultAddressSpace()
                 .getAddress(0x1e0);
+            Address qsmControlSite=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x200);
+            Address qspiControlSite=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x210);
+            Address qsmQueueSite=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x220);
             long[] portSiteOffsets={0x100L,0x110L,0x120L,0x130L,
                 0x140L,0x150L,0x160L,0x170L};
             String[] portRegisters={"PORTE0","PORTE1","DDRE","PEPAR",
@@ -725,6 +731,26 @@ public final class CodeBrowserMmioMain {
                         tpuParameterSite,tpuParameterSite.add(9)),
                     ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
                     "Failed to create synthetic final TPU parameter geometry function");
+                Address[] qsmSites={qsmControlSite,qspiControlSite,qsmQueueSite};
+                String[] qsmNames={"QSMCR","SPCR0","CR15"};
+                for(int qsmIndex=0;qsmIndex<qsmSites.length;qsmIndex++) {
+                    Address qsmSite=qsmSites[qsmIndex];
+                    require(new DisassembleCommand(qsmSite,null,false)
+                        .applyTo(first,TaskMonitor.DUMMY),
+                        "Failed to disassemble synthetic "+qsmNames[qsmIndex]+
+                            " geometry source");
+                    require(new DisassembleCommand(qsmSite.add(8),null,false)
+                        .applyTo(first,TaskMonitor.DUMMY),
+                        "Failed to disassemble synthetic "+qsmNames[qsmIndex]+
+                            " RTS");
+                    require(first.getFunctionManager().createFunction(
+                        "FUN_"+String.format("%08X",qsmSite.getOffset()),
+                        qsmSite,new ghidra.program.model.address.AddressSet(
+                            qsmSite,qsmSite.add(9)),
+                        ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
+                        "Failed to create synthetic "+qsmNames[qsmIndex]+
+                            " geometry function");
+                }
                 require(new DisassembleCommand(csbarSite,null,false)
                     .applyTo(first,TaskMonitor.DUMMY),
                     "Failed to decode synthetic MC68332 CSBAR0 MOVE.W");
