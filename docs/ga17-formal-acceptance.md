@@ -128,3 +128,29 @@ workflow's existing genuine-Ghidra success marker where that marker is part of
 the workflow contract. Retry remains limited to dependency-resolution HTTP 429;
 compiler, test, integrity and arbitrary failures remain immediate failures.
 
+### 2026-12-10 — core extension and GUI builds use the bounded retry path
+
+Four additional Java 25 workflows now use the shared
+`ghidra-gradle-ci-network.sh` plus bounded
+`ghidra-gradle-build-extension-retry.sh` path:
+
+- GA-15/18 ReAct cancel / Program-switch CodeBrowser E2E;
+- GA-18 isolated review-copy Automation API regression;
+- the primary Hardware Analysis extension integration build;
+- the isolated real-Swing GUI smoke/policy regression.
+
+The two CodeBrowser workflows no longer carry private copies of the Gradle
+wrapper timeout-edit logic; the common network helper applies the same timeout
+while also pinning the wrapper distribution and retry policy. All four keep
+their existing Ghidra 12.1.4 archive SHA-256, Java 25, isolated execution,
+artifact checks and pre-existing success assertions.
+
+The extraction root is fixed to `ghidra_12.1.4_PUBLIC` and verified by the
+wrapper executable before build. Both shared helper paths are workflow
+triggers. The GA-17 source contract now freezes **31** migrated
+genuine-Ghidra/GUI workflows and rejects a return to raw
+`gradlew buildExtension`, missing helper triggers, a nonfixed extraction
+root or `continue-on-error`. Dependency retry remains bounded and applies
+only to dependency-resolution HTTP 429; product/compiler/test/integrity
+failures remain immediate failures.
+
