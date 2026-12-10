@@ -16,9 +16,9 @@ public final class HardwareWatchdogServiceEvidenceSelfTest {
     public static void main(String[] args) {
         var good=HardwareWatchdogServiceEvidence.analyze(List.of(
             new HardwareWatchdogServiceEvidence.Write(
-                "watchdog @ 00000190",0x190L,0x55),
+                "watchdog @ 00000190",0x190L,0xfffa27L,0x55),
             new HardwareWatchdogServiceEvidence.Write(
-                "watchdog @ 00000190",0x19aL,0xaa)));
+                "watchdog @ 00000190",0x19aL,0xfffa27L,0xaa)));
         ok(good.writes().size()==2 && good.candidates().size()==1 &&
             good.known55()==1 && good.knownAa()==1 &&
             good.otherOrUnknown()==0 &&
