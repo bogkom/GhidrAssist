@@ -556,6 +556,8 @@ public final class HardwareInventoryService {
         }
         for(HardwareCfgWriteAudit.Site s:flowStage.report().rawCfgMmioSites){
             monitor.checkCancelled();
+            if(HardwareReportScope.isWatchdogServiceRegister(s.register()))
+                continue; // keep service protocol out of startup configuration
             sources.add(new HardwareStartupEvidenceMerge.Observation(
                 s.function(),s.pc(),s.address(),s.register(),
                 HardwareStartupEvidenceMerge.Source.CFG_PCODE,
