@@ -198,8 +198,9 @@ public final class AgenticReviewProgramBinding {
         var before=HardwareGhidraInputFingerprint.capture(
             program,monitor,mc68332).orElseThrow(()->
                 new IllegalArgumentException("Unverifiable Program fingerprint"));
-        JsonObject envelope=JsonParser.parseString(new String(
-            bounded(binding,MAX_BINDING),StandardCharsets.UTF_8)).getAsJsonObject();
+        JsonObject envelope=JsonParser.parseString(
+            AgenticJsonInput.decode(bounded(binding,MAX_BINDING)))
+            .getAsJsonObject();
         JsonObject raw=envelope.getAsJsonObject("payload");
         if(raw==null)throw new IllegalArgumentException("Missing review binding payload");
         JsonObject data=fields(raw);

@@ -109,8 +109,8 @@ public final class AgenticReviewDraft {
         }
         if(raw.length>MAX_BYTES)
             throw new IllegalArgumentException("Oversized review draft");
-        JsonObject envelope=JsonParser.parseString(new String(raw,
-            StandardCharsets.UTF_8)).getAsJsonObject();
+        JsonObject envelope=JsonParser.parseString(
+            AgenticJsonInput.decode(raw)).getAsJsonObject();
         JsonObject payload=envelope.getAsJsonObject("payload");
         if(payload==null)
             throw new IllegalArgumentException("Missing review payload");
@@ -220,8 +220,8 @@ public final class AgenticReviewDraft {
         }
         if(raw.length>8*1024*1024)
             throw new IllegalArgumentException("Oversized Agentic checkpoint");
-        JsonObject envelope=JsonParser.parseString(new String(raw,
-            StandardCharsets.UTF_8)).getAsJsonObject();
+        JsonObject envelope=JsonParser.parseString(
+            AgenticJsonInput.decode(raw)).getAsJsonObject();
         JsonObject payload=envelope.getAsJsonObject("payload");
         if(payload==null || count(payload,"schema")!=1 ||
                 !"ghidrassist-agentic-retained-evidence".equals(
