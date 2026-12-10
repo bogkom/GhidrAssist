@@ -578,6 +578,10 @@ public final class CodeBrowserMmioMain {
                 .getAddress(0x190);
             Address swsrReverseSite=first.getAddressFactory().getDefaultAddressSpace()
                 .getAddress(0x1b0);
+            Address tpuControlSite=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x1d0);
+            Address tpuParameterSite=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x1e0);
             long[] portSiteOffsets={0x100L,0x110L,0x120L,0x130L,
                 0x140L,0x150L,0x160L,0x170L};
             String[] portRegisters={"PORTE0","PORTE1","DDRE","PEPAR",
@@ -701,6 +705,26 @@ public final class CodeBrowserMmioMain {
                         swsrReverseSite,swsrReverseSite.add(0x13)),
                     ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
                     "Failed to create synthetic reversed SWSR function");
+                for(Address tpuSite:new Address[]{tpuControlSite,tpuParameterSite}) {
+                    require(new DisassembleCommand(tpuSite,null,false)
+                        .applyTo(first,TaskMonitor.DUMMY),
+                        "Failed to disassemble synthetic TPU geometry MOVE.W");
+                    require(new DisassembleCommand(tpuSite.add(8),null,false)
+                        .applyTo(first,TaskMonitor.DUMMY),
+                        "Failed to disassemble synthetic TPU geometry RTS");
+                }
+                require(first.getFunctionManager().createFunction(
+                    "FUN_000001D0",tpuControlSite,
+                    new ghidra.program.model.address.AddressSet(
+                        tpuControlSite,tpuControlSite.add(9)),
+                    ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
+                    "Failed to create synthetic TPUMCR geometry function");
+                require(first.getFunctionManager().createFunction(
+                    "FUN_000001E0",tpuParameterSite,
+                    new ghidra.program.model.address.AddressSet(
+                        tpuParameterSite,tpuParameterSite.add(9)),
+                    ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
+                    "Failed to create synthetic final TPU parameter geometry function");
                 require(new DisassembleCommand(csbarSite,null,false)
                     .applyTo(first,TaskMonitor.DUMMY),
                     "Failed to decode synthetic MC68332 CSBAR0 MOVE.W");
