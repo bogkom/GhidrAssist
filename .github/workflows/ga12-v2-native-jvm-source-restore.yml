@@ -11,6 +11,7 @@ on:
       - 'src/main/java/ghidrassist/hardware/HardwareFlowStageCache.java'
       - 'src/main/java/ghidrassist/hardware/HardwareGhidraInputFingerprint.java'
       - '.github/workflows/ga12-v2-native-jvm-source-restore.yml'
+      - 'tools/ci/ghidra-gradle-ci-network.sh'
       - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
   workflow_dispatch:
 permissions:
