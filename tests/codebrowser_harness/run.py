@@ -104,6 +104,10 @@ def fixture(path, with_simcr):
         for pc,value,address in port_writes:
             data[pc:pc+10]=bytes.fromhex(
                 f"13fc00{value:02x}{address:08x}4e75")
+        # Independent MC68332 RSR address read candidate:
+        # MOVE.B ($00FFFA07).L,D0 ; RTS. This is only a static source
+        # reference; no live RSR byte or actual reset cause is observed.
+        data[0x180:0x188]=bytes.fromhex("103900fffa074e75")
     path.write_bytes(data)
 
 
@@ -2190,6 +2194,7 @@ def main():
             expected=("synthetic_simcr_site","synthetic_sypcr_full_byte_sourced",
                       "synthetic_picr_pitr_full_word_sourced",
                       "synthetic_port_ef_full_byte_sourced",
+                      "synthetic_rsr_read_reference_sourced",
                       "hardware_analyze_gui",
                       "overview_full_export_rag_consistent",
                       "ga04_real_cs_table_source_verified",
