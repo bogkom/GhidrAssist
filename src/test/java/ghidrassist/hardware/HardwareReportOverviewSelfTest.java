@@ -308,6 +308,22 @@ public final class HardwareReportOverviewSelfTest {
                 !swsrGeneric.contains(
                     "55-AA source ordering is reported only in Full evidence"),
             "generic CPU32 SWSR address matches must not inherit MC68332 service semantics");
+        String simAux=HardwareReportOverview.render(true,9,0,0,0,false,
+            List.of(
+                new HardwareReportOverview.Site("SIMTR",true,false),
+                new HardwareReportOverview.Site("SIMTRE",true,false),
+                new HardwareReportOverview.Site("TSTMSRA",true,false),
+                new HardwareReportOverview.Site("TSTMSRB",true,false),
+                new HardwareReportOverview.Site("TSTSC",true,false),
+                new HardwareReportOverview.Site("TSTRC",true,false),
+                new HardwareReportOverview.Site("CREG",true,false),
+                new HardwareReportOverview.Site("DREG",true,false),
+                new HardwareReportOverview.Site("PORTC",true,false)));
+        require(simAux.contains("Geometry-only peripheral references: SIM auxiliary 9") &&
+                simAux.contains("Other/omitted register references: 0") &&
+                simAux.contains("focused initialization register sites: 0") &&
+                simAux.contains("direct full-register literal values: 0"),
+            "SIM auxiliary rows must remain geometry-only and out of initialization/Other counts");
         String clockGeneric=HardwareReportOverview.render(false,2,1,0,0,false,
             List.of(new HardwareReportOverview.Site("SYNCR",true,true)));
         require(clockGeneric.contains("SYNCR clock sites: 1") &&
