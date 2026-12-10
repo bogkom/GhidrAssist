@@ -10,6 +10,8 @@ on:
       - 'src/main/java/ghidrassist/hardware/HardwareProfiles.java'
       - 'src/main/java/ghidrassist/hardware/HardwareTpuGeometryEvidence.java'
       - 'src/test/java/ghidrassist/hardware/HardwareTpuGeometryEvidenceSelfTest.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareQsmGeometryEvidence.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareQsmGeometryEvidenceSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/ChipSelectModel.java'
       - 'src/main/java/ghidrassist/hardware/FirmwarePatternScanner.java'
       - 'src/main/java/ghidrassist/hardware/ManualRegisterHints.java'
@@ -63,6 +65,8 @@ on:
       - 'src/main/java/ghidrassist/hardware/HardwareProfiles.java'
       - 'src/main/java/ghidrassist/hardware/HardwareTpuGeometryEvidence.java'
       - 'src/test/java/ghidrassist/hardware/HardwareTpuGeometryEvidenceSelfTest.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareQsmGeometryEvidence.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareQsmGeometryEvidenceSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/ChipSelectModel.java'
       - 'src/main/java/ghidrassist/hardware/FirmwarePatternScanner.java'
       - 'src/main/java/ghidrassist/hardware/ManualRegisterHints.java'
@@ -126,6 +130,8 @@ jobs:
             src/main/java/ghidrassist/hardware/HardwareProfiles.java \
             src/main/java/ghidrassist/hardware/HardwareTpuGeometryEvidence.java \
             src/test/java/ghidrassist/hardware/HardwareTpuGeometryEvidenceSelfTest.java \
+            src/main/java/ghidrassist/hardware/HardwareQsmGeometryEvidence.java \
+            src/test/java/ghidrassist/hardware/HardwareQsmGeometryEvidenceSelfTest.java \
             src/main/java/ghidrassist/hardware/ChipSelectModel.java \
             src/main/java/ghidrassist/hardware/FirmwarePatternScanner.java \
             src/main/java/ghidrassist/hardware/ManualRegisterHints.java \
@@ -174,6 +180,8 @@ jobs:
             ghidrassist.hardware.HardwareProfilesSelfTest
           java -cp "$RUNNER_TEMP/hardware-tests" \
             ghidrassist.hardware.HardwareTpuGeometryEvidenceSelfTest
+          java -cp "$RUNNER_TEMP/hardware-tests" \
+            ghidrassist.hardware.HardwareQsmGeometryEvidenceSelfTest
           java -cp "$RUNNER_TEMP/hardware-tests" \
             ghidrassist.hardware.ChipSelectModelSelfTest
           java -cp "$RUNNER_TEMP/hardware-tests" \
