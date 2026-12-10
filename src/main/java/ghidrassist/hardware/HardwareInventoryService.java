@@ -615,7 +615,7 @@ public final class HardwareInventoryService {
         for(Site site:sites) {
             if(!site.write ||
                     HardwareReportScope.isWatchdogServiceRegister(site.register) ||
-                    isGeometryOnlyNonInitializationRegister(site.register))
+                    HardwareReportScope.isGeometryOnlyPeripheralRegister(site.register))
                 continue;
             Function function=program.getFunctionManager().getFunctionContaining(site.pc);
             if(function==null)continue;
@@ -658,7 +658,7 @@ public final class HardwareInventoryService {
         for(Site site:sites){
             monitor.checkCancelled();
             if(HardwareReportScope.isWatchdogServiceRegister(site.register) ||
-                    isGeometryOnlyNonInitializationRegister(site.register))
+                    HardwareReportScope.isGeometryOnlyPeripheralRegister(site.register))
                 continue; // protocol/geometry evidence is not startup configuration
             Function f=program.getFunctionManager().getFunctionContaining(site.pc);
             if(f==null)continue; // UNKNOWN owning function: do not invent call ancestry
@@ -676,7 +676,7 @@ public final class HardwareInventoryService {
         for(HardwareCfgWriteAudit.Site s:flowStage.report().rawCfgMmioSites){
             monitor.checkCancelled();
             if(HardwareReportScope.isWatchdogServiceRegister(s.register()) ||
-                    isGeometryOnlyNonInitializationRegister(s.register()))
+                    HardwareReportScope.isGeometryOnlyPeripheralRegister(s.register()))
                 continue; // keep protocol/geometry evidence out of startup configuration
             sources.add(new HardwareStartupEvidenceMerge.Observation(
                 s.function(),s.pc(),s.address(),s.register(),
