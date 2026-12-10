@@ -1050,6 +1050,58 @@ public final class CodeBrowserMmioMain {
                     pitrRag.contains("actual period established") &&
                     !pitrRag.contains(picrSite.toString()),
                 "Focused real-Ghidra PITR RAG omitted source/caveat or mixed PICR site");
+            require(scan.overviewMarkdown.contains(
+                    "Port E/F data/direction/assignment sites: 8") &&
+                    scan.overviewMarkdown.contains(
+                        "do not establish physical pin logic"),
+                "Port E/F candidates or static-only caveat missing from focused overview");
+            String[] portFirstFields={"PE7=1","PE7=0","DDE7=1","PEPA7=1",
+                "PF7=1","PF7=0","DDF7=1","PFPA7=1"};
+            String[] portLastFields={"PE0=1","PE0=0","DDE0=1","PEPA0=1",
+                "PF0=1","PF0=0","DDF0=1","PFPA0=1"};
+            String[] portCaveats={"physical pin logic","physical pin logic",
+                "active pin direction","bus-control",
+                "physical pin logic","physical pin logic",
+                "active pin direction","MODCLK"};
+            for(int portIndex=0;portIndex<portRegisters.length;portIndex++) {
+                Address portSite=first.getAddressFactory()
+                    .getDefaultAddressSpace().getAddress(portSiteOffsets[portIndex]);
+                String register=portRegisters[portIndex];
+                int literal=portValues[portIndex];
+                require(scan.sites.stream().anyMatch(s->
+                        s.pc.equals(portSite) && s.register.equals(register) &&
+                        s.literal!=null && s.literal==literal),
+                    "Read-only scanner did not retain synthetic "+register+
+                        " full-byte literal");
+                String line=scan.detailsMarkdown.lines()
+                    .filter(item->item.contains(portSite.toString()) &&
+                        item.contains(register))
+                    .findFirst().orElseThrow(()->
+                        new AssertionError(register+
+                            " source-site line missing from Full Evidence"));
+                require(line.contains(portFirstFields[portIndex]) &&
+                        line.contains(portLastFields[portIndex]) &&
+                        line.contains(portCaveats[portIndex]) &&
+                        !line.contains("MM=") && !line.contains("IARB="),
+                    register+" source-site byte literal lost sourced fields/caveat: "+
+                        line);
+                String rag=ghidrassist.hardware.HardwareContextSelector.select(
+                    scan.markdown,"#hardware "+register+" port",2400);
+                require(rag.contains(register) &&
+                        rag.contains(portSite.toString()) &&
+                        rag.contains(portCaveats[portIndex]),
+                    "Focused real-Ghidra "+register+
+                        " RAG omitted its static source/caveat");
+                for(int other=0;other<portRegisters.length;other++) {
+                    if(other==portIndex)continue;
+                    Address otherSite=first.getAddressFactory()
+                        .getDefaultAddressSpace().getAddress(portSiteOffsets[other]);
+                    require(!rag.contains(otherSite.toString()),
+                        "Focused "+register+" RAG leaked "+portRegisters[other]+
+                            " source site");
+                }
+            }
+            result.addProperty("synthetic_port_ef_full_byte_sourced",true);
             result.addProperty("synthetic_picr_pitr_full_word_sourced",true);
             result.addProperty("synthetic_sypcr_full_byte_sourced",true);
             result.addProperty("synthetic_syncr_full_word_sourced",true);
