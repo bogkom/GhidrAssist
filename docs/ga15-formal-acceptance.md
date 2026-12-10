@@ -46,10 +46,13 @@ GA-15 roadmap criterion:
    authority.**
    Persisted findings/history are revision-bound, bounded and independently
    verifiable after CodeBrowser exit. Local Agentic review/checkpoint/binding
-   JSON is decoded as strict UTF-8 and structurally preflighted to at most 64
-   object/array nesting levels before Gson tree construction or recursive
-   canonicalization. Invalid bytes or excessive nesting cannot be normalized
-   into a different artifact. These files do not restore model state, grant
+   JSON is decoded as strict UTF-8 and passes the same shared streaming
+   structural preflight as Automation RPC before Gson tree construction or
+   recursive canonicalization: at most 64 object/array levels, no duplicate
+   decoded object keys, no trailing JSON, no malformed UTF-16 strings and no
+   oversized numeric tokens. Invalid bytes or ambiguous/unbounded structure
+   cannot be normalized into a different artifact. These files do not restore
+   model state, grant
    tool access, authorize Apply, or by themselves prove a complete new run.
 
 7. **The accepted path includes genuine Ghidra 12.1.4 and the full extension
