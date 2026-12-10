@@ -132,3 +132,22 @@ TPURAM geometry references remain in `scan.sites` and their focused RAG
 sections, are absent from `startupEvidence` and geometry-only function-role
 proposals, while `TRAMBAR` remains present in startup evidence.
 
+### Function-role defense for geometry-only rows
+
+The public function-naming proposal layer now independently refuses to assign
+a `CONFIGURE_TPURAM_TPU` semantic role from `TRAMBAR` together with
+geometry-only `TPUMCR/TRAMMCR/TRAMTST` observations. This duplicates the
+caller-side isolation added in the Analyze pipeline on purpose: a future or
+test caller cannot bypass that filter and recreate a review-ready function
+claim from table geometry alone.
+
+Such observations may still be retained as source references and may appear in
+register-name Review/RAG, but the function proposal remains
+`UNCLASSIFIED/EVIDENCE_TOO_WEAK`. The confidence threshold is now role-specific rather than a count of arbitrary
+distinct register names. Geometry-only `TPUMCR` and unrelated SIM port writes
+such as `PORTF0` therefore cannot pad a SIM-clock role:
+`SIMCR+SYNCR+TPUMCR` and `SIMCR+SYNCR+PORTF0` remain weak, while
+`SIMCR+SYNCR+SYPCR` can still form the existing review-only SIM-clock
+candidate. Chip-select confidence likewise counts only CSPAR/CSBAR/CSOR
+evidence. No runtime TPU/TPURAM state or function purpose is inferred.
+

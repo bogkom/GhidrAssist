@@ -41,6 +41,66 @@ public final class HardwareFunctionNamingReviewSelfTest {
         ok(HardwareFunctionNamingReview.propose(true,already,List.of()).get(0)
             .status==HardwareNamingReview.Status.ALREADY_NAMED,
             "preserve existing function names");
+        var geometryOnly=List.of(
+            obs(0x1800,0x1800,"TRAMBAR",true,"FUN_00001800"),
+            obs(0x1800,0x1802,"TPUMCR",true,"FUN_00001800"),
+            obs(0x1800,0x1804,"TRAMTST",true,"FUN_00001800"));
+        var geometryProposal=HardwareFunctionNamingReview.propose(
+            true,geometryOnly,List.of());
+        ok(geometryProposal.size()==1 &&
+            geometryProposal.get(0).status==
+                HardwareNamingReview.Status.EVIDENCE_TOO_WEAK &&
+            geometryProposal.get(0).role.equals("UNCLASSIFIED") &&
+            geometryProposal.get(0).proposedName.isEmpty() &&
+            geometryProposal.get(0).registers.contains("TPUMCR") &&
+            geometryProposal.get(0).registers.contains("TRAMBAR") &&
+            geometryProposal.get(0).registers.contains("TRAMTST"),
+            "geometry-only TPU/TPURAM rows cannot create a semantic function role");
+        ok(!HardwareFunctionNamingReview.toCsvRows(geometryProposal)
+                .contains("CONFIGURE_TPURAM_TPU") &&
+            !HardwareFunctionNamingReview.toCsvRows(geometryProposal)
+                .contains("REVIEW_REQUIRED"),
+            "geometry-only function evidence never exports a review-ready TPURAM/TPU role");
+
+        var fakeClockSupport=List.of(
+            obs(0x1900,0x1900,"SIMCR",true,"FUN_00001900"),
+            obs(0x1900,0x1902,"SYNCR",true,"FUN_00001900"),
+            obs(0x1900,0x1904,"TPUMCR",true,"FUN_00001900"));
+        var fakeClock=HardwareFunctionNamingReview.propose(
+            true,fakeClockSupport,List.of());
+        ok(fakeClock.size()==1 &&
+            fakeClock.get(0).role.equals("CONFIGURE_SIM_CLOCK") &&
+            fakeClock.get(0).status==
+                HardwareNamingReview.Status.EVIDENCE_TOO_WEAK &&
+            fakeClock.get(0).proposedName.isEmpty(),
+            "geometry-only third register cannot satisfy SIM clock role confidence");
+
+        var portPaddedClock=List.of(
+            obs(0x1980,0x1980,"SIMCR",true,"FUN_00001980"),
+            obs(0x1980,0x1982,"SYNCR",true,"FUN_00001980"),
+            obs(0x1980,0x1984,"PORTF0",true,"FUN_00001980"));
+        var portPadded=HardwareFunctionNamingReview.propose(
+            true,portPaddedClock,List.of());
+        ok(portPadded.size()==1 &&
+            portPadded.get(0).role.equals("CONFIGURE_SIM_CLOCK") &&
+            portPadded.get(0).status==
+                HardwareNamingReview.Status.EVIDENCE_TOO_WEAK &&
+            portPadded.get(0).proposedName.isEmpty(),
+            "unrelated SIM port write cannot pad SIM clock role confidence");
+
+        var realClockSupport=List.of(
+            obs(0x1a00,0x1a00,"SIMCR",true,"FUN_00001A00"),
+            obs(0x1a00,0x1a02,"SYNCR",true,"FUN_00001A00"),
+            obs(0x1a00,0x1a04,"SYPCR",true,"FUN_00001A00"));
+        var realClock=HardwareFunctionNamingReview.propose(
+            true,realClockSupport,List.of());
+        ok(realClock.size()==1 &&
+            realClock.get(0).role.equals("CONFIGURE_SIM_CLOCK") &&
+            realClock.get(0).status==
+                HardwareNamingReview.Status.REVIEW_REQUIRED &&
+            realClock.get(0).proposedName.contains("CONFIGURE_SIM_CLOCK"),
+            "three role-specific SIM registers retain review-ready clock role");
+
         var weak=List.of(
             obs(0x2000,0x2000,"SIMCR",true,"FUN_00002000"),
             obs(0x2000,0x2002,"SYNCR",true,"FUN_00002000"));
