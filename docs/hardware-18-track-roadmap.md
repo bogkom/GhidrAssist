@@ -7199,6 +7199,32 @@ Review/Apply authority.
   omission and unrelated runner failures (APT/openbox, Maven 429); the final
   exact HEAD completed all 42 workflows successfully.
 
+- [PR #567](https://github.com/bogkom/GhidrAssist/pull/567), exact HEAD
+  `d59d716c8fdd29073eed296f4cec1815273e83a2`, **42/42 pull-request
+  workflows SUCCESS**, squash-merged as
+  `4c46a72dd5518e6f40eb0eaaef99c26d7f11441d`. The fail-closed
+  partition is extended from SIM to the complete concrete MC68332 profile:
+  all 237 modeled rows must classify exactly once as 38 initialization,
+  1 read-only status, 1 watchdog-service, 2 CSPAR pin-assignment or 195
+  geometry-only rows. Canonical SIM/TPURAM/QSM/TPU geometry guards are
+  revalidated before the device-wide partition is published; generic CPU32
+  publishes no MC68332 device partition. Three initial real-Ghidra jobs
+  failed before compilation because Maven Central returned HTTP 429; only
+  those failed jobs were rerun on the same HEAD and all three passed, giving
+  the final 42/42 exact-head result.
+- [PR #568](https://github.com/bogkom/GhidrAssist/pull/568), exact HEAD
+  `024fe85fff97ee51968a3ea0669656d5fe78f18a`, **4/4 pull-request
+  workflows SUCCESS**, squash-merged as
+  `04a7d24171873642200d925bae2d7ab3c6bffa7c`. The combined
+  GA-02/03 + GA-12 real-Ghidra branch/checkpoint workflow is migrated from
+  raw `gradlew buildExtension` to the existing pinned network policy and
+  bounded dependency-HTTP-429 retry helper. The GA-17 source contract now
+  freezes 12 migrated genuine-Ghidra workflows. Retry remains fail-closed:
+  only explicit dependency-resolution 429 failures are retried; compile,
+  test, configuration and integrity failures remain immediate failures.
+  The same pinned Ghidra 12.1.4 archive SHA-256, Java 25, isolated root,
+  real branch-cache integration and artifact assertions remain unchanged.
+
 **Scope/limits:** geometry/service/status/CSPAR partition rows remain static
 source and presentation provenance. They do not establish peripheral register
 values, queue/parameter contents, active TPU/QSM/TPURAM/SIM state, instruction
