@@ -970,6 +970,62 @@ public final class CodeBrowserMmioMain {
                     sypcrRag.contains("first accepted write NOT PROVEN") &&
                     !sypcrRag.contains("MM=1"),
                 "Focused real-Ghidra SYPCR RAG omitted source/caveat or leaked SIMCR state");
+            require(scan.sites.stream().anyMatch(s->
+                    s.pc.equals(picrSite) &&
+                    s.register.equals("PICR") && s.literal!=null &&
+                    s.literal==0x07ff),
+                "Read-only scanner did not retain synthetic PICR full-word literal");
+            require(scan.sites.stream().anyMatch(s->
+                    s.pc.equals(pitrSite) &&
+                    s.register.equals("PITR") && s.literal!=null &&
+                    s.literal==0x01a5),
+                "Read-only scanner did not retain synthetic PITR full-word literal");
+            require(scan.overviewMarkdown.contains("PICR periodic-IRQ sites: 1") &&
+                    scan.overviewMarkdown.contains("PITR periodic-timer sites: 1") &&
+                    scan.overviewMarkdown.contains(
+                        "do not establish an active interrupt, vector, ISR"),
+                "PICR/PITR candidates or static-only caveat missing from focused overview");
+            String picrSiteLine=scan.detailsMarkdown.lines()
+                .filter(line->line.contains(picrSite.toString()) &&
+                    line.contains("PICR"))
+                .findFirst().orElseThrow(()->
+                    new AssertionError("PICR source-site line missing from Full Evidence"));
+            require(picrSiteLine.contains("PIRQL=0x7") &&
+                    picrSiteLine.contains("PIV=0xFF") &&
+                    picrSiteLine.contains("no active interrupt, vector, timer, ISR") &&
+                    !picrSiteLine.contains("MM=") &&
+                    !picrSiteLine.contains("IARB="),
+                "PICR source-site literal lost sourced fields/caveat: "+
+                picrSiteLine);
+            String pitrSiteLine=scan.detailsMarkdown.lines()
+                .filter(line->line.contains(pitrSite.toString()) &&
+                    line.contains("PITR"))
+                .findFirst().orElseThrow(()->
+                    new AssertionError("PITR source-site line missing from Full Evidence"));
+            require(pitrSiteLine.contains("PTP=1") &&
+                    pitrSiteLine.contains("PITM=0xA5") &&
+                    pitrSiteLine.contains("actual period established") &&
+                    !pitrSiteLine.contains("MM=") &&
+                    !pitrSiteLine.contains("IARB="),
+                "PITR source-site literal lost sourced fields/caveat: "+
+                pitrSiteLine);
+            String picrRag=ghidrassist.hardware.HardwareContextSelector.select(
+                scan.markdown,"#hardware PICR periodic interrupt",2400);
+            require(picrRag.contains("PICR") &&
+                    picrRag.contains(picrSite.toString()) &&
+                    picrRag.contains("PIRQL=0x7") &&
+                    picrRag.contains("no active interrupt") &&
+                    !picrRag.contains(pitrSite.toString()),
+                "Focused real-Ghidra PICR RAG omitted source/caveat or mixed PITR site");
+            String pitrRag=ghidrassist.hardware.HardwareContextSelector.select(
+                scan.markdown,"#hardware PITR timer period",2400);
+            require(pitrRag.contains("PITR") &&
+                    pitrRag.contains(pitrSite.toString()) &&
+                    pitrRag.contains("PITM=0xA5") &&
+                    pitrRag.contains("actual period established") &&
+                    !pitrRag.contains(picrSite.toString()),
+                "Focused real-Ghidra PITR RAG omitted source/caveat or mixed PICR site");
+            result.addProperty("synthetic_picr_pitr_full_word_sourced",true);
             result.addProperty("synthetic_sypcr_full_byte_sourced",true);
             result.addProperty("synthetic_syncr_full_word_sourced",true);
             result.addProperty("synthetic_simcr_site",true);
