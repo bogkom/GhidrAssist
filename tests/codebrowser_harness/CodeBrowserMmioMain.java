@@ -588,6 +588,10 @@ public final class CodeBrowserMmioMain {
                 .getAddress(0x210);
             Address qsmQueueSite=first.getAddressFactory().getDefaultAddressSpace()
                 .getAddress(0x220);
+            Address tramMcrSite=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x230);
+            Address tramTestSite=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x240);
             long[] portSiteOffsets={0x100L,0x110L,0x120L,0x130L,
                 0x140L,0x150L,0x160L,0x170L};
             String[] portRegisters={"PORTE0","PORTE1","DDRE","PEPAR",
@@ -749,6 +753,26 @@ public final class CodeBrowserMmioMain {
                             qsmSite,qsmSite.add(9)),
                         ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
                         "Failed to create synthetic "+qsmNames[qsmIndex]+
+                            " geometry function");
+                }
+                Address[] tramSites={tramMcrSite,tramTestSite};
+                String[] tramNames={"TRAMMCR","TRAMTST"};
+                for(int tramIndex=0;tramIndex<tramSites.length;tramIndex++) {
+                    Address tramSite=tramSites[tramIndex];
+                    require(new DisassembleCommand(tramSite,null,false)
+                        .applyTo(first,TaskMonitor.DUMMY),
+                        "Failed to disassemble synthetic "+tramNames[tramIndex]+
+                            " geometry source");
+                    require(new DisassembleCommand(tramSite.add(8),null,false)
+                        .applyTo(first,TaskMonitor.DUMMY),
+                        "Failed to disassemble synthetic "+tramNames[tramIndex]+
+                            " RTS");
+                    require(first.getFunctionManager().createFunction(
+                        "FUN_"+String.format("%08X",tramSite.getOffset()),
+                        tramSite,new ghidra.program.model.address.AddressSet(
+                            tramSite,tramSite.add(9)),
+                        ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
+                        "Failed to create synthetic "+tramNames[tramIndex]+
                             " geometry function");
                 }
                 require(new DisassembleCommand(csbarSite,null,false)
