@@ -25,7 +25,7 @@ public final class HardwareContextSelector {
     private static final Pattern REGISTERS=Pattern.compile(
         "(?iu)\\b(SIMCR|SYNCR|SYPCR|RSR|SWSR|PORTE[01]|DDRE|PEPAR|PORTF[01]|DDRF|PFPAR|"+
         "CSPAR\\d?|CSBAR(?:BT|\\d+)?|CSOR(?:BT|\\d+)?|"+
-        "TRAMBAR|TRAMMCR|QSMCR|TPUMCR|PITR|PICR|VBR)\\b");
+        "TRAMBAR|TRAMMCR|TRAMTST|QSMCR|TPUMCR|PITR|PICR|VBR)\\b");
     private static final Pattern TPU_REGISTERS=Pattern.compile(
         "(?iu)\\b(TPUMCR|TCR|DSCR|DSSR|TICR|CIER|CFSR[0-3]|HSQR[01]|"+
         "HSRR[01]|CPR[01]|CISR|LR|SGLR|DCNR|TPU_CH(?:[0-9]|1[0-5])_P[0-7])\\b");
