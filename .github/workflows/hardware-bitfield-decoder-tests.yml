@@ -102,6 +102,7 @@ jobs:
             src/test/java/ghidrassist/hardware/HardwareSimD2RegisterWitnessSelfTest.java \
             src/main/java/ghidrassist/hardware/HardwareSimAuxGeometryEvidence.java \
             src/test/java/ghidrassist/hardware/HardwareSimAuxGeometryEvidenceSelfTest.java \
+            src/main/java/ghidrassist/hardware/HardwareReportScope.java \
             src/main/java/ghidrassist/hardware/HardwareSimEvidencePartitionAudit.java \
             src/test/java/ghidrassist/hardware/HardwareSimEvidencePartitionAuditSelfTest.java \
             src/main/java/ghidrassist/hardware/HardwareSimChipSelectTableWitness.java \
