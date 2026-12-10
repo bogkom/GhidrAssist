@@ -378,6 +378,24 @@ not widen any acceptance claim or write authority.
   leakage. RSR remains outside initialization scope because it is read-only
   reset-status evidence.
 
+- [PR #540](https://github.com/bogkom/GhidrAssist/pull/540), exact HEAD
+  `97cc51e51b562392a37e07fc2b8322d5d6315db6`, **44/44 pull-request
+  workflows SUCCESS**, squash-merged as
+  `4b3852a7f3f1f583865d66fea077f44cee5888aa`. The already reviewed
+  MC68332 Port E/F definitions are now visible in focused read-only
+  Analyze/Overview/Full Evidence/RAG for exact direct full-byte immediate
+  writes to `PORTE0/1`, `DDRE`, `PEPAR`, `PORTF0/1`, `DDRF` and
+  `PFPAR`. The genuine Ghidra 12.1.4 CodeBrowser fixture contains eight
+  isolated `MOVE.B` sources and verifies register-specific sourced fields,
+  focused RAG isolation and explicit no-physical-pin/direction/bus-control/
+  IRQ/MODCLK-state caveats. Byte-wide Port E/F evidence remains outside the
+  separate 16-bit MM/CS consensus and does not widen Review/Apply authority.
+  Three first-attempt real-Ghidra jobs were externally blocked during
+  dependency resolution by Maven Central HTTP 429 before their tests ran;
+  only those failed jobs were rerun on the **same exact HEAD**, and all three
+  then completed the full Ghidra integration successfully. The final exact
+  HEAD set is 44/44 SUCCESS.
+
 **Scope/limits:** the hardening changes recorded in this checkpoint are
 transfer/completeness/source-isolation/input-contract, local-file/transport,
 launcher process-identity, synthetic-test capability, strict local/RPC JSON
