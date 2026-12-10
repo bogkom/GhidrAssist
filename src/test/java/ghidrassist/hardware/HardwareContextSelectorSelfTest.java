@@ -157,6 +157,25 @@ public final class HardwareContextSelectorSelfTest {
             !rsrRag.contains("EXT=") && !rsrRag.contains("POW="),
             "focused RSR RAG retains source reference without fabricated status byte");
 
+        String swsrReport="## Software-watchdog service source writes (SWSR)\n\n"+
+            "- STATIC SOURCE ORDER ONLY; no execution/timing/success is inferred\n"+
+            "- `00000190` SWSR `0xFFFA27` — WRITE SOURCE; source literal 0x55; "+
+            "`MOVE.B #0x55,(0x00FFFA27).L`\n"+
+            "- `0000019a` SWSR `0xFFFA27` — WRITE SOURCE; source literal 0xAA; "+
+            "`MOVE.B #0xAA,(0x00FFFA27).L`; STATIC 55-AA SOURCE-ORDER CANDIDATE "+
+            "after PC 0x00000190; no execution/timing/success is inferred\n"+
+            "- `000001b0` SYPCR `0xFFFA21` — WRITE; 0xAC\n";
+        String swsrRag=HardwareContextSelector.select(
+            swsrReport,"#hardware SWSR watchdog service",1800);
+        ok(swsrRag.contains("SWSR") &&
+            swsrRag.contains("00000190") && swsrRag.contains("0000019a") &&
+            swsrRag.contains("source literal 0x55") &&
+            swsrRag.contains("source literal 0xAA") &&
+            swsrRag.contains("STATIC 55-AA SOURCE-ORDER CANDIDATE") &&
+            swsrRag.contains("no execution/timing/success") &&
+            !swsrRag.contains("000001b0") && !swsrRag.contains("SWE=1"),
+            "focused SWSR RAG retains both service-source writes and no-success caveat");
+
         String portReport="## Function-local evidence\n"+
             "### porte @ 00000100\n"+
             "- `00000100` PORTE0 `0xFFFA11` — WRITE; 0x81; "+
