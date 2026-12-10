@@ -27,4 +27,16 @@ public final class HardwareReportScope {
     public static boolean isWatchdogServiceRegister(String name) {
         return "SWSR".equals(name);
     }
+
+    /**
+     * Source-backed peripheral rows whose current contract is geometry/reference
+     * only. TRAMBAR is deliberately excluded because it remains a focused
+     * initialization register.
+     */
+    public static boolean isGeometryOnlyPeripheralRegister(String name) {
+        if(name==null || isInitializationRegister(name))return false;
+        return HardwareTpuRamGeometryEvidence.isTpuRamRegisterName(name) ||
+            HardwareTpuGeometryEvidence.isTpuRegisterName(name) ||
+            HardwareQsmGeometryEvidence.isQsmRegisterName(name);
+    }
 }
