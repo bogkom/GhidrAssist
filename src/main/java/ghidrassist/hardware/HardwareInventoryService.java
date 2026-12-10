@@ -116,23 +116,39 @@ public final class HardwareInventoryService {
         for(Object o:obj)if(o instanceof Address a)return a.getOffset();
         return -1;
     }
-    private static Integer literalWord(Instruction i,long target) {
-        if(i.getNumOperands()<1)return null;
+    private static Integer literalRegister(Instruction i,long target,int widthBits) {
+        if(i.getNumOperands()<1 ||
+                widthBits!=8 && widthBits!=16 && widthBits!=32)return null;
         int last=i.getNumOperands()-1;
         String dest=i.getDefaultOperandRepresentation(last);
         if(dest==null || dest.contains("#") || referenceDestination(i,last)!=target)
             return null;
-        if(!i.getMnemonicString().toUpperCase(Locale.ROOT).endsWith(".W"))
+        String suffix=switch(widthBits){
+            case 8 -> ".B";
+            case 16 -> ".W";
+            case 32 -> ".L";
+            default -> throw new AssertionError();
+        };
+        if(!i.getMnemonicString().toUpperCase(Locale.ROOT).endsWith(suffix))
             return null;
         if(i.getNumOperands()==1 && mnemonic(i).equals("CLR"))
             return 0;
         if(i.getNumOperands()==2 && mnemonic(i).equals("MOVE")){
             String source=i.getDefaultOperandRepresentation(0);
             Scalar s=i.getScalar(0);
-            if(source!=null && source.trim().startsWith("#") && s!=null)
-                return (int)(s.getUnsignedValue()&0xffff);
+            if(source!=null && source.trim().startsWith("#") && s!=null){
+                long mask=widthBits==32?0xffffffffL:(1L<<widthBits)-1;
+                return (int)(s.getUnsignedValue()&mask);
+            }
         }
         return null;
+    }
+    private static int sourcedLiteralWidth(String register) {
+        return switch(register){
+            case "SIMCR","SYNCR" -> 16;
+            case "SYPCR" -> 8;
+            default -> 0;
+        };
     }
     private static boolean knownWrite(Instruction i,long target){
         int last=i.getNumOperands()-1;
@@ -184,7 +200,7 @@ public final class HardwareInventoryService {
                 boolean write=knownWrite(i,record.getKey());
                 String key=i.getAddress()+"/"+record.getKey();
                 Site current=new Site(i.getAddress(),record.getKey(),record.getValue().name,
-                    fn,i.toString(),write,write?literalWord(i,record.getKey()):null);
+                    fn,i.toString(),write,write?literalRegister(i,record.getKey(),record.getValue().widthBits):null);
                 found.putIfAbsent(key,current);
             }
         }
@@ -217,7 +233,7 @@ public final class HardwareInventoryService {
             Function f=program.getFunctionManager().getFunctionContaining(i.getAddress());
             String fn=f==null?"<unrecognized>":f.getName()+" @ "+f.getEntryPoint();
             found.put(key,new Site(i.getAddress(),addr,reg.name,fn,i.toString(),true,
-                literalWord(i,addr)));
+                literalRegister(i,addr,reg.widthBits)));
         }
         List<Site> sites=new ArrayList<>(found.values());
         sites.sort(Comparator.comparing((Site s)->s.function)
@@ -250,8 +266,8 @@ public final class HardwareInventoryService {
         // A numeric claim alone does not authenticate a PDF or edition.
         md.append(HardwareBitfieldSourceLedger.inspect(concreteDevice ?
             profile : HardwareProfiles.cpu32Family()).markdown());
-        md.append("## Initialization/memory-map evidence (SIMCR/MM, TRAMBAR, CSBAR, CSOR, VBR)\n\n")
-          .append("CSPAR contributes to conditional chip-select decoding but is not listed as a separate register site.\n\nMC68332 sourced bitfields are shown only for exact full-word literal SIMCR/SYNCR MOVEs; they are static candidate values, not proven execution, clock operation or latched MM state.\n\n");
+        md.append("## Initialization/memory-map evidence (SIMCR/MM, SYNCR, SYPCR, TRAMBAR, CSBAR, CSOR, VBR)\n\n")
+          .append("CSPAR contributes to conditional chip-select decoding but is not listed as a separate register site.\n\nMC68332 sourced bitfields are shown only for exact full-register immediate MOVEs: 16-bit SIMCR/SYNCR and 8-bit SYPCR. They are static candidate values, not proven execution, clock/watchdog operation, first accepted write or latched MM state.\n\n");
         for(Map.Entry<String,List<Site>> group:grouped.entrySet()){
             monitor.checkCancelled();
             if(group.getValue().stream().noneMatch(site->
@@ -291,16 +307,19 @@ public final class HardwareInventoryService {
                       .append(site.write?"WRITE":"READ/REFERENCE")
                       .append("; ").append(site.literal==null?"value UNKNOWN":hex(site.literal,4))
                       .append("; `").append(site.asm).append("`");
-                    // Only a literal full-width word MOVE supports exact SIMCR
-                    // bit decoding. Byte/indirect/derived writes remain UNKNOWN.
+                    // Decode only exact full-register immediate MOVEs whose
+                    // literal was proven above. Partial/indirect/derived writes
+                    // stay UNKNOWN. SYPCR is byte-wide and write-once after reset.
+                    int sourcedWidth=sourcedLiteralWidth(site.register);
+                    String sourcedMove=sourcedWidth==8?"MOVE\\.B\\s+#.*":
+                        sourcedWidth==16?"MOVE\\.W\\s+#.*":"";
                     if (concreteDevice && site.write && site.literal != null &&
-                            ("SIMCR".equals(site.register) ||
-                             "SYNCR".equals(site.register)) &&
+                            sourcedWidth!=0 &&
                             site.asm.stripLeading().toUpperCase(Locale.ROOT)
-                                .matches("MOVE\\.W\\s+#.*")) {
+                                .matches(sourcedMove)) {
                         md.append("; ")
                           .append(HardwareBitfieldDecoder.decode(
-                              profile,site.register,site.literal,16).summary());
+                              profile,site.register,site.literal,sourcedWidth).summary());
                     }
                     md.append("\n");
                 }
