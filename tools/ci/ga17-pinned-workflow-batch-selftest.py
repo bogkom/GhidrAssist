@@ -17,6 +17,8 @@ NO_HEADLESS_STATUS_MARKER = {
     "ga13-receipt-failclosed.yml",
     "plugin-package-registration-tests.yml",
     "publish-ghidra-release.yml",
+    "ga12-isolated-project-copy.yml",
+    "hardware-vector-reset-correlation.yml",
 }
 NETWORK = 'bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"'
 RETRY = 'bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"'
