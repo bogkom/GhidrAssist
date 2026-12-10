@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Canonical read-only MC68332 QSM geometry view.
@@ -42,7 +43,7 @@ public final class HardwareQsmGeometryEvidence {
     private record Spec(String name,int offset,int width,
             HardwareProfiles.Access access) {}
 
-    private static List<Spec> specs() {
+    private static List<Spec> buildSpecs() {
         var out=new ArrayList<Spec>();
         var s=HardwareProfiles.Access.SUPERVISOR;
         var su=HardwareProfiles.Access.CONFIGURABLE_SUPERVISOR_USER;
@@ -68,10 +69,16 @@ public final class HardwareQsmGeometryEvidence {
         return List.copyOf(out);
     }
 
+    private static final List<Spec> SPECS=buildSpecs();
+    private static final Set<String> NAME_SET=SPECS.stream()
+        .map(Spec::name).collect(java.util.stream.Collectors.toUnmodifiableSet());
+
+    private static List<Spec> specs() {
+        return SPECS;
+    }
+
     public static boolean isQsmRegisterName(String name) {
-        if(name==null)return false;
-        for(Spec spec:specs())if(spec.name().equals(name))return true;
-        return false;
+        return name!=null && NAME_SET.contains(name);
     }
 
     public static Report inspect(HardwareProfiles.Profile profile) {
