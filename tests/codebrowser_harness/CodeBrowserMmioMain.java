@@ -566,6 +566,8 @@ public final class CodeBrowserMmioMain {
                 .getAddress(0x20);
             Address clockSite=first.getAddressFactory().getDefaultAddressSpace()
                 .getAddress(0x30);
+            Address sypcrSite=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0xf0);
             Address csbarSite=first.getAddressFactory().getDefaultAddressSpace()
                 .getAddress(0x50);
             // The fixture, never a private project, is the ONLY write target.
@@ -595,6 +597,18 @@ public final class CodeBrowserMmioMain {
                         clockSite,clockSite.add(9)),
                     ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
                     "Failed to create separate SYNCR synthetic function");
+                require(new DisassembleCommand(sypcrSite,null,false)
+                    .applyTo(first,TaskMonitor.DUMMY),
+                    "Failed to disassemble synthetic SYPCR MOVE.B");
+                require(new DisassembleCommand(sypcrSite.add(8),null,false)
+                    .applyTo(first,TaskMonitor.DUMMY),
+                    "Failed to disassemble synthetic SYPCR RTS");
+                require(first.getFunctionManager().createFunction(
+                    "FUN_000000F0",sypcrSite,
+                    new ghidra.program.model.address.AddressSet(
+                        sypcrSite,sypcrSite.add(9)),
+                    ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
+                    "Failed to create separate SYPCR synthetic function");
                 require(new DisassembleCommand(csbarSite,null,false)
                     .applyTo(first,TaskMonitor.DUMMY),
                     "Failed to decode synthetic MC68332 CSBAR0 MOVE.W");
@@ -895,6 +909,40 @@ public final class CodeBrowserMmioMain {
             require(scan.detailsMarkdown.contains("| SYNCR | STEXT |") &&
                     scan.detailsMarkdown.contains("source-page-claimed"),
                 "SYNCR bitfield source ledger missing in real Ghidra Full Evidence");
+            require(scan.sites.stream().anyMatch(s->
+                    s.pc.equals(sypcrSite) &&
+                    s.register.equals("SYPCR") && s.literal!=null &&
+                    s.literal==0xac),
+                "Read-only scanner did not retain synthetic SYPCR full-byte literal");
+            require(scan.overviewMarkdown.contains(
+                    "SYPCR protection/watchdog sites: 1"),
+                "SYPCR candidate not included in focused MCU overview");
+            String sypcrSiteLine=scan.detailsMarkdown.lines()
+                .filter(line->line.contains(sypcrSite.toString()) &&
+                    line.contains("SYPCR"))
+                .findFirst().orElseThrow(()->
+                    new AssertionError("SYPCR source-site line missing from Full Evidence"));
+            require(sypcrSiteLine.contains("SWE=1") &&
+                    sypcrSiteLine.contains("SWP=0") &&
+                    sypcrSiteLine.contains("SWT=0x2") &&
+                    sypcrSiteLine.contains("HME=1") &&
+                    sypcrSiteLine.contains("BME=1") &&
+                    sypcrSiteLine.contains("BMT=0x0") &&
+                    sypcrSiteLine.contains("write-once after reset") &&
+                    sypcrSiteLine.contains("first accepted write NOT PROVEN") &&
+                    sypcrSiteLine.contains("watchdog enablement") &&
+                    !sypcrSiteLine.contains("MM=") &&
+                    !sypcrSiteLine.contains("IARB="),
+                "SYPCR source-site byte literal lost sourced fields/caveats: "+
+                sypcrSiteLine);
+            String sypcrRag=ghidrassist.hardware.HardwareContextSelector.select(
+                scan.markdown,"#hardware SYPCR watchdog",2400);
+            require(sypcrRag.contains("SYPCR") &&
+                    sypcrRag.contains(sypcrSite.toString()) &&
+                    sypcrRag.contains("first accepted write NOT PROVEN") &&
+                    !sypcrRag.contains("MM=1"),
+                "Focused real-Ghidra SYPCR RAG omitted source/caveat or leaked SIMCR state");
+            result.addProperty("synthetic_sypcr_full_byte_sourced",true);
             result.addProperty("synthetic_syncr_full_word_sourced",true);
             result.addProperty("synthetic_simcr_site",true);
             String before=instruction.toString();
