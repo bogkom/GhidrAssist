@@ -794,9 +794,11 @@ Even a retained `$55->$AA` pair proves none of the dynamic requirements:
 instruction execution, feasible control flow, SWE=1, completion before timeout,
 successful service, avoidance of watchdog reset, or any device readback.
 SWSR therefore remains outside the initialization-site count, sourced bitfield
-decoder, MM/CS consensus and configuration-state claims. The Overview reports
-only its separate source-site count; exact pair evidence remains in Full
-Evidence.
+decoder, MM/CS consensus and configuration-state claims. The `$55->$AA`
+meaning is applied only after explicit MC68332 selection; generic CPU32 survey
+mode retains SWSR-address/literal source rows but refuses device-specific
+service-sequence semantics. The Overview reports only its separate source-site
+count; exact pair evidence remains in Full Evidence.
 
 Focused `#hardware SWSR` RAG can retrieve the SWSR source rows and the same
 static-candidate caveat without mixing SYPCR or RSR evidence. The real Ghidra
