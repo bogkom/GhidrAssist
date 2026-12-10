@@ -23,7 +23,7 @@ public final class HardwareContextSelector {
     private static final Set<String> STOP=Set.of("the","and","for","with","czy","jak","gdzie",
         "oraz","tego","firmware","ghidra","adres","ktore","which","from","where","what");
     private static final Pattern REGISTERS=Pattern.compile(
-        "(?iu)\\b(SIMCR|SYNCR|RSR|CSPAR\\d?|CSBAR(?:BT|\\d+)?|CSOR(?:BT|\\d+)?|"+
+        "(?iu)\\b(SIMCR|SYNCR|SYPCR|RSR|CSPAR\\d?|CSBAR(?:BT|\\d+)?|CSOR(?:BT|\\d+)?|"+
         "TRAMBAR|TRAMMCR|QSMCR|TPUMCR|PITR|PICR|VBR)\\b");
     private static final Pattern FIELD_CITATION=Pattern.compile(
         "(?iu)^\\|\\s*(SIMCR|SYNCR)\\s*\\|\\s*[A-Z0-9_]+\\s*\\|");
