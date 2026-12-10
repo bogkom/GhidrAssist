@@ -283,10 +283,15 @@ public final class HardwareInventoryService {
             .append(sites.stream().filter(s->
                 HardwareReportScope.isReadOnlyStatusRegister(s.register)).count())
             .append("\n")
+          .append("- Watchdog-service register reference sites shown: ")
+            .append(sites.stream().filter(s->
+                HardwareReportScope.isWatchdogServiceRegister(s.register)).count())
+            .append("\n")
           .append("- Other MCU register references: ")
             .append(sites.stream().filter(s->
                 !HardwareReportScope.isInitializationRegister(s.register) &&
-                !HardwareReportScope.isReadOnlyStatusRegister(s.register)).count())
+                !HardwareReportScope.isReadOnlyStatusRegister(s.register) &&
+                !HardwareReportScope.isWatchdogServiceRegister(s.register)).count())
             .append(" (retained internally; definitions available in Review / Apply)\n")
           .append("- Firmware origin: currently loaded Ghidra project, NOT a device readback\n")
           .append("- MCU identity, active MM map, reached branches, connected chips and memory wiring: **NOT VERIFIED**\n")
@@ -375,6 +380,73 @@ public final class HardwareInventoryService {
                     md.append(ChipSelectTable.markdown(values, false));
                 }
                 md.append("\n");
+            }
+        }
+        long swsrReferences=sites.stream().filter(site->
+            HardwareReportScope.isWatchdogServiceRegister(site.register)).count();
+        if(swsrReferences>0) {
+            md.append("## SWSR software-watchdog service source references\n\n")
+              .append("- **STATIC FIRMWARE SOURCE ONLY**. These are Listing/XREF ")
+              .append("references to the SWSR address, not proof that the watchdog ")
+              .append("is enabled, that a write executes, or that a service completes ")
+              .append("before timeout.\n");
+            for(Site site:sites) {
+                if(!HardwareReportScope.isWatchdogServiceRegister(site.register))
+                    continue;
+                md.append("- `").append(site.pc).append("` SWSR `")
+                  .append(hex(site.registerAddress,6)).append("` — ")
+                  .append(site.write?"WRITE SOURCE":"READ/REFERENCE SOURCE");
+                if(site.literal!=null)
+                    md.append("; source literal ").append(hex(site.literal,2));
+                md.append("; `").append(site.asm).append("`");
+                if(!concreteDevice)
+                    md.append("; raw address/value source only — MC68332 service ")
+                      .append("semantics NOT selected");
+                md.append("\n");
+            }
+            md.append("\n");
+            if(concreteDevice) {
+                List<HardwareWatchdogServiceSource.Write> serviceWrites=
+                    new ArrayList<>();
+                int omittedServiceWrites=0;
+                for(Site site:sites) {
+                    if(!HardwareReportScope.isWatchdogServiceRegister(site.register) ||
+                            !site.write)continue;
+                    Function function=program.getFunctionManager()
+                        .getFunctionContaining(site.pc);
+                    long pc=site.pc.getOffset();
+                    long entry=function==null?-1:
+                        function.getEntryPoint().getOffset();
+                    if(function==null || entry<0 || entry>0xffffffL ||
+                            pc<entry || pc>0xffffffL || (entry&1)!=0 || (pc&1)!=0 ||
+                            serviceWrites.size()>=
+                                HardwareWatchdogServiceSource.MAX_WRITES) {
+                        omittedServiceWrites++;
+                        continue;
+                    }
+                    Instruction instruction=program.getListing()
+                        .getInstructionAt(site.pc);
+                    int last=instruction==null?-1:
+                        instruction.getNumOperands()-1;
+                    boolean exactDirectByte=
+                        instruction!=null && last>=1 &&
+                        mnemonic(instruction).equals("MOVE") &&
+                        instruction.getMnemonicString()
+                            .toUpperCase(Locale.ROOT).endsWith(".B") &&
+                        referenceDestination(instruction,last)==
+                            site.registerAddress &&
+                        literalRegister(instruction,site.registerAddress,8)!=null &&
+                        java.util.Objects.equals(
+                            literalRegister(instruction,site.registerAddress,8),
+                            site.literal);
+                    serviceWrites.add(new HardwareWatchdogServiceSource.Write(
+                        entry,pc,site.literal,exactDirectByte));
+                }
+                md.append(HardwareWatchdogServiceSource.inspect(
+                    serviceWrites,omittedServiceWrites).markdown());
+            } else {
+                md.append("- Explicit MC68332 selection is required before ")
+                  .append("the publisher-pinned $55->$AA meaning is applied.\n\n");
             }
         }
         long rsrReferences=sites.stream().filter(site->
