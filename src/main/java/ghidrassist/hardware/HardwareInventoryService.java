@@ -312,9 +312,9 @@ public final class HardwareInventoryService {
                 !HardwareReportScope.isInitializationRegister(s.register) &&
                 !HardwareReportScope.isReadOnlyStatusRegister(s.register) &&
                 !HardwareReportScope.isWatchdogServiceRegister(s.register) &&
-                tpuRamGeometry.row(s.register)==null &&
-                tpuGeometry.row(s.register)==null &&
-                qsmGeometry.row(s.register)==null).count())
+                !(concreteDevice &&
+                    HardwareReportScope.isGeometryOnlyPeripheralRegister(
+                        s.register))).count())
             .append(" (retained internally; definitions available in Review / Apply)\n")
           .append("- Firmware origin: currently loaded Ghidra project, NOT a device readback\n")
           .append("- MCU identity, active MM map, reached branches, connected chips and memory wiring: **NOT VERIFIED**\n")
