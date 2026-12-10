@@ -1575,6 +1575,13 @@ public final class CodeBrowserMmioMain {
                     !cspar1Rag.contains(cspar0Site.toString()),
                 "Focused real-Ghidra CSPAR1 RAG mixed shared source sites");
             require(scan.detailsMarkdown.contains(
+                    "MC68332 device evidence partition audit: 237 of 237 modeled register rows classified exactly once") &&
+                    scan.detailsMarkdown.contains(
+                        "Modeled register rows: 237; initialization: 38; read-only status: 1; watchdog service: 1; CSPAR pin-assignment: 2; geometry-only: 195.") &&
+                    scan.detailsMarkdown.contains(
+                        "SOURCE/PRESENTATION PARTITION ONLY"),
+                "Full MC68332 device evidence partition audit missing in real Ghidra");
+            require(scan.detailsMarkdown.contains(
                     "SIM evidence partition audit: 50 of 50 modeled SIM rows classified exactly once") &&
                     scan.detailsMarkdown.contains(
                         "Modeled SIM rows: 50; initialization: 37; read-only status: 1; watchdog service: 1; CSPAR pin-assignment: 2; geometry-only: 9.") &&
