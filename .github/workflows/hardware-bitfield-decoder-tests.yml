@@ -16,6 +16,7 @@ on:
       - 'src/main/java/ghidrassist/hardware/HardwareContextSelector.java'
       - 'src/test/java/ghidrassist/hardware/HardwareContextSelectorSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareReportScope.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareReportScopeSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareInventoryService.java'
       - 'src/main/java/ghidrassist/hardware/HardwareBitfieldDecoder.java'
       - 'src/main/java/ghidrassist/hardware/ManualPdfPageClaim.java'
@@ -39,6 +40,7 @@ on:
       - 'src/main/java/ghidrassist/hardware/HardwareContextSelector.java'
       - 'src/test/java/ghidrassist/hardware/HardwareContextSelectorSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareReportScope.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareReportScopeSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareInventoryService.java'
       - 'src/main/java/ghidrassist/hardware/HardwareBitfieldDecoder.java'
       - 'src/main/java/ghidrassist/hardware/ManualPdfPageClaim.java'
@@ -91,11 +93,21 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           source=Path("src/main/java/ghidrassist/hardware/HardwareInventoryService.java").read_text()
-          good='profile,site.register,site.literal,16'
-          bad='profile,"SIMCR",site.literal,16'
-          if good not in source or bad in source:
-              raise SystemExit("HardwareInventoryService must decode SIMCR/SYNCR with the actual site register")
-          print("HARDWARE INVENTORY REGISTER-SPECIFIC BITFIELD DECODE PASS")
+          required=(
+              'literalRegister(Instruction i,long target,int widthBits)',
+              'case "SIMCR","SYNCR" -> 16',
+              'case "SYPCR" -> 8',
+              'profile,site.register,site.literal,sourcedWidth',
+              'sourcedWidth==8?"MOVE\\\\.B\\\\s+#.*"',
+          )
+          if any(token not in source for token in required):
+              raise SystemExit("HardwareInventoryService must retain width-correct SIMCR/SYNCR/SYPCR direct literals")
+          if 'profile,"SIMCR",site.literal,16' in source or 'literalWord(' in source:
+              raise SystemExit("HardwareInventoryService regressed to hard-coded/word-only bitfield decoding")
+          scope=Path("src/main/java/ghidrassist/hardware/HardwareReportScope.java").read_text()
+          if 'name.equals("SYPCR")' not in scope:
+              raise SystemExit("SYPCR must remain in focused initialization evidence")
+          print("HARDWARE INVENTORY WIDTH-CORRECT REGISTER-SPECIFIC BITFIELD DECODE PASS")
           PY
       - name: Verify known bits, source references and UNKNOWN cases
         run: java -cp "$RUNNER_TEMP/bitfields" ghidrassist.hardware.HardwareBitfieldDecoderSelfTest
