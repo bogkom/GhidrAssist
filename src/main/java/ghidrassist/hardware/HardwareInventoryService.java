@@ -145,7 +145,7 @@ public final class HardwareInventoryService {
     }
     private static int sourcedLiteralWidth(String register) {
         return switch(register){
-            case "SIMCR","SYNCR" -> 16;
+            case "SIMCR","SYNCR","PICR","PITR" -> 16;
             case "SYPCR" -> 8;
             default -> 0;
         };
@@ -266,8 +266,8 @@ public final class HardwareInventoryService {
         // A numeric claim alone does not authenticate a PDF or edition.
         md.append(HardwareBitfieldSourceLedger.inspect(concreteDevice ?
             profile : HardwareProfiles.cpu32Family()).markdown());
-        md.append("## Initialization/memory-map evidence (SIMCR/MM, SYNCR, SYPCR, TRAMBAR, CSBAR, CSOR, VBR)\n\n")
-          .append("CSPAR contributes to conditional chip-select decoding but is not listed as a separate register site.\n\nMC68332 sourced bitfields are shown only for exact full-register immediate MOVEs: 16-bit SIMCR/SYNCR and 8-bit SYPCR. They are static candidate values, not proven execution, clock/watchdog operation, first accepted write or latched MM state.\n\n");
+        md.append("## Initialization/memory-map evidence (SIMCR/MM, SYNCR, SYPCR, PICR/PITR, TRAMBAR, CSBAR, CSOR, VBR)\n\n")
+          .append("CSPAR contributes to conditional chip-select decoding but is not listed as a separate register site.\n\nMC68332 sourced bitfields are shown only for exact full-register immediate MOVEs: 16-bit SIMCR/SYNCR/PICR/PITR and 8-bit SYPCR. They are static candidate values, not proven execution, clock/watchdog/timer/interrupt operation, first accepted write, ISR entry or latched MM state.\n\n");
         for(Map.Entry<String,List<Site>> group:grouped.entrySet()){
             monitor.checkCancelled();
             if(group.getValue().stream().noneMatch(site->
@@ -312,7 +312,8 @@ public final class HardwareInventoryService {
                       .append("; `").append(site.asm).append("`");
                     // Decode only exact full-register immediate MOVEs whose
                     // literal was proven above. Partial/indirect/derived writes
-                    // stay UNKNOWN. SYPCR is byte-wide and write-once after reset.
+                    // stay UNKNOWN. SYPCR is byte-wide/write-once; PICR/PITR are
+                    // word-wide static interrupt/timer configuration candidates only.
                     int sourcedWidth=sourcedLiteralWidth(site.register);
                     String sourcedMove=sourcedWidth==8?"MOVE\\.B\\s+#.*":
                         sourcedWidth==16?"MOVE\\.W\\s+#.*":"";
