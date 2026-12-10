@@ -47,6 +47,8 @@ on:
       - 'src/test/java/ghidrassist/hardware/HardwareReportScopeSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareInventoryService.java'
       - 'src/main/java/ghidrassist/hardware/HardwareBitfieldDecoder.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareWatchdogServiceEvidence.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareWatchdogServiceEvidenceSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/ManualPdfPageClaim.java'
       - 'src/test/java/ghidrassist/hardware/ManualPdfPageClaimSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareProfiles.java'
