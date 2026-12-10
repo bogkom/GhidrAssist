@@ -220,6 +220,33 @@ public final class HardwareContextSelectorSelfTest {
             !pfparRag.contains("00000120"),
             "focused PFPAR RAG retains only static assignment source");
 
+        String tpuReport="## TPU register/parameter geometry source references\n\n"+
+            "- GEOMETRY ONLY, EXPLICIT MC68332 PROFILE; runtime TPU state UNKNOWN\n"+
+            "- `000001d0` TPUMCR `0xFFFE00` — WRITE SOURCE; width 16; "+
+            "access SUPERVISOR; source D-30 (PDF page 244); "+
+            "`MOVE.W #0x1234,(0x00FFFE00).L`; GEOMETRY ONLY; "+
+            "register value, parameter content, channel behavior and runtime TPU state UNKNOWN\n"+
+            "- `000001e0` TPU_CH15_P7 `0xFFFFFE` — WRITE SOURCE; width 16; "+
+            "access UNKNOWN; source D-37 (PDF page 251); "+
+            "`MOVE.W #0x5678,(0x00FFFFFE).L`; GEOMETRY ONLY; "+
+            "register value, parameter content, channel behavior and runtime TPU state UNKNOWN\n"+
+            "- `000001f0` QSMCR `0xFFFC00` — WRITE SOURCE\n";
+        String tpumcrRag=HardwareContextSelector.select(
+            tpuReport,"#hardware TPU TPUMCR geometry",2200);
+        ok(tpumcrRag.contains("TPUMCR") && tpumcrRag.contains("000001d0") &&
+            tpumcrRag.contains("D-30 (PDF page 244)") &&
+            tpumcrRag.contains("runtime TPU state UNKNOWN") &&
+            !tpumcrRag.contains("000001e0") && !tpumcrRag.contains("000001f0"),
+            "focused TPUMCR RAG retains only geometry-only control source");
+        String tpuParamRag=HardwareContextSelector.select(
+            tpuReport,"#hardware TPU TPU_CH15_P7 parameter geometry",2200);
+        ok(tpuParamRag.contains("TPU_CH15_P7") &&
+            tpuParamRag.contains("000001e0") &&
+            tpuParamRag.contains("D-37 (PDF page 251)") &&
+            tpuParamRag.contains("access UNKNOWN") &&
+            !tpuParamRag.contains("000001d0") && !tpuParamRag.contains("000001f0"),
+            "focused TPU parameter RAG retains final conventional word only");
+
         // A real selected-MCU full report has 12 independent conditional CS
         // rows, but the old fast register-site RAG path returned before
         // any of these source-scoped rows could reach the question.
