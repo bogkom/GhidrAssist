@@ -242,7 +242,8 @@ class ApiCompletion(unittest.TestCase):
             "MAX_NESTING=StrictJson.MAX_NESTING",
             "MAX_INTEGER_TOKEN=StrictJson.MAX_INTEGER_TOKEN",
             "MAX_FLOAT_TOKEN=StrictJson.MAX_FLOAT_TOKEN",
-            'StrictJson.parseObject(decoded,"Automation")',
+            'StrictJson.parse(decoded,"Automation")',
+            "Automation JSON request must be an object",
             "Unknown Automation request field:",
             "Automation params must be an object",
         ):
