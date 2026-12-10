@@ -247,6 +247,34 @@ public final class HardwareContextSelectorSelfTest {
             !tpuParamRag.contains("000001d0") && !tpuParamRag.contains("000001f0"),
             "focused TPU parameter RAG retains final conventional word only");
 
+        String tpuramReport="## TPURAM control geometry source references\n\n"+
+            "- GEOMETRY ONLY, EXPLICIT MC68332 PROFILE; runtime TPURAM state UNKNOWN\n"+
+            "- `00000230` TRAMMCR `0xFFFB00` — WRITE SOURCE; width 16; "+
+            "access SUPERVISOR; source D-16 (PDF page 230); "+
+            "`MOVE.W #0x1111,(0x00FFFB00).L`; GEOMETRY ONLY; "+
+            "register value, test mode, RAM mapping and runtime TPURAM state UNKNOWN\n"+
+            "- `00000240` TRAMTST `0xFFFB02` — WRITE SOURCE; width 16; "+
+            "access SUPERVISOR; source D-16 (PDF page 230); "+
+            "`MOVE.W #0x2222,(0x00FFFB02).L`; GEOMETRY ONLY; "+
+            "register value, test mode, RAM mapping and runtime TPURAM state UNKNOWN\n"+
+            "- `00000250` TRAMBAR `0xFFFB04` — WRITE; 0x3333\n"+
+            "- `00000260` QSMCR `0xFFFC00` — WRITE SOURCE\n";
+        String trammcrRag=HardwareContextSelector.select(
+            tpuramReport,"#hardware TPURAM TRAMMCR geometry",2200);
+        ok(trammcrRag.contains("TRAMMCR") && trammcrRag.contains("00000230") &&
+            trammcrRag.contains("D-16 (PDF page 230)") &&
+            trammcrRag.contains("runtime TPURAM state UNKNOWN") &&
+            !trammcrRag.contains("00000240") && !trammcrRag.contains("00000250") &&
+            !trammcrRag.contains("00000260"),
+            "focused TRAMMCR RAG retains only geometry-only control source");
+        String tramtstRag=HardwareContextSelector.select(
+            tpuramReport,"#hardware TPURAM TRAMTST geometry",2200);
+        ok(tramtstRag.contains("TRAMTST") && tramtstRag.contains("00000240") &&
+            tramtstRag.contains("test mode") &&
+            tramtstRag.contains("runtime TPURAM state UNKNOWN") &&
+            !tramtstRag.contains("00000230") && !tramtstRag.contains("00000250"),
+            "focused TRAMTST RAG retains only geometry-only test-register source");
+
         String qsmReport="## QSM register/queue geometry source references\n\n"+
             "- GEOMETRY ONLY, EXPLICIT MC68332 PROFILE; runtime QSM state UNKNOWN\n"+
             "- `00000200` QSMCR `0xFFFC00` — WRITE SOURCE; width 16; "+
