@@ -7107,3 +7107,23 @@ The genuine disposable CPU32 production-JAR witness now invokes Apply on duplica
 ### GA-08 — 2026-11-23: Review/Apply parity for malformed VBR geometry (PR #349)
 
 Production `HardwareApplyService.preflight` now marks shortened, oversized or unaligned VBR_STRUCTURE rows `BLOCKED` in Review instead of allowing manual approval that Apply must later refuse. The production Apply transaction retains its independent geometry guard. The genuine disposable CPU32 production-JAR witness checks the preflight result for all four invalid geometries before invoking Apply and checking refusal, unchanged memory inventory, bytes and symbols. The Java 21 source contract asserts both halves. Commits `b92c38ad`, `620a5644`, `9145d27b` are candidate changes, **not** exact-head Java 21/25 or genuine Ghidra PASS. Still required: exact-head Actions including isolated Ghidra, real Swing Review/Apply/Undo/Redo, independent review and merge. GA-08 remains PARTIAL; no runtime VBR/ISR conclusion is drawn.
+
+## POST-ACCEPTANCE CHECKPOINT — TPURAM control geometry-only evidence (2026-12-10)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint records a post-acceptance
+GA-06/16 source-geometry extension only; it does not widen any runtime hardware
+claim or Review/Apply authority.
+
+- [PR #556](https://github.com/bogkom/GhidrAssist/pull/556), exact HEAD
+  `c6e89532fa991d1805c59f41cc45375cafce15f5`, **43/43 pull-request
+  workflows SUCCESS**, squash-merged as
+  `a12cb924531af25f69c25621152223da247cccb1`. A canonical fail-closed
+  `HardwareTpuRamGeometryEvidence` now validates exactly the three MC68332
+  TPURAM control rows `TRAMMCR/TRAMTST/TRAMBAR` from Table D-3, printed D-16
+  / physical PDF page 230. Hardware Analyze and focused RAG expose matching
+  firmware references as **GEOMETRY ONLY**; no bitfields, reset values, active
+  TPURAM base/test mode, execution, RAM contents or live TPURAM state are
+  inferred. Generic CPU32 publishes an empty view. Real Ghidra 12.1.4
+  CodeBrowser exercised isolated direct `MOVE.W` references to all three
+  control addresses and verified focused `TRAMTST` RAG isolation.
+
