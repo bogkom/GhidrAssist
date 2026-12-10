@@ -44,7 +44,8 @@ public final class HardwareWatchdogServiceSource {
                     omittedWrites<0 || exact55Writes<0 || exactAaWrites<0 ||
                     otherOrUnknownWrites<0 ||
                     exact55Writes+exactAaWrites+otherOrUnknownWrites!=retainedWrites ||
-                    pairs==null || pairs.size()>Math.max(0,retainedWrites-1))
+                    pairs==null || pairs.size()>Math.max(0,retainedWrites-1) ||
+                    pairs.size()>Math.min(exact55Writes,exactAaWrites))
                 throw new IllegalArgumentException("Invalid SWSR source result");
             Pair previous=null;
             for(Pair pair:pairs) {
