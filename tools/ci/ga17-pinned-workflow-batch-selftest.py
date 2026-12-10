@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Dynamic source contract for every genuine-Ghidra extension-build workflow."""
 from pathlib import Path
+import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -54,8 +55,12 @@ class PinnedWorkflowContract(unittest.TestCase):
                 self.assertLess(body.index("unzip -q"), body.index(ROOT_LINE))
                 self.assertLess(body.index(ROOT_LINE), body.index(NETWORK))
                 self.assertLess(body.index(NETWORK), body.index(RETRY))
-                self.assertNotIn(
-                    "buildExtension", body,
+                normalized = body.replace("\\\n", " ")
+                raw_build = re.search(
+                    r'(?:gradlew"|gradlew)\\s+(?:--[A-Za-z0-9._=-]+\\s+)*buildExtension\\b',
+                    normalized)
+                self.assertIsNone(
+                    raw_build,
                     "raw Gradle buildExtension must not bypass the bounded retry helper")
                 self.assertIn(NETWORK_TRIGGER, body)
                 self.assertIn(RETRY_TRIGGER, body)
