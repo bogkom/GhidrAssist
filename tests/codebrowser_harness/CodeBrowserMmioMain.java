@@ -572,6 +572,8 @@ public final class CodeBrowserMmioMain {
                 .getAddress(0x74);
             Address pitrSite=first.getAddressFactory().getDefaultAddressSpace()
                 .getAddress(0x94);
+            Address rsrSite=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x180);
             long[] portSiteOffsets={0x100L,0x110L,0x120L,0x130L,
                 0x140L,0x150L,0x160L,0x170L};
             String[] portRegisters={"PORTE0","PORTE1","DDRE","PEPAR",
@@ -662,6 +664,18 @@ public final class CodeBrowserMmioMain {
                         "Failed to create synthetic "+
                             portRegisters[portIndex]+" function");
                 }
+                require(new DisassembleCommand(rsrSite,null,false)
+                    .applyTo(first,TaskMonitor.DUMMY),
+                    "Failed to disassemble synthetic RSR MOVE.B read");
+                require(new DisassembleCommand(rsrSite.add(6),null,false)
+                    .applyTo(first,TaskMonitor.DUMMY),
+                    "Failed to disassemble synthetic RSR RTS");
+                require(first.getFunctionManager().createFunction(
+                    "FUN_00000180",rsrSite,
+                    new ghidra.program.model.address.AddressSet(
+                        rsrSite,rsrSite.add(7)),
+                    ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
+                    "Failed to create synthetic RSR read function");
                 require(new DisassembleCommand(csbarSite,null,false)
                     .applyTo(first,TaskMonitor.DUMMY),
                     "Failed to decode synthetic MC68332 CSBAR0 MOVE.W");
@@ -1101,6 +1115,35 @@ public final class CodeBrowserMmioMain {
                             " source site");
                 }
             }
+            require(scan.sites.stream().anyMatch(s->
+                    s.pc.equals(rsrSite) && s.register.equals("RSR") &&
+                    !s.write && s.literal==null),
+                "Read-only scanner did not retain synthetic RSR byte-read reference");
+            require(scan.overviewMarkdown.contains(
+                    "Read-only RSR Listing/XREF references: 1") &&
+                    scan.overviewMarkdown.contains(
+                        "runtime RSR byte and actual reset cause UNKNOWN"),
+                "RSR source reference missing from separate read-only overview evidence");
+            String rsrLine=scan.detailsMarkdown.lines()
+                .filter(line->line.contains(rsrSite.toString()) &&
+                    line.contains("RSR"))
+                .findFirst().orElseThrow(()->
+                    new AssertionError("RSR source-site line missing from Full Evidence"));
+            require(rsrLine.contains("READ/REFERENCE SOURCE") &&
+                    rsrLine.contains("runtime RSR byte UNKNOWN") &&
+                    rsrLine.contains("no reset cause inferred") &&
+                    !rsrLine.contains("EXT=") && !rsrLine.contains("POW=") &&
+                    !rsrLine.contains("SYS="),
+                "RSR source reference fabricated reset-status values: "+rsrLine);
+            String rsrRag=ghidrassist.hardware.HardwareContextSelector.select(
+                scan.markdown,"#hardware RSR reset status",2200);
+            require(rsrRag.contains("RSR") &&
+                    rsrRag.contains(rsrSite.toString()) &&
+                    rsrRag.contains("runtime RSR byte UNKNOWN") &&
+                    rsrRag.contains("no reset cause inferred") &&
+                    !rsrRag.contains(sypcrSite.toString()),
+                "Focused real-Ghidra RSR RAG omitted source/caveat or mixed SYPCR");
+            result.addProperty("synthetic_rsr_read_reference_sourced",true);
             result.addProperty("synthetic_port_ef_full_byte_sourced",true);
             result.addProperty("synthetic_picr_pitr_full_word_sourced",true);
             result.addProperty("synthetic_sypcr_full_byte_sourced",true);
