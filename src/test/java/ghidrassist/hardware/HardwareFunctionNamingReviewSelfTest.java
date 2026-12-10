@@ -62,6 +62,32 @@ public final class HardwareFunctionNamingReviewSelfTest {
                 .contains("REVIEW_REQUIRED"),
             "geometry-only function evidence never exports a review-ready TPURAM/TPU role");
 
+        var fakeClockSupport=List.of(
+            obs(0x1900,0x1900,"SIMCR",true,"FUN_00001900"),
+            obs(0x1900,0x1902,"SYNCR",true,"FUN_00001900"),
+            obs(0x1900,0x1904,"TPUMCR",true,"FUN_00001900"));
+        var fakeClock=HardwareFunctionNamingReview.propose(
+            true,fakeClockSupport,List.of());
+        ok(fakeClock.size()==1 &&
+            fakeClock.get(0).role.equals("CONFIGURE_SIM_CLOCK") &&
+            fakeClock.get(0).status==
+                HardwareNamingReview.Status.EVIDENCE_TOO_WEAK &&
+            fakeClock.get(0).proposedName.isEmpty(),
+            "geometry-only third register cannot satisfy SIM clock role confidence");
+
+        var realClockSupport=List.of(
+            obs(0x1a00,0x1a00,"SIMCR",true,"FUN_00001A00"),
+            obs(0x1a00,0x1a02,"SYNCR",true,"FUN_00001A00"),
+            obs(0x1a00,0x1a04,"SYPCR",true,"FUN_00001A00"));
+        var realClock=HardwareFunctionNamingReview.propose(
+            true,realClockSupport,List.of());
+        ok(realClock.size()==1 &&
+            realClock.get(0).role.equals("CONFIGURE_SIM_CLOCK") &&
+            realClock.get(0).status==
+                HardwareNamingReview.Status.REVIEW_REQUIRED &&
+            realClock.get(0).proposedName.contains("CONFIGURE_SIM_CLOCK"),
+            "three role-specific SIM registers retain review-ready clock role");
+
         var weak=List.of(
             obs(0x2000,0x2000,"SIMCR",true,"FUN_00002000"),
             obs(0x2000,0x2002,"SYNCR",true,"FUN_00002000"));
