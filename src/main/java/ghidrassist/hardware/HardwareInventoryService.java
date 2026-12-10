@@ -254,8 +254,14 @@ public final class HardwareInventoryService {
           .append("- Initialization-register reference sites shown: ")
             .append(sites.stream().filter(s->HardwareReportScope.isInitializationRegister(s.register)).count())
             .append("\n")
+          .append("- Read-only status-register reference sites shown: ")
+            .append(sites.stream().filter(s->
+                HardwareReportScope.isReadOnlyStatusRegister(s.register)).count())
+            .append("\n")
           .append("- Other MCU register references: ")
-            .append(sites.stream().filter(s->!HardwareReportScope.isInitializationRegister(s.register)).count())
+            .append(sites.stream().filter(s->
+                !HardwareReportScope.isInitializationRegister(s.register) &&
+                !HardwareReportScope.isReadOnlyStatusRegister(s.register)).count())
             .append(" (retained internally; definitions available in Review / Apply)\n")
           .append("- Firmware origin: currently loaded Ghidra project, NOT a device readback\n")
           .append("- MCU identity, active MM map, reached branches, connected chips and memory wiring: **NOT VERIFIED**\n")
@@ -345,6 +351,37 @@ public final class HardwareInventoryService {
                 }
                 md.append("\n");
             }
+        }
+        long rsrReferences=sites.stream().filter(site->
+            HardwareReportScope.isReadOnlyStatusRegister(site.register)).count();
+        if(rsrReferences>0) {
+            md.append("## Read-only reset-status address references (RSR)\n\n")
+              .append("- **STATIC LISTING/XREF SOURCE REFERENCES ONLY**. ")
+              .append("No live MCU register was read; the runtime RSR byte and ")
+              .append("actual reset cause remain UNKNOWN. ");
+            if(concreteDevice)
+                md.append("For the explicitly selected MC68332 profile, RSR is ")
+                  .append("READ_ONLY and writes have no effect; sourced field ")
+                  .append("meanings are available through the dedicated RSR ")
+                  .append("citation view, but no field value is inferred here.\n");
+            else
+                md.append("CPU32 survey mode does not promote this address match ")
+                  .append("to MC68332 reset-status semantics.\n");
+            for(Site site:sites) {
+                if(!HardwareReportScope.isReadOnlyStatusRegister(site.register))
+                    continue;
+                md.append("- `").append(site.pc).append("` RSR `")
+                  .append(hex(site.registerAddress,6)).append("` — ")
+                  .append(site.write?"WRITE SOURCE":"READ/REFERENCE SOURCE");
+                if(site.literal!=null)
+                    md.append("; source literal ").append(hex(site.literal,2));
+                md.append("; `").append(site.asm).append("`; ")
+                  .append("runtime RSR byte UNKNOWN; no reset cause inferred");
+                if(concreteDevice && site.write)
+                    md.append("; selected MC68332 source definition: writes have no effect");
+                md.append("\n");
+            }
+            md.append("\n");
         }
         md.append("## VBR control register evidence (not memory-mapped SIM)\n\n")
           .append("- Candidate MOVEC VBR instructions: ").append(vbrCount).append("\n")
