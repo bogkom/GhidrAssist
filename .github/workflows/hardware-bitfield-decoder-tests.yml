@@ -112,8 +112,14 @@ jobs:
           for register in focused:
               if f'name.equals("{register}")' not in scope:
                   raise SystemExit(register+" must remain in focused initialization evidence")
+          width_method=source.split("private static int sourcedLiteralWidth",1)[1].split(
+              "private static boolean knownWrite",1)[0]
+          if '"RSR"' in width_method:
+              raise SystemExit("RSR is read-only status evidence and must not decode source literals")
+          if "isReadOnlyStatusRegister" not in source:
+              raise SystemExit("HardwareInventoryService must publish RSR separately from initialization")
           selector=Path("src/main/java/ghidrassist/hardware/HardwareContextSelector.java").read_text()
-          rag_tokens=("PORTE[01]","DDRE","PEPAR","PORTF[01]","DDRF","PFPAR")
+          rag_tokens=("RSR","PORTE[01]","DDRE","PEPAR","PORTF[01]","DDRF","PFPAR")
           for token in rag_tokens:
               if token not in selector:
                   raise SystemExit(token+" must remain in focused Hardware RAG register regex")
