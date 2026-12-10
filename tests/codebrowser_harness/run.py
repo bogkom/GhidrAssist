@@ -36,7 +36,7 @@ def sha256(file):
 
 
 def fixture(path, with_simcr):
-    data=bytearray(256)
+    data=bytearray(512)
     data[:8]=bytes.fromhex("0000100000000020")
     # Synthetic 68000: MOVE.W #$40CA,($00FFFA00).L ; RTS.
     data[0x20:0x2a]=(bytes.fromhex("33fc40ca00fffa004e75") if with_simcr
@@ -88,6 +88,22 @@ def fixture(path, with_simcr):
         # MOVE.B #$AC,($00FFFA21).L ; RTS. Static source only; write-once
         # acceptance and watchdog/monitor execution are not established.
         data[0x10:0x1a]=bytes.fromhex("13fc00ac00fffa214e75")
+        # Eight independent MC68332 Port E/F full-byte literal candidates.
+        # Static source only: latch values, active directions, bus-control,
+        # IRQ and MODCLK electrical state are NOT established.
+        port_writes=(
+            (0x100,0x81,0x00fffa11), # PORTE0
+            (0x110,0x42,0x00fffa13), # PORTE1
+            (0x120,0x81,0x00fffa15), # DDRE
+            (0x130,0x81,0x00fffa17), # PEPAR
+            (0x140,0x81,0x00fffa19), # PORTF0
+            (0x150,0x42,0x00fffa1b), # PORTF1
+            (0x160,0x81,0x00fffa1d), # DDRF
+            (0x170,0x81,0x00fffa1f), # PFPAR
+        )
+        for pc,value,address in port_writes:
+            data[pc:pc+10]=bytes.fromhex(
+                f"13fc00{value:02x}{address:08x}4e75")
     path.write_bytes(data)
 
 
