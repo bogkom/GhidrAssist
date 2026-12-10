@@ -98,12 +98,17 @@ public final class HardwareSimWatchdogServiceWitness {
                 reg.access!=HardwareProfiles.Access.SUPERVISOR)
             return negative(profile.id,State.PROFILE_GEOMETRY_DIFFERENT);
 
-        String service=page(rawPages,SERVICE_PHYSICAL_PAGE);
-        String register=page(rawPages,REGISTER_PHYSICAL_PAGE);
-        if(service==null || register==null)
+        String rawService=rawPage(rawPages,SERVICE_PHYSICAL_PAGE);
+        String rawRegister=rawPage(rawPages,REGISTER_PHYSICAL_PAGE);
+        if(rawService==null || rawRegister==null)
             return negative(profile.id,State.PAGE_TEXT_MISSING);
-        if(!identity(service,"4-6","SYSTEM INTEGRATION MODULE") ||
-                !identity(register,"D-11","REGISTER SUMMARY"))
+        if(!printedFolio(rawService,"4-6") ||
+                !printedFolio(rawRegister,"D-11"))
+            return negative(profile.id,State.PAGE_IDENTITY_MISMATCH);
+        String service=normalize(rawService);
+        String register=normalize(rawRegister);
+        if(!service.contains("SYSTEM INTEGRATION MODULE") ||
+                !register.contains("REGISTER SUMMARY"))
             return negative(profile.id,State.PAGE_IDENTITY_MISMATCH);
 
         int first=service.indexOf("WRITE $55 TO SWSR");
@@ -136,16 +141,17 @@ public final class HardwareSimWatchdogServiceWitness {
         return new Report(device,EXPECTED_EDITION,
             EXPECTED_PUBLISHER_SHA256,state,null,null);
     }
-    private static String page(Map<Integer,String> rawPages,int number) {
+    private static String rawPage(Map<Integer,String> rawPages,int number) {
         String raw=rawPages.get(number);
         if(raw==null || raw.isBlank())return null;
         if(raw.length()>MAX_PAGE_CHARS)
             throw new IllegalArgumentException("Oversized SWSR source page");
-        return normalize(raw);
+        return raw;
     }
-    private static boolean identity(String page,String folio,String section) {
-        return page.contains("MC68332") && page.contains("USER'S MANUAL") &&
-            page.contains(folio) && page.contains(section);
+    private static boolean printedFolio(String raw,String expected) {
+        var hint=ManualPrintedPage.fromText(raw);
+        return expected.equalsIgnoreCase(hint.label()) &&
+            "PDF_TEXT_HEADER_CANDIDATE".equals(hint.confidence());
     }
     private static String normalize(String value) {
         return value.replace('\u2014','-').replace('\u2013','-')
