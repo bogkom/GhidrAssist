@@ -574,6 +574,12 @@ public final class CodeBrowserMmioMain {
                 .getAddress(0x94);
             Address rsrSite=first.getAddressFactory().getDefaultAddressSpace()
                 .getAddress(0x180);
+            Address swsrGood=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x190);
+            Address swsrReverse=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x1b0);
+            Address swsrBarrier=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x1d0);
             long[] portSiteOffsets={0x100L,0x110L,0x120L,0x130L,
                 0x140L,0x150L,0x160L,0x170L};
             String[] portRegisters={"PORTE0","PORTE1","DDRE","PEPAR",
@@ -676,6 +682,23 @@ public final class CodeBrowserMmioMain {
                         rsrSite,rsrSite.add(7)),
                     ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
                     "Failed to create synthetic RSR read function");
+                for(Address[] seq:new Address[][]{
+                        {swsrGood,swsrGood.add(8),swsrGood.add(16)},
+                        {swsrReverse,swsrReverse.add(8),swsrReverse.add(16)},
+                        {swsrBarrier,swsrBarrier.add(8),swsrBarrier.add(16),
+                            swsrBarrier.add(24)}}) {
+                    for(Address at:seq)
+                        require(new DisassembleCommand(at,null,false)
+                            .applyTo(first,TaskMonitor.DUMMY),
+                            "Failed to disassemble synthetic SWSR source at "+at);
+                    Address entry=seq[0];
+                    Address end=seq[seq.length-1].add(1);
+                    require(first.getFunctionManager().createFunction(
+                        "FUN_"+entry.toString().toUpperCase(java.util.Locale.ROOT),
+                        entry,new ghidra.program.model.address.AddressSet(entry,end),
+                        ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
+                        "Failed to create synthetic SWSR function at "+entry);
+                }
                 require(new DisassembleCommand(csbarSite,null,false)
                     .applyTo(first,TaskMonitor.DUMMY),
                     "Failed to decode synthetic MC68332 CSBAR0 MOVE.W");
