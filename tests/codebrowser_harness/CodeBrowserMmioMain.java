@@ -568,6 +568,10 @@ public final class CodeBrowserMmioMain {
                 .getAddress(0x30);
             Address sypcrSite=first.getAddressFactory().getDefaultAddressSpace()
                 .getAddress(0x10);
+            Address picrSite=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x74);
+            Address pitrSite=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x94);
             Address csbarSite=first.getAddressFactory().getDefaultAddressSpace()
                 .getAddress(0x50);
             // The fixture, never a private project, is the ONLY write target.
@@ -609,6 +613,30 @@ public final class CodeBrowserMmioMain {
                         sypcrSite,sypcrSite.add(9)),
                     ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
                     "Failed to create separate SYPCR synthetic function");
+                require(new DisassembleCommand(picrSite,null,false)
+                    .applyTo(first,TaskMonitor.DUMMY),
+                    "Failed to disassemble synthetic PICR MOVE.W");
+                require(new DisassembleCommand(picrSite.add(8),null,false)
+                    .applyTo(first,TaskMonitor.DUMMY),
+                    "Failed to disassemble synthetic PICR RTS");
+                require(first.getFunctionManager().createFunction(
+                    "FUN_00000074",picrSite,
+                    new ghidra.program.model.address.AddressSet(
+                        picrSite,picrSite.add(9)),
+                    ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
+                    "Failed to create separate PICR synthetic function");
+                require(new DisassembleCommand(pitrSite,null,false)
+                    .applyTo(first,TaskMonitor.DUMMY),
+                    "Failed to disassemble synthetic PITR MOVE.W");
+                require(new DisassembleCommand(pitrSite.add(8),null,false)
+                    .applyTo(first,TaskMonitor.DUMMY),
+                    "Failed to disassemble synthetic PITR RTS");
+                require(first.getFunctionManager().createFunction(
+                    "FUN_00000094",pitrSite,
+                    new ghidra.program.model.address.AddressSet(
+                        pitrSite,pitrSite.add(9)),
+                    ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
+                    "Failed to create separate PITR synthetic function");
                 require(new DisassembleCommand(csbarSite,null,false)
                     .applyTo(first,TaskMonitor.DUMMY),
                     "Failed to decode synthetic MC68332 CSBAR0 MOVE.W");
