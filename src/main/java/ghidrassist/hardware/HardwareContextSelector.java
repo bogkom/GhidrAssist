@@ -356,6 +356,15 @@ public final class HardwareContextSelector {
                     if(out.length()+caveat.length()+END.length()<=maxChars)
                         out.append(caveat);
                 }
+                if(requested.contains("SWSR")){
+                    String caveat="SWSR focused RAG exposes static source sites only; "+
+                        "$55/$AA literals do NOT prove CFG reachability, execution order, "+
+                        "timing-before-timeout or successful watchdog service. Consult "+
+                        "exact-revision Full Evidence for bounded same-function "+
+                        "source-order pairing.\n";
+                    if(out.length()+caveat.length()+END.length()<=maxChars)
+                        out.append(caveat);
+                }
                 out.append(END);
                 return out.toString();
             }
