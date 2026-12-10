@@ -247,6 +247,17 @@ public final class HardwareReportOverviewSelfTest {
                 swsr.contains("direct full-register literal values: 0") &&
                 swsr.contains("Other/omitted register references (including CSPAR): 0"),
             "SWSR must remain separate from initialization/configuration counts");
+        String swsrGeneric=HardwareReportOverview.render(false,2,0,0,0,false,
+            List.of(
+                new HardwareReportOverview.Site("SWSR",true,true),
+                new HardwareReportOverview.Site("SWSR",true,true)));
+        require(swsrGeneric.contains(
+                    "SWSR watchdog-service write/reference sites: 2") &&
+                swsrGeneric.contains(
+                    "generic CPU32 address survey does not apply MC68332 55-AA service semantics") &&
+                !swsrGeneric.contains(
+                    "55-AA source ordering is reported only in Full evidence"),
+            "generic CPU32 SWSR address matches must not inherit MC68332 service semantics");
         String clockGeneric=HardwareReportOverview.render(false,2,1,0,0,false,
             List.of(new HardwareReportOverview.Site("SYNCR",true,true)));
         require(clockGeneric.contains("SYNCR clock sites: 1") &&
