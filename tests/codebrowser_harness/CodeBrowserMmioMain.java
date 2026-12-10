@@ -598,6 +598,10 @@ public final class CodeBrowserMmioMain {
                 .getAddress(0x260);
             Address cspar1Site=first.getAddressFactory().getDefaultAddressSpace()
                 .getAddress(0x270);
+            long[] simAuxSiteOffsets={0x280L,0x290L,0x2a0L,0x2b0L,0x2c0L,
+                0x2d0L,0x2e0L,0x2f0L,0x300L};
+            String[] simAuxRegisters={"SIMTR","SIMTRE","TSTMSRA","TSTMSRB",
+                "TSTSC","TSTRC","CREG","DREG","PORTC"};
             long[] portSiteOffsets={0x100L,0x110L,0x120L,0x130L,
                 0x140L,0x150L,0x160L,0x170L};
             String[] portRegisters={"PORTE0","PORTE1","DDRE","PEPAR",
@@ -773,6 +777,27 @@ public final class CodeBrowserMmioMain {
                             csparSite,csparSite.add(9)),
                         ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
                         "Failed to create synthetic CSPAR source function");
+                }
+                for(int simAuxIndex=0;simAuxIndex<simAuxSiteOffsets.length;
+                        simAuxIndex++) {
+                    Address simAuxSite=first.getAddressFactory()
+                        .getDefaultAddressSpace().getAddress(
+                            simAuxSiteOffsets[simAuxIndex]);
+                    require(new DisassembleCommand(simAuxSite,null,false)
+                        .applyTo(first,TaskMonitor.DUMMY),
+                        "Failed to disassemble synthetic "+
+                            simAuxRegisters[simAuxIndex]+" geometry source");
+                    require(new DisassembleCommand(simAuxSite.add(8),null,false)
+                        .applyTo(first,TaskMonitor.DUMMY),
+                        "Failed to disassemble synthetic "+
+                            simAuxRegisters[simAuxIndex]+" RTS");
+                    require(first.getFunctionManager().createFunction(
+                        "FUN_"+String.format("%08X",simAuxSite.getOffset()),
+                        simAuxSite,new ghidra.program.model.address.AddressSet(
+                            simAuxSite,simAuxSite.add(9)),
+                        ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
+                        "Failed to create synthetic "+
+                            simAuxRegisters[simAuxIndex]+" geometry function");
                 }
                 Address[] qsmSites={qsmControlSite,qspiControlSite,qsmQueueSite};
                 String[] qsmNames={"QSMCR","SPCR0","CR15"};
