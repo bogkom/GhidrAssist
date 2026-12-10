@@ -127,6 +127,21 @@ class OfflineJsonAmbiguity(unittest.TestCase):
                                 ValueError, "Non-finite|Oversized"):
                             self.verifier(kind)(modified)
 
+    def test_explicit_current_source_row_schema_is_accepted(self):
+        with tempfile.TemporaryDirectory() as work:
+            target=Path(work)/"source-current-row.json"
+            self.create_receipt("source",target)
+            envelope=json.loads(target.read_text(encoding="utf-8"))
+            for row in envelope["payload"]["rows"]:
+                row.update(candidateVbrBase=0xfff000,
+                           resetRelation="IN_OBSERVED_RESET_CALL_SUBSET",
+                           resetGraphIncomplete=False)
+            canonical=json.dumps(envelope["payload"],sort_keys=True,
+                separators=(",",":"),ensure_ascii=False).encode("utf-8")
+            envelope["payload_sha256"]=hashlib.sha256(canonical).hexdigest()
+            target.write_text(json.dumps(envelope),encoding="utf-8")
+            self.assertTrue(agent.verify_source_pairs_checkpoint(target)["verified"])
+
     def test_rehashed_unknown_authorization_fields_and_notice_are_denied(self):
         def rehash(envelope):
             canonical = json.dumps(
