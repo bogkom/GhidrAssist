@@ -259,11 +259,11 @@ public final class HardwareReportOverviewSelfTest {
                 new HardwareReportOverview.Site("PORTC",true,true)));
         require(geometry.contains("focused initialization register sites: 0") &&
                 geometry.contains(
-                    "Geometry-only peripheral references: TPURAM additional 1; TPU 1; QSM 1") &&
+                    "Geometry-only peripheral references: SIM auxiliary 1; TPURAM additional 1; TPU 1; QSM 1") &&
                 geometry.contains(
                     "source/address geometry only and do not establish register values") &&
                 geometry.contains(
-                    "Other/omitted register references: 1") &&
+                    "Other/omitted register references: 0") &&
                 geometry.contains("direct full-register literal values: 0"),
             "selected MC68332 Overview must partition geometry-only rows from true Other");
         String geometryGeneric=HardwareReportOverview.render(
@@ -274,7 +274,7 @@ public final class HardwareReportOverviewSelfTest {
         require(geometryGeneric.contains(
                     "Other/omitted register references: 3") &&
                 geometryGeneric.contains(
-                    "Geometry-only peripheral references: TPURAM additional 0; TPU 0; QSM 0") &&
+                    "Geometry-only peripheral references: SIM auxiliary 0; TPURAM additional 0; TPU 0; QSM 0") &&
                 geometryGeneric.contains("CPU32 — address survey ONLY"),
             "generic CPU32 must not promote MC68332 address hypotheses to sourced geometry");
 
