@@ -182,6 +182,52 @@ class LocalAgenticCheckpoint(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cli.verify_agentic_checkpoint(target)
 
+    def test_legacy_agentic_checkpoint_without_run_source_receipt_remains_bounded(self):
+        with tempfile.TemporaryDirectory() as work:
+            target=Path(work)/"legacy-agentic.json"
+            with patch.object(cli,"rpc",lambda _,__,args:page(
+                    args["offset"],args["limit"])):
+                cli.capture_agentic_checkpoint({},target,3)
+            envelope=json.loads(target.read_text())
+            envelope["payload"].pop("run_source_complete")
+            # Legacy format cannot manufacture a stronger receipt; its
+            # historical complete flag still has to satisfy all row/state
+            # completeness gates.
+            canonical=json.dumps(envelope["payload"],sort_keys=True,
+                separators=(",",":"),ensure_ascii=False).encode()
+            envelope["payload_sha256"]=hashlib.sha256(canonical).hexdigest()
+            target.write_text(json.dumps(envelope))
+            verified=cli.verify_agentic_checkpoint(target)
+            self.assertTrue(verified["verified"])
+            self.assertTrue(verified["complete"])
+            self.assertEqual(verified["retained_count"],3)
+            page0=cli.read_agentic_checkpoint_page(target,0,2)
+            self.assertTrue(page0["source_complete"])
+            self.assertTrue(page0["has_more"])
+            self.assertFalse(page0["page_complete"])
+
+    def test_legacy_lineage_notice_remains_explicitly_supported(self):
+        with tempfile.TemporaryDirectory() as work:
+            root=Path(work)
+            parent=root/"parent.json"
+            child=root/"legacy-lineage.json"
+            with patch.object(cli,"rpc",lambda _,__,args:page(
+                    args["offset"],args["limit"],run="parent-run")):
+                cli.capture_agentic_checkpoint({},parent,3)
+            with patch.object(cli,"rpc",lambda _,__,args:page(
+                    args["offset"],args["limit"],run="child-run")):
+                cli.capture_agentic_checkpoint({},child,3,parent)
+            envelope=json.loads(child.read_text())
+            envelope["payload"].pop("run_source_complete")
+            envelope["payload"]["notice"]="New reviewed findings, never restored AI state"
+            canonical=json.dumps(envelope["payload"],sort_keys=True,
+                separators=(",",":"),ensure_ascii=False).encode()
+            envelope["payload_sha256"]=hashlib.sha256(canonical).hexdigest()
+            child.write_text(json.dumps(envelope))
+            verified=cli.verify_agentic_checkpoint(child)
+            self.assertTrue(verified["verified"] and verified["complete"])
+            self.assertTrue(cli.verify_agentic_lineage(child,parent)["verified"])
+
     def test_historical_parent_lineage_is_read_only_and_bound_to_exact_source(self):
         import subprocess
         with tempfile.TemporaryDirectory() as work:

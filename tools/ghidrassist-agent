@@ -311,18 +311,60 @@ def _source_pairs_metadata(page, legacy=False):
     return identity
 
 
+_SOURCE_PAIR_NOTICE = (
+    "STATIC SOURCE-ONLY: not executable CALL, MM/VBR, ISR, Apply or cross-revision resume")
+_SOURCE_PAIR_LEGACY_ROW_FIELDS = frozenset(
+    ("function","indirectPc","indirectTarget","vbrPc","mayMm","uncertain"))
+_SOURCE_PAIR_CURRENT_BASE_ROW_FIELDS = _SOURCE_PAIR_LEGACY_ROW_FIELDS | frozenset(
+    ("resetRelation","resetGraphIncomplete"))
+_SOURCE_PAIR_CURRENT_ROW_FIELDS = _SOURCE_PAIR_CURRENT_BASE_ROW_FIELDS | frozenset(
+    ("candidateVbrBase",))
+_SOURCE_PAIR_COVERAGE_FIELDS = frozenset((
+    "functions_with_both_sources","indirect_only_functions",
+    "movec_only_functions","indirect_only_sites","movec_only_sites",
+    "reset_visited_functions_with_both","coverage_incomplete"))
+_SOURCE_PAIR_BASE_FIELDS = frozenset((
+    "schema","kind","program_revision","generation","import_sha256","profile",
+    "total_pairs","indirect_sources","movec_sources","omitted_indirect",
+    "omitted_movec","reset_root_recognized","reset_graph_incomplete",
+    "observed_inventory_incomplete","stage_epoch",
+    "collected_all_observed_pairs","bounded_source_complete","rows","notice"))
+
+
 def _validate_source_pair_row(row):
-    """Preserve CPU32 source-site identity even for rehashed offline receipts."""
+    """Preserve exact historical/current CPU32 source-row contracts."""
+    if not isinstance(row,dict):
+        raise ValueError("Invalid selected-CPU32 source row")
+    fields=frozenset(row)
+    if fields not in (
+            _SOURCE_PAIR_LEGACY_ROW_FIELDS,
+            _SOURCE_PAIR_CURRENT_BASE_ROW_FIELDS,
+            _SOURCE_PAIR_CURRENT_ROW_FIELDS):
+        raise ValueError("Unexpected selected-CPU32 source row fields: "+
+                         ",".join(sorted(str(key) for key in fields)))
     coords = ("function", "indirectPc", "indirectTarget", "vbrPc")
-    if (not isinstance(row, dict) or any(
-            type(row.get(k)) != int or not 0 <= row[k] <= 0xffffff
-            or row[k] & 1 for k in coords)
+    if (any(type(row.get(k)) != int or not 0 <= row[k] <= 0xffffff
+                or row[k] & 1 for k in coords)
             or row["indirectPc"] < row["function"]
             or row["vbrPc"] < row["function"]
             or row["indirectPc"] == row["vbrPc"]
             or type(row.get("mayMm")) != bool
             or type(row.get("uncertain")) != bool):
         raise ValueError("Invalid selected-CPU32 source row")
+    if fields in (
+            _SOURCE_PAIR_CURRENT_BASE_ROW_FIELDS,
+            _SOURCE_PAIR_CURRENT_ROW_FIELDS):
+        candidate=row.get("candidateVbrBase")
+        if (candidate is not None and
+                (type(candidate) is not int or not 0 <= candidate <= 0xffffff)
+                or row["resetRelation"] not in (
+                    "IN_OBSERVED_RESET_CALL_SUBSET",
+                    "OUTSIDE_OBSERVED_RESET_CALL_SUBSET",
+                    "RESET_ROOT_UNKNOWN")
+                or type(row["resetGraphIncomplete"]) is not bool
+                or row["resetRelation"]=="RESET_ROOT_UNKNOWN" and
+                    not row["resetGraphIncomplete"]):
+            raise ValueError("Invalid current selected-CPU32 source row")
 
 
 def capture_source_pairs_checkpoint(session, output, page_size=32):
@@ -410,7 +452,7 @@ def capture_source_pairs_checkpoint(session, output, page_size=32):
             "coverage_incomplete")},
         "collected_all_observed_pairs": True,
         "bounded_source_complete": complete, "rows": rows,
-        "notice": "STATIC SOURCE-ONLY: not executable CALL, MM/VBR, ISR, Apply or cross-revision resume",
+        "notice": _SOURCE_PAIR_NOTICE,
     }
     canonical=json.dumps(payload,sort_keys=True,separators=(",",":"),
                          ensure_ascii=False).encode("utf-8")
@@ -433,10 +475,19 @@ def verify_source_pairs_checkpoint(source, _include_payload=False):
     if len(raw)>1024*1024:
         raise ValueError("Oversized source checkpoint")
     envelope=_decode_checkpoint_json(raw)
-    if not isinstance(envelope,dict) or not isinstance(envelope.get("payload"),dict):
+    if (not isinstance(envelope,dict) or
+            set(envelope)!={"payload","payload_sha256"} or
+            not isinstance(envelope.get("payload"),dict)):
         raise ValueError("Invalid source checkpoint envelope")
     p=envelope["payload"]
-    if p.get("schema")!=1 or p.get("kind")!="ghidrassist-hardware-source-pairs":
+    payload_fields=frozenset(p)
+    if payload_fields not in (
+            _SOURCE_PAIR_BASE_FIELDS,
+            _SOURCE_PAIR_BASE_FIELDS | _SOURCE_PAIR_COVERAGE_FIELDS):
+        raise ValueError("Unexpected source checkpoint fields")
+    if (p.get("schema")!=1 or
+            p.get("kind")!="ghidrassist-hardware-source-pairs" or
+            p.get("notice")!=_SOURCE_PAIR_NOTICE):
         raise ValueError("Unsupported source checkpoint kind")
     canonical=json.dumps(p,sort_keys=True,separators=(",",":"),
                          ensure_ascii=False).encode("utf-8")
@@ -1108,6 +1159,39 @@ def verify_report_set_checkpoint(source):
             "payload_sha256":digest}
 
 
+_AGENTIC_NOTICE = (
+    "Read-only retained evidence, NOT an AI session, approval, runtime ISR or exhaustive firmware proof")
+_AGENTIC_LEGACY_LINEAGE_NOTICE = (
+    "New reviewed findings, never restored AI state")
+_AGENTIC_ROW_FIELDS = frozenset(
+    ("fact","evidence","toolUsed","relevance","timestamp"))
+_AGENTIC_LINEAGE_FIELDS = frozenset(
+    ("parent_checkpoint_sha256","parent_run","continuation_kind"))
+_AGENTIC_BASE_FIELDS = frozenset((
+    "schema","kind","run","program_revision","import_sha256","state",
+    "findings_revision","retained_count","accepted_count","evicted_count",
+    "source_incomplete","complete","rows","notice"))
+_AGENTIC_CURRENT_FIELDS = _AGENTIC_BASE_FIELDS | frozenset(("run_source_complete",))
+
+
+def _validate_agentic_row(row, require_attribution=False):
+    if (not isinstance(row,dict) or set(row)!=_AGENTIC_ROW_FIELDS or
+            type(row.get("relevance")) is not int or
+            not 0 <= row["relevance"] <= 10 or
+            type(row.get("timestamp")) is not int or
+            not 0 <= row["timestamp"] <= 2**63-1):
+        raise ValueError("Malformed Agentic evidence row")
+    for key,bound in (("fact",2048),("evidence",2048),("toolUsed",128)):
+        value=row[key]
+        if value is not None and (
+                not isinstance(value,str) or _utf16_units(value)>bound):
+            raise ValueError("Malformed Agentic evidence row")
+        if require_attribution and (
+                not isinstance(value,str) or not value.strip()):
+            raise ValueError(
+                "False-complete Agentic evidence checkpoint: missing row attribution")
+
+
 def _agentic_capture_page(session, offset, limit, expected=None):
     """Validate one exact, read-only Agentic evidence page before stitching.
 
@@ -1178,16 +1262,7 @@ def _agentic_capture_page(session, offset, limit, expected=None):
     if expected is not None and identity != expected:
         raise ValueError("Agentic findings changed during evidence checkpoint")
     for row in rows:
-        if (not isinstance(row, dict)
-                or type(row.get("relevance")) is not int
-                or type(row.get("timestamp")) is not int
-                or row["timestamp"] < 0
-                or any(row.get(key) is not None and
-                    (not isinstance(row.get(key), str) or
-                     len(row[key]) > length)
-                    for key, length in (
-                        ("fact", 2048), ("evidence", 2048), ("toolUsed", 128)))):
-            raise ValueError("Malformed Agentic evidence row")
+        _validate_agentic_row(row)
     return current, identity, rows
 
 
@@ -1238,7 +1313,7 @@ def capture_agentic_checkpoint(session, output, page_size=100, parent=None):
         "source_incomplete": expected[8], "complete": complete,
         "run_source_complete": expected[9],
         "rows": rows,
-        "notice": "Read-only retained evidence, NOT an AI session, approval, runtime ISR or exhaustive firmware proof",
+        "notice": _AGENTIC_NOTICE,
     }
     if parent is not None:
         prior, prior_hash = load_verified_agentic_payload(parent)
@@ -1273,10 +1348,28 @@ def load_verified_agentic_payload(source):
         raise ValueError("Oversized local Agentic checkpoint")
     # One captured buffer prevents mixing different file generations.
     report=_decode_checkpoint_json(raw)
-    if not isinstance(report,dict):
+    if (not isinstance(report,dict) or
+            set(report)!={"payload","payload_sha256"}):
         raise ValueError("Invalid Agentic evidence checkpoint envelope")
     payload=report["payload"]
-    if not isinstance(payload,dict) or payload.get("schema")!=1 or payload.get("kind")!="ghidrassist-agentic-retained-evidence":
+    if not isinstance(payload,dict):
+        raise ValueError("Unsupported Agentic evidence checkpoint schema")
+    payload_fields=frozenset(payload)
+    allowed_fields=(
+        _AGENTIC_BASE_FIELDS,
+        _AGENTIC_CURRENT_FIELDS,
+        _AGENTIC_BASE_FIELDS | _AGENTIC_LINEAGE_FIELDS,
+        _AGENTIC_CURRENT_FIELDS | _AGENTIC_LINEAGE_FIELDS)
+    if payload_fields not in allowed_fields:
+        raise ValueError("Unexpected Agentic checkpoint fields")
+    legacy_lineage=(
+        payload_fields==(_AGENTIC_BASE_FIELDS | _AGENTIC_LINEAGE_FIELDS))
+    expected_notices=(
+        (_AGENTIC_NOTICE,_AGENTIC_LEGACY_LINEAGE_NOTICE)
+        if legacy_lineage else (_AGENTIC_NOTICE,))
+    if (payload.get("schema")!=1 or
+            payload.get("kind")!="ghidrassist-agentic-retained-evidence" or
+            payload.get("notice") not in expected_notices):
         raise ValueError("Unsupported Agentic evidence checkpoint schema")
     canonical=json.dumps(payload,sort_keys=True,separators=(",",":"),ensure_ascii=False).encode("utf-8")
     digest=hashlib.sha256(canonical).hexdigest()
@@ -1298,8 +1391,11 @@ def load_verified_agentic_payload(source):
             payload["program_revision"]<0 or
             type(payload.get("findings_revision"))!=int or
             payload["findings_revision"]<0 or
-            not isinstance(payload.get("run"),str) or not payload["run"] or
-            not isinstance(payload.get("import_sha256"),str)):
+            not isinstance(payload.get("run"),str) or
+            not 1<=_utf16_units(payload["run"])<=128 or
+            not payload["run"].strip() or
+            not isinstance(payload.get("import_sha256"),str) or
+            not re.fullmatch(r"[a-fA-F0-9]{64}|UNKNOWN",payload["import_sha256"])):
         raise ValueError("Invalid Agentic checkpoint metadata")
     if "run_source_complete" in payload and (
             type(payload["run_source_complete"]) is not bool or
@@ -1327,21 +1423,7 @@ def load_verified_agentic_payload(source):
                 payload["continuation_kind"]!="new-independently-reviewed-run"):
             raise ValueError("Invalid historical checkpoint ancestry")
     for row in rows:
-        if (not isinstance(row,dict) or
-                not all(field in row for field in ("fact","evidence","toolUsed")) or
-                not all((row.get(field) is None or
-                         (isinstance(row.get(field),str) and len(row[field])<=limit))
-                        for field,limit in
-                        (("fact",2048),("evidence",2048),("toolUsed",128))) or
-                type(row.get("relevance"))!=int or
-                type(row.get("timestamp"))!=int or row["timestamp"]<0):
-            raise ValueError("Invalid Agentic evidence row")
-        if payload["complete"] and any(
-                not isinstance(row.get(field), str) or
-                not row[field].strip()
-                for field in ("fact", "evidence", "toolUsed")):
-            raise ValueError(
-                "False-complete Agentic evidence checkpoint: missing row attribution")
+        _validate_agentic_row(row,require_attribution=payload["complete"])
     return payload,digest
 
 
