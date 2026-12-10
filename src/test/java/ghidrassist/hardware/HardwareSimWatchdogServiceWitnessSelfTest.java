@@ -75,8 +75,10 @@ public final class HardwareSimWatchdogServiceWitnessSelfTest {
             var publisher=HardwareSimWatchdogServiceWitness.inspect(profile,
                 Map.of(46,Files.readString(Path.of(args[0])),
                     225,Files.readString(Path.of(args[1]))));
+            System.out.println("PINNED_SWSR_SERVICE_STATE="+publisher.state());
             ok(publisher.matched(),
-                "SHA-pinned publisher PDF must match SWSR service source");
+                "SHA-pinned publisher PDF must match SWSR service source: "+
+                    publisher.state());
             System.out.println("PINNED_SWSR_SERVICE_SOURCE PASS serviceSHA256="+
                 publisher.serviceExcerptSha256()+" registerSHA256="+
                 publisher.registerExcerptSha256());
