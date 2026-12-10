@@ -572,6 +572,11 @@ public final class CodeBrowserMmioMain {
                 .getAddress(0x74);
             Address pitrSite=first.getAddressFactory().getDefaultAddressSpace()
                 .getAddress(0x94);
+            long[] portSiteOffsets={0x100L,0x110L,0x120L,0x130L,
+                0x140L,0x150L,0x160L,0x170L};
+            String[] portRegisters={"PORTE0","PORTE1","DDRE","PEPAR",
+                "PORTF0","PORTF1","DDRF","PFPAR"};
+            int[] portValues={0x81,0x42,0x81,0x81,0x81,0x42,0x81,0x81};
             Address csbarSite=first.getAddressFactory().getDefaultAddressSpace()
                 .getAddress(0x50);
             // The fixture, never a private project, is the ONLY write target.
@@ -637,6 +642,26 @@ public final class CodeBrowserMmioMain {
                         pitrSite,pitrSite.add(9)),
                     ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
                     "Failed to create separate PITR synthetic function");
+                for(int portIndex=0;portIndex<portSiteOffsets.length;portIndex++) {
+                    Address portSite=first.getAddressFactory()
+                        .getDefaultAddressSpace().getAddress(
+                            portSiteOffsets[portIndex]);
+                    require(new DisassembleCommand(portSite,null,false)
+                        .applyTo(first,TaskMonitor.DUMMY),
+                        "Failed to disassemble synthetic "+
+                            portRegisters[portIndex]+" MOVE.B");
+                    require(new DisassembleCommand(portSite.add(8),null,false)
+                        .applyTo(first,TaskMonitor.DUMMY),
+                        "Failed to disassemble synthetic "+
+                            portRegisters[portIndex]+" RTS");
+                    require(first.getFunctionManager().createFunction(
+                        "FUN_"+String.format("%08X",portSiteOffsets[portIndex]),
+                        portSite,new ghidra.program.model.address.AddressSet(
+                            portSite,portSite.add(9)),
+                        ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
+                        "Failed to create synthetic "+
+                            portRegisters[portIndex]+" function");
+                }
                 require(new DisassembleCommand(csbarSite,null,false)
                     .applyTo(first,TaskMonitor.DUMMY),
                     "Failed to decode synthetic MC68332 CSBAR0 MOVE.W");
