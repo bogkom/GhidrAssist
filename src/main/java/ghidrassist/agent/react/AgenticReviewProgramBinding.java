@@ -3,7 +3,7 @@ package ghidrassist.agent.react;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import ghidrassist.core.StrictJson;
 import ghidra.program.model.listing.Program;
 import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
@@ -198,9 +198,7 @@ public final class AgenticReviewProgramBinding {
         var before=HardwareGhidraInputFingerprint.capture(
             program,monitor,mc68332).orElseThrow(()->
                 new IllegalArgumentException("Unverifiable Program fingerprint"));
-        JsonObject envelope=JsonParser.parseString(
-            AgenticJsonInput.decode(bounded(binding,MAX_BINDING)))
-            .getAsJsonObject();
+        JsonObject envelope=StrictJson.parseObject(AgenticJsonInput.decode(bounded(binding,MAX_BINDING)),"Agentic");
         JsonObject raw=envelope.getAsJsonObject("payload");
         if(raw==null)throw new IllegalArgumentException("Missing review binding payload");
         JsonObject data=fields(raw);

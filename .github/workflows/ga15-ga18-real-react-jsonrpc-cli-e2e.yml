@@ -7,6 +7,7 @@ on:
       - 'docs/ga15-formal-acceptance.md'
       - 'src/main/java/ghidrassist/agent/react/ReActOrchestrator.java'
       - 'src/main/java/ghidrassist/agent/react/AgenticEvidenceRegistry.java'
+      - 'src/main/java/ghidrassist/core/StrictJson.java'
       - 'src/main/java/ghidrassist/automation/AutomationServer.java'
       - 'src/main/java/ghidrassist/automation/AutomationJsonRequest.java'
       - 'src/main/java/ghidrassist/automation/AutomationRpcPagination.java'

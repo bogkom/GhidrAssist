@@ -842,6 +842,7 @@ class LocalAgenticCheckpoint(unittest.TestCase):
         bridge=(ROOT/"src/main/java/ghidrassist/agent/react/AgenticReviewDraft.java").read_text()
         binding=(ROOT/"src/main/java/ghidrassist/agent/react/AgenticReviewProgramBinding.java").read_text()
         json_input=(ROOT/"src/main/java/ghidrassist/agent/react/AgenticJsonInput.java").read_text()
+        strict=(ROOT/"src/main/java/ghidrassist/core/StrictJson.java").read_text()
         prompts=(ROOT/"src/main/java/ghidrassist/agent/react/ReActPrompts.java").read_text()
         bounds=(ROOT/"src/main/java/ghidrassist/agent/react/AgenticTextBounds.java").read_text()
         self.assertIn("Import Review Draft",tab)
@@ -853,11 +854,22 @@ class LocalAgenticCheckpoint(unittest.TestCase):
         self.assertIn("AgenticEvidenceRegistry",bridge)
         self.assertIn("AgenticTextBounds.requireWellFormed(value)",bridge)
         self.assertIn("AgenticTextBounds.prefix(text,max)",bridge)
-        self.assertEqual(bridge.count("AgenticJsonInput.decode(raw)"),2)
-        self.assertIn("AgenticJsonInput.decode(bounded(binding,MAX_BINDING))",binding)
+        self.assertEqual(
+            bridge.count('StrictJson.parseObject(AgenticJsonInput.decode(raw),"Agentic")'),2)
+        self.assertIn(
+            'StrictJson.parseObject(AgenticJsonInput.decode(bounded(binding,MAX_BINDING)),"Agentic")',
+            binding)
         self.assertIn("CodingErrorAction.REPORT",json_input)
         self.assertIn("MAX_NESTING=64",json_input)
-        self.assertNotIn("JsonParser.parseString(new String(raw",bridge)
+        for token in (
+            '"Duplicate "+scope+" JSON key: "+name',
+            '"Trailing "+scope+" JSON content"',
+            '"Oversized "+scope+" JSON number"',
+            "requireWellFormedUtf16",
+        ):
+            self.assertIn(token,strict)
+        self.assertNotIn("JsonParser.parseString(",bridge)
+        self.assertNotIn("JsonParser.parseString(",binding)
         self.assertNotIn("text.substring(0,Math.min(text.length(),max))",bridge)
         self.assertEqual(prompts.count("AgenticTextBounds.prefix(initialContext"),2)
         self.assertNotIn("initialContext.substring(",prompts)

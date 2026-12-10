@@ -14,6 +14,7 @@ on:
       - 'scripts/test-ga08-atomic-apply-contract.py'
       - 'tools/ghidra_scripts/**'
       - 'tools/generate-synthetic-*.py'
+      - 'src/main/java/ghidrassist/core/StrictJson.java'
       - 'src/main/java/ghidrassist/automation/**'
       - 'src/main/java/ghidrassist/agent/**'
       - 'src/main/java/ghidrassist/tools/**'
@@ -34,6 +35,7 @@ on:
       - 'tools/ci/ghidra-gradle-ci-network.sh'
   pull_request:
     paths:
+      - 'src/main/java/ghidrassist/core/StrictJson.java'
       - 'docs/ga18-formal-acceptance.md'
       - 'docs/ga15-formal-acceptance.md'
       - 'docs/ga08-ga13-formal-acceptance.md'
