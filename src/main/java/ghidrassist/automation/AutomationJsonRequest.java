@@ -1,5 +1,6 @@
 package ghidrassist.automation;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import ghidrassist.core.StrictJson;
 
@@ -24,7 +25,11 @@ public final class AutomationJsonRequest {
     private AutomationJsonRequest() {}
 
     public static JsonObject parse(String decoded) {
-        JsonObject request=StrictJson.parseObject(decoded,"Automation");
+        JsonElement parsed=StrictJson.parse(decoded,"Automation");
+        if(!parsed.isJsonObject())
+            throw new IllegalArgumentException(
+                "Automation JSON request must be an object");
+        JsonObject request=parsed.getAsJsonObject();
         for(String key:request.keySet())
             if(!ROOT_FIELDS.contains(key))
                 throw new IllegalArgumentException(
