@@ -293,6 +293,11 @@ public final class HardwareInventoryService {
             .append(sites.stream().filter(s->
                 HardwareReportScope.isWatchdogServiceRegister(s.register)).count())
             .append("\n")
+          .append("- TPURAM additional geometry-only reference sites shown: ")
+            .append(sites.stream().filter(s->
+                tpuRamGeometry.row(s.register)!=null &&
+                !HardwareReportScope.isInitializationRegister(s.register)).count())
+            .append("\n")
           .append("- TPU geometry-only reference sites shown: ")
             .append(sites.stream().filter(s->
                 tpuGeometry.row(s.register)!=null).count())
@@ -306,6 +311,7 @@ public final class HardwareInventoryService {
                 !HardwareReportScope.isInitializationRegister(s.register) &&
                 !HardwareReportScope.isReadOnlyStatusRegister(s.register) &&
                 !HardwareReportScope.isWatchdogServiceRegister(s.register) &&
+                tpuRamGeometry.row(s.register)==null &&
                 tpuGeometry.row(s.register)==null &&
                 qsmGeometry.row(s.register)==null).count())
             .append(" (retained internally; definitions available in Review / Apply)\n")

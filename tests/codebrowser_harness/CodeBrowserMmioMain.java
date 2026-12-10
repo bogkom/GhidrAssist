@@ -1446,6 +1446,25 @@ public final class CodeBrowserMmioMain {
                     scan.detailsMarkdown.contains(
                         "active TPURAM base/test mode"),
                 "TPURAM geometry-only source section/caveat missing");
+            long expectedOtherRefs=scan.sites.stream().filter(s->
+                    !ghidrassist.hardware.HardwareReportScope
+                        .isInitializationRegister(s.register) &&
+                    !ghidrassist.hardware.HardwareReportScope
+                        .isReadOnlyStatusRegister(s.register) &&
+                    !ghidrassist.hardware.HardwareReportScope
+                        .isWatchdogServiceRegister(s.register) &&
+                    !ghidrassist.hardware.HardwareTpuRamGeometryEvidence
+                        .isTpuRamRegisterName(s.register) &&
+                    !ghidrassist.hardware.HardwareTpuGeometryEvidence
+                        .isTpuRegisterName(s.register) &&
+                    !ghidrassist.hardware.HardwareQsmGeometryEvidence
+                        .isQsmRegisterName(s.register)).count();
+            require(scan.detailsMarkdown.contains(
+                    "TPURAM additional geometry-only reference sites shown: 2") &&
+                    scan.detailsMarkdown.contains(
+                        "Other MCU register references: "+expectedOtherRefs+
+                        " (retained internally"),
+                "TPURAM geometry/header partition no longer matches independent site classification");
             String tramTstLine=scan.detailsMarkdown.lines()
                 .filter(line->line.contains(tramTstSite.toString()) &&
                     line.contains("TRAMTST"))
