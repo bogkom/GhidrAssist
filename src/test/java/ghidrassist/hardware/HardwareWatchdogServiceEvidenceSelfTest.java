@@ -67,6 +67,24 @@ public final class HardwareWatchdogServiceEvidenceSelfTest {
             new HardwareWatchdogServiceEvidence.Write("f",0x100,0xaa))),
             "duplicate same-function source PC rejected");
 
+        var w55=new HardwareWatchdogServiceEvidence.Write("f",0x100,0x55);
+        var waa=new HardwareWatchdogServiceEvidence.Write("f",0x108,0xaa);
+        var pair=new HardwareWatchdogServiceEvidence.Pair(w55,waa);
+        rejects(()->new HardwareWatchdogServiceEvidence.Report(
+            List.of(w55,waa),List.of(),1,1,0),
+            "public receipt cannot omit a canonical 55-AA candidate");
+        rejects(()->new HardwareWatchdogServiceEvidence.Report(
+            List.of(w55,waa),List.of(pair),2,0,0),
+            "public receipt cannot forge literal counters");
+        rejects(()->new HardwareWatchdogServiceEvidence.Report(
+            List.of(waa,w55),List.of(),1,1,0),
+            "public receipt requires canonical function/PC order");
+        var foreign55=new HardwareWatchdogServiceEvidence.Write("f",0x90,0x55);
+        var foreignPair=new HardwareWatchdogServiceEvidence.Pair(foreign55,waa);
+        rejects(()->new HardwareWatchdogServiceEvidence.Report(
+            List.of(w55,waa),List.of(foreignPair),1,1,0),
+            "candidate chain must be reconstructed from retained writes");
+
         System.out.println("HardwareWatchdogServiceEvidenceSelfTest PASS checks="+checks);
     }
 }
