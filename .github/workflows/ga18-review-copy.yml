@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'docs/ga18-formal-acceptance.md'
+      - 'src/main/java/ghidrassist/core/StrictJson.java'
       - 'src/main/java/ghidrassist/automation/**'
       - 'src/main/java/ghidrassist/agent/react/AgenticJsonInput.java'
       - 'src/main/java/ghidrassist/agent/react/AgenticReviewDraft.java'
