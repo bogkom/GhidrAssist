@@ -36,7 +36,7 @@ public final class HardwareReportOverviewSelfTest {
             selected.contains("Shared CSPAR pin-assignment source sites: 1") &&
             selected.contains("raw source words only") &&
             selected.contains("Other/omitted register references: 0") &&
-            selected.contains("Geometry-only peripheral references: TPURAM additional 0; TPU 0; QSM 1"),
+            selected.contains("Geometry-only peripheral references: SIM auxiliary 0; TPURAM additional 0; TPU 0; QSM 1"),
             "focused site counts and complete inventory count are separate");
         // GA-04/07: twelve distinct source-coverage rows, not a
         // function-spanning or MM-spanning synthetic configuration.
