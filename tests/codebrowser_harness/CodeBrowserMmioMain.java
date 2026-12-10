@@ -594,6 +594,10 @@ public final class CodeBrowserMmioMain {
                 .getAddress(0x240);
             Address tramBarSite=first.getAddressFactory().getDefaultAddressSpace()
                 .getAddress(0x250);
+            Address cspar0Site=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x260);
+            Address cspar1Site=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x270);
             long[] portSiteOffsets={0x100L,0x110L,0x120L,0x130L,
                 0x140L,0x150L,0x160L,0x170L};
             String[] portRegisters={"PORTE0","PORTE1","DDRE","PEPAR",
@@ -755,6 +759,20 @@ public final class CodeBrowserMmioMain {
                         ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
                         "Failed to create synthetic "+tpuRamNames[tramIndex]+
                             " geometry function");
+                }
+                for(Address csparSite:new Address[]{cspar0Site,cspar1Site}) {
+                    require(new DisassembleCommand(csparSite,null,false)
+                        .applyTo(first,TaskMonitor.DUMMY),
+                        "Failed to disassemble synthetic CSPAR MOVE.W");
+                    require(new DisassembleCommand(csparSite.add(8),null,false)
+                        .applyTo(first,TaskMonitor.DUMMY),
+                        "Failed to disassemble synthetic CSPAR RTS");
+                    require(first.getFunctionManager().createFunction(
+                        "FUN_"+String.format("%08X",csparSite.getOffset()),
+                        csparSite,new ghidra.program.model.address.AddressSet(
+                            csparSite,csparSite.add(9)),
+                        ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
+                        "Failed to create synthetic CSPAR source function");
                 }
                 Address[] qsmSites={qsmControlSite,qspiControlSite,qsmQueueSite};
                 String[] qsmNames={"QSMCR","SPCR0","CR15"};
@@ -1453,6 +1471,8 @@ public final class CodeBrowserMmioMain {
                         .isReadOnlyStatusRegister(s.register) &&
                     !ghidrassist.hardware.HardwareReportScope
                         .isWatchdogServiceRegister(s.register) &&
+                    !ghidrassist.hardware.HardwareReportScope
+                        .isChipSelectPinAssignmentRegister(s.register) &&
                     !ghidrassist.hardware.HardwareTpuRamGeometryEvidence
                         .isTpuRamRegisterName(s.register) &&
                     !ghidrassist.hardware.HardwareTpuGeometryEvidence
