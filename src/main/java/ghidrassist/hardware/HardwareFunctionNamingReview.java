@@ -68,8 +68,7 @@ public final class HardwareFunctionNamingReview {
         return false;
     }
     private static final Set<String> SIM_ROLE_SUPPORT=Set.of(
-        "SIMCR","SYNCR","SYPCR","PICR","PITR",
-        "PORTE0","PORTE1","DDRE","PEPAR","PORTF0","PORTF1","DDRF","PFPAR");
+        "SIMCR","SYNCR","SYPCR","PICR","PITR");
 
     private static String role(Set<String> names) {
         if(hasAny(names,"CSBAR") && hasAny(names,"CSOR") &&
