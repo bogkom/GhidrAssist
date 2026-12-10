@@ -101,3 +101,8 @@ The real Ghidra 12.1.4 fixture contains isolated direct `MOVE.W` writes to all
 three control-register addresses and verifies a complete 3/3 geometry section
 plus focused `TRAMTST` RAG isolation.
 
+The Full Evidence summary keeps these categories disjoint: `TRAMBAR` remains an
+initialization-register reference, while `TRAMMCR`/`TRAMTST` are counted as two
+additional TPURAM geometry-only references. All three are excluded from the
+catch-all `Other MCU register references` count.
+
