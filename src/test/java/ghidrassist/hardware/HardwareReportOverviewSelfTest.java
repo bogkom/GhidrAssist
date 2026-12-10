@@ -212,6 +212,22 @@ public final class HardwareReportOverviewSelfTest {
                 periodic.contains("do not establish an active interrupt, vector, ISR") &&
                 periodic.contains("running timer or actual period"),
             "PICR/PITR overview must remain static source evidence only");
+        String ports=HardwareReportOverview.render(true,8,8,0,0,false,
+            List.of(
+                new HardwareReportOverview.Site("PORTE0",true,true),
+                new HardwareReportOverview.Site("PORTE1",true,true),
+                new HardwareReportOverview.Site("DDRE",true,true),
+                new HardwareReportOverview.Site("PEPAR",true,true),
+                new HardwareReportOverview.Site("PORTF0",true,true),
+                new HardwareReportOverview.Site("PORTF1",true,true),
+                new HardwareReportOverview.Site("DDRF",true,true),
+                new HardwareReportOverview.Site("PFPAR",true,true)));
+        require(ports.contains("Port E/F data/direction/assignment sites: 8") &&
+                ports.contains("focused initialization register sites: 8") &&
+                ports.contains("direct full-register literal values: 8") &&
+                ports.contains("do not establish physical pin logic") &&
+                ports.contains("bus-control, IRQ or MODCLK state"),
+            "Port E/F overview must expose bounded byte sources without runtime pin claims");
         String clockGeneric=HardwareReportOverview.render(false,2,1,0,0,false,
             List.of(new HardwareReportOverview.Site("SYNCR",true,true)));
         require(clockGeneric.contains("SYNCR clock sites: 1") &&
