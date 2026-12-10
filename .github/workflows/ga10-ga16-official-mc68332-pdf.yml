@@ -12,6 +12,8 @@ on:
       - 'src/test/java/ghidrassist/hardware/HardwarePeripheralTableWitnessSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareSimProtectionTimerWitness.java'
       - 'src/main/java/ghidrassist/hardware/HardwareSimProtectionTimerPublisherPins.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareSimWatchdogServiceWitness.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareSimWatchdogServiceWitnessSelfTest.java'
       - 'src/test/java/ghidrassist/hardware/HardwareSimProtectionTimerWitnessSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareSimResetStatusWitness.java'
       - 'src/main/java/ghidrassist/hardware/HardwareSimResetStatusPublisherPins.java'
@@ -85,7 +87,7 @@ jobs:
           pdf="$MC68332_PDF"
           pages="$(pdfinfo "$pdf" | awk '/^Pages:/ {print $2}')"
           test "$pages" = 265
-          for page in 218 219 220 221 222 223 224 225 230 232 244 251; do
+          for page in 46 218 219 220 221 222 223 224 225 230 232 244 251; do
             pdftotext -f "$page" -l "$page" -layout "$pdf" "$RUNNER_TEMP/page-$page.txt"
             test -s "$RUNNER_TEMP/page-$page.txt"
           done
@@ -104,11 +106,16 @@ jobs:
           grep -Fq 'SYPCR' "$RUNNER_TEMP/page-224.txt"
           grep -Fq 'SWE' "$RUNNER_TEMP/page-224.txt"
           grep -Fq 'SWT' "$RUNNER_TEMP/page-224.txt"
+          grep -Fq 'SWSR' "$RUNNER_TEMP/page-46.txt"
+          grep -Fq '$55' "$RUNNER_TEMP/page-46.txt"
+          grep -Fq '$AA' "$RUNNER_TEMP/page-46.txt"
           grep -Fq 'PICR' "$RUNNER_TEMP/page-225.txt"
           grep -Fq 'PIRQL' "$RUNNER_TEMP/page-225.txt"
           grep -Fq 'PITR' "$RUNNER_TEMP/page-225.txt"
           grep -Fq 'PITM' "$RUNNER_TEMP/page-225.txt"
-          echo 'PHYSICAL_PDF_FOLIOS_219_220_221_224_225_PASS; no PDF bytes uploaded'
+          grep -Fq 'SWSR' "$RUNNER_TEMP/page-225.txt"
+          grep -Fq '$YFFA27' "$RUNNER_TEMP/page-225.txt"
+          echo 'PHYSICAL_PDF_FOLIOS_46_219_220_221_224_225_PASS; no PDF bytes uploaded'
       - name: Verify per-field text matches explicitly claimed publisher PDF folios
         shell: bash
         run: |
@@ -125,6 +132,8 @@ jobs:
             src/main/java/ghidrassist/hardware/HardwareBitfieldSourceLedger.java \
             src/main/java/ghidrassist/hardware/HardwareSimProtectionTimerWitness.java \
             src/main/java/ghidrassist/hardware/HardwareSimProtectionTimerPublisherPins.java \
+            src/main/java/ghidrassist/hardware/HardwareSimWatchdogServiceWitness.java \
+            src/test/java/ghidrassist/hardware/HardwareSimWatchdogServiceWitnessSelfTest.java \
             src/main/java/ghidrassist/hardware/HardwareSimResetStatusWitness.java \
             src/main/java/ghidrassist/hardware/HardwareSimResetStatusPublisherPins.java \
             src/main/java/ghidrassist/hardware/HardwareSimPortFieldWitness.java \
@@ -192,6 +201,11 @@ jobs:
             ghidrassist.hardware.HardwareSimProtectionTimerWitnessSelfTest \
             "$RUNNER_TEMP/page-224.txt" "$RUNNER_TEMP/page-225.txt"
           echo 'PUBLISHER SYPCR/PICR/PITR D-10/D-11 10-FIELD SOURCE PASS'
+
+          java -cp "$RUNNER_TEMP/mc68332-field-witness" \
+            ghidrassist.hardware.HardwareSimWatchdogServiceWitnessSelfTest \
+            "$RUNNER_TEMP/page-46.txt" "$RUNNER_TEMP/page-225.txt"
+          echo 'PUBLISHER SWSR 55-AA SERVICE SOURCE PASS; execution not inferred'
 
           java -cp "$RUNNER_TEMP/mc68332-field-witness" \
             ghidrassist.hardware.HardwareSimResetStatusWitnessSelfTest \
