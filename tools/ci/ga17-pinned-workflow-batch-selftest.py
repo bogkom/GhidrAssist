@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Source contract for the eleven migrated, genuine-Ghidra workflows."""
+"""Source contract for the twelve migrated, genuine-Ghidra workflows."""
 from pathlib import Path
 import unittest
 
@@ -15,7 +15,8 @@ WORKFLOWS = [
     "ga18-real-source-ambiguity-headless.yml",
     "ga18-real-cfg-revision-headless.yml",
     "ga12-real-function-partial-resume.yml",
-    "ga02-real-leaf-returns-headless.yml"
+    "ga02-real-leaf-returns-headless.yml",
+    "ga02-ga12-real-ghidra-integration.yml"
 ]
 NETWORK = 'bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"'
 RETRY = 'bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"'
