@@ -141,6 +141,27 @@ public final class HardwareContextSelectorSelfTest {
             !pitrRag.contains("00000074") && !pitrRag.contains("00000120"),
             "focused PITR RAG retains static timer source without IRQ/SIMCR leakage");
 
+        String swsrReport="## SWSR software-watchdog service source references\n\n"+
+            "- STATIC FIRMWARE SOURCE ONLY; no watchdog execution or timing.\n"+
+            "- `00000190` SWSR `0xFFFA27` — WRITE SOURCE; source literal 0x55; "+
+            "`MOVE.B #$55,($00FFFA27).L`\n"+
+            "- `00000198` SWSR `0xFFFA27` — WRITE SOURCE; source literal 0xAA; "+
+            "`MOVE.B #$AA,($00FFFA27).L`\n"+
+            "## SWSR software-watchdog service source candidates\n\n"+
+            "- STATIC ADDRESS-ORDER SOURCE CANDIDATES ONLY; source address order is "+
+            "NOT CFG reachability, execution order, timing before timeout or successful service.\n"+
+            "| Function | $55 source PC | $AA source PC | Status |\n"+
+            "| 0x00000190 | 0x00000190 | 0x00000198 | STATIC_SOURCE_ORDER_ONLY |\n"+
+            "- `00000180` RSR `0xFFFA07` — READ/REFERENCE SOURCE\n";
+        String swsrRag=HardwareContextSelector.select(
+            swsrReport,"#hardware SWSR watchdog service",2600);
+        ok(swsrRag.contains("SWSR") && swsrRag.contains("00000190") &&
+            swsrRag.contains("00000198") &&
+            swsrRag.contains("STATIC_SOURCE_ORDER_ONLY") &&
+            swsrRag.contains("NOT CFG reachability") &&
+            !swsrRag.contains("00000180"),
+            "focused SWSR RAG retains pair source and execution caveat only");
+
         String rsrReport="## Read-only reset-status address references (RSR)\n\n"+
             "- STATIC LISTING/XREF SOURCE REFERENCES ONLY; runtime RSR byte and "+
             "actual reset cause remain UNKNOWN.\n"+
