@@ -455,6 +455,23 @@ public final class HardwareContextSelectorSelfTest {
             validPin.contains("0x2F7F") &&
             validPin.contains("SOURCE PC 0x000050"),
             "shared CSPAR0 source counted once and preserved in valid table");
+        String rawPinSite=
+            "- `00000260` CSPAR0 `0xFFFA44` — WRITE; 0x2F7F; "+
+            "`MOVE.W #0x2F7F,(0x00FFFA44).L`; RAW CSPAR WORD ONLY; "+
+            "shared chip-select pin-assignment source; active pin function, "+
+            "physical assertion and wiring UNKNOWN\n";
+        String boundedPin=HardwareContextSelector.select(
+            canonicalPin+rawPinSite,"#hardware CSPAR0",2600);
+        ok(boundedPin.contains("00000260") &&
+            boundedPin.contains("RAW CSPAR WORD ONLY") &&
+            boundedPin.contains("physical assertion and wiring UNKNOWN") &&
+            boundedPin.contains("0x2F7F") &&
+            (boundedPin.contains("CS TABLE ROW COVERAGE:") ||
+             boundedPin.contains("CS TABLE CONTEXT:")) &&
+            boundedPin.contains("Listing matches are static, not an execution trace"),
+            "CSPAR-focused bounded RAG must retain exact raw source alongside "+
+            "bounded conditional CS context");
+
         String genericCs=HardwareContextSelector.select(
             "# Generic CPU32 — no MC68332 profile\n", "#hardware CSBAR0",5000);
         ok(!genericCs.contains("CS TABLE SOURCE SNAPSHOT") &&
