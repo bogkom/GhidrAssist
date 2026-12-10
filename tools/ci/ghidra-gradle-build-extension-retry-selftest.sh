@@ -30,6 +30,33 @@ case "$MOCK_MODE" in
     echo "Received status code 429 from server: Too Many Requests"
     echo 'Source.java:1: error: cannot find symbol'
     exit 34 ;;
+  test-mixed)
+    echo "Could not resolve all files for configuration ':runtimeClasspath'."
+    echo "Received status code 429 from server: Too Many Requests"
+    echo "Execution failed for task ':test'."
+    echo "There were failing tests."
+    exit 35 ;;
+  config-mixed)
+    echo "Could not determine the dependencies of task ':buildModuleHelp'."
+    echo "HTTP response code 429"
+    echo "A problem occurred evaluating root project 'GhidrAssist'."
+    echo "Could not find method bogus() for arguments [] on root project."
+    exit 36 ;;
+  auth-mixed)
+    echo "Could not resolve all files for configuration ':runtimeClasspath'."
+    echo "Received status code 429 from server: Too Many Requests"
+    echo "Received status code 401 from server: Unauthorized"
+    exit 37 ;;
+  missing-mixed)
+    echo "Could not resolve all files for configuration ':runtimeClasspath'."
+    echo "Received status code 429 from server: Too Many Requests"
+    echo "Could not find com.example:wrong:0.0.0."
+    exit 38 ;;
+  tls-mixed)
+    echo "Could not resolve all files for configuration ':runtimeClasspath'."
+    echo "Received status code 429 from server: Too Many Requests"
+    echo "javax.net.ssl.SSLHandshakeException: PKIX path building failed"
+    exit 39 ;;
   *) exit 40 ;;
 esac
 echo "Could not resolve all files for configuration ':runtimeClasspath'."
@@ -62,6 +89,11 @@ assert_case throttle 1 3
 assert_case compile 1 1
 assert_case missing 1 1
 assert_case mixed 1 1
+assert_case test-mixed 1 1
+assert_case config-mixed 1 1
+assert_case auth-mixed 1 1
+assert_case missing-mixed 1 1
+assert_case tls-mixed 1 1
 # A wrapper without the exact SHA-256 pin must not be executed.
 sed -i 's/^distributionSha256Sum=.*/distributionSha256Sum=UNPINNED/' \
   "$fixture/support/gradle/gradle-wrapper.properties"
