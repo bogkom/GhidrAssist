@@ -76,6 +76,10 @@ def fixture(path, with_simcr):
         data[0xd0:0xec]=bytes.fromhex(
             "207c00fffa006608207c00fffa686006"
             "207c00fffa0030bc40ca4e75")
+        # Independent MC68332 SYPCR full-register literal candidate:
+        # MOVE.B #$AC,($00FFFA21).L ; RTS. Static source only; write-once
+        # acceptance and watchdog/monitor execution are not established.
+        data[0x10:0x1a]=bytes.fromhex("13fc00ac00fffa214e75")
     path.write_bytes(data)
 
 
@@ -2159,7 +2163,8 @@ def main():
             if data.get("visual_readback_verified") is not False or (
                     data.get("human_visual_readback")!="NOT_PERFORMED"):
                 raise RuntimeError("Synthetic screenshot cannot claim human visual verification")
-            expected=("synthetic_simcr_site","hardware_analyze_gui",
+            expected=("synthetic_simcr_site","synthetic_sypcr_full_byte_sourced",
+                      "hardware_analyze_gui",
                       "overview_full_export_rag_consistent",
                       "ga04_real_cs_table_source_verified",
                       "ga04_focused_cs_rag_table_verified",

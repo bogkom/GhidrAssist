@@ -100,6 +100,21 @@ public final class HardwareContextSelectorSelfTest {
             shortRag.length()<=700,
             "bounded RAG explicitly reports omitted field citations");
 
+        String sypcrReport="## Function-local evidence\n"+
+            "### watchdog_init @ 000000f0\n"+
+            "- `000000f0` SYPCR `0xFFFA21` — WRITE; 0x00AC; "+
+            "`MOVE.B #0xAC,(0x00FFFA21).L`; SYPCR write-once register; "+
+            "watchdog enablement and first accepted write NOT PROVEN\n"+
+            "### unrelated @ 00000120\n"+
+            "- `00000120` SIMCR `0xFFFA00` — WRITE; 0x40CA\n";
+        String sypcrRag=HardwareContextSelector.select(
+            sypcrReport,"#hardware SYPCR watchdog",1800);
+        ok(sypcrRag.contains("SYPCR") &&
+            sypcrRag.contains("000000f0") &&
+            sypcrRag.contains("first accepted write NOT PROVEN") &&
+            !sypcrRag.contains("00000120"),
+            "focused SYPCR RAG retains its static write-once source without SIMCR leakage");
+
         // A real selected-MCU full report has 12 independent conditional CS
         // rows, but the old fast register-site RAG path returned before
         // any of these source-scoped rows could reach the question.

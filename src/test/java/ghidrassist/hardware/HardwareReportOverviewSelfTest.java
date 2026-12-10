@@ -12,6 +12,7 @@ public final class HardwareReportOverviewSelfTest {
         List<HardwareReportOverview.Site> sites=List.of(
             new HardwareReportOverview.Site("SIMCR",true,true),
             new HardwareReportOverview.Site("SIMCR",true,false),
+            new HardwareReportOverview.Site("SYPCR",true,true),
             new HardwareReportOverview.Site("TRAMBAR",false,false),
             new HardwareReportOverview.Site("CSBAR0",true,true),
             new HardwareReportOverview.Site("CSOR0",true,false),
@@ -23,8 +24,9 @@ public final class HardwareReportOverviewSelfTest {
             selected.indexOf("## 2. Register write history") &&
             selected.indexOf("## 2. Register write history") <
             selected.indexOf("## 3. Chip Select map"),"stable three-part order");
-        require(selected.contains("focused initialization register sites: 5") &&
+        require(selected.contains("focused initialization register sites: 6") &&
             selected.contains("SIMCR/MM sites: 2") &&
+            selected.contains("SYPCR protection/watchdog sites: 1") &&
             selected.contains("CSBAR sites: 1") &&
             selected.contains("CSOR sites: 1") &&
             selected.contains("Other/omitted register references (including CSPAR): 2"),
@@ -41,7 +43,7 @@ public final class HardwareReportOverviewSelfTest {
                 selected.contains("physical CS remains UNKNOWN") &&
                 selected.contains("NOT a decoded map"),
             "source counts cannot promote values into a physical bus map");
-        require(selected.contains("direct word values: 2") &&
+        require(selected.contains("direct full-register literal values: 3") &&
             selected.contains("writes with UNKNOWN literal: 2") &&
             selected.contains("stores in bounded CFG pass: at least 9"),
             "known/unknown only for visible candidate writes");
@@ -187,9 +189,16 @@ public final class HardwareReportOverviewSelfTest {
             List.of(new HardwareReportOverview.Site("SYNCR",true,true)));
         require(clock.contains("SYNCR clock sites: 1") &&
                 clock.contains("focused initialization register sites: 1") &&
-                clock.contains("direct word values: 1") &&
+                clock.contains("direct full-register literal values: 1") &&
                 clock.contains("actual MM/VBR states UNKNOWN"),
             "focused SYNCR must be visible but never assert clock execution");
+        String watchdog=HardwareReportOverview.render(true,1,1,0,0,false,
+            List.of(new HardwareReportOverview.Site("SYPCR",true,true)));
+        require(watchdog.contains("SYPCR protection/watchdog sites: 1") &&
+                watchdog.contains("direct full-register literal values: 1") &&
+                watchdog.contains("write-once SIMCR/MM or SYPCR") &&
+                watchdog.contains("actual execution ordering remain UNKNOWN"),
+            "focused SYPCR literal remains static write-once source evidence");
         String clockGeneric=HardwareReportOverview.render(false,2,1,0,0,false,
             List.of(new HardwareReportOverview.Site("SYNCR",true,true)));
         require(clockGeneric.contains("SYNCR clock sites: 1") &&
