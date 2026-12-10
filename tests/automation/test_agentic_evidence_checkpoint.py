@@ -206,6 +206,28 @@ class LocalAgenticCheckpoint(unittest.TestCase):
             self.assertTrue(page0["has_more"])
             self.assertFalse(page0["page_complete"])
 
+    def test_legacy_lineage_notice_remains_explicitly_supported(self):
+        with tempfile.TemporaryDirectory() as work:
+            root=Path(work)
+            parent=root/"parent.json"
+            child=root/"legacy-lineage.json"
+            with patch.object(cli,"rpc",lambda _,__,args:page(
+                    args["offset"],args["limit"],run="parent-run")):
+                cli.capture_agentic_checkpoint({},parent,3)
+            with patch.object(cli,"rpc",lambda _,__,args:page(
+                    args["offset"],args["limit"],run="child-run")):
+                cli.capture_agentic_checkpoint({},child,3,parent)
+            envelope=json.loads(child.read_text())
+            envelope["payload"].pop("run_source_complete")
+            envelope["payload"]["notice"]="New reviewed findings, never restored AI state"
+            canonical=json.dumps(envelope["payload"],sort_keys=True,
+                separators=(",",":"),ensure_ascii=False).encode()
+            envelope["payload_sha256"]=hashlib.sha256(canonical).hexdigest()
+            child.write_text(json.dumps(envelope))
+            verified=cli.verify_agentic_checkpoint(child)
+            self.assertTrue(verified["verified"] and verified["complete"])
+            self.assertTrue(cli.verify_agentic_lineage(child,parent)["verified"])
+
     def test_historical_parent_lineage_is_read_only_and_bound_to_exact_source(self):
         import subprocess
         with tempfile.TemporaryDirectory() as work:
