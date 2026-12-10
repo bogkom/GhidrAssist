@@ -47,3 +47,26 @@ immune to third-party outages, does not run or certify the private ECU411
 firmware/project, does not re-enable Wyse/Precision/Supervisor workers, and is
 not a manual GUI or formal Supervisor PASS. Runtime MCU execution and physical
 hardware state remain outside GA-17.
+
+### 2026-12-10 — combined GA-02/03 + GA-12 real-Ghidra build retry migration
+
+`ga02-ga12-real-ghidra-integration.yml` now uses the same pinned network
+bootstrap and bounded Gradle dependency-retry helper as the existing migrated
+real-Ghidra workflows. The Ghidra archive SHA-256, Java 25 requirement,
+isolated `ghidra_12.1.4_PUBLIC` root, real headless integration mode and
+artifact checks are unchanged.
+
+The helper retries only when the failed build log contains an explicit Maven
+dependency HTTP 429 together with dependency-resolution failure text. Java
+compile errors, test failures, configuration errors and integrity failures
+remain immediate failures. Three bounded attempts are the maximum.
+
+This migration is motivated by a real same-SHA CI event: the combined
+branch-call/checkpoint workflow failed before compilation because Maven
+Central returned HTTP 429, while sibling workflows on the same product
+change passed. The same failed job later succeeded without a code change.
+
+`tools/ci/ga17-pinned-workflow-batch-selftest.py` now freezes twelve migrated
+workflows and requires each one to preserve the exact Ghidra archive pin,
+fixed isolated installation root, network policy, retry helper, Java 25,
+genuine-Ghidra success assertion and absence of `continue-on-error`.

@@ -18,6 +18,7 @@ on:
       - '.github/workflows/ga18-real-cfg-revision-headless.yml'
       - '.github/workflows/ga12-real-function-partial-resume.yml'
       - '.github/workflows/ga02-real-leaf-returns-headless.yml'
+      - '.github/workflows/ga02-ga12-real-ghidra-integration.yml'
   workflow_dispatch:
 permissions:
   contents: read
