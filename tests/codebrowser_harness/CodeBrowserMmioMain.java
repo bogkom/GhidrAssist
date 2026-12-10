@@ -588,6 +588,12 @@ public final class CodeBrowserMmioMain {
                 .getAddress(0x210);
             Address qsmQueueSite=first.getAddressFactory().getDefaultAddressSpace()
                 .getAddress(0x220);
+            Address tramMcrSite=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x230);
+            Address tramTstSite=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x240);
+            Address tramBarSite=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x250);
             long[] portSiteOffsets={0x100L,0x110L,0x120L,0x130L,
                 0x140L,0x150L,0x160L,0x170L};
             String[] portRegisters={"PORTE0","PORTE1","DDRE","PEPAR",
@@ -731,6 +737,25 @@ public final class CodeBrowserMmioMain {
                         tpuParameterSite,tpuParameterSite.add(9)),
                     ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
                     "Failed to create synthetic final TPU parameter geometry function");
+                Address[] tpuRamSites={tramMcrSite,tramTstSite,tramBarSite};
+                String[] tpuRamNames={"TRAMMCR","TRAMTST","TRAMBAR"};
+                for(int tramIndex=0;tramIndex<tpuRamSites.length;tramIndex++) {
+                    Address tramSite=tpuRamSites[tramIndex];
+                    require(new DisassembleCommand(tramSite,null,false)
+                        .applyTo(first,TaskMonitor.DUMMY),
+                        "Failed to disassemble synthetic "+tpuRamNames[tramIndex]+
+                            " geometry source");
+                    require(new DisassembleCommand(tramSite.add(8),null,false)
+                        .applyTo(first,TaskMonitor.DUMMY),
+                        "Failed to disassemble synthetic "+tpuRamNames[tramIndex]+" RTS");
+                    require(first.getFunctionManager().createFunction(
+                        "FUN_"+String.format("%08X",tramSite.getOffset()),
+                        tramSite,new ghidra.program.model.address.AddressSet(
+                            tramSite,tramSite.add(9)),
+                        ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
+                        "Failed to create synthetic "+tpuRamNames[tramIndex]+
+                            " geometry function");
+                }
                 Address[] qsmSites={qsmControlSite,qspiControlSite,qsmQueueSite};
                 String[] qsmNames={"QSMCR","SPCR0","CR15"};
                 for(int qsmIndex=0;qsmIndex<qsmSites.length;qsmIndex++) {
@@ -1407,6 +1432,41 @@ public final class CodeBrowserMmioMain {
                     !qsmQueueRag.contains(qsmControlSite.toString()) &&
                     !qsmQueueRag.contains(qspiControlSite.toString()),
                 "Focused real-Ghidra CR15 queue geometry RAG lost source isolation");
+            require(scan.sites.stream().anyMatch(s->
+                    s.pc.equals(tramMcrSite) && s.register.equals("TRAMMCR") && s.write) &&
+                    scan.sites.stream().anyMatch(s->
+                    s.pc.equals(tramTstSite) && s.register.equals("TRAMTST") && s.write) &&
+                    scan.sites.stream().anyMatch(s->
+                    s.pc.equals(tramBarSite) && s.register.equals("TRAMBAR") && s.write),
+                "Read-only scanner did not retain all TPURAM control geometry references");
+            require(scan.detailsMarkdown.contains(
+                    "TPURAM control-register geometry source references") &&
+                    scan.detailsMarkdown.contains(
+                        "canonical profile rows available: 3 of 3") &&
+                    scan.detailsMarkdown.contains(
+                        "active TPURAM base/test mode"),
+                "TPURAM geometry-only source section/caveat missing");
+            String tramTstLine=scan.detailsMarkdown.lines()
+                .filter(line->line.contains(tramTstSite.toString()) &&
+                    line.contains("TRAMTST"))
+                .findFirst().orElseThrow(()->
+                    new AssertionError("TRAMTST geometry source line missing"));
+            require(tramTstLine.contains("width 16") &&
+                    tramTstLine.contains("access SUPERVISOR") &&
+                    tramTstLine.contains("D-16 (PDF page 230)") &&
+                    tramTstLine.contains("GEOMETRY ONLY") &&
+                    tramTstLine.contains("runtime TPURAM state UNKNOWN"),
+                "TRAMTST source was promoted beyond geometry: "+tramTstLine);
+            String tramTstRag=ghidrassist.hardware.HardwareContextSelector.select(
+                scan.markdown,"#hardware TPURAM TRAMTST geometry",2600);
+            require(tramTstRag.contains(tramTstSite.toString()) &&
+                    tramTstRag.contains("TRAMTST") &&
+                    tramTstRag.contains("D-16 (PDF page 230)") &&
+                    tramTstRag.contains("runtime TPURAM state UNKNOWN") &&
+                    !tramTstRag.contains(tramMcrSite.toString()) &&
+                    !tramTstRag.contains(tramBarSite.toString()),
+                "Focused real-Ghidra TRAMTST geometry RAG lost source isolation");
+            result.addProperty("synthetic_tpuram_geometry_sources_sourced",true);
             result.addProperty("synthetic_qsm_geometry_sources_sourced",true);
             result.addProperty("synthetic_tpu_geometry_sources_sourced",true);
             result.addProperty("synthetic_swsr_service_source_sourced",true);
