@@ -8,6 +8,10 @@ public final class HardwareReportScopeSelfTest {
         if(HardwareReportScope.isInitializationRegister(s)!=expected)
             throw new AssertionError("Unexpected Analyze visibility for " + s);
     }
+    private static void checkStatus(String s,boolean expected) {
+        if(HardwareReportScope.isReadOnlyStatusRegister(s)!=expected)
+            throw new AssertionError("Unexpected read-only status visibility for " + s);
+    }
     public static void main(String[] args) {
         for(String s:List.of("SIMCR","SYNCR","SYPCR","PICR","PITR",
                 "PORTE0","PORTE1","DDRE","PEPAR",
@@ -15,10 +19,14 @@ public final class HardwareReportScopeSelfTest {
                 "TRAMBAR","CSBARBT","CSORBT",
                 "CSBAR0","CSOR0","CSBAR7","CSOR7","CSBAR10","CSOR10"))
             check(s,true);
-        for(String s:List.of("SWSR","QSMCR","TPUMCR",
+        for(String s:List.of("RSR","SWSR","QSMCR","TPUMCR",
                 "CSPAR0","CSPAR1","PORTC","CSBAR11","CSOR11"))
             check(s,false);
         check(null,false);
+        checkStatus("RSR",true);
+        for(String s:List.of("SIMCR","SYPCR","PICR","PORTE0","SWSR","PORTC"))
+            checkStatus(s,false);
+        checkStatus(null,false);
         var review=HardwareApplyPlan.mc68332Mm1Candidates(0).stream()
             .filter(x->x.kind==HardwareApplyPlan.Kind.REGISTER).toList();
         if(review.size()<100 || review.stream().noneMatch(
