@@ -124,6 +124,11 @@ def fixture(path, with_simcr):
         data[0x200:0x20a]=bytes.fromhex("33fc123400fffc004e75") # QSMCR
         data[0x210:0x21a]=bytes.fromhex("33fc567800fffc184e75") # SPCR0
         data[0x220:0x22a]=bytes.fromhex("13fc009a00fffd4f4e75") # CR15
+        # TPURAM control-block geometry-only references. These literals do
+        # not establish active base, test mode, RAM contents or runtime state.
+        data[0x230:0x23a]=bytes.fromhex("33fc111100fffb004e75") # TRAMMCR
+        data[0x240:0x24a]=bytes.fromhex("33fc222200fffb024e75") # TRAMTST
+        data[0x250:0x25a]=bytes.fromhex("33fc333300fffb044e75") # TRAMBAR
     path.write_bytes(data)
 
 
@@ -2214,6 +2219,7 @@ def main():
                       "synthetic_swsr_service_source_sourced",
                       "synthetic_tpu_geometry_sources_sourced",
                       "synthetic_qsm_geometry_sources_sourced",
+                      "synthetic_tpuram_geometry_sources_sourced",
                       "hardware_analyze_gui",
                       "overview_full_export_rag_consistent",
                       "ga04_real_cs_table_source_verified",

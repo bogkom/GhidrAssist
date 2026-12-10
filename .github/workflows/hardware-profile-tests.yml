@@ -8,6 +8,8 @@ on:
       - feature/hardware-controlflow-rag-integration
     paths:
       - 'src/main/java/ghidrassist/hardware/HardwareProfiles.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareTpuRamGeometryEvidence.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareTpuRamGeometryEvidenceSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareTpuGeometryEvidence.java'
       - 'src/test/java/ghidrassist/hardware/HardwareTpuGeometryEvidenceSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareQsmGeometryEvidence.java'
@@ -63,6 +65,8 @@ on:
       - 'docs/ga10-ga16-formal-acceptance.md'
       - 'docs/ga05-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareProfiles.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareTpuRamGeometryEvidence.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareTpuRamGeometryEvidenceSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareTpuGeometryEvidence.java'
       - 'src/test/java/ghidrassist/hardware/HardwareTpuGeometryEvidenceSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareQsmGeometryEvidence.java'
@@ -128,6 +132,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/hardware-tests"
           javac --release 21 -d "$RUNNER_TEMP/hardware-tests" \
             src/main/java/ghidrassist/hardware/HardwareProfiles.java \
+            src/main/java/ghidrassist/hardware/HardwareTpuRamGeometryEvidence.java \
+            src/test/java/ghidrassist/hardware/HardwareTpuRamGeometryEvidenceSelfTest.java \
             src/main/java/ghidrassist/hardware/HardwareTpuGeometryEvidence.java \
             src/test/java/ghidrassist/hardware/HardwareTpuGeometryEvidenceSelfTest.java \
             src/main/java/ghidrassist/hardware/HardwareQsmGeometryEvidence.java \
@@ -178,6 +184,8 @@ jobs:
             src/test/java/ghidrassist/hardware/HardwareRegionLayoutSelfTest.java
           java -cp "$RUNNER_TEMP/hardware-tests" \
             ghidrassist.hardware.HardwareProfilesSelfTest
+          java -cp "$RUNNER_TEMP/hardware-tests" \
+            ghidrassist.hardware.HardwareTpuRamGeometryEvidenceSelfTest
           java -cp "$RUNNER_TEMP/hardware-tests" \
             ghidrassist.hardware.HardwareTpuGeometryEvidenceSelfTest
           java -cp "$RUNNER_TEMP/hardware-tests" \
