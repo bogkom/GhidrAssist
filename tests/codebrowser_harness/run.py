@@ -2189,6 +2189,7 @@ def main():
                 raise RuntimeError("Synthetic screenshot cannot claim human visual verification")
             expected=("synthetic_simcr_site","synthetic_sypcr_full_byte_sourced",
                       "synthetic_picr_pitr_full_word_sourced",
+                      "synthetic_port_ef_full_byte_sourced",
                       "hardware_analyze_gui",
                       "overview_full_export_rag_consistent",
                       "ga04_real_cs_table_source_verified",
