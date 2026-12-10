@@ -1171,6 +1171,9 @@ public final class CodeBrowserMmioMain {
             require(scan.sites.stream().filter(s->
                     s.register.equals("SWSR") && s.write).count()==4,
                 "Read-only scanner did not retain all four synthetic SWSR writes");
+            require(scan.startupEvidence.rows().stream().noneMatch(row->
+                    row.candidateRegister().equals("SWSR")),
+                "SWSR service protocol leaked into unified startup configuration evidence");
             require(scan.overviewMarkdown.contains(
                     "SWSR watchdog-service write/reference sites: 4") &&
                     scan.overviewMarkdown.contains(
