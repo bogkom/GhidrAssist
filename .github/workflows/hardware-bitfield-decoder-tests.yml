@@ -12,6 +12,8 @@ on:
       - 'src/test/java/ghidrassist/hardware/HardwareSimAuxGeometryEvidenceSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareSimEvidencePartitionAudit.java'
       - 'src/test/java/ghidrassist/hardware/HardwareSimEvidencePartitionAuditSelfTest.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareDeviceEvidencePartitionAudit.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareDeviceEvidencePartitionAuditSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareSimChipSelectTableWitness.java'
       - 'src/test/java/ghidrassist/hardware/HardwareSimChipSelectTableWitnessSelfTest.java'
       - 'src/test/java/ghidrassist/hardware/HardwareBitfieldLayoutWitnessSelfTest.java'
@@ -47,6 +49,8 @@ on:
       - 'src/test/java/ghidrassist/hardware/HardwareSimAuxGeometryEvidenceSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareSimEvidencePartitionAudit.java'
       - 'src/test/java/ghidrassist/hardware/HardwareSimEvidencePartitionAuditSelfTest.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareDeviceEvidencePartitionAudit.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareDeviceEvidencePartitionAuditSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareSimChipSelectTableWitness.java'
       - 'src/test/java/ghidrassist/hardware/HardwareSimChipSelectTableWitnessSelfTest.java'
       - 'src/test/java/ghidrassist/hardware/HardwareBitfieldLayoutWitnessSelfTest.java'
@@ -108,6 +112,8 @@ jobs:
             src/main/java/ghidrassist/hardware/HardwareReportScope.java \
             src/main/java/ghidrassist/hardware/HardwareSimEvidencePartitionAudit.java \
             src/test/java/ghidrassist/hardware/HardwareSimEvidencePartitionAuditSelfTest.java \
+            src/main/java/ghidrassist/hardware/HardwareDeviceEvidencePartitionAudit.java \
+            src/test/java/ghidrassist/hardware/HardwareDeviceEvidencePartitionAuditSelfTest.java \
             src/main/java/ghidrassist/hardware/HardwareSimChipSelectTableWitness.java \
             src/test/java/ghidrassist/hardware/HardwareSimChipSelectTableWitnessSelfTest.java \
             src/test/java/ghidrassist/hardware/HardwareBitfieldLayoutWitnessSelfTest.java \
@@ -197,5 +203,7 @@ jobs:
         run: java -cp "$RUNNER_TEMP/bitfields" ghidrassist.hardware.HardwareSimAuxGeometryEvidenceSelfTest
       - name: Verify complete disjoint SIM evidence partition
         run: java -cp "$RUNNER_TEMP/bitfields" ghidrassist.hardware.HardwareSimEvidencePartitionAuditSelfTest
+      - name: Verify complete disjoint MC68332 device evidence partition
+        run: java -cp "$RUNNER_TEMP/bitfields" ghidrassist.hardware.HardwareDeviceEvidencePartitionAuditSelfTest
       - name: Verify focused sourced-register RAG keeps bounded source evidence
         run: java -cp "$RUNNER_TEMP/bitfields" ghidrassist.hardware.HardwareContextSelectorSelfTest

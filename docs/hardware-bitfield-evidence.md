@@ -861,3 +861,28 @@ The dependency-free Java 21 regression freezes the 37/1/1/2/9 distribution,
 and the real Ghidra 12.1.4 CodeBrowser regression requires the same partition
 summary in Full Evidence while exercising the existing synthetic SIM sources.
 
+## 2026-12-10 — complete MC68332 device evidence partition audit
+
+The concrete MC68332 profile currently contains 237 modeled register rows:
+50 SIM, 3 TPURAM, 64 QSM and 120 TPU. Hardware Analyze now validates the
+entire selected-device profile before publishing it. Every row must belong to
+exactly one evidence class: 38 initialization rows (including TRAMBAR), one
+read-only status row, one watchdog-service row, two CSPAR pin-assignment rows
+and 195 geometry-only rows.
+
+The device-wide audit re-runs the existing canonical SIM, TPURAM, QSM and TPU
+geometry/profile guards before classifying. A missing row, profile drift,
+unclassified register or overlapping evidence class fails closed. Generic
+CPU32 publishes no MC68332 device partition.
+
+`237 of 237` proves only source/presentation classification completeness. It
+does not establish that every register has decoded bitfields or reset values,
+and it does not prove execution, register contents, active MM, chip-select
+assertion, peripheral state, pin state, watchdog service or live hardware
+behavior.
+
+The dependency-free Java 21 regression freezes both module totals and the
+38/1/1/2/195 class distribution. Real Ghidra 12.1.4 must publish the same
+summary in Full Evidence while exercising the existing synthetic hardware
+sources.
+

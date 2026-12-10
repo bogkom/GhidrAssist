@@ -184,6 +184,8 @@ public final class HardwareInventoryService {
         HardwareProfiles.Profile profile=HardwareProfiles.mc68332();
         var simPartition=HardwareSimEvidencePartitionAudit.inspect(concreteDevice?
             profile:HardwareProfiles.cpu32Family());
+        var devicePartition=HardwareDeviceEvidencePartitionAudit.inspect(concreteDevice?
+            profile:HardwareProfiles.cpu32Family());
         var simAuxGeometry=HardwareSimAuxGeometryEvidence.inspect(concreteDevice?
             profile:HardwareProfiles.cpu32Family());
         var tpuRamGeometry=HardwareTpuRamGeometryEvidence.inspect(concreteDevice?
@@ -302,6 +304,12 @@ public final class HardwareInventoryService {
             .append(concreteDevice ? sites.stream().filter(s->
                 HardwareReportScope.isChipSelectPinAssignmentRegister(
                     s.register)).count() : 0)
+            .append("\n")
+          .append("- MC68332 device evidence partition audit: ")
+            .append(concreteDevice?
+                devicePartition.rows().size()+" of "+devicePartition.rows().size()+
+                " modeled register rows classified exactly once":
+                "generic CPU32; MC68332 partition not applied")
             .append("\n")
           .append("- SIM evidence partition audit: ")
             .append(concreteDevice?
@@ -519,6 +527,30 @@ public final class HardwareInventoryService {
                 md.append("\n");
             }
             md.append("\n");
+        }
+        if(concreteDevice) {
+            md.append("## MC68332 device evidence partition integrity\n\n")
+              .append("- Modeled register rows: ").append(devicePartition.rows().size())
+              .append("; initialization: ")
+              .append(devicePartition.count(
+                  HardwareDeviceEvidencePartitionAudit.Category.INITIALIZATION))
+              .append("; read-only status: ")
+              .append(devicePartition.count(
+                  HardwareDeviceEvidencePartitionAudit.Category.READ_ONLY_STATUS))
+              .append("; watchdog service: ")
+              .append(devicePartition.count(
+                  HardwareDeviceEvidencePartitionAudit.Category.WATCHDOG_SERVICE))
+              .append("; CSPAR pin-assignment: ")
+              .append(devicePartition.count(
+                  HardwareDeviceEvidencePartitionAudit.Category.CHIP_SELECT_PIN_ASSIGNMENT))
+              .append("; geometry-only: ")
+              .append(devicePartition.count(
+                  HardwareDeviceEvidencePartitionAudit.Category.GEOMETRY_ONLY))
+              .append(".\n")
+              .append("- **SOURCE/PRESENTATION PARTITION ONLY**. This 237-row ")
+              .append("completeness check does not prove execution, register values, ")
+              .append("active MM, chip-select assertion, peripheral state, pin state, ")
+              .append("watchdog service or live hardware behavior.\n\n");
         }
         if(concreteDevice) {
             md.append("## SIM evidence partition integrity\n\n")
