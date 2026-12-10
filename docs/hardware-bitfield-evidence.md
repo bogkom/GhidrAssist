@@ -634,3 +634,29 @@ source can intentionally reproduce an assignment row and therefore match its
 hash; the output remains `INDEXED_TEXT_NOT_CURRENT_FILE_AUTHENTICATION`.
 No physical pin level, active direction, bus-control/IRQ/MODCLK state,
 firmware execution or Apply authority follows from these hashes.
+
+
+## 2026-12-10 — SYPCR direct-byte source evidence in Analyze/RAG
+
+The already sourced MC68332 SYPCR profile remains an **8-bit** register at
+`$YFFA21` with the D-10/PDF224 SWE, SWP, SWT, HME, BME and BMT fields and
+the whole-register `WRITE_ONCE_AFTER_RESET` programming rule. Analyze now
+retains a literal only for an exact direct full-register immediate operation;
+for SYPCR that means `MOVE.B #imm,$YFFA21`. A word write, partial/derived
+value, indirect destination or unknown value does not acquire a sourced SYPCR
+literal.
+
+SYPCR is included in the focused initialization evidence and can be selected
+by `#hardware SYPCR`. Its source line decodes a complete byte with the
+existing sourced bitfield decoder and explicitly states that watchdog
+enablement and the first accepted write are **NOT PROVEN**. The 8-bit value is
+not inserted into the separate 16-bit SIMCR/CSBAR/CSOR/CSPAR word-consensus
+snapshot. Generic CPU32 remains address-survey only and receives no MC68332
+bit meaning.
+
+The real Ghidra 12.1.4 CodeBrowser fixture contains an isolated
+`MOVE.B #$AC,($00FFFA21).L; RTS` source. The regression requires the
+production scanner, Full Evidence, three-part Overview and focused RAG to
+agree on that one static source while refusing SIMCR MM/IARB leakage. This is
+not proof that the instruction executed, that SYPCR accepted its first write,
+or that the watchdog/halt/bus monitors are active.
