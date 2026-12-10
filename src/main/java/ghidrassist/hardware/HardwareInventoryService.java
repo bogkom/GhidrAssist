@@ -422,18 +422,26 @@ public final class HardwareInventoryService {
         }
         var swsrEvidence=HardwareWatchdogServiceEvidence.analyze(swsrWrites);
         if(!swsrEvidence.writes().isEmpty()) {
-            md.append("## Software-watchdog service source writes (SWSR)\n\n")
-              .append("- **STATIC SOURCE ORDER ONLY**. SWSR $55 -> $AA is the ")
-              .append("publisher-described service sequence, but a candidate pair ")
-              .append("below proves neither execution nor control-flow feasibility, ")
-              .append("SWE=1, timing before timeout, successful watchdog service, ")
-              .append("watchdog reset avoidance, or hardware readback.\n")
-              .append("- SWSR source writes: ").append(swsrEvidence.writes().size())
-              .append("; literal $55: ").append(swsrEvidence.known55())
-              .append("; literal $AA: ").append(swsrEvidence.knownAa())
-              .append("; other/UNKNOWN: ").append(swsrEvidence.otherOrUnknown())
-              .append("; same-function adjacent-write 55-AA candidates: ")
-              .append(swsrEvidence.candidates().size()).append(".\n");
+            md.append("## Software-watchdog service source writes (SWSR)\n\n");
+            if(concreteDevice) {
+                md.append("- **STATIC SOURCE ORDER ONLY**. SWSR $55 -> $AA is the ")
+                  .append("publisher-described MC68332 service sequence, but a candidate pair ")
+                  .append("below proves neither execution nor control-flow feasibility, ")
+                  .append("SWE=1, timing before timeout, successful watchdog service, ")
+                  .append("watchdog reset avoidance, or hardware readback.\n")
+                  .append("- SWSR source writes: ").append(swsrEvidence.writes().size())
+                  .append("; literal $55: ").append(swsrEvidence.known55())
+                  .append("; literal $AA: ").append(swsrEvidence.knownAa())
+                  .append("; other/UNKNOWN: ").append(swsrEvidence.otherOrUnknown())
+                  .append("; same-function adjacent-write 55-AA candidates: ")
+                  .append(swsrEvidence.candidates().size()).append(".\n");
+            } else {
+                md.append("- **GENERIC CPU32 ADDRESS SURVEY ONLY**. SWSR is only an ")
+                  .append("MC68332-address hypothesis here; source literals are retained ")
+                  .append("without applying MC68332 $55/$AA watchdog-service semantics.\n")
+                  .append("- SWSR-address source sites: ")
+                  .append(swsrEvidence.writes().size()).append(".\n");
+            }
             for(Site site:sites) {
                 if(!HardwareReportScope.isWatchdogServiceRegister(site.register))
                     continue;
@@ -445,7 +453,8 @@ public final class HardwareInventoryService {
                 else
                     md.append("; source literal UNKNOWN");
                 md.append("; `").append(site.asm).append("`");
-                var pair=swsrEvidence.endingAt(site.pc.getOffset());
+                var pair=concreteDevice?
+                    swsrEvidence.endingAt(site.pc.getOffset()):null;
                 if(pair!=null)
                     md.append("; STATIC 55-AA SOURCE-ORDER CANDIDATE after PC ")
                       .append(String.format(Locale.ROOT,"0x%08X",
