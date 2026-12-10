@@ -58,10 +58,18 @@ def fixture(path, with_simcr):
         # masquerade as a second confirmed SIMCR configuration.
         data[0x60:0x74]=bytes.fromhex(
             "207c00fffa0030bc40ca32bc123430bc48484e75")
+        # Independent MC68332 periodic interrupt control literal candidate:
+        # MOVE.W #$07FF,($00FFFA22).L ; RTS. Static source only; neither
+        # interrupt activation nor ISR execution is established.
+        data[0x74:0x7e]=bytes.fromhex("33fc07ff00fffa224e75")
         # CPU32: A0=SIMCR, full SIMCR word, then overlapping high byte, then full word
         # write to SIMCR. A byte write is a candidate, not a known word.
         data[0x80:0x94]=bytes.fromhex(
             "207c00fffa0030bc40ca10bc00aa30bc48484e75")
+        # Independent MC68332 periodic interrupt timer literal candidate:
+        # MOVE.W #$01A5,($00FFFA24).L ; RTS. Static source only; no running
+        # timer, actual period or interrupt activity is established.
+        data[0x94:0x9e]=bytes.fromhex("33fc01a500fffa244e75")
         # Real 22-instruction Listing CFG. The first JVM interrupts after
         # one 16-iteration slice; the second JVM resumes the worklist.
         # MOVEA.L #$00FFFA00,A0; 17*NOP; MOVE.W #$4848,(A0); RTS.
@@ -2164,6 +2172,7 @@ def main():
                     data.get("human_visual_readback")!="NOT_PERFORMED"):
                 raise RuntimeError("Synthetic screenshot cannot claim human visual verification")
             expected=("synthetic_simcr_site","synthetic_sypcr_full_byte_sourced",
+                      "synthetic_picr_pitr_full_word_sourced",
                       "hardware_analyze_gui",
                       "overview_full_export_rag_consistent",
                       "ga04_real_cs_table_source_verified",

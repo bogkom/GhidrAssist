@@ -115,6 +115,32 @@ public final class HardwareContextSelectorSelfTest {
             !sypcrRag.contains("00000120"),
             "focused SYPCR RAG retains its static write-once source without SIMCR leakage");
 
+        String periodicReport="## Function-local evidence\n"+
+            "### periodic_irq @ 00000074\n"+
+            "- `00000074` PICR `0xFFFA22` — WRITE; 0x07FF; "+
+            "`MOVE.W #0x07FF,(0x00FFFA22).L`; PIRQL=0x7; PIV=0xFF; "+
+            "no active interrupt, vector, timer, ISR or actual period established\n"+
+            "### periodic_timer @ 00000094\n"+
+            "- `00000094` PITR `0xFFFA24` — WRITE; 0x01A5; "+
+            "`MOVE.W #0x01A5,(0x00FFFA24).L`; PTP=1; PITM=0xA5; "+
+            "no active interrupt, vector, timer, ISR or actual period established\n"+
+            "### unrelated @ 00000120\n"+
+            "- `00000120` SIMCR `0xFFFA00` — WRITE; 0x40CA\n";
+        String picrRag=HardwareContextSelector.select(
+            periodicReport,"#hardware PICR periodic interrupt",1800);
+        ok(picrRag.contains("PICR") && picrRag.contains("00000074") &&
+            picrRag.contains("PIRQL=0x7") && picrRag.contains("PIV=0xFF") &&
+            picrRag.contains("no active interrupt") &&
+            !picrRag.contains("00000094") && !picrRag.contains("00000120"),
+            "focused PICR RAG retains static periodic-IRQ source only");
+        String pitrRag=HardwareContextSelector.select(
+            periodicReport,"#hardware PITR timer period",1800);
+        ok(pitrRag.contains("PITR") && pitrRag.contains("00000094") &&
+            pitrRag.contains("PTP=1") && pitrRag.contains("PITM=0xA5") &&
+            pitrRag.contains("actual period established") &&
+            !pitrRag.contains("00000074") && !pitrRag.contains("00000120"),
+            "focused PITR RAG retains static timer source without IRQ/SIMCR leakage");
+
         // A real selected-MCU full report has 12 independent conditional CS
         // rows, but the old fast register-site RAG path returned before
         // any of these source-scoped rows could reach the question.

@@ -83,7 +83,7 @@ public final class HardwareReportOverview {
         if(input.size()>200000)
             throw new IllegalArgumentException(
                 "Oversized overview evidence: counts not known to be complete");
-        int visible=0,hidden=0,simcr=0,syncr=0,sypcr=0,tram=0,csbar=0,csor=0,known=0,unknown=0;
+        int visible=0,hidden=0,simcr=0,syncr=0,sypcr=0,picr=0,pitr=0,tram=0,csbar=0,csor=0,known=0,unknown=0;
         for(Site site:input) {
             if(site==null || site.register()==null || site.register().isBlank() ||
                     (site.literalKnown() && !site.writeCandidate()))
@@ -97,6 +97,8 @@ public final class HardwareReportOverview {
             if("SIMCR".equals(name))simcr++;
             else if("SYNCR".equals(name))syncr++;
             else if("SYPCR".equals(name))sypcr++;
+            else if("PICR".equals(name))picr++;
+            else if("PITR".equals(name))pitr++;
             else if("TRAMBAR".equals(name))tram++;
             else if(name.startsWith("CSBAR"))csbar++;
             else if(name.startsWith("CSOR"))csor++;
@@ -160,7 +162,10 @@ public final class HardwareReportOverview {
             "- Listing instructions inspected: "+listingScanned+
             "; focused initialization register sites: "+visible+
             "; candidate functions: "+initializationFunctions+".\n"+
-            "- SIMCR/MM sites: "+simcr+"; SYNCR clock sites: "+syncr+"; SYPCR protection/watchdog sites: "+sypcr+"; TRAMBAR sites: "+tram+
+            "- SIMCR/MM sites: "+simcr+"; SYNCR clock sites: "+syncr+
+            "; SYPCR protection/watchdog sites: "+sypcr+
+            "; PICR periodic-IRQ sites: "+picr+"; PITR periodic-timer sites: "+pitr+
+            "; TRAMBAR sites: "+tram+
             "; CSBAR sites: "+csbar+"; CSOR sites: "+csor+
             "; VBR MOVEC sightings: "+vbrCandidates+".\n"+
             "- Other/omitted register references (including CSPAR): "+hidden+
@@ -175,7 +180,8 @@ public final class HardwareReportOverview {
             "; propagation cap reached: "+cfgLimited+".\n"+
             "- Local branch paths, caller effects, first successful write to " +
             "write-once SIMCR/MM or SYPCR and actual execution ordering remain UNKNOWN. " +
-            "See **Full evidence** for source instruction addresses and " +
+            "PICR/PITR literals do not establish an active interrupt, vector, ISR, " +
+            "running timer or actual period. See **Full evidence** for source instruction addresses and " +
             "bounded CFG details.\n\n"+
             "## 3. Chip Select map — conditional hypothesis\n\n"+
             "- CSBAR candidates: "+csbar+"; CSOR candidates: "+csor+". "+

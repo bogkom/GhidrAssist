@@ -660,3 +660,28 @@ production scanner, Full Evidence, three-part Overview and focused RAG to
 agree on that one static source while refusing SIMCR MM/IARB leakage. This is
 not proof that the instruction executed, that SYPCR accepted its first write,
 or that the watchdog/halt/bus monitors are active.
+
+
+## 2026-12-10 — PICR/PITR direct-word periodic interrupt/timer source evidence
+
+The already sourced MC68332 PICR and PITR definitions remain 16-bit,
+supervisor read/write registers at `$YFFA22` and `$YFFA24`. Their reviewed
+D-11/PDF225 fields are PICR PIRQL/PIV and PITR PTP/PITM. Analyze now includes
+these two registers in the focused initialization evidence and retains a
+literal only for an exact direct full-register immediate `MOVE.W`. Partial,
+indirect, derived or unknown writes remain UNKNOWN.
+
+The Full Evidence source line uses the existing sourced bitfield decoder and
+retains its explicit caveat: PICR/PITR constants do **not** establish an active
+interrupt, selected vector, ISR execution, a running periodic timer or its
+actual period. Focused `#hardware PICR` and `#hardware PITR` retrieval
+selects those static source rows without promoting them into VBR/ISR runtime
+evidence. Generic CPU32 remains address-survey only and receives no MC68332
+field interpretation.
+
+The real Ghidra 12.1.4 CodeBrowser fixture adds two disconnected source
+functions: `MOVE.W #$07FF,($00FFFA22).L; RTS` at source PC `0x74` and
+`MOVE.W #$01A5,($00FFFA24).L; RTS` at `0x94`. Regressions require the
+production scanner, Overview, Full Evidence and focused RAG to agree on
+PIRQL=7/PIV=0xFF and PTP=1/PITM=0xA5 while preserving the no-active-IRQ/timer
+caveat and refusing SIMCR MM/IARB leakage.
