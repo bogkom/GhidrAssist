@@ -1301,3 +1301,35 @@ authority. Deterministic regressions cover pagination, uncertainty
 transitions and unpaired coverage changes; exact-head Java21/Java25 and
 isolated real-Ghidra Actions are required before integration.
 
+## 2026-12-10 — closed schemas for hash-verified offline evidence
+
+The source-pair and Agentic findings checkpoint readers now treat the
+checkpoint schema as closed, not merely as a set of required fields. A locally
+modified file with a freshly recomputed SHA-256 is still untrusted data: unknown
+envelope, payload or row keys are rejected instead of being silently ignored.
+This prevents authorization-looking or instruction-looking fields such as
+`apply_authorized`, `resumable_ai_session` or arbitrary row metadata from
+being carried inside a file that `agentic-verify` or
+`source-pairs-verify` otherwise reports as hash-consistent.
+
+Compatibility is explicit rather than permissive. Source-pair checkpoints
+accept exactly the historical no-coverage schema or the current schema with
+the seven coverage fields. Agentic findings checkpoints accept exactly the
+legacy form without `run_source_complete` or the current form, with either
+form optionally carrying the complete three-field lineage tuple. No other key
+combinations are accepted. Canonical safety notices are part of the verified
+schema and cannot be replaced by a rehashed claim that Resume or Apply is
+authorized.
+
+Source-pair rows accept only the six documented CPU32 identity/uncertainty
+fields. Agentic finding rows accept only `fact`, `evidence`, `toolUsed`,
+`relevance` and `timestamp`; relevance must match the production 0..10
+range, timestamps stay within nonnegative Java-long range, and text bounds use
+Java-compatible UTF-16 code units. The same row validator runs during live
+capture and offline verification, so a malformed live response cannot be
+published as a checkpoint that the shipped reader later refuses.
+
+These checks authenticate only internal format/integrity consistency. They do
+not authenticate the actor who created or modified a local file, resume an LLM
+session, execute tools, prove firmware execution, or grant Review/Apply/Undo.
+
