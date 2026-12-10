@@ -90,6 +90,7 @@ jobs:
             src/test/java/ghidrassist/hardware/HardwareBitfieldSourceLedgerSelfTest.java \
             src/test/java/ghidrassist/hardware/HardwareContextSelectorSelfTest.java \
             src/main/java/ghidrassist/hardware/ManualPdfPageClaim.java \
+            src/main/java/ghidrassist/hardware/ManualPrintedPage.java \
             src/test/java/ghidrassist/hardware/HardwareBitfieldDecoderSelfTest.java \
             src/test/java/ghidrassist/hardware/ManualPdfPageClaimSelfTest.java
       - name: Verify inventory renders literals with their actual register layout
