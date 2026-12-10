@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Source contract for the twelve migrated, genuine-Ghidra workflows."""
+"""Source contract for the seventeen migrated, genuine-Ghidra workflows."""
 from pathlib import Path
 import unittest
 
@@ -16,8 +16,18 @@ WORKFLOWS = [
     "ga18-real-cfg-revision-headless.yml",
     "ga12-real-function-partial-resume.yml",
     "ga02-real-leaf-returns-headless.yml",
-    "ga02-ga12-real-ghidra-integration.yml"
+    "ga02-ga12-real-ghidra-integration.yml",
+    "ga02-real-branch-returns-headless.yml",
+    "ga11-real-headless-vectors.yml",
+    "ga11-real-relocated-vbr-headless.yml",
+    "ga15-ga18-real-react-jsonrpc-cli-e2e.yml",
+    "ga09-codebrowser-listing-gui.yml"
 ]
+NO_HEADLESS_STATUS_MARKER = {
+    "ga11-real-headless-vectors.yml",
+    "ga15-ga18-real-react-jsonrpc-cli-e2e.yml",
+    "ga09-codebrowser-listing-gui.yml",
+}
 NETWORK = 'bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"'
 RETRY = 'bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"'
 PIN = 'ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db'
@@ -39,7 +49,8 @@ class PinnedWorkflowContract(unittest.TestCase):
                 self.assertNotIn('gradlew" --no-daemon buildExtension', body)
                 self.assertIn("- 'tools/ci/ghidra-gradle-ci-network.sh'", body)
                 self.assertIn("- 'tools/ci/ghidra-gradle-build-extension-retry.sh'", body)
-                self.assertIn('PASSED_SYNTHETIC_REAL_GHIDRA_HEADLESS', body)
+                if name not in NO_HEADLESS_STATUS_MARKER:
+                    self.assertIn('PASSED_SYNTHETIC_REAL_GHIDRA_HEADLESS', body)
                 self.assertNotIn('continue-on-error: true', body)
 
 if __name__ == "__main__":

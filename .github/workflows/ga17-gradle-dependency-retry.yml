@@ -19,6 +19,11 @@ on:
       - '.github/workflows/ga12-real-function-partial-resume.yml'
       - '.github/workflows/ga02-real-leaf-returns-headless.yml'
       - '.github/workflows/ga02-ga12-real-ghidra-integration.yml'
+      - '.github/workflows/ga02-real-branch-returns-headless.yml'
+      - '.github/workflows/ga11-real-headless-vectors.yml'
+      - '.github/workflows/ga11-real-relocated-vbr-headless.yml'
+      - '.github/workflows/ga15-ga18-real-react-jsonrpc-cli-e2e.yml'
+      - '.github/workflows/ga09-codebrowser-listing-gui.yml'
   workflow_dispatch:
 permissions:
   contents: read

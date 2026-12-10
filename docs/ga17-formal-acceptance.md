@@ -70,3 +70,30 @@ change passed. The same failed job later succeeded without a code change.
 workflows and requires each one to preserve the exact Ghidra archive pin,
 fixed isolated installation root, network policy, retry helper, Java 25,
 genuine-Ghidra success assertion and absence of `continue-on-error`.
+
+### 2026-12-10 — five additional genuine-Ghidra builds use bounded dependency retry
+
+Five remaining high-value genuine-Ghidra workflows now use the same pinned
+`ghidra-gradle-ci-network.sh` plus `ghidra-gradle-build-extension-retry.sh`
+path instead of invoking `gradlew buildExtension` directly:
+
+- GA-02/03 branch-convergent register returns;
+- GA-11 baseline vector-table headless integration;
+- GA-11 relocated-VBR integration;
+- GA-15/18 real CodeBrowser ReAct JSON-RPC/CLI E2E;
+- GA-09 real CodeBrowser Listing/GUI regression.
+
+All five retain the exact Ghidra 12.1.4 archive SHA-256, Java 25 and their
+existing real-Ghidra/GUI/Agentic assertions. ReAct's former local
+`networkTimeout=120000` edit is replaced by the common network policy, which
+sets the same timeout while also pinning the Gradle 9.7.1 distribution SHA-256
+and bounded wrapper retries.
+
+The GA-17 workflow source contract now covers 17 migrated genuine-Ghidra
+workflows. Every member must contain the pinned archive, fixed isolated
+`ghidra_12.1.4_PUBLIC` root, common network policy, bounded dependency-429
+retry helper, Java 25, helper path triggers, no raw `gradlew buildExtension`
+and no `continue-on-error`. Headless workflows that already expose the
+`PASSED_SYNTHETIC_REAL_GHIDRA_HEADLESS` marker continue to require it;
+CodeBrowser/ReAct and the baseline GA-11 vector workflow retain their own
+existing success assertions.

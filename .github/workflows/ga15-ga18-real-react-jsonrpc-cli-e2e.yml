@@ -26,6 +26,8 @@ on:
       - 'src/main/java/ghidrassist/ui/tabs/QueryTab.java'
       - 'src/main/java/ghidrassist/ui/common/TaskToolPolicyPanel.java'
       - '.github/workflows/ga15-ga18-real-react-jsonrpc-cli-e2e.yml'
+      - 'tools/ci/ghidra-gradle-ci-network.sh'
+      - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
   workflow_dispatch:
 permissions:
   contents: read
@@ -52,27 +54,15 @@ jobs:
           echo "ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db  $RUNNER_TEMP/ghidra.zip" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/ghidra"
           unzip -q "$RUNNER_TEMP/ghidra.zip" -d "$RUNNER_TEMP/ghidra"
-          GHIDRA_DIR="$(find "$RUNNER_TEMP/ghidra" -mindepth 1 -maxdepth 1 -type d -name 'ghidra_*' -print -quit)"
-          test -n "$GHIDRA_DIR"
+          GHIDRA_DIR="$RUNNER_TEMP/ghidra/ghidra_12.1.4_PUBLIC"
+          test -x "$GHIDRA_DIR/support/gradle/gradlew"
           echo "GHIDRA_INSTALL_DIR=$GHIDRA_DIR" >> "$GITHUB_ENV"
       - name: Build installable GhidrAssist extension on Java 25
         shell: bash
         run: |
           set -euo pipefail
-          # Ghidra's isolated wrapper defaults to a 10s Gradle-download timeout.
-          # Increase only this CI copy; preserve Ghidra/extension SHA checks.
-          wrapper="$(find "$GHIDRA_INSTALL_DIR/support/gradle" \
-            -type f -name 'gradle-wrapper.properties' -print -quit)"
-          if test -n "$wrapper"; then
-            if grep -q '^networkTimeout=' "$wrapper"; then
-              sed -i 's/^networkTimeout=.*/networkTimeout=120000/' "$wrapper"
-            else
-              printf '\nnetworkTimeout=120000\n' >> "$wrapper"
-            fi
-          else
-            echo "No editable Gradle wrapper properties; use the original verified Ghidra launcher."
-          fi
-          "$GHIDRA_INSTALL_DIR/support/gradle/gradlew" --no-daemon buildExtension
+          bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"
+          bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"
           EXTENSION="$(find dist -maxdepth 1 -name 'ghidra_12.1.4_PUBLIC_*_GhidrAssist.zip' -type f -print -quit)"
           test -s "$EXTENSION"
           unzip -tq "$EXTENSION"
