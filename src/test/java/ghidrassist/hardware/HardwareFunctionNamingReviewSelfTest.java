@@ -75,6 +75,19 @@ public final class HardwareFunctionNamingReviewSelfTest {
             fakeClock.get(0).proposedName.isEmpty(),
             "geometry-only third register cannot satisfy SIM clock role confidence");
 
+        var portPaddedClock=List.of(
+            obs(0x1980,0x1980,"SIMCR",true,"FUN_00001980"),
+            obs(0x1980,0x1982,"SYNCR",true,"FUN_00001980"),
+            obs(0x1980,0x1984,"PORTF0",true,"FUN_00001980"));
+        var portPadded=HardwareFunctionNamingReview.propose(
+            true,portPaddedClock,List.of());
+        ok(portPadded.size()==1 &&
+            portPadded.get(0).role.equals("CONFIGURE_SIM_CLOCK") &&
+            portPadded.get(0).status==
+                HardwareNamingReview.Status.EVIDENCE_TOO_WEAK &&
+            portPadded.get(0).proposedName.isEmpty(),
+            "unrelated SIM port write cannot pad SIM clock role confidence");
+
         var realClockSupport=List.of(
             obs(0x1a00,0x1a00,"SIMCR",true,"FUN_00001A00"),
             obs(0x1a00,0x1a02,"SYNCR",true,"FUN_00001A00"),
