@@ -38,6 +38,10 @@ on:
       - '.github/workflows/ga18-review-copy.yml'
       - '.github/workflows/hardware-extension-build.yml'
       - '.github/workflows/isolated-gui-regression.yml'
+      - '.github/workflows/ga12-durable-function-restart.yml'
+      - '.github/workflows/ga13-receipt-failclosed.yml'
+      - '.github/workflows/plugin-package-registration-tests.yml'
+      - '.github/workflows/publish-ghidra-release.yml'
   workflow_dispatch:
 permissions:
   contents: read
