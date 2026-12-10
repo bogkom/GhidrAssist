@@ -36,7 +36,7 @@ def sha256(file):
 
 
 def fixture(path, with_simcr):
-    data=bytearray(512)
+    data=bytearray(640)
     data[:8]=bytes.fromhex("0000100000000020")
     # Synthetic 68000: MOVE.W #$40CA,($00FFFA00).L ; RTS.
     data[0x20:0x2a]=(bytes.fromhex("33fc40ca00fffa004e75") if with_simcr
@@ -119,6 +119,11 @@ def fixture(path, with_simcr):
         # exact control-register start and final conventional parameter word.
         data[0x1d0:0x1da]=bytes.fromhex("33fc123400fffe004e75")
         data[0x1e0:0x1ea]=bytes.fromhex("33fc567800fffffe4e75")
+        # QSM geometry-only references across control, QSPI and queue RAM.
+        # No register value, serial activity or queue content is inferred.
+        data[0x200:0x20a]=bytes.fromhex("33fc123400fffc004e75") # QSMCR
+        data[0x210:0x21a]=bytes.fromhex("33fc567800fffc184e75") # SPCR0
+        data[0x220:0x22a]=bytes.fromhex("13fc009a00fffd4f4e75") # CR15
     path.write_bytes(data)
 
 
@@ -2208,6 +2213,7 @@ def main():
                       "synthetic_rsr_read_reference_sourced",
                       "synthetic_swsr_service_source_sourced",
                       "synthetic_tpu_geometry_sources_sourced",
+                      "synthetic_qsm_geometry_sources_sourced",
                       "hardware_analyze_gui",
                       "overview_full_export_rag_consistent",
                       "ga04_real_cs_table_source_verified",
