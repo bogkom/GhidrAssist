@@ -773,3 +773,36 @@ publisher gate passes, and must keep them static candidates: no SWE=1,
 instruction execution, timing-before-timeout, successful service, watchdog
 reset or hardware readback may be inferred.
 
+## 2026-12-10 — SWSR bounded source-order service candidates in Analyze/RAG
+
+After the independent SHA-pinned publisher witness established the MC68332
+software-watchdog service meaning, Hardware Analyze can now correlate firmware
+source writes to SWSR without converting them into runtime proof.
+
+SWSR remains outside initialization-register and sourced-bitfield decoding.
+Every retained SWSR write is a source barrier. For an explicitly selected
+MC68332 only, a candidate pair is emitted when two **adjacent SWSR source
+writes in the same recognized Ghidra function**, sorted by instruction address,
+are both exact direct full-byte writes and carry `$55` followed by `$AA`.
+An intervening SWSR write of any other value, an unknown/non-direct write,
+reversed `$AA -> $55`, a function boundary, or omitted source inventory
+prevents that pair from being presented as complete evidence.
+
+This remains deliberately weaker than execution analysis. Source address order
+does not establish CFG reachability, branch feasibility, dynamic execution
+order, timing before watchdog timeout, `SWE=1`, successful service or a
+watchdog reset. Generic CPU32 survey mode exposes only raw SWSR address/value
+source observations and never applies the MC68332 `$55/$AA` meaning.
+
+The three-part Overview counts SWSR references separately from initialization
+writes. Full Evidence carries the bounded same-function source-order receipt.
+Focused local Hardware RAG returns the matching SWSR source sites and an
+explicit warning that pair analysis must be read from exact-revision Full
+Evidence; it does not reconstruct a pair from a truncated AI context.
+
+The real Ghidra 12.1.4 CodeBrowser fixture contains three disconnected SWSR
+functions: a positive `$55 -> $AA`, a reversed `$AA -> $55`, and
+`$55 -> $00 -> $AA`. Only the first may appear in the source-pair table.
+No Review/Apply authority, live watchdog access or private firmware mutation is
+introduced.
+
