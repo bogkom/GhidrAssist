@@ -716,3 +716,35 @@ register-specific field decoding, static-only caveats and focused RAG
 isolation. This is synthetic static firmware evidence only; it does not modify
 private firmware or authorize Review/Apply.
 
+## 2026-12-10 — RSR read/reference evidence without a fabricated status byte
+
+The already source-reviewed MC68332 Reset Status Register (RSR) remains
+separate from initialization-register evidence. Hardware Analyze now publishes
+an explicit read-only status section when the Listing/XREF inventory contains
+an RSR address reference. A direct raw-binary fallback is deliberately narrow:
+only an exact byte `MOVE.B` from the absolute RSR source address is admitted
+when Ghidra has not yet materialized the XREF. Arbitrary constants and wider
+reads are not promoted to RSR evidence.
+
+The source instruction does **not** supply an RSR value. Analyze therefore
+reports the runtime RSR byte and actual reset cause as UNKNOWN and never
+decodes EXT/POW/SW/HLT/LOC/SYS/TST from a source operand. RSR stays outside
+`isInitializationRegister`, direct-literal write counts, MM/CS consensus and
+configuration comparison. For an explicitly selected MC68332 the report also
+states that RSR is READ_ONLY and writes have no effect; generic CPU32 survey
+mode retains only the address-reference hypothesis.
+
+The three-part Overview counts RSR Listing/XREF references separately from
+initialization sites and writes. The local Hardware RAG selector can focus the
+RSR source PC while preserving the UNKNOWN/reset-cause caveat. The existing
+D-7/PDF221 witness, seven frozen publisher excerpt pins and native
+`ga_mc68332_field_citations` RSR view remain the independent source-meaning
+and provenance path.
+
+The real Ghidra 12.1.4 CodeBrowser fixture contains
+`MOVE.B ($00FFFA07).L,D0 ; RTS` in a separate synthetic function and requires
+the production scanner, Overview, Full Evidence and focused RAG to retain its
+source location while publishing no reset-status field values. This is static
+firmware-source evidence, not a device readback, runtime reset history or new
+Review/Apply authority.
+
