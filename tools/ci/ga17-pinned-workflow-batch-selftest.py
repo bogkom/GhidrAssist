@@ -1,46 +1,10 @@
 #!/usr/bin/env python3
-"""Source contract for the thirty-five migrated, genuine-Ghidra workflows."""
+"""Dynamic source contract for every genuine-Ghidra extension-build workflow."""
 from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-WORKFLOWS = [
-    "ga18-package-a-headless.yml",
-    "ga18-package-b-headless.yml",
-    "ga18-real-hardware-headless.yml",
-    "ga18-four-mmio-boundaries-headless.yml",
-    "ga18-seven-hardware-gates-headless.yml",
-    "ga18-three-register-ambiguities-headless.yml",
-    "ga18-real-mmio-source-headless.yml",
-    "ga18-real-source-ambiguity-headless.yml",
-    "ga18-real-cfg-revision-headless.yml",
-    "ga12-real-function-partial-resume.yml",
-    "ga02-real-leaf-returns-headless.yml",
-    "ga02-ga12-real-ghidra-integration.yml",
-    "ga02-real-branch-returns-headless.yml",
-    "ga11-real-headless-vectors.yml",
-    "ga11-real-relocated-vbr-headless.yml",
-    "ga15-ga18-real-react-jsonrpc-cli-e2e.yml",
-    "ga09-codebrowser-listing-gui.yml",
-    "ga01-reset-interior-headless.yml",
-    "ga02-real-indirect-bounded-headless.yml",
-    "ga02-real-indirect-jsr-headless.yml",
-    "ga02-ga11-real-joint-ghidra.yml",
-    "ga05-ga08-real-ghidra-pointer-approval.yml",
-    "ga12-durable-real-ghidra-restart.yml",
-    "ga12-ga15-agentic-real-ghidra.yml",
-    "ga12-real-midfunction-restart.yml",
-    "ga12-v2-native-jvm-source-restore.yml",
-    "ga13-receipt-restart-headless.yml",
-    "ga15-ga18-react-cancel-switch-e2e.yml",
-    "ga18-review-copy.yml",
-    "hardware-extension-build.yml",
-    "isolated-gui-regression.yml",
-    "ga12-durable-function-restart.yml",
-    "ga13-receipt-failclosed.yml",
-    "plugin-package-registration-tests.yml",
-    "publish-ghidra-release.yml"
-]
+WORKFLOW_DIR = ROOT / ".github" / "workflows"
 NO_HEADLESS_STATUS_MARKER = {
     "ga11-real-headless-vectors.yml",
     "ga15-ga18-real-react-jsonrpc-cli-e2e.yml",
@@ -57,12 +21,31 @@ NETWORK = 'bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"'
 RETRY = 'bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"'
 PIN = 'ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db'
 ROOT_LINE = 'GHIDRA_DIR="$RUNNER_TEMP/ghidra/ghidra_12.1.4_PUBLIC"'
+NETWORK_TRIGGER = "- 'tools/ci/ghidra-gradle-ci-network.sh'"
+RETRY_TRIGGER = "- 'tools/ci/ghidra-gradle-build-extension-retry.sh'"
+
+def extension_build_workflows():
+    """Return every workflow that builds, or claims to use, the shared build helper."""
+    found = {}
+    for path in sorted(WORKFLOW_DIR.glob("*.yml")):
+        body = path.read_text(encoding="utf-8")
+        if "buildExtension" in body or RETRY in body:
+            found[path.name] = body
+    return found
 
 class PinnedWorkflowContract(unittest.TestCase):
-    def test_exact_pinned_build_and_triggers(self):
-        for name in WORKFLOWS:
+    def test_dynamic_discovery_covers_existing_migrated_set(self):
+        found = extension_build_workflows()
+        self.assertGreaterEqual(
+            len(found), 35,
+            "dynamic audit unexpectedly lost previously migrated Ghidra build workflows")
+        self.assertTrue(
+            NO_HEADLESS_STATUS_MARKER.issubset(found),
+            "an explicit no-status-marker exception no longer names a build workflow")
+
+    def test_every_extension_build_is_pinned_and_uses_bounded_retry(self):
+        for name, body in extension_build_workflows().items():
             with self.subTest(workflow=name):
-                body = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
                 for line in (PIN, ROOT_LINE, NETWORK, RETRY):
                     self.assertEqual(body.count(line), 1, line)
                 self.assertIn("ghidra_12.1.4_PUBLIC_20260921.zip", body)
@@ -71,12 +54,14 @@ class PinnedWorkflowContract(unittest.TestCase):
                 self.assertLess(body.index("unzip -q"), body.index(ROOT_LINE))
                 self.assertLess(body.index(ROOT_LINE), body.index(NETWORK))
                 self.assertLess(body.index(NETWORK), body.index(RETRY))
-                self.assertNotIn('gradlew" --no-daemon buildExtension', body)
-                self.assertIn("- 'tools/ci/ghidra-gradle-ci-network.sh'", body)
-                self.assertIn("- 'tools/ci/ghidra-gradle-build-extension-retry.sh'", body)
+                self.assertNotIn(
+                    "buildExtension", body,
+                    "raw Gradle buildExtension must not bypass the bounded retry helper")
+                self.assertIn(NETWORK_TRIGGER, body)
+                self.assertIn(RETRY_TRIGGER, body)
                 if name not in NO_HEADLESS_STATUS_MARKER:
-                    self.assertIn('PASSED_SYNTHETIC_REAL_GHIDRA_HEADLESS', body)
-                self.assertNotIn('continue-on-error: true', body)
+                    self.assertIn("PASSED_SYNTHETIC_REAL_GHIDRA_HEADLESS", body)
+                self.assertNotIn("continue-on-error: true", body)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
