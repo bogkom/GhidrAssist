@@ -56,6 +56,32 @@ public final class HardwareWatchdogServiceEvidence {
                     candidates.stream().anyMatch(Objects::isNull))
                 throw new IllegalArgumentException(
                     "Invalid SWSR source-evidence report");
+            int actual55=0,actualAa=0,actualOther=0;
+            List<Pair> expected=new ArrayList<>();
+            Write previous=null;
+            for(Write write:writes) {
+                if(previous!=null) {
+                    int order=Comparator.comparing(Write::function)
+                        .thenComparingLong(Write::pc)
+                        .compare(previous,write);
+                    if(order>=0)
+                        throw new IllegalArgumentException(
+                            "Unordered/duplicate SWSR source inventory");
+                    if(previous.recognizedFunction() &&
+                            previous.function().equals(write.function()) &&
+                            Integer.valueOf(0x55).equals(previous.literal()) &&
+                            Integer.valueOf(0xaa).equals(write.literal()))
+                        expected.add(new Pair(previous,write));
+                }
+                if(Integer.valueOf(0x55).equals(write.literal()))actual55++;
+                else if(Integer.valueOf(0xaa).equals(write.literal()))actualAa++;
+                else actualOther++;
+                previous=write;
+            }
+            if(actual55!=known55 || actualAa!=knownAa ||
+                    actualOther!=otherOrUnknown || !expected.equals(candidates))
+                throw new IllegalArgumentException(
+                    "Contradictory SWSR source-evidence receipt");
             writes=List.copyOf(writes);
             candidates=List.copyOf(candidates);
         }
