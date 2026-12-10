@@ -9,7 +9,7 @@ public final class HardwareReportScopeSelfTest {
             throw new AssertionError("Unexpected Analyze visibility for " + s);
     }
     public static void main(String[] args) {
-        for(String s:List.of("SIMCR","SYNCR","SYPCR","TRAMBAR","CSBARBT","CSORBT",
+        for(String s:List.of("SIMCR","SYNCR","SYPCR","PICR","PITR","TRAMBAR","CSBARBT","CSORBT",
                 "CSBAR0","CSOR0","CSBAR7","CSOR7","CSBAR10","CSOR10"))
             check(s,true);
         for(String s:List.of("SWSR","QSMCR","TPUMCR",
