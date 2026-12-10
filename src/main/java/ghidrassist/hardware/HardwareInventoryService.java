@@ -183,6 +183,8 @@ public final class HardwareInventoryService {
         HardwareProfiles.Profile profile=HardwareProfiles.mc68332();
         var tpuGeometry=HardwareTpuGeometryEvidence.inspect(concreteDevice?
             profile:HardwareProfiles.cpu32Family());
+        var qsmGeometry=HardwareQsmGeometryEvidence.inspect(concreteDevice?
+            profile:HardwareProfiles.cpu32Family());
         Map<Long,HardwareProfiles.Register> byAddress=new LinkedHashMap<>();
         for(HardwareProfiles.Register r:profile.registers)
             for(int mm=0;mm<2;mm++)
@@ -293,12 +295,17 @@ public final class HardwareInventoryService {
             .append(sites.stream().filter(s->
                 tpuGeometry.row(s.register)!=null).count())
             .append("\n")
+          .append("- QSM geometry-only reference sites shown: ")
+            .append(sites.stream().filter(s->
+                qsmGeometry.row(s.register)!=null).count())
+            .append("\n")
           .append("- Other MCU register references: ")
             .append(sites.stream().filter(s->
                 !HardwareReportScope.isInitializationRegister(s.register) &&
                 !HardwareReportScope.isReadOnlyStatusRegister(s.register) &&
                 !HardwareReportScope.isWatchdogServiceRegister(s.register) &&
-                tpuGeometry.row(s.register)==null).count())
+                tpuGeometry.row(s.register)==null &&
+                qsmGeometry.row(s.register)==null).count())
             .append(" (retained internally; definitions available in Review / Apply)\n")
           .append("- Firmware origin: currently loaded Ghidra project, NOT a device readback\n")
           .append("- MCU identity, active MM map, reached branches, connected chips and memory wiring: **NOT VERIFIED**\n")
@@ -498,6 +505,34 @@ public final class HardwareInventoryService {
                   .append("; `").append(site.asm).append("`; ")
                   .append("GEOMETRY ONLY; register value, parameter content, ")
                   .append("channel behavior and runtime TPU state UNKNOWN\n");
+            }
+            md.append("\n");
+        }
+        List<Site> qsmSites=sites.stream().filter(s->
+            qsmGeometry.row(s.register)!=null).toList();
+        if(!qsmSites.isEmpty()) {
+            md.append("## QSM register/queue geometry source references\n\n")
+              .append("- **GEOMETRY ONLY, EXPLICIT MC68332 PROFILE**. ")
+              .append("Table D-4 source geometry is independently checked in ")
+              .append("publisher-SHA CI. These rows do not authenticate a local PDF, ")
+              .append("decode SCI/QSPI fields, establish queue contents or serial activity, ")
+              .append("prove instruction execution or expose live QSM state.\n")
+              .append("- Matched firmware reference sites: ").append(qsmSites.size())
+              .append("; canonical profile rows available: ")
+              .append(qsmGeometry.rows().size()).append(" of ")
+              .append(HardwareQsmGeometryEvidence.EXPECTED_ROWS).append(".\n");
+            for(Site site:qsmSites) {
+                var row=qsmGeometry.row(site.register);
+                md.append("- `").append(site.pc).append("` ")
+                  .append(site.register).append(" `")
+                  .append(hex(site.registerAddress,6)).append("` — ")
+                  .append(site.write?"WRITE SOURCE":"READ/REFERENCE SOURCE")
+                  .append("; width ").append(row.widthBits())
+                  .append("; access ").append(row.access())
+                  .append("; source ").append(row.sourcePage())
+                  .append("; `").append(site.asm).append("`; ")
+                  .append("GEOMETRY ONLY; register value, queue content, ")
+                  .append("SCI/QSPI behavior and runtime QSM state UNKNOWN\n");
             }
             md.append("\n");
         }

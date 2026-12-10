@@ -582,6 +582,12 @@ public final class CodeBrowserMmioMain {
                 .getAddress(0x1d0);
             Address tpuParameterSite=first.getAddressFactory().getDefaultAddressSpace()
                 .getAddress(0x1e0);
+            Address qsmControlSite=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x200);
+            Address qspiControlSite=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x210);
+            Address qsmQueueSite=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x220);
             long[] portSiteOffsets={0x100L,0x110L,0x120L,0x130L,
                 0x140L,0x150L,0x160L,0x170L};
             String[] portRegisters={"PORTE0","PORTE1","DDRE","PEPAR",
@@ -725,6 +731,26 @@ public final class CodeBrowserMmioMain {
                         tpuParameterSite,tpuParameterSite.add(9)),
                     ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
                     "Failed to create synthetic final TPU parameter geometry function");
+                Address[] qsmSites={qsmControlSite,qspiControlSite,qsmQueueSite};
+                String[] qsmNames={"QSMCR","SPCR0","CR15"};
+                for(int qsmIndex=0;qsmIndex<qsmSites.length;qsmIndex++) {
+                    Address qsmSite=qsmSites[qsmIndex];
+                    require(new DisassembleCommand(qsmSite,null,false)
+                        .applyTo(first,TaskMonitor.DUMMY),
+                        "Failed to disassemble synthetic "+qsmNames[qsmIndex]+
+                            " geometry source");
+                    require(new DisassembleCommand(qsmSite.add(8),null,false)
+                        .applyTo(first,TaskMonitor.DUMMY),
+                        "Failed to disassemble synthetic "+qsmNames[qsmIndex]+
+                            " RTS");
+                    require(first.getFunctionManager().createFunction(
+                        "FUN_"+String.format("%08X",qsmSite.getOffset()),
+                        qsmSite,new ghidra.program.model.address.AddressSet(
+                            qsmSite,qsmSite.add(9)),
+                        ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
+                        "Failed to create synthetic "+qsmNames[qsmIndex]+
+                            " geometry function");
+                }
                 require(new DisassembleCommand(csbarSite,null,false)
                     .applyTo(first,TaskMonitor.DUMMY),
                     "Failed to decode synthetic MC68332 CSBAR0 MOVE.W");
@@ -1305,6 +1331,83 @@ public final class CodeBrowserMmioMain {
                     tpuParamRag.contains("access UNKNOWN") &&
                     !tpuParamRag.contains(tpuControlSite.toString()),
                 "Focused real-Ghidra TPU parameter RAG lost source isolation");
+            require(scan.sites.stream().anyMatch(s->
+                    s.pc.equals(qsmControlSite) &&
+                    s.register.equals("QSMCR") && s.write) &&
+                    scan.sites.stream().anyMatch(s->
+                    s.pc.equals(qspiControlSite) &&
+                    s.register.equals("SPCR0") && s.write) &&
+                    scan.sites.stream().anyMatch(s->
+                    s.pc.equals(qsmQueueSite) &&
+                    s.register.equals("CR15") && s.write),
+                "Read-only scanner did not retain representative QSM geometry references");
+            require(scan.detailsMarkdown.contains(
+                    "QSM register/queue geometry source references") &&
+                    scan.detailsMarkdown.contains(
+                        "canonical profile rows available: 64 of 64") &&
+                    scan.detailsMarkdown.contains(
+                        "do not authenticate a local PDF"),
+                "QSM geometry-only source section/caveat missing");
+            String qsmcrLine=scan.detailsMarkdown.lines()
+                .filter(line->line.contains(qsmControlSite.toString()) &&
+                    line.contains("QSMCR"))
+                .findFirst().orElseThrow(()->
+                    new AssertionError("QSMCR geometry source line missing"));
+            require(qsmcrLine.contains("width 16") &&
+                    qsmcrLine.contains("access SUPERVISOR") &&
+                    qsmcrLine.contains("D-18 (PDF page 232)") &&
+                    qsmcrLine.contains("GEOMETRY ONLY") &&
+                    qsmcrLine.contains("runtime QSM state UNKNOWN"),
+                "QSMCR source was promoted beyond geometry: "+qsmcrLine);
+            String spcr0Line=scan.detailsMarkdown.lines()
+                .filter(line->line.contains(qspiControlSite.toString()) &&
+                    line.contains("SPCR0"))
+                .findFirst().orElseThrow(()->
+                    new AssertionError("SPCR0 geometry source line missing"));
+            require(spcr0Line.contains("width 16") &&
+                    spcr0Line.contains("CONFIGURABLE_SUPERVISOR_USER") &&
+                    spcr0Line.contains("SCI/QSPI behavior") &&
+                    spcr0Line.contains("runtime QSM state UNKNOWN"),
+                "SPCR0 source was promoted beyond geometry: "+spcr0Line);
+            String cr15Line=scan.detailsMarkdown.lines()
+                .filter(line->line.contains(qsmQueueSite.toString()) &&
+                    line.contains("CR15"))
+                .findFirst().orElseThrow(()->
+                    new AssertionError("CR15 queue geometry source line missing"));
+            require(cr15Line.contains("width 8") &&
+                    cr15Line.contains("CONFIGURABLE_SUPERVISOR_USER") &&
+                    cr15Line.contains("queue content") &&
+                    cr15Line.contains("runtime QSM state UNKNOWN"),
+                "CR15 source was promoted beyond queue geometry: "+cr15Line);
+            String qsmcrRag=ghidrassist.hardware.HardwareContextSelector.select(
+                scan.markdown,"#hardware QSM QSMCR geometry",2800);
+            require(qsmcrRag.contains(qsmControlSite.toString()) &&
+                    qsmcrRag.contains("QSMCR") &&
+                    qsmcrRag.contains("D-18 (PDF page 232)") &&
+                    qsmcrRag.contains("runtime QSM state UNKNOWN") &&
+                    !qsmcrRag.contains(qspiControlSite.toString()) &&
+                    !qsmcrRag.contains(qsmQueueSite.toString()) &&
+                    !qsmcrRag.contains(tpuControlSite.toString()),
+                "Focused real-Ghidra QSMCR geometry RAG lost source isolation");
+            String spcr0Rag=ghidrassist.hardware.HardwareContextSelector.select(
+                scan.markdown,"#hardware QSPI SPCR0 geometry",2800);
+            require(spcr0Rag.contains(qspiControlSite.toString()) &&
+                    spcr0Rag.contains("SPCR0") &&
+                    spcr0Rag.contains("CONFIGURABLE_SUPERVISOR_USER") &&
+                    spcr0Rag.contains("SCI/QSPI behavior") &&
+                    !spcr0Rag.contains(qsmControlSite.toString()) &&
+                    !spcr0Rag.contains(qsmQueueSite.toString()),
+                "Focused real-Ghidra SPCR0 geometry RAG lost source isolation");
+            String qsmQueueRag=ghidrassist.hardware.HardwareContextSelector.select(
+                scan.markdown,"#hardware QSM queue CR15 geometry",2800);
+            require(qsmQueueRag.contains(qsmQueueSite.toString()) &&
+                    qsmQueueRag.contains("CR15") &&
+                    qsmQueueRag.contains("width 8") &&
+                    qsmQueueRag.contains("queue content") &&
+                    !qsmQueueRag.contains(qsmControlSite.toString()) &&
+                    !qsmQueueRag.contains(qspiControlSite.toString()),
+                "Focused real-Ghidra CR15 queue geometry RAG lost source isolation");
+            result.addProperty("synthetic_qsm_geometry_sources_sourced",true);
             result.addProperty("synthetic_tpu_geometry_sources_sourced",true);
             result.addProperty("synthetic_swsr_service_source_sourced",true);
             result.addProperty("synthetic_rsr_read_reference_sourced",true);
