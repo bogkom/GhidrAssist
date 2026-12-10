@@ -916,7 +916,7 @@ def capture_report_checkpoint(session, output, fmt="markdown", page_size=4096):
         "schema": 1, "kind": "ghidrassist-readonly-hardware-report",
         "metadata": metadata, "content": content, "complete": True,
         "read_only": True, "apply_authorized": False,
-        "notice": "STATIC SOURCE EVIDENCE ONLY: not execution, signed provenance, Review/Apply approval or model resume",
+        "notice": _REPORT_NOTICE,
     }
     canonical = json.dumps(payload, sort_keys=True, separators=(",",":"),
                            ensure_ascii=True).encode("utf-8")
@@ -954,8 +954,7 @@ def verify_report_checkpoint(source):
             or payload["read_only"] is not True
             or payload["apply_authorized"] is not False
             or not isinstance(payload["content"],str)
-            or not isinstance(payload["notice"],str)
-            or not payload["notice"].startswith("STATIC SOURCE EVIDENCE ONLY")):
+            or payload["notice"] != _REPORT_NOTICE):
         raise ValueError("Invalid report checkpoint scope or authority")
     identity = _report_identity(payload["metadata"])
     if (set(payload["metadata"])!=set(REPORT_IDENTITY) or
@@ -973,6 +972,9 @@ def verify_report_checkpoint(source):
             "total_characters":identity["total_characters"],
             "payload_sha256":digest}
 
+
+_REPORT_NOTICE = "STATIC SOURCE EVIDENCE ONLY: not execution, signed provenance, Review/Apply approval or model resume"
+_REPORT_SET_NOTICE = "STATIC REPORT EVIDENCE ONLY: no firmware execution, trusted actor, Review/Apply or model continuation"
 
 REPORT_SET_FORMATS=("markdown","config_csv","names_csv")
 REPORT_SET_MAX_BYTES=7500000
@@ -1090,7 +1092,7 @@ def capture_report_set_checkpoint(session,output,page_size=4096):
              "manifest":initial,"reports":reports,"complete":True,
              "read_only":True,"apply_authorized":False,
              "model_state_restored":False,
-             "notice":"STATIC REPORT EVIDENCE ONLY: no firmware execution, trusted actor, Review/Apply or model continuation"}
+             "notice":_REPORT_SET_NOTICE}
     raw=json.dumps(payload,sort_keys=True,separators=(",",":"),
                    ensure_ascii=True).encode("utf-8")
     digest=hashlib.sha256(raw).hexdigest()
@@ -1129,8 +1131,7 @@ def verify_report_set_checkpoint(source):
             or data["read_only"] is not True
             or data["apply_authorized"] is not False
             or data["model_state_restored"] is not False
-            or not isinstance(data["notice"],str) or
-            not data["notice"].startswith("STATIC REPORT EVIDENCE ONLY")):
+            or data["notice"] != _REPORT_SET_NOTICE):
         raise ValueError("Untrusted or authorized report-set payload")
     manifest=_report_set_manifest(data["manifest"])
     reports=data["reports"]
