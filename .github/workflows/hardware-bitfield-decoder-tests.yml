@@ -96,19 +96,26 @@ jobs:
           required=(
               'literalRegister(Instruction i,long target,int widthBits)',
               'case "SIMCR","SYNCR","PICR","PITR" -> 16',
-              'case "SYPCR" -> 8',
+              'case "SYPCR","PORTE0","PORTE1","DDRE","PEPAR",',
+              '"PORTF0","PORTF1","DDRF","PFPAR" -> 8',
               'profile,site.register,site.literal,sourcedWidth',
               'sourcedWidth==8?"MOVE\\\\.B\\\\s+#.*"',
               'definition!=null && definition.widthBits==16',
           )
           if any(token not in source for token in required):
-              raise SystemExit("HardwareInventoryService must retain width-correct SIMCR/SYNCR/SYPCR/PICR/PITR direct literals")
+              raise SystemExit("HardwareInventoryService must retain width-correct sourced direct literals")
           if 'profile,"SIMCR",site.literal,16' in source or 'literalWord(' in source:
               raise SystemExit("HardwareInventoryService regressed to hard-coded/word-only bitfield decoding")
           scope=Path("src/main/java/ghidrassist/hardware/HardwareReportScope.java").read_text()
-          for register in ("SYPCR","PICR","PITR"):
+          focused=("SYPCR","PICR","PITR","PORTE0","PORTE1","DDRE","PEPAR",
+                   "PORTF0","PORTF1","DDRF","PFPAR")
+          for register in focused:
               if f'name.equals("{register}")' not in scope:
                   raise SystemExit(register+" must remain in focused initialization evidence")
+          selector=Path("src/main/java/ghidrassist/hardware/HardwareContextSelector.java").read_text()
+          for register in focused[3:]:
+              if register not in selector:
+                  raise SystemExit(register+" must remain a focused Hardware RAG register")
           print("HARDWARE INVENTORY WIDTH-CORRECT REGISTER-SPECIFIC BITFIELD DECODE PASS")
           PY
       - name: Verify known bits, source references and UNKNOWN cases
@@ -125,5 +132,5 @@ jobs:
         run: java -cp "$RUNNER_TEMP/bitfields" ghidrassist.hardware.HardwareSimChipSelectTableWitnessSelfTest
       - name: Verify SIM D-2 lower-byte physical offsets and exact row source
         run: java -cp "$RUNNER_TEMP/bitfields" ghidrassist.hardware.HardwareSimD2RegisterWitnessSelfTest
-      - name: Verify focused SIMCR/SYNCR/SYPCR/PICR/PITR RAG keeps bounded source evidence
+      - name: Verify focused sourced-register RAG keeps bounded source evidence
         run: java -cp "$RUNNER_TEMP/bitfields" ghidrassist.hardware.HardwareContextSelectorSelfTest
