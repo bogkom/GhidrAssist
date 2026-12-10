@@ -1166,6 +1166,48 @@ public final class CodeBrowserMmioMain {
                     rsrRag.contains("no reset cause inferred") &&
                     !rsrRag.contains(sypcrSite.toString()),
                 "Focused real-Ghidra RSR RAG omitted source/caveat or mixed SYPCR");
+            long swsrWrites=scan.sites.stream().filter(s->
+                    s.register.equals("SWSR") && s.write).count();
+            require(swsrWrites==7,
+                "Expected seven retained synthetic SWSR write sources, got "+swsrWrites);
+            require(scan.overviewMarkdown.contains(
+                    "SWSR watchdog-service Listing/XREF references: 7") &&
+                    scan.overviewMarkdown.contains(
+                        "no SWE/execution/timing/service state is inferred"),
+                "SWSR source references missing from separate Overview scope");
+            int swsrStart=scan.detailsMarkdown.indexOf(
+                "## SWSR software-watchdog service source candidates");
+            int swsrEnd=swsrStart<0?-1:scan.detailsMarkdown.indexOf(
+                "## Read-only reset-status address references",swsrStart);
+            require(swsrStart>=0 && swsrEnd>swsrStart,
+                "SWSR source-pair section missing from Full Evidence");
+            String swsrEvidence=scan.detailsMarkdown.substring(swsrStart,swsrEnd);
+            require(swsrEvidence.contains("Retained SWSR writes: 7") &&
+                    swsrEvidence.contains("exact $55 writes: 3") &&
+                    swsrEvidence.contains("exact $AA writes: 3") &&
+                    swsrEvidence.contains("other/unknown/non-direct writes: 1") &&
+                    swsrEvidence.contains(
+                        "adjacent same-function $55->$AA source pairs: 1") &&
+                    swsrEvidence.contains(
+                        "| 0x00000190 | 0x00000190 | 0x00000198 | "+
+                        "STATIC_SOURCE_ORDER_ONLY |") &&
+                    !swsrEvidence.contains("| 0x000001B0 |") &&
+                    !swsrEvidence.contains("| 0x000001D0 |") &&
+                    swsrEvidence.contains("NOT CFG reachability") &&
+                    swsrEvidence.contains("No SWE=1"),
+                "SWSR positive/reverse/barrier source-order evidence invalid: "+
+                    swsrEvidence);
+            String swsrRag=ghidrassist.hardware.HardwareContextSelector.select(
+                scan.markdown,"#hardware SWSR watchdog service",3200);
+            require(swsrRag.contains("SWSR") &&
+                    swsrRag.contains(swsrGood.toString()) &&
+                    swsrRag.contains(swsrGood.add(8).toString()) &&
+                    swsrRag.contains("static source sites only") &&
+                    swsrRag.contains("do NOT prove CFG reachability") &&
+                    swsrRag.contains("exact-revision Full Evidence") &&
+                    !swsrRag.contains(rsrSite.toString()),
+                "Focused real-Ghidra SWSR RAG omitted source/caveat or mixed RSR");
+            result.addProperty("synthetic_swsr_source_pair_sourced",true);
             result.addProperty("synthetic_rsr_read_reference_sourced",true);
             result.addProperty("synthetic_port_ef_full_byte_sourced",true);
             result.addProperty("synthetic_picr_pitr_full_word_sourced",true);
