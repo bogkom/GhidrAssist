@@ -480,6 +480,28 @@ not widen any acceptance claim or write authority.
   12.1.4 integration all passed on the exact HEAD. SHA-256 remains an
   integrity check, not an actor signature or authorization grant.
 
+- [PR #552](https://github.com/bogkom/GhidrAssist/pull/552), exact HEAD
+  `3c7271fc876d835ee96319490aea903ba6fe46b3`, **43/43 pull-request
+  workflows SUCCESS**, squash-merged as
+  `77c31ab5fffe5e78622b48fb9319c3d40e0b68ea`. The already
+  publisher-verified MC68332 TPU Table D-5/D-6 geometry is now exposed to
+  Hardware Analyze/RAG only as explicit-device **geometry/reference
+  evidence**. A fail-closed product view requires exactly 20 control
+  registers and 100 conventional parameter words with reviewed offsets,
+  16-bit widths, D-30/PDF244 or D-37/PDF251 folios, D-5 control access
+  classes, UNKNOWN parameter access, no bitfields, no reset value and UNKNOWN
+  write policy. Generic CPU32 publishes no MC68332 TPU geometry. Genuine
+  Ghidra 12.1.4 fixtures cover TPUMCR at the first control offset and
+  `TPU_CH15_P7` at the final conventional parameter word; Full Evidence and
+  focused RAG retain source PC/address/width/access/page while explicitly
+  keeping register value, parameter content, channel behavior and runtime TPU
+  state UNKNOWN. The independent `HardwareTpuTableWitness` plus SHA-pinned
+  publisher-PDF CI remains the source-authentication boundary. One GA-18
+  package-A workflow was initially blocked before product compile/run by
+  Maven Central HTTP 429 on all three bounded dependency attempts; only that
+  failed workflow was rerun on the **same exact HEAD**, then the full 43/43
+  set completed SUCCESS.
+
 **Scope/limits:** the hardening changes recorded in this checkpoint are
 transfer/completeness/source-isolation/input-contract, local-file/transport,
 launcher process-identity, synthetic-test capability, strict local/RPC JSON
