@@ -2220,6 +2220,7 @@ def main():
                       "synthetic_tpu_geometry_sources_sourced",
                       "synthetic_qsm_geometry_sources_sourced",
                       "synthetic_tpuram_geometry_sources_sourced",
+                      "synthetic_geometry_only_startup_isolation",
                       "hardware_analyze_gui",
                       "overview_full_export_rag_consistent",
                       "ga04_real_cs_table_source_verified",
