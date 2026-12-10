@@ -331,10 +331,43 @@ not widen any acceptance claim or write authority.
   Real review-copy prepare/apply/undo and source-pair/checkpoint regressions
   passed on the exact HEAD.
 
+- [PR #534](https://github.com/bogkom/GhidrAssist/pull/534), exact HEAD
+  `b8d914ef9a894140140c7e9dca1a459b5de7d9a0`, **9/9 pull-request
+  workflows SUCCESS**, squash-merged as
+  `1e2b1cfe4b536a37434afc6216612e426b24c4db`. Local Agentic
+  review/checkpoint/program-binding JSON is now decoded as strict UTF-8 and
+  structurally bounded to 64 object/array levels before Gson tree
+  construction. Malformed bytes or pathological nesting fail closed instead
+  of being normalized into a different local artifact.
+- [PR #535](https://github.com/bogkom/GhidrAssist/pull/535), exact HEAD
+  `6cfee6d15772a90586b1a5ff235e416b3c5e7137`, **12/12 pull-request
+  workflows SUCCESS**, squash-merged as
+  `75718a9e1d46c8442c7f6d80ac4c7ddcca06ccce`. Automation RPC and
+  local Agentic imports now share one streaming strict-JSON preflight:
+  duplicate decoded keys, trailing JSON, malformed UTF-16 strings,
+  over-deep structure and oversized numeric tokens are rejected before Gson
+  tree construction. One first-attempt GA-12 build was externally blocked by
+  Maven Central HTTP 429 before product compilation; only that failed job was
+  rerun on the **same exact HEAD**, after which the complete 12/12 set passed.
+- [PR #536](https://github.com/bogkom/GhidrAssist/pull/536), exact HEAD
+  `755d56262e88aadbe5dd48fb7791a2df898fb020`, **44/44 pull-request
+  workflows SUCCESS**, squash-merged as
+  `340e0023c4fc11f20321cbc7a498741eff21203b`. The already sourced
+  MC68332 SYPCR profile is now visible in focused read-only Analyze/Overview/
+  Full Evidence/RAG. Direct literal extraction is register-width-aware, so
+  exact full-register `MOVE.B #imm,$YFFA21` retains an 8-bit SYPCR value
+  while partial, indirect and derived writes remain UNKNOWN. Byte-wide SYPCR
+  is explicitly excluded from the separate 16-bit MM/CS word consensus. A
+  genuine Ghidra 12.1.4 CodeBrowser fixture verifies
+  `MOVE.B #$AC,($00FFFA21).L`, sourced SWE/SWP/SWT/HME/BME/BMT fields and
+  the write-once / first-accepted-write-not-proven caveat, with no SIMCR
+  MM/IARB leakage. This remains static source evidence and does not prove
+  watchdog execution or that the first SYPCR write was accepted.
+
 **Scope/limits:** the hardening changes recorded in this checkpoint are
 transfer/completeness/source-isolation/input-contract, local-file/transport,
-launcher process-identity, synthetic-test capability and sourced-report
-correctness hardening. They do not
+launcher process-identity, synthetic-test capability, strict local/RPC JSON
+handling and sourced-report correctness hardening. They do not
 prove instruction execution, active SIMCR/MM, VBR/ISR state, physical CS
 mapping or private ECU411 behavior; they do not enable new production writes
 or reactivate Wyse/Precision/Supervisor execution. Existing formal GA-01–GA-18
