@@ -418,7 +418,8 @@ public final class HardwareInventoryService {
             if(!HardwareReportScope.isWatchdogServiceRegister(site.register))
                 continue;
             swsrWrites.add(new HardwareWatchdogServiceEvidence.Write(
-                site.function,site.pc.getOffset(),site.write?site.literal:null));
+                site.function,site.pc.getOffset(),site.registerAddress,
+                site.write?site.literal:null));
         }
         var swsrEvidence=HardwareWatchdogServiceEvidence.analyze(swsrWrites);
         if(!swsrEvidence.writes().isEmpty()) {
