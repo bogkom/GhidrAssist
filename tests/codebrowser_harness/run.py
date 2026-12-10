@@ -36,7 +36,7 @@ def sha256(file):
 
 
 def fixture(path, with_simcr):
-    data=bytearray(640)
+    data=bytearray(1024)
     data[:8]=bytes.fromhex("0000100000000020")
     # Synthetic 68000: MOVE.W #$40CA,($00FFFA00).L ; RTS.
     data[0x20:0x2a]=(bytes.fromhex("33fc40ca00fffa004e75") if with_simcr
@@ -133,6 +133,26 @@ def fixture(path, with_simcr):
         # pin-assignment candidates only; no active pin state is inferred.
         data[0x260:0x26a]=bytes.fromhex("33fc2f7f00fffa444e75") # CSPAR0
         data[0x270:0x27a]=bytes.fromhex("33fc00aa00fffa464e75") # CSPAR1
+        # Nine Table D-2 SIM auxiliary geometry-only sources. These literals
+        # are intentionally not decoded as test/control semantics.
+        sim_aux=(
+            (0x280,0x1234,0x00fffa02,16), # SIMTR
+            (0x290,0x2345,0x00fffa08,16), # SIMTRE
+            (0x2a0,0x3456,0x00fffa30,16), # TSTMSRA
+            (0x2b0,0x4567,0x00fffa32,16), # TSTMSRB
+            (0x2c0,0x5678,0x00fffa34,16), # TSTSC
+            (0x2d0,0x6789,0x00fffa36,16), # TSTRC
+            (0x2e0,0x789a,0x00fffa38,16), # CREG
+            (0x2f0,0x89ab,0x00fffa3a,16), # DREG
+            (0x300,0x005a,0x00fffa41,8),  # PORTC
+        )
+        for pc,value,address,width in sim_aux:
+            if width==16:
+                data[pc:pc+10]=bytes.fromhex(
+                    f"33fc{value:04x}{address:08x}4e75")
+            else:
+                data[pc:pc+10]=bytes.fromhex(
+                    f"13fc00{value:02x}{address:08x}4e75")
     path.write_bytes(data)
 
 
