@@ -79,7 +79,7 @@ def fixture(path, with_simcr):
         # Independent MC68332 SYPCR full-register literal candidate:
         # MOVE.B #$AC,($00FFFA21).L ; RTS. Static source only; write-once
         # acceptance and watchdog/monitor execution are not established.
-        data[0xf0:0xfa]=bytes.fromhex("13fc00ac00fffa214e75")
+        data[0x10:0x1a]=bytes.fromhex("13fc00ac00fffa214e75")
     path.write_bytes(data)
 
 
