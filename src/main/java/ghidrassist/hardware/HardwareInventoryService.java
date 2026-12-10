@@ -185,6 +185,8 @@ public final class HardwareInventoryService {
             profile:HardwareProfiles.cpu32Family());
         var qsmGeometry=HardwareQsmGeometryEvidence.inspect(concreteDevice?
             profile:HardwareProfiles.cpu32Family());
+        var tpuramGeometry=HardwareTpuRamGeometryEvidence.inspect(concreteDevice?
+            profile:HardwareProfiles.cpu32Family());
         Map<Long,HardwareProfiles.Register> byAddress=new LinkedHashMap<>();
         for(HardwareProfiles.Register r:profile.registers)
             for(int mm=0;mm<2;mm++)
@@ -299,13 +301,19 @@ public final class HardwareInventoryService {
             .append(sites.stream().filter(s->
                 qsmGeometry.row(s.register)!=null).count())
             .append("\n")
+          .append("- TPURAM geometry-only reference sites shown: ")
+            .append(sites.stream().filter(s->
+                tpuramGeometry.row(s.register)!=null &&
+                !HardwareReportScope.isInitializationRegister(s.register)).count())
+            .append("\n")
           .append("- Other MCU register references: ")
             .append(sites.stream().filter(s->
                 !HardwareReportScope.isInitializationRegister(s.register) &&
                 !HardwareReportScope.isReadOnlyStatusRegister(s.register) &&
                 !HardwareReportScope.isWatchdogServiceRegister(s.register) &&
                 tpuGeometry.row(s.register)==null &&
-                qsmGeometry.row(s.register)==null).count())
+                qsmGeometry.row(s.register)==null &&
+                tpuramGeometry.row(s.register)==null).count())
             .append(" (retained internally; definitions available in Review / Apply)\n")
           .append("- Firmware origin: currently loaded Ghidra project, NOT a device readback\n")
           .append("- MCU identity, active MM map, reached branches, connected chips and memory wiring: **NOT VERIFIED**\n")
@@ -505,6 +513,37 @@ public final class HardwareInventoryService {
                   .append("; `").append(site.asm).append("`; ")
                   .append("GEOMETRY ONLY; register value, parameter content, ")
                   .append("channel behavior and runtime TPU state UNKNOWN\n");
+            }
+            md.append("\n");
+        }
+        List<Site> tpuramSites=sites.stream().filter(s->
+            tpuramGeometry.row(s.register)!=null &&
+            !HardwareReportScope.isInitializationRegister(s.register)).toList();
+        if(!tpuramSites.isEmpty()) {
+            md.append("## TPURAM control geometry source references\n\n")
+              .append("- **GEOMETRY ONLY, EXPLICIT MC68332 PROFILE**. ")
+              .append("Table D-3 source geometry is independently checked in ")
+              .append("publisher-SHA CI. TRAMBAR remains in the separate ")
+              .append("initialization/memory-map section; this section covers ")
+              .append("TRAMMCR/TRAMTST references without decoding fields, test mode, ")
+              .append("RAM mapping, execution or live TPURAM state.\n")
+              .append("- Matched geometry-only firmware reference sites: ")
+              .append(tpuramSites.size())
+              .append("; canonical profile rows available: ")
+              .append(tpuramGeometry.rows().size()).append(" of ")
+              .append(HardwareTpuRamGeometryEvidence.EXPECTED_ROWS).append(".\n");
+            for(Site site:tpuramSites) {
+                var row=tpuramGeometry.row(site.register);
+                md.append("- `").append(site.pc).append("` ")
+                  .append(site.register).append(" `")
+                  .append(hex(site.registerAddress,6)).append("` — ")
+                  .append(site.write?"WRITE SOURCE":"READ/REFERENCE SOURCE")
+                  .append("; width ").append(row.widthBits())
+                  .append("; access ").append(row.access())
+                  .append("; source ").append(row.sourcePage())
+                  .append("; `").append(site.asm).append("`; ")
+                  .append("GEOMETRY ONLY; register value, test mode, RAM mapping ")
+                  .append("and runtime TPURAM state UNKNOWN\n");
             }
             md.append("\n");
         }
