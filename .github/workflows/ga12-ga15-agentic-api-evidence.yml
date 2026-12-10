@@ -9,6 +9,7 @@ on:
       - 'src/main/java/ghidrassist/agent/react/BoundedAgenticStream.java'
       - 'src/test/java/ghidrassist/agent/react/BoundedAgenticStreamSelfTest.java'
       - 'src/main/java/ghidrassist/agent/react/ReActOrchestrator.java'
+      - 'src/main/java/ghidrassist/core/StrictJson.java'
       - 'src/main/java/ghidrassist/automation/AutomationServer.java'
       - 'src/test/java/ghidrassist/agent/react/AgenticEvidenceRegistrySelfTest.java'
       - 'tests/automation/test_agentic_evidence_checkpoint.py'
