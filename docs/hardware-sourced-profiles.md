@@ -132,3 +132,17 @@ TPURAM geometry references remain in `scan.sites` and their focused RAG
 sections, are absent from `startupEvidence` and geometry-only function-role
 proposals, while `TRAMBAR` remains present in startup evidence.
 
+### Function-role defense for geometry-only rows
+
+The public function-naming proposal layer now independently refuses to assign
+a `CONFIGURE_TPURAM_TPU` semantic role from `TRAMBAR` together with
+geometry-only `TPUMCR/TRAMMCR/TRAMTST` observations. This duplicates the
+caller-side isolation added in the Analyze pipeline on purpose: a future or
+test caller cannot bypass that filter and recreate a review-ready function
+claim from table geometry alone.
+
+Such observations may still be retained as source references and may appear in
+register-name Review/RAG, but the function proposal remains
+`UNCLASSIFIED/EVIDENCE_TOO_WEAK`. No runtime TPU/TPURAM state or function
+purpose is inferred.
+
