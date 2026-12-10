@@ -837,3 +837,27 @@ summary, zero startup/configuration leakage, zero function-role promotion and
 focused RAG isolation for both `SIMTR` and the mixed-width/access `PORTC`
 case. The independent `HardwareSimD2RegisterWitness` remains the publisher
 Table D-2 source-authentication gate.
+
+## 2026-12-10 — complete disjoint SIM evidence partition audit
+
+The concrete MC68332 profile currently models 50 SIM rows. Analyze now runs a
+fail-closed partition audit before publishing the profile: every modeled SIM
+register must belong to exactly one evidence class. The canonical distribution
+is 37 initialization rows, one read-only status row (RSR), one watchdog-service
+row (SWSR), two shared CSPAR pin-assignment rows and nine auxiliary
+geometry-only rows.
+
+An unclassified SIM row or a row matching more than one class aborts the
+selected-device audit instead of silently falling through to a misleading
+reporting path. Generic CPU32 publishes no MC68332 partition.
+
+`50 of 50` is **source/presentation completeness only**. It does not mean all
+registers have decoded bitfields or reset values, and it does not prove
+instruction execution, register contents, active MM, chip-select assertion,
+physical pin state, watchdog service or live hardware state. Existing
+publisher witnesses remain the authority for each category's source meaning.
+
+The dependency-free Java 21 regression freezes the 37/1/1/2/9 distribution,
+and the real Ghidra 12.1.4 CodeBrowser regression requires the same partition
+summary in Full Evidence while exercising the existing synthetic SIM sources.
+
