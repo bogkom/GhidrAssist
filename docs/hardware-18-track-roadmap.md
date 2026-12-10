@@ -502,6 +502,26 @@ not widen any acceptance claim or write authority.
   failed workflow was rerun on the **same exact HEAD**, then the full 43/43
   set completed SUCCESS.
 
+- [PR #554](https://github.com/bogkom/GhidrAssist/pull/554), exact HEAD
+  `e66403c0ae50edd37a9af3b8b24ecf2625c1eb66`, **43/43 pull-request
+  workflows SUCCESS**, squash-merged as
+  `4bdbb012604cfc4563d72035eaee5f5ac95d3c8d`. The already
+  publisher-verified MC68332 QSM Table D-4 geometry is now exposed to
+  Hardware Analyze/RAG only as explicit-device **geometry/reference
+  evidence**. A fail-closed product view requires exactly 64 canonical QSM
+  rows: sixteen control/SCI/QSPI registers plus sixteen 16-bit RR words,
+  sixteen 16-bit TR words and sixteen 8-bit CR bytes, all with reviewed
+  offsets, widths, access classes and D-18/PDF232 source folio. Generic CPU32
+  publishes no MC68332 QSM geometry. Genuine Ghidra 12.1.4 fixtures cover
+  QSMCR, SPCR0 and final CR15; Full Evidence and focused RAG retain only
+  source PC/address/width/access/page and explicitly keep register value,
+  queue content, SCI/QSPI behavior and live QSM state UNKNOWN. The independent
+  `HardwarePeripheralTableWitness` plus SHA-pinned publisher-PDF CI remains
+  the source-authentication boundary. Three unrelated real-Ghidra workflows
+  initially failed before product compilation because Maven Central returned
+  HTTP 429; only those failed workflows were rerun on the **same exact HEAD**,
+  after which the complete 43/43 set passed.
+
 **Scope/limits:** the hardening changes recorded in this checkpoint are
 transfer/completeness/source-isolation/input-contract, local-file/transport,
 launcher process-identity, synthetic-test capability, strict local/RPC JSON
