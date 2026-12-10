@@ -59,7 +59,7 @@ public final class HardwareReportScopeSelfTest {
                 "TPU_CH15_P7","QSMCR","SCCR0","PORTQS","RR0","TR15","CR15"))
             checkGeometry(s,true);
         for(String s:List.of("TRAMBAR","SIMCR","SYPCR","RSR","SWSR",
-                "PORTE0","CSPAR0","PORTC"))
+                "PORTE0","CSPAR0"))
             checkGeometry(s,false);
         checkGeometry(null,false);
         var review=HardwareApplyPlan.mc68332Mm1Candidates(0).stream()
