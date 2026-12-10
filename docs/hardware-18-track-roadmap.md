@@ -7157,9 +7157,51 @@ Review/Apply authority.
   Central HTTP 429); only those failed jobs were rerun on the same HEAD and
   then passed.
 
-**Scope/limits:** geometry rows remain static address/table provenance. They do
-not establish peripheral register values, queue/parameter contents, active TPU,
-QSM or TPURAM state, instruction execution or physical hardware behavior. The
-raw source-only configuration CSV intentionally retains CFG provenance and
-remains `NEVER_AUTO_APPLY`; the stronger startup/configuration view is the
-one filtered by #559.
+- [PR #561](https://github.com/bogkom/GhidrAssist/pull/561), exact HEAD
+  `e991337ea097aa38cdc33656c4b30a3ebe3c34fa`, **26/26 pull-request
+  workflows SUCCESS**, squash-merged as
+  `d4ab2745090b0cc7da8bec99cf15dc224bb18474`. Geometry-only TPURAM/TPU
+  sources are explicitly excluded from function-role proposals; the reporting
+  category can no longer promote address-geometry observations into inferred
+  hardware-initialization roles.
+- [PR #562](https://github.com/bogkom/GhidrAssist/pull/562), exact HEAD
+  `cb8b743fa9d8b4f3faec8715fbd55fd82ab2f080`, **39/39 pull-request
+  workflows SUCCESS**, squash-merged as
+  `65c5b6ed9f43f9d3c12be68249488f619a48c0ab`. Three-part Overview counts
+  now use the same geometry-only partition as Full Evidence, preventing
+  divergent presentation totals.
+- [PR #563](https://github.com/bogkom/GhidrAssist/pull/563), exact HEAD
+  `bec7cf2e6070291aff98d047366499c544aa99eb`, **43/43 pull-request
+  workflows SUCCESS**, squash-merged as
+  `063113a39d7055f48fea61768ddbaef5a2ab3319`. Raw CSPAR0/1 source words
+  are exposed as a separate shared chip-select pin-assignment category with
+  source provenance only. They are not bitfield-decoded into active pin state
+  and do not establish physical chip-select assertion or bus wiring.
+- [PR #564](https://github.com/bogkom/GhidrAssist/pull/564), exact HEAD
+  `00dd88041e71d76552a7e948da8c004ba9a8ba0a`, **44/44 pull-request
+  workflows SUCCESS**, squash-merged as
+  `332d23882f1c05286bdc52bfa4630b7d90264507`. Nine remaining auxiliary
+  SIM Table D-2 rows are exposed only as explicit-device **GEOMETRY ONLY**
+  evidence. Generic CPU32 publishes no MC68332 geometry interpretation.
+  One first-attempt GA-02/03 workflow was blocked before compile/run by Maven
+  Central HTTP 429; only that failed job was rerun on the same HEAD and then
+  the full 44/44 set passed.
+- [PR #565](https://github.com/bogkom/GhidrAssist/pull/565), exact HEAD
+  `60994e7c7dfc8c9e010ef282deaebb4d0f0537bd`, **42/42 pull-request
+  workflows SUCCESS**, squash-merged as
+  `8d118f78c3ab95f04c3d44cd0400473a493ad93b`. A fail-closed production
+  audit now requires every one of the 50 modeled MC68332 SIM rows to belong
+  to exactly one evidence class: 37 initialization, 1 read-only status, 1
+  watchdog-service, 2 CSPAR pin-assignment and 9 geometry-only. Gaps or
+  overlaps abort the selected-device audit. Generic CPU32 publishes no
+  MC68332 partition. Real Ghidra 12.1.4 verifies the same partition summary
+  in Full Evidence. Earlier attempts exposed one standalone javac dependency
+  omission and unrelated runner failures (APT/openbox, Maven 429); the final
+  exact HEAD completed all 42 workflows successfully.
+
+**Scope/limits:** geometry/service/status/CSPAR partition rows remain static
+source and presentation provenance. They do not establish peripheral register
+values, queue/parameter contents, active TPU/QSM/TPURAM/SIM state, instruction
+execution, active MM, physical CS/pin behavior or successful watchdog service.
+The raw source-only configuration CSV remains `NEVER_AUTO_APPLY`; the stronger
+startup/configuration view excludes protocol/geometry evidence.
