@@ -1341,3 +1341,19 @@ These checks authenticate only internal format/integrity consistency. They do
 not authenticate the actor who created or modified a local file, resume an LLM
 session, execute tools, prove firmware execution, or grant Review/Apply/Undo.
 
+## 2026-12-10 — canonical safety notices in report checkpoints
+
+Single-format hardware report checkpoints and atomic three-format report-set
+checkpoints already had closed envelope/payload/metadata schemas, exact content
+length/hash checks and explicit `apply_authorized=false`. Their safety notice
+was nevertheless accepted by prefix, so a locally modified file could append a
+misleading authorization claim, recompute SHA-256, and still pass format
+verification.
+
+Both formats now require the exact notice emitted by their capture path.
+Adversarial regressions rewrite the notice to claim Review/Apply authority,
+recompute a correct payload SHA-256, and require offline verification to refuse
+the file. This does not turn the digest into an actor signature; it only closes
+the documented checkpoint schema so hash consistency cannot bless additional
+safety text.
+
