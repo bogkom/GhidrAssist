@@ -176,6 +176,22 @@ public final class HardwareContextSelectorSelfTest {
             !swsrRag.contains("000001b0") && !swsrRag.contains("SWE=1"),
             "focused SWSR RAG retains both service-source writes and no-success caveat");
 
+        String tpuramReport="## TPURAM control-register geometry source references\n\n"+
+            "- GEOMETRY ONLY, EXPLICIT MC68332 PROFILE; runtime TPURAM state UNKNOWN\n"+
+            "- `00000230` TRAMMCR `0xFFFB00` — WRITE SOURCE; width 16; access SUPERVISOR; "+
+            "source D-16 (PDF page 230); GEOMETRY ONLY; active TPURAM base/test mode UNKNOWN\n"+
+            "- `00000240` TRAMTST `0xFFFB02` — WRITE SOURCE; width 16; access SUPERVISOR; "+
+            "source D-16 (PDF page 230); GEOMETRY ONLY; runtime TPURAM state UNKNOWN\n"+
+            "- `00000250` TRAMBAR `0xFFFB04` — WRITE SOURCE; width 16; access SUPERVISOR; "+
+            "source D-16 (PDF page 230); GEOMETRY ONLY; active TPURAM base/test mode UNKNOWN\n";
+        String tramTstRag=HardwareContextSelector.select(
+            tpuramReport,"#hardware TPURAM TRAMTST geometry",1800);
+        ok(tramTstRag.contains("TRAMTST") && tramTstRag.contains("00000240") &&
+            tramTstRag.contains("D-16 (PDF page 230)") &&
+            tramTstRag.contains("runtime TPURAM state UNKNOWN") &&
+            !tramTstRag.contains("00000230") && !tramTstRag.contains("00000250"),
+            "focused TPURAM TRAMTST RAG isolates one geometry-only source");
+
         String portReport="## Function-local evidence\n"+
             "### porte @ 00000100\n"+
             "- `00000100` PORTE0 `0xFFFA11` — WRITE; 0x81; "+
