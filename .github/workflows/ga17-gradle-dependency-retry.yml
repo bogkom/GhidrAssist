@@ -24,6 +24,16 @@ on:
       - '.github/workflows/ga11-real-relocated-vbr-headless.yml'
       - '.github/workflows/ga15-ga18-real-react-jsonrpc-cli-e2e.yml'
       - '.github/workflows/ga09-codebrowser-listing-gui.yml'
+      - '.github/workflows/ga01-reset-interior-headless.yml'
+      - '.github/workflows/ga02-real-indirect-bounded-headless.yml'
+      - '.github/workflows/ga02-real-indirect-jsr-headless.yml'
+      - '.github/workflows/ga02-ga11-real-joint-ghidra.yml'
+      - '.github/workflows/ga05-ga08-real-ghidra-pointer-approval.yml'
+      - '.github/workflows/ga12-durable-real-ghidra-restart.yml'
+      - '.github/workflows/ga12-ga15-agentic-real-ghidra.yml'
+      - '.github/workflows/ga12-real-midfunction-restart.yml'
+      - '.github/workflows/ga12-v2-native-jvm-source-restore.yml'
+      - '.github/workflows/ga13-receipt-restart-headless.yml'
   workflow_dispatch:
 permissions:
   contents: read

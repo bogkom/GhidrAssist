@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Source contract for the seventeen migrated, genuine-Ghidra workflows."""
+"""Source contract for the twenty-seven migrated, genuine-Ghidra workflows."""
 from pathlib import Path
 import unittest
 
@@ -21,7 +21,17 @@ WORKFLOWS = [
     "ga11-real-headless-vectors.yml",
     "ga11-real-relocated-vbr-headless.yml",
     "ga15-ga18-real-react-jsonrpc-cli-e2e.yml",
-    "ga09-codebrowser-listing-gui.yml"
+    "ga09-codebrowser-listing-gui.yml",
+    "ga01-reset-interior-headless.yml",
+    "ga02-real-indirect-bounded-headless.yml",
+    "ga02-real-indirect-jsr-headless.yml",
+    "ga02-ga11-real-joint-ghidra.yml",
+    "ga05-ga08-real-ghidra-pointer-approval.yml",
+    "ga12-durable-real-ghidra-restart.yml",
+    "ga12-ga15-agentic-real-ghidra.yml",
+    "ga12-real-midfunction-restart.yml",
+    "ga12-v2-native-jvm-source-restore.yml",
+    "ga13-receipt-restart-headless.yml"
 ]
 NO_HEADLESS_STATUS_MARKER = {
     "ga11-real-headless-vectors.yml",
