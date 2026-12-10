@@ -154,3 +154,30 @@ root or `continue-on-error`. Dependency retry remains bounded and applies
 only to dependency-resolution HTTP 429; product/compiler/test/integrity
 failures remain immediate failures.
 
+### 2026-12-10 — persistence, package-discovery and release builds use bounded retry
+
+Four more Java 25 Ghidra 12.1.4 build paths now use the shared
+`ghidra-gradle-ci-network.sh` plus bounded
+`ghidra-gradle-build-extension-retry.sh` policy:
+
+- GA-12 durable function-stage restart across JVMs;
+- GA-13 receipt fail-closed extension build;
+- PluginPackage registration/discovery packaging;
+- release-candidate compile before any manual publication step.
+
+The release workflow changes only the compile path. Its existing
+`workflow_dispatch` version/stage validation, immutable-version checks and
+publish permissions are unchanged; no automatic release authority is added.
+
+All four keep the exact Ghidra 12.1.4 archive SHA-256, Java 25 and their
+existing package/persistence assertions. The extraction root is fixed to
+`ghidra_12.1.4_PUBLIC` and verified by the wrapper executable. Both shared
+helper paths are pull-request triggers; PluginPackage registration also reruns
+on `master` push when either shared helper changes.
+
+The GA-17 source contract now freezes **35** migrated Ghidra build workflows.
+It continues to reject raw `gradlew buildExtension`, missing helper triggers,
+nonfixed extraction roots and `continue-on-error`. Retry remains bounded to
+dependency-resolution HTTP 429; compiler/test/package/integrity/publish
+failures remain immediate failures.
+
