@@ -313,8 +313,10 @@ def _source_pairs_metadata(page, legacy=False):
 
 _SOURCE_PAIR_NOTICE = (
     "STATIC SOURCE-ONLY: not executable CALL, MM/VBR, ISR, Apply or cross-revision resume")
-_SOURCE_PAIR_ROW_FIELDS = frozenset(
+_SOURCE_PAIR_LEGACY_ROW_FIELDS = frozenset(
     ("function","indirectPc","indirectTarget","vbrPc","mayMm","uncertain"))
+_SOURCE_PAIR_CURRENT_ROW_FIELDS = _SOURCE_PAIR_LEGACY_ROW_FIELDS | frozenset(
+    ("candidateVbrBase","resetRelation","resetGraphIncomplete"))
 _SOURCE_PAIR_COVERAGE_FIELDS = frozenset((
     "functions_with_both_sources","indirect_only_functions",
     "movec_only_functions","indirect_only_sites","movec_only_sites",
@@ -328,17 +330,35 @@ _SOURCE_PAIR_BASE_FIELDS = frozenset((
 
 
 def _validate_source_pair_row(row):
-    """Preserve CPU32 source-site identity even for rehashed offline receipts."""
+    """Preserve exact historical/current CPU32 source-row contracts."""
+    if not isinstance(row,dict):
+        raise ValueError("Invalid selected-CPU32 source row")
+    fields=frozenset(row)
+    if fields not in (
+            _SOURCE_PAIR_LEGACY_ROW_FIELDS,
+            _SOURCE_PAIR_CURRENT_ROW_FIELDS):
+        raise ValueError("Unexpected selected-CPU32 source row fields")
     coords = ("function", "indirectPc", "indirectTarget", "vbrPc")
-    if (not isinstance(row, dict) or set(row) != _SOURCE_PAIR_ROW_FIELDS or any(
-            type(row.get(k)) != int or not 0 <= row[k] <= 0xffffff
-            or row[k] & 1 for k in coords)
+    if (any(type(row.get(k)) != int or not 0 <= row[k] <= 0xffffff
+                or row[k] & 1 for k in coords)
             or row["indirectPc"] < row["function"]
             or row["vbrPc"] < row["function"]
             or row["indirectPc"] == row["vbrPc"]
             or type(row.get("mayMm")) != bool
             or type(row.get("uncertain")) != bool):
         raise ValueError("Invalid selected-CPU32 source row")
+    if fields==_SOURCE_PAIR_CURRENT_ROW_FIELDS:
+        candidate=row["candidateVbrBase"]
+        if (candidate is not None and
+                (type(candidate) is not int or not 0 <= candidate <= 0xffffff)
+                or row["resetRelation"] not in (
+                    "IN_OBSERVED_RESET_CALL_SUBSET",
+                    "OUTSIDE_OBSERVED_RESET_CALL_SUBSET",
+                    "RESET_ROOT_UNKNOWN")
+                or type(row["resetGraphIncomplete"]) is not bool
+                or row["resetRelation"]=="RESET_ROOT_UNKNOWN" and
+                    not row["resetGraphIncomplete"]):
+            raise ValueError("Invalid current selected-CPU32 source row")
 
 
 def capture_source_pairs_checkpoint(session, output, page_size=32):
@@ -1135,6 +1155,8 @@ def verify_report_set_checkpoint(source):
 
 _AGENTIC_NOTICE = (
     "Read-only retained evidence, NOT an AI session, approval, runtime ISR or exhaustive firmware proof")
+_AGENTIC_LEGACY_LINEAGE_NOTICE = (
+    "New reviewed findings, never restored AI state")
 _AGENTIC_ROW_FIELDS = frozenset(
     ("fact","evidence","toolUsed","relevance","timestamp"))
 _AGENTIC_LINEAGE_FIELDS = frozenset(
@@ -1334,9 +1356,14 @@ def load_verified_agentic_payload(source):
         _AGENTIC_CURRENT_FIELDS | _AGENTIC_LINEAGE_FIELDS)
     if payload_fields not in allowed_fields:
         raise ValueError("Unexpected Agentic checkpoint fields")
+    legacy_lineage=(
+        payload_fields==(_AGENTIC_BASE_FIELDS | _AGENTIC_LINEAGE_FIELDS))
+    expected_notices=(
+        (_AGENTIC_NOTICE,_AGENTIC_LEGACY_LINEAGE_NOTICE)
+        if legacy_lineage else (_AGENTIC_NOTICE,))
     if (payload.get("schema")!=1 or
             payload.get("kind")!="ghidrassist-agentic-retained-evidence" or
-            payload.get("notice")!=_AGENTIC_NOTICE):
+            payload.get("notice") not in expected_notices):
         raise ValueError("Unsupported Agentic evidence checkpoint schema")
     canonical=json.dumps(payload,sort_keys=True,separators=(",",":"),ensure_ascii=False).encode("utf-8")
     digest=hashlib.sha256(canonical).hexdigest()
