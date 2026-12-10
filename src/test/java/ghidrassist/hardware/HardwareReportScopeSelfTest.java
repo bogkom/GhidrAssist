@@ -9,11 +9,14 @@ public final class HardwareReportScopeSelfTest {
             throw new AssertionError("Unexpected Analyze visibility for " + s);
     }
     public static void main(String[] args) {
-        for(String s:List.of("SIMCR","SYNCR","SYPCR","PICR","PITR","TRAMBAR","CSBARBT","CSORBT",
+        for(String s:List.of("SIMCR","SYNCR","SYPCR","PICR","PITR",
+                "PORTE0","PORTE1","DDRE","PEPAR",
+                "PORTF0","PORTF1","DDRF","PFPAR",
+                "TRAMBAR","CSBARBT","CSORBT",
                 "CSBAR0","CSOR0","CSBAR7","CSOR7","CSBAR10","CSOR10"))
             check(s,true);
         for(String s:List.of("SWSR","QSMCR","TPUMCR",
-                "CSPAR0","CSPAR1","PEPAR","PORTF0","CSBAR11","CSOR11"))
+                "CSPAR0","CSPAR1","PORTC","CSBAR11","CSOR11"))
             check(s,false);
         check(null,false);
         var review=HardwareApplyPlan.mc68332Mm1Candidates(0).stream()
