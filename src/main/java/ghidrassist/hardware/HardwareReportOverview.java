@@ -83,7 +83,7 @@ public final class HardwareReportOverview {
         if(input.size()>200000)
             throw new IllegalArgumentException(
                 "Oversized overview evidence: counts not known to be complete");
-        int visible=0,hidden=0,simcr=0,syncr=0,sypcr=0,picr=0,pitr=0,tram=0,csbar=0,csor=0,known=0,unknown=0;
+        int visible=0,hidden=0,simcr=0,syncr=0,sypcr=0,picr=0,pitr=0,ports=0,tram=0,csbar=0,csor=0,known=0,unknown=0;
         for(Site site:input) {
             if(site==null || site.register()==null || site.register().isBlank() ||
                     (site.literalKnown() && !site.writeCandidate()))
@@ -99,6 +99,10 @@ public final class HardwareReportOverview {
             else if("SYPCR".equals(name))sypcr++;
             else if("PICR".equals(name))picr++;
             else if("PITR".equals(name))pitr++;
+            else if(name.equals("PORTE0") || name.equals("PORTE1") ||
+                    name.equals("DDRE") || name.equals("PEPAR") ||
+                    name.equals("PORTF0") || name.equals("PORTF1") ||
+                    name.equals("DDRF") || name.equals("PFPAR"))ports++;
             else if("TRAMBAR".equals(name))tram++;
             else if(name.startsWith("CSBAR"))csbar++;
             else if(name.startsWith("CSOR"))csor++;
@@ -165,6 +169,7 @@ public final class HardwareReportOverview {
             "- SIMCR/MM sites: "+simcr+"; SYNCR clock sites: "+syncr+
             "; SYPCR protection/watchdog sites: "+sypcr+
             "; PICR periodic-IRQ sites: "+picr+"; PITR periodic-timer sites: "+pitr+
+            "; Port E/F data/direction/assignment sites: "+ports+
             "; TRAMBAR sites: "+tram+
             "; CSBAR sites: "+csbar+"; CSOR sites: "+csor+
             "; VBR MOVEC sightings: "+vbrCandidates+".\n"+
@@ -181,7 +186,8 @@ public final class HardwareReportOverview {
             "- Local branch paths, caller effects, first successful write to " +
             "write-once SIMCR/MM or SYPCR and actual execution ordering remain UNKNOWN. " +
             "PICR/PITR literals do not establish an active interrupt, vector, ISR, " +
-            "running timer or actual period. See **Full evidence** for source instruction addresses and " +
+            "running timer or actual period. Port E/F literals do not establish physical pin logic, " +
+            "active direction, bus-control, IRQ or MODCLK state. See **Full evidence** for source instruction addresses and " +
             "bounded CFG details.\n\n"+
             "## 3. Chip Select map — conditional hypothesis\n\n"+
             "- CSBAR candidates: "+csbar+"; CSOR candidates: "+csor+". "+

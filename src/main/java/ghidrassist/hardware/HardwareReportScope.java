@@ -10,7 +10,12 @@ public final class HardwareReportScope {
     public static boolean isInitializationRegister(String name) {
         if (name == null) return false;
         return name.equals("SIMCR") || name.equals("SYNCR") || name.equals("SYPCR") ||
-            name.equals("PICR") || name.equals("PITR") || name.equals("TRAMBAR")
+            name.equals("PICR") || name.equals("PITR") ||
+            name.equals("PORTE0") || name.equals("PORTE1") ||
+            name.equals("DDRE") || name.equals("PEPAR") ||
+            name.equals("PORTF0") || name.equals("PORTF1") ||
+            name.equals("DDRF") || name.equals("PFPAR") ||
+            name.equals("TRAMBAR")
             || name.matches("CSBAR(?:BT|10|[0-9])")
             || name.matches("CSOR(?:BT|10|[0-9])");
     }

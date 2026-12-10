@@ -141,6 +141,50 @@ public final class HardwareContextSelectorSelfTest {
             !pitrRag.contains("00000074") && !pitrRag.contains("00000120"),
             "focused PITR RAG retains static timer source without IRQ/SIMCR leakage");
 
+        String portReport="## Function-local evidence\n"+
+            "### porte @ 00000100\n"+
+            "- `00000100` PORTE0 `0xFFFA11` — WRITE; 0x81; "+
+            "`MOVE.B #0x81,(0x00FFFA11).L`; PE7=1; PE0=1; "+
+            "static data-latch candidate only; physical pin logic NOT established\n"+
+            "### ddre @ 00000110\n"+
+            "- `00000110` DDRE `0xFFFA15` — WRITE; 0x81; "+
+            "`MOVE.B #0x81,(0x00FFFA15).L`; DDE7=1; DDE0=1; "+
+            "static direction-bit candidate only; active pin direction NOT established\n"+
+            "### pepar @ 00000120\n"+
+            "- `00000120` PEPAR `0xFFFA17` — WRITE; 0x81; "+
+            "`MOVE.B #0x81,(0x00FFFA17).L`; PEPA7=1; PEPA0=1; "+
+            "static pin-assignment candidate only; no active bus-control signal established\n"+
+            "### pfpar @ 00000130\n"+
+            "- `00000130` PFPAR `0xFFFA1F` — WRITE; 0x81; "+
+            "`MOVE.B #0x81,(0x00FFFA1F).L`; PFPA7=1; PFPA0=1; "+
+            "static pin-assignment candidate only; no active IRQ or MODCLK signal established\n"+
+            "### unrelated @ 00000140\n"+
+            "- `00000140` SIMCR `0xFFFA00` — WRITE; 0x40CA\n";
+        String porteRag=HardwareContextSelector.select(
+            portReport,"#hardware PORTE0 port data",1800);
+        ok(porteRag.contains("PORTE0") && porteRag.contains("00000100") &&
+            porteRag.contains("PE7=1") && porteRag.contains("physical pin logic") &&
+            !porteRag.contains("00000110") && !porteRag.contains("00000140"),
+            "focused PORTE0 RAG retains only static port-data source");
+        String ddreRag=HardwareContextSelector.select(
+            portReport,"#hardware DDRE direction",1800);
+        ok(ddreRag.contains("DDRE") && ddreRag.contains("00000110") &&
+            ddreRag.contains("DDE7=1") && ddreRag.contains("active pin direction") &&
+            !ddreRag.contains("00000100"),
+            "focused DDRE RAG retains only static direction source");
+        String peparRag=HardwareContextSelector.select(
+            portReport,"#hardware PEPAR bus control",1800);
+        ok(peparRag.contains("PEPAR") && peparRag.contains("00000120") &&
+            peparRag.contains("PEPA7=1") && peparRag.contains("bus-control") &&
+            !peparRag.contains("00000130"),
+            "focused PEPAR RAG retains only static assignment source");
+        String pfparRag=HardwareContextSelector.select(
+            portReport,"#hardware PFPAR IRQ MODCLK",1800);
+        ok(pfparRag.contains("PFPAR") && pfparRag.contains("00000130") &&
+            pfparRag.contains("PFPA7=1") && pfparRag.contains("MODCLK") &&
+            !pfparRag.contains("00000120"),
+            "focused PFPAR RAG retains only static assignment source");
+
         // A real selected-MCU full report has 12 independent conditional CS
         // rows, but the old fast register-site RAG path returned before
         // any of these source-scoped rows could reach the question.

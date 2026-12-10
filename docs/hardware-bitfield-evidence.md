@@ -685,3 +685,34 @@ functions: `MOVE.W #$07FF,($00FFFA22).L; RTS` at source PC `0x74` and
 production scanner, Overview, Full Evidence and focused RAG to agree on
 PIRQL=7/PIV=0xFF and PTP=1/PITM=0xA5 while preserving the no-active-IRQ/timer
 caveat and refusing SIMCR MM/IARB leakage.
+
+## 2026-12-10 — Port E/F full-byte source evidence in Analyze/RAG
+
+The already source-reviewed MC68332 Port E/F definitions are now exposed in the
+focused Hardware Analyze surface when, and only when, the Listing contains an
+exact direct full-register immediate byte write. The eight supported registers
+are `PORTE0`, `PORTE1`, `DDRE`, `PEPAR`, `PORTF0`, `PORTF1`,
+`DDRF` and `PFPAR`; each requires `MOVE.B #imm,<exact register>`.
+Word writes, derived/indirect destinations and unknown literals remain
+uninterpreted source observations.
+
+The existing sourced decoder is reused without adding new bit meanings.
+Data-register bytes are static latch candidates only, direction bytes are
+static direction-bit candidates only, and assignment bytes are static
+pin-function candidates only. No source line establishes physical pin logic,
+active output direction, bus-control assertion, IRQ activity or MODCLK state.
+
+The three-part Overview reports the eight Port E/F source sites as one explicit
+data/direction/assignment category. The local Hardware RAG selector recognizes
+all eight register names and returns only matching source sites for focused
+queries; it does not merge unrelated Port E/F writes into one active hardware
+state. Existing D-8/D-9 structural witnesses, 22 frozen publisher excerpt
+units and native `ga_mc68332_field_citations` source checks remain the
+independent documentation provenance gates.
+
+The real Ghidra 12.1.4 CodeBrowser fixture contains eight isolated
+`MOVE.B` instructions, one per register, and verifies literal retention,
+register-specific field decoding, static-only caveats and focused RAG
+isolation. This is synthetic static firmware evidence only; it does not modify
+private firmware or authorize Review/Apply.
+
