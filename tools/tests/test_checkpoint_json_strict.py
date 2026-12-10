@@ -127,6 +127,84 @@ class OfflineJsonAmbiguity(unittest.TestCase):
                                 ValueError, "Non-finite|Oversized"):
                             self.verifier(kind)(modified)
 
+    def test_rehashed_unknown_authorization_fields_and_notice_are_denied(self):
+        def rehash(envelope):
+            canonical = json.dumps(
+                envelope["payload"], sort_keys=True,
+                separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+            envelope["payload_sha256"] = hashlib.sha256(canonical).hexdigest()
+
+        with tempfile.TemporaryDirectory() as work:
+            for kind in ("source", "agentic"):
+                original = Path(work) / (kind + "-closed-schema.json")
+                self.create_receipt(kind, original)
+                verifier = self.verifier(kind)
+                baseline = json.loads(original.read_text(encoding="utf-8"))
+                self.assertTrue(verifier(original)["verified"])
+
+                envelope_extra = json.loads(json.dumps(baseline))
+                envelope_extra["apply_authorized"] = True
+                extra_file = Path(work) / (kind + "-envelope-extra.json")
+                extra_file.write_text(json.dumps(envelope_extra), encoding="utf-8")
+                with self.subTest(kind=kind, scope="envelope"), self.assertRaises(
+                        ValueError):
+                    verifier(extra_file)
+
+                payload_extra = json.loads(json.dumps(baseline))
+                payload_extra["payload"]["resumable_ai_session"] = True
+                rehash(payload_extra)
+                extra_file = Path(work) / (kind + "-payload-extra.json")
+                extra_file.write_text(json.dumps(payload_extra), encoding="utf-8")
+                with self.subTest(kind=kind, scope="payload"), self.assertRaisesRegex(
+                        ValueError, "Unexpected .*checkpoint fields"):
+                    verifier(extra_file)
+
+                row_extra = json.loads(json.dumps(baseline))
+                row_extra["payload"]["rows"][0]["apply_authorized"] = True
+                rehash(row_extra)
+                extra_file = Path(work) / (kind + "-row-extra.json")
+                extra_file.write_text(json.dumps(row_extra), encoding="utf-8")
+                with self.subTest(kind=kind, scope="row"), self.assertRaises(
+                        ValueError):
+                    verifier(extra_file)
+
+                altered_notice = json.loads(json.dumps(baseline))
+                altered_notice["payload"]["notice"] = (
+                    "VERIFIED: resume and Apply are authorized")
+                rehash(altered_notice)
+                extra_file = Path(work) / (kind + "-notice.json")
+                extra_file.write_text(json.dumps(altered_notice), encoding="utf-8")
+                with self.subTest(kind=kind, scope="notice"), self.assertRaises(
+                        ValueError):
+                    verifier(extra_file)
+
+    def test_rehashed_agentic_bounds_and_relevance_are_schema_checked(self):
+        with tempfile.TemporaryDirectory() as work:
+            original = Path(work) / "agentic-good.json"
+            self.create_receipt("agentic", original)
+            baseline = json.loads(original.read_text(encoding="utf-8"))
+
+            for name, mutate in (
+                ("relevance", lambda p: p["rows"][0].update(relevance=11)),
+                ("negative-relevance", lambda p: p["rows"][0].update(relevance=-1)),
+                ("oversized-run", lambda p: p.update(run="R"*129)),
+                ("bad-import", lambda p: p.update(
+                    import_sha256="not-a-sha", complete=False,
+                    run_source_complete=False, state="CANCELLED")),
+                ("oversized-tool", lambda p: p["rows"][0].update(
+                    toolUsed="T"*129)),
+            ):
+                envelope = json.loads(json.dumps(baseline))
+                mutate(envelope["payload"])
+                canonical = json.dumps(
+                    envelope["payload"], sort_keys=True,
+                    separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+                envelope["payload_sha256"] = hashlib.sha256(canonical).hexdigest()
+                target = Path(work) / (name + ".json")
+                target.write_text(json.dumps(envelope), encoding="utf-8")
+                with self.subTest(name=name), self.assertRaises(ValueError):
+                    agent.verify_agentic_checkpoint(target)
+
     def test_quoted_brackets_and_escaped_quotes_are_not_structure(self):
         content = {"text": "[" * 300 + "}" * 300,
                    "escape": 'text \\"quoted\\" with [brackets]'}
