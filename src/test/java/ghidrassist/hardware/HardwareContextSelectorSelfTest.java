@@ -247,6 +247,44 @@ public final class HardwareContextSelectorSelfTest {
             !tpuParamRag.contains("000001d0") && !tpuParamRag.contains("000001f0"),
             "focused TPU parameter RAG retains final conventional word only");
 
+        String qsmReport="## QSM register/queue geometry source references\n\n"+
+            "- GEOMETRY ONLY, EXPLICIT MC68332 PROFILE; runtime QSM state UNKNOWN\n"+
+            "- `00000200` QSMCR `0xFFFC00` — WRITE SOURCE; width 16; "+
+            "access SUPERVISOR; source D-18 (PDF page 232); "+
+            "`MOVE.W #0x1234,(0x00FFFC00).L`; GEOMETRY ONLY; "+
+            "register value, queue content, SCI/QSPI behavior and runtime QSM state UNKNOWN\n"+
+            "- `00000210` SPCR0 `0xFFFC18` — WRITE SOURCE; width 16; "+
+            "access CONFIGURABLE_SUPERVISOR_USER; source D-18 (PDF page 232); "+
+            "`MOVE.W #0x5678,(0x00FFFC18).L`; GEOMETRY ONLY; "+
+            "register value, queue content, SCI/QSPI behavior and runtime QSM state UNKNOWN\n"+
+            "- `00000220` CR15 `0xFFFD4F` — WRITE SOURCE; width 8; "+
+            "access CONFIGURABLE_SUPERVISOR_USER; source D-18 (PDF page 232); "+
+            "`MOVE.B #0x9A,(0x00FFFD4F).L`; GEOMETRY ONLY; "+
+            "register value, queue content, SCI/QSPI behavior and runtime QSM state UNKNOWN\n"+
+            "- `00000230` TPUMCR `0xFFFE00` — WRITE SOURCE\n";
+        String qsmcrRag=HardwareContextSelector.select(
+            qsmReport,"#hardware QSM QSMCR geometry",2200);
+        ok(qsmcrRag.contains("QSMCR") && qsmcrRag.contains("00000200") &&
+            qsmcrRag.contains("D-18 (PDF page 232)") &&
+            qsmcrRag.contains("runtime QSM state UNKNOWN") &&
+            !qsmcrRag.contains("00000210") && !qsmcrRag.contains("00000220") &&
+            !qsmcrRag.contains("00000230"),
+            "focused QSMCR RAG retains only geometry-only control source");
+        String spcrRag=HardwareContextSelector.select(
+            qsmReport,"#hardware QSPI SPCR0 geometry",2200);
+        ok(spcrRag.contains("SPCR0") && spcrRag.contains("00000210") &&
+            spcrRag.contains("CONFIGURABLE_SUPERVISOR_USER") &&
+            spcrRag.contains("SCI/QSPI behavior") &&
+            !spcrRag.contains("00000200") && !spcrRag.contains("00000220"),
+            "focused SPCR0 RAG retains only QSPI geometry source");
+        String queueRag=HardwareContextSelector.select(
+            qsmReport,"#hardware QSM queue CR15 geometry",2200);
+        ok(queueRag.contains("CR15") && queueRag.contains("00000220") &&
+            queueRag.contains("width 8") &&
+            queueRag.contains("queue content") &&
+            !queueRag.contains("00000200") && !queueRag.contains("00000210"),
+            "focused CR15 RAG retains final QSM queue byte only");
+
         // A real selected-MCU full report has 12 independent conditional CS
         // rows, but the old fast register-site RAG path returned before
         // any of these source-scoped rows could reach the question.
