@@ -16,6 +16,10 @@ public final class HardwareReportScopeSelfTest {
         if(HardwareReportScope.isWatchdogServiceRegister(s)!=expected)
             throw new AssertionError("Unexpected watchdog-service visibility for " + s);
     }
+    private static void checkCspar(String s,boolean expected) {
+        if(HardwareReportScope.isChipSelectPinAssignmentRegister(s)!=expected)
+            throw new AssertionError("Unexpected CSPAR source classification for " + s);
+    }
     private static void checkGeometry(String s,boolean expected) {
         if(HardwareReportScope.isGeometryOnlyPeripheralRegister(s)!=expected)
             throw new AssertionError("Unexpected geometry-only classification for " + s);
@@ -39,6 +43,11 @@ public final class HardwareReportScopeSelfTest {
         for(String s:List.of("SIMCR","SYPCR","RSR","PICR","PORTE0","PORTC"))
             checkService(s,false);
         checkService(null,false);
+        checkCspar("CSPAR0",true);
+        checkCspar("CSPAR1",true);
+        for(String s:List.of("SIMCR","CSBAR0","CSOR0","SWSR","RSR","PORTC"))
+            checkCspar(s,false);
+        checkCspar(null,false);
         for(String s:List.of("TRAMMCR","TRAMTST","TPUMCR","TCR","TPU_CH0_P0",
                 "TPU_CH15_P7","QSMCR","SCCR0","PORTQS","RR0","TR15","CR15"))
             checkGeometry(s,true);
