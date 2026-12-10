@@ -280,10 +280,13 @@ public final class HardwareInventoryService {
             for(int mm=0;mm<=1;mm++){
                 List<HardwareStaticWordConsensus.Observation> localWrites=
                     new ArrayList<>();
-                for(Site site:group.getValue())
-                    if((site.registerAddress<0x800000L?0:1)==mm)
+                for(Site site:group.getValue()) {
+                    HardwareProfiles.Register definition=profile.register(site.register);
+                    if((site.registerAddress<0x800000L?0:1)==mm &&
+                            definition!=null && definition.widthBits==16)
                         localWrites.add(new HardwareStaticWordConsensus.Observation(
                             site.register,site.write,site.literal));
+                }
                 var consensus=HardwareStaticWordConsensus.inspect(localWrites);
                 // No source-PC last-write-wins: any conflicting or unknown
                 // write excludes the register from a single-value sketch.
