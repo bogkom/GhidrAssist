@@ -574,6 +574,10 @@ public final class CodeBrowserMmioMain {
                 .getAddress(0x94);
             Address rsrSite=first.getAddressFactory().getDefaultAddressSpace()
                 .getAddress(0x180);
+            Address swsrServiceSite=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x190);
+            Address swsrReverseSite=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x1b0);
             long[] portSiteOffsets={0x100L,0x110L,0x120L,0x130L,
                 0x140L,0x150L,0x160L,0x170L};
             String[] portRegisters={"PORTE0","PORTE1","DDRE","PEPAR",
@@ -676,6 +680,27 @@ public final class CodeBrowserMmioMain {
                         rsrSite,rsrSite.add(7)),
                     ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
                     "Failed to create synthetic RSR read function");
+                for(long pc:new long[]{0x190L,0x198L,0x19aL,0x1a2L,
+                        0x1b0L,0x1b8L,0x1baL,0x1c2L}) {
+                    Address at=first.getAddressFactory()
+                        .getDefaultAddressSpace().getAddress(pc);
+                    require(new DisassembleCommand(at,null,false)
+                        .applyTo(first,TaskMonitor.DUMMY),
+                        "Failed to disassemble synthetic SWSR source at "+
+                            Long.toHexString(pc));
+                }
+                require(first.getFunctionManager().createFunction(
+                    "FUN_00000190",swsrServiceSite,
+                    new ghidra.program.model.address.AddressSet(
+                        swsrServiceSite,swsrServiceSite.add(0x13)),
+                    ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
+                    "Failed to create synthetic SWSR 55-AA function");
+                require(first.getFunctionManager().createFunction(
+                    "FUN_000001B0",swsrReverseSite,
+                    new ghidra.program.model.address.AddressSet(
+                        swsrReverseSite,swsrReverseSite.add(0x13)),
+                    ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
+                    "Failed to create synthetic reversed SWSR function");
                 require(new DisassembleCommand(csbarSite,null,false)
                     .applyTo(first,TaskMonitor.DUMMY),
                     "Failed to decode synthetic MC68332 CSBAR0 MOVE.W");
