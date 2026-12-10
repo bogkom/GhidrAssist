@@ -19,4 +19,8 @@ public final class HardwareReportScope {
             || name.matches("CSBAR(?:BT|10|[0-9])")
             || name.matches("CSOR(?:BT|10|[0-9])");
     }
+    /** Read-only status evidence is displayed separately from initialization. */
+    public static boolean isReadOnlyStatusRegister(String name) {
+        return "RSR".equals(name);
+    }
 }

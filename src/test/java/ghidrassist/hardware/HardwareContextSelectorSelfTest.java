@@ -141,6 +141,22 @@ public final class HardwareContextSelectorSelfTest {
             !pitrRag.contains("00000074") && !pitrRag.contains("00000120"),
             "focused PITR RAG retains static timer source without IRQ/SIMCR leakage");
 
+        String rsrReport="## Read-only reset-status address references (RSR)\n\n"+
+            "- STATIC LISTING/XREF SOURCE REFERENCES ONLY; runtime RSR byte and "+
+            "actual reset cause remain UNKNOWN.\n"+
+            "- `00000180` RSR `0xFFFA07` — READ/REFERENCE SOURCE; "+
+            "`MOVE.B (0x00FFFA07).L,D0`; runtime RSR byte UNKNOWN; "+
+            "no reset cause inferred\n"+
+            "- `00000190` SIMCR `0xFFFA00` — WRITE; 0x40CA; MM=1\n";
+        String rsrRag=HardwareContextSelector.select(
+            rsrReport,"#hardware RSR reset status",1800);
+        ok(rsrRag.contains("RSR") && rsrRag.contains("00000180") &&
+            rsrRag.contains("runtime RSR byte UNKNOWN") &&
+            rsrRag.contains("no reset cause inferred") &&
+            !rsrRag.contains("00000190") &&
+            !rsrRag.contains("EXT=") && !rsrRag.contains("POW="),
+            "focused RSR RAG retains source reference without fabricated status byte");
+
         String portReport="## Function-local evidence\n"+
             "### porte @ 00000100\n"+
             "- `00000100` PORTE0 `0xFFFA11` — WRITE; 0x81; "+
