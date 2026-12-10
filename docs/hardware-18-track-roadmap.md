@@ -440,6 +440,30 @@ not widen any acceptance claim or write authority.
   does not prove execution, feasible control flow, SWE=1, completion before
   timeout, successful service, reset avoidance or hardware readback.
 
+- [PR #548](https://github.com/bogkom/GhidrAssist/pull/548), exact HEAD
+  `1958126e4b57c410da75da884a38ebdcd3207c84`, **8/8 pull-request
+  workflows SUCCESS**, squash-merged as
+  `c420def8f8d3cd7e6b508e1d4590162bc98d8ee7`. Hash-verified offline
+  source-pair and Agentic findings checkpoints now use closed, explicit schema
+  variants instead of accepting arbitrary rehashed extra fields. Source-pair
+  payloads retain only the documented legacy/current forms and rows accept
+  exactly the historical six-field shape or the current eight/nine-field
+  shape where Gson may omit nullable `candidateVbrBase`; current RESET/VBR
+  fields are type/range checked. Agentic payloads retain explicit
+  legacy/current root/lineage forms, canonical notices (plus one exact
+  historical lineage notice), exact five-field finding rows, production
+  relevance 0..10, Java-long timestamps and UTF-16 text bounds. The same row
+  validator runs during live capture and offline verify. Rehashed
+  `apply_authorized`, `resumable_ai_session`, arbitrary row metadata or
+  forged safety notices are rejected even with a correctly recomputed SHA-256.
+  Existing legacy checkpoints remain explicitly test-covered. Real
+  CodeBrowser source-pair JSON-RPC/CLI snapshot, post-restart ReAct lineage,
+  review-copy and the full Ghidra 12.1.4 integration all passed. The first
+  GA-09 attempt was blocked before product tests because the runner APT mirror
+  temporarily lacked X11 packages; rerunning only that failed workflow on the
+  **same exact HEAD** completed SUCCESS. SHA-256 remains an integrity check,
+  not actor authentication, AI-session resume or Review/Apply authority.
+
 **Scope/limits:** the hardening changes recorded in this checkpoint are
 transfer/completeness/source-isolation/input-contract, local-file/transport,
 launcher process-identity, synthetic-test capability, strict local/RPC JSON
