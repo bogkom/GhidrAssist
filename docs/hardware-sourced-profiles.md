@@ -143,6 +143,9 @@ claim from table geometry alone.
 
 Such observations may still be retained as source references and may appear in
 register-name Review/RAG, but the function proposal remains
-`UNCLASSIFIED/EVIDENCE_TOO_WEAK`. No runtime TPU/TPURAM state or function
-purpose is inferred.
+`UNCLASSIFIED/EVIDENCE_TOO_WEAK`. Geometry-only registers also do not count
+toward the three-register confidence threshold of another semantic role: for
+example `SIMCR+SYNCR+TPUMCR` remains weak, while
+`SIMCR+SYNCR+SYPCR` can still form the existing review-only SIM-clock
+candidate. No runtime TPU/TPURAM state or function purpose is inferred.
 
