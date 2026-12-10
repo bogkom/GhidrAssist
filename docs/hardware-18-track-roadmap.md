@@ -464,6 +464,22 @@ not widen any acceptance claim or write authority.
   **same exact HEAD** completed SUCCESS. SHA-256 remains an integrity check,
   not actor authentication, AI-session resume or Review/Apply authority.
 
+- [PR #550](https://github.com/bogkom/GhidrAssist/pull/550), exact HEAD
+  `a9480015b1c3a138fec9274fcd7e756d3b091b17`, **8/8 pull-request
+  workflows SUCCESS**, squash-merged as
+  `2045e9064aff56db1c3711c28dbb1613406458ef`. Single-format hardware
+  report checkpoints and atomic three-format report-set checkpoints now
+  require the exact canonical safety notice emitted by their capture path.
+  They already had closed envelope/payload/metadata schemas, exact content
+  size/hash checks and explicit `apply_authorized=false`, but prefix-only
+  notice checks allowed a locally modified file to append misleading
+  authorization text, recompute SHA-256 and still pass format verification.
+  Adversarial regressions now rewrite each notice to claim Review/Apply
+  authority, recompute the correct payload SHA-256, and require refusal.
+  Real report/report-set CLI, ReAct, review-copy, CodeBrowser and full Ghidra
+  12.1.4 integration all passed on the exact HEAD. SHA-256 remains an
+  integrity check, not an actor signature or authorization grant.
+
 **Scope/limits:** the hardening changes recorded in this checkpoint are
 transfer/completeness/source-isolation/input-contract, local-file/transport,
 launcher process-identity, synthetic-test capability, strict local/RPC JSON
