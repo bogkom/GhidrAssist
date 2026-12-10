@@ -96,7 +96,8 @@ public final class HardwareReportOverview {
                 swsr++;
                 continue;
             }
-            if(HardwareReportScope.isGeometryOnlyPeripheralRegister(site.register())) {
+            if(userSelectedMc68332 &&
+                    HardwareReportScope.isGeometryOnlyPeripheralRegister(site.register())) {
                 if(HardwareTpuRamGeometryEvidence.isTpuRamRegisterName(site.register()))
                     tpuRamGeometry++;
                 else if(HardwareTpuGeometryEvidence.isTpuRegisterName(site.register()))
