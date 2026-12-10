@@ -421,7 +421,7 @@ public final class HardwareInventoryService {
                 site.function,site.pc.getOffset(),site.registerAddress,
                 site.write?site.literal:null));
         }
-        var swsrEvidence=HardwareWatchdogServiceEvidence.analyze(swsrWrites);
+        var swsrEvidence=HardwareWatchdogServiceEvidence.analyze(swsrWrites,concreteDevice);
         if(!swsrEvidence.writes().isEmpty()) {
             md.append("## Software-watchdog service source writes (SWSR)\n\n");
             if(concreteDevice) {
