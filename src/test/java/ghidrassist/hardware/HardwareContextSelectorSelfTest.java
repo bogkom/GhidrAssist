@@ -157,10 +157,11 @@ public final class HardwareContextSelectorSelfTest {
             swsrReport,"#hardware SWSR watchdog service",2600);
         ok(swsrRag.contains("SWSR") && swsrRag.contains("00000190") &&
             swsrRag.contains("00000198") &&
-            swsrRag.contains("STATIC_SOURCE_ORDER_ONLY") &&
-            swsrRag.contains("NOT CFG reachability") &&
+            swsrRag.contains("static source sites only") &&
+            swsrRag.contains("do NOT prove CFG reachability") &&
+            swsrRag.contains("exact-revision Full Evidence") &&
             !swsrRag.contains("00000180"),
-            "focused SWSR RAG retains pair source and execution caveat only");
+            "focused SWSR RAG retains source sites and redirects pair proof to Full Evidence");
 
         String rsrReport="## Read-only reset-status address references (RSR)\n\n"+
             "- STATIC LISTING/XREF SOURCE REFERENCES ONLY; runtime RSR byte and "+
