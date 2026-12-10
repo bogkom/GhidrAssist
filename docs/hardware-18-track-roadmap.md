@@ -7127,3 +7127,39 @@ claim or Review/Apply authority.
   CodeBrowser exercised isolated direct `MOVE.W` references to all three
   control addresses and verified focused `TRAMTST` RAG isolation.
 
+## POST-ACCEPTANCE CHECKPOINT — geometry-only evidence partition (2026-12-10)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint tightens the post-acceptance
+GA-06/16 reporting boundary only; it does not widen runtime hardware claims or
+Review/Apply authority.
+
+- [PR #558](https://github.com/bogkom/GhidrAssist/pull/558), exact HEAD
+  `5c42d568d16f31d9e17e643e3423366496d8ded2`, **41/41 pull-request
+  workflows SUCCESS**, squash-merged as
+  `7f014fa6fe87a45fa5366cf48ee8e6a418738c8e`. Full Evidence now keeps
+  TPURAM categories disjoint: `TRAMBAR` remains an initialization-register
+  reference, while `TRAMMCR/TRAMTST` are counted as two additional
+  geometry-only references. All three are excluded from the catch-all
+  `Other MCU register references` count. Real Ghidra 12.1.4 verifies the
+  header partition against independent site classification.
+- [PR #559](https://github.com/bogkom/GhidrAssist/pull/559), exact HEAD
+  `42180b04a4865673e4e2fc4960e84fe30dd43aa2`, **41/41 pull-request
+  workflows SUCCESS**, squash-merged as
+  `7c3a113073f70ca3c63237e942d3e360deb6f9d0`. TPU D-5/D-6, QSM D-4 and
+  TPURAM `TRAMMCR/TRAMTST` geometry/reference observations remain visible
+  in `scan.sites`, Full Evidence, focused RAG and register-name Review, but
+  no longer feed unified startup/configuration evidence or function-role
+  proposals. `TRAMBAR` is deliberately retained as the separately modeled
+  initialization exception. The same shared filter protects function-role,
+  Listing-startup and CFG/P-code-startup inputs. Real Ghidra 12.1.4 verifies
+  geometry visibility plus startup isolation. Two initial workflow failures
+  were external infrastructure only (APT could not locate `openbox`; Maven
+  Central HTTP 429); only those failed jobs were rerun on the same HEAD and
+  then passed.
+
+**Scope/limits:** geometry rows remain static address/table provenance. They do
+not establish peripheral register values, queue/parameter contents, active TPU,
+QSM or TPURAM state, instruction execution or physical hardware behavior. The
+raw source-only configuration CSV intentionally retains CFG provenance and
+remains `NEVER_AUTO_APPLY`; the stronger startup/configuration view is the
+one filtered by #559.
