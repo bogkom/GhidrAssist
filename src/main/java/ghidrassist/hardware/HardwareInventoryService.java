@@ -228,13 +228,38 @@ public final class HardwareInventoryService {
             if(last<0)continue;
             long addr=referenceDestination(i,last);
             HardwareProfiles.Register reg=byAddress.get(addr);
-            if(reg==null || !knownWrite(i,addr))continue;
-            String key=i.getAddress()+"/"+addr;
-            if(found.containsKey(key))continue;
-            Function f=program.getFunctionManager().getFunctionContaining(i.getAddress());
-            String fn=f==null?"<unrecognized>":f.getName()+" @ "+f.getEntryPoint();
-            found.put(key,new Site(i.getAddress(),addr,reg.name,fn,i.toString(),true,
-                literalRegister(i,addr,reg.widthBits)));
+            if(reg!=null && knownWrite(i,addr)) {
+                String key=i.getAddress()+"/"+addr;
+                if(!found.containsKey(key)) {
+                    Function f=program.getFunctionManager()
+                        .getFunctionContaining(i.getAddress());
+                    String fn=f==null?"<unrecognized>":
+                        f.getName()+" @ "+f.getEntryPoint();
+                    found.put(key,new Site(i.getAddress(),addr,reg.name,fn,
+                        i.toString(),true,literalRegister(i,addr,reg.widthBits)));
+                }
+            }
+            // Raw binary fallback for the one focused read-only status source:
+            // accept only an exact byte MOVE from an explicit absolute RSR
+            // source operand. Do not treat arbitrary constants or wider reads
+            // as device-status evidence.
+            if(i.getNumOperands()>=2 && mnemonic(i).equals("MOVE") &&
+                    i.getMnemonicString().toUpperCase(Locale.ROOT).endsWith(".B")) {
+                long sourceAddress=referenceDestination(i,0);
+                HardwareProfiles.Register source=byAddress.get(sourceAddress);
+                if(source!=null &&
+                        HardwareReportScope.isReadOnlyStatusRegister(source.name)) {
+                    String key=i.getAddress()+"/"+sourceAddress;
+                    if(!found.containsKey(key)) {
+                        Function f=program.getFunctionManager()
+                            .getFunctionContaining(i.getAddress());
+                        String fn=f==null?"<unrecognized>":
+                            f.getName()+" @ "+f.getEntryPoint();
+                        found.put(key,new Site(i.getAddress(),sourceAddress,
+                            source.name,fn,i.toString(),false,null));
+                    }
+                }
+            }
         }
         List<Site> sites=new ArrayList<>(found.values());
         sites.sort(Comparator.comparing((Site s)->s.function)
