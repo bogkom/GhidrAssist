@@ -80,3 +80,24 @@ This runtime view does not authenticate local PDF bytes. The independent
 `HardwarePeripheralTableWitness` and SHA-pinned publisher-PDF CI remain the
 source-authentication boundary for the complete D-4 QSM table.
 
+## 2026-12-10 — TPURAM control-block geometry in Analyze/RAG
+
+The already source-backed MC68332 TPURAM control block is now exposed as
+geometry-only evidence for exactly three 16-bit supervisor registers:
+`TRAMMCR`, `TRAMTST` and `TRAMBAR` at Table D-3 offsets `0x0B00`,
+`0x0B02` and `0x0B04` (printed D-16 / physical PDF page 230).
+
+`HardwareTpuRamGeometryEvidence` fails closed unless all three profile rows
+match module, offset, width, access, source page, empty bitfield list, unknown
+reset value and unknown write policy. Generic CPU32 returns an empty view.
+
+Hardware Analyze can retain firmware Listing/XREF references to these rows and
+focused RAG can select a requested control register, but the output remains
+**GEOMETRY ONLY**. Literal writes do not establish active TPURAM base, test
+mode, RAM contents, execution or live TPURAM state. This does not reinterpret
+`TRAMBAR` as an active mapping and does not model the 2 KiB TPURAM contents.
+
+The real Ghidra 12.1.4 fixture contains isolated direct `MOVE.W` writes to all
+three control-register addresses and verifies a complete 3/3 geometry section
+plus focused `TRAMTST` RAG isolation.
+
