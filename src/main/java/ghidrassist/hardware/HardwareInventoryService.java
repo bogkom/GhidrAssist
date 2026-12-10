@@ -182,6 +182,8 @@ public final class HardwareInventoryService {
             HardwareFlowStageCache.loadOrAnalyze(program,revision,monitor);
         monitor.checkCancelled();
         HardwareProfiles.Profile profile=HardwareProfiles.mc68332();
+        var simPartition=HardwareSimEvidencePartitionAudit.inspect(concreteDevice?
+            profile:HardwareProfiles.cpu32Family());
         var simAuxGeometry=HardwareSimAuxGeometryEvidence.inspect(concreteDevice?
             profile:HardwareProfiles.cpu32Family());
         var tpuRamGeometry=HardwareTpuRamGeometryEvidence.inspect(concreteDevice?
@@ -300,6 +302,12 @@ public final class HardwareInventoryService {
             .append(concreteDevice ? sites.stream().filter(s->
                 HardwareReportScope.isChipSelectPinAssignmentRegister(
                     s.register)).count() : 0)
+            .append("\n")
+          .append("- SIM evidence partition audit: ")
+            .append(concreteDevice?
+                simPartition.rows().size()+" of "+simPartition.rows().size()+
+                " modeled SIM rows classified exactly once":
+                "generic CPU32; MC68332 partition not applied")
             .append("\n")
           .append("- SIM auxiliary D-2 geometry-only reference sites shown: ")
             .append(sites.stream().filter(s->
@@ -511,6 +519,31 @@ public final class HardwareInventoryService {
                 md.append("\n");
             }
             md.append("\n");
+        }
+        if(concreteDevice) {
+            md.append("## SIM evidence partition integrity\n\n")
+              .append("- Modeled SIM rows: ").append(simPartition.rows().size())
+              .append("; initialization: ")
+              .append(simPartition.count(
+                  HardwareSimEvidencePartitionAudit.Category.INITIALIZATION))
+              .append("; read-only status: ")
+              .append(simPartition.count(
+                  HardwareSimEvidencePartitionAudit.Category.READ_ONLY_STATUS))
+              .append("; watchdog service: ")
+              .append(simPartition.count(
+                  HardwareSimEvidencePartitionAudit.Category.WATCHDOG_SERVICE))
+              .append("; CSPAR pin-assignment: ")
+              .append(simPartition.count(
+                  HardwareSimEvidencePartitionAudit.Category.CHIP_SELECT_PIN_ASSIGNMENT))
+              .append("; geometry-only: ")
+              .append(simPartition.count(
+                  HardwareSimEvidencePartitionAudit.Category.GEOMETRY_ONLY))
+              .append(".\n")
+              .append("- **SOURCE/PRESENTATION PARTITION ONLY**. This completeness ")
+              .append("check proves only that every modeled SIM row has exactly one ")
+              .append("reporting class; it does not prove execution, register values, ")
+              .append("active MM, chip-select assertion, pin state, watchdog service ")
+              .append("or live hardware state.\n\n");
         }
         List<Site> simAuxSites=sites.stream().filter(s->
             simAuxGeometry.row(s.register)!=null).toList();
