@@ -396,6 +396,21 @@ not widen any acceptance claim or write authority.
   then completed the full Ghidra integration successfully. The final exact
   HEAD set is 44/44 SUCCESS.
 
+- [PR #542](https://github.com/bogkom/GhidrAssist/pull/542), exact HEAD
+  `a6feb2f391e978e71e1c2b723a5d73a16527ad30`, **44/44 pull-request
+  workflows SUCCESS**, squash-merged as
+  `4ceca768b6fa0157566ef9045b8f13e1339083aa`. MC68332 RSR now has a
+  separate read-only source-reference presentation instead of being promoted
+  into initialization evidence. A genuine Ghidra 12.1.4 CodeBrowser fixture
+  verifies `MOVE.B ($00FFFA07).L,D0` as a static RSR address reference while
+  the runtime byte and actual reset cause remain UNKNOWN; no
+  EXT/POW/SW/HLT/LOC/SYS/TST values are inferred. RSR stays outside sourced
+  literal decoding, initialization/write counts, MM/CS consensus and GA-14
+  configuration comparison. One first-attempt GA-11 build was externally
+  blocked by Maven Central HTTP 429 before its test ran; only that failed job
+  was rerun on the **same exact HEAD**, after which the full real-Ghidra VBR
+  regression passed. No Review/Apply authority was added.
+
 **Scope/limits:** the hardening changes recorded in this checkpoint are
 transfer/completeness/source-isolation/input-contract, local-file/transport,
 launcher process-identity, synthetic-test capability, strict local/RPC JSON
