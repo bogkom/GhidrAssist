@@ -236,6 +236,16 @@ public final class HardwareReportOverviewSelfTest {
                 rsr.contains("Other/omitted register references (including CSPAR): 0") &&
                 rsr.contains("direct full-register literal values: 0"),
             "RSR reference must remain separate from initialization/write evidence");
+        String swsr=HardwareReportOverview.render(true,2,0,0,0,false,
+            List.of(
+                new HardwareReportOverview.Site("SWSR",true,true),
+                new HardwareReportOverview.Site("SWSR",true,true)));
+        require(swsr.contains("focused initialization register sites: 0") &&
+                swsr.contains("SWSR watchdog-service Listing/XREF references: 2") &&
+                swsr.contains("source-order $55->$AA pairing") &&
+                swsr.contains("no SWE/execution/timing/service state is inferred") &&
+                swsr.contains("direct full-register literal values: 0"),
+            "SWSR sources must remain separate from initialization/write counts");
         String clockGeneric=HardwareReportOverview.render(false,2,1,0,0,false,
             List.of(new HardwareReportOverview.Site("SYNCR",true,true)));
         require(clockGeneric.contains("SYNCR clock sites: 1") &&
