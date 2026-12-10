@@ -106,19 +106,6 @@ public final class HardwareInventoryService {
         return ChipSelectModel.hex(v,n);
     }
 
-    /**
-     * Source-backed peripheral rows whose current contract is geometry/reference
-     * only. TRAMBAR is deliberately excluded because it remains a focused
-     * initialization register; all other TPU/QSM/TPURAM rows must not feed
-     * startup/configuration or function-role inference.
-     */
-    private static boolean isGeometryOnlyNonInitializationRegister(String name) {
-        if(name==null || HardwareReportScope.isInitializationRegister(name))
-            return false;
-        return HardwareTpuRamGeometryEvidence.isTpuRamRegisterName(name) ||
-            HardwareTpuGeometryEvidence.isTpuRegisterName(name) ||
-            HardwareQsmGeometryEvidence.isQsmRegisterName(name);
-    }
     private static String mnemonic(Instruction insn){
         String name=insn.getMnemonicString().toUpperCase(Locale.ROOT);
         int dot=name.indexOf('.');
