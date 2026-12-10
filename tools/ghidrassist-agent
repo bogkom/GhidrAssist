@@ -337,7 +337,8 @@ def _validate_source_pair_row(row):
     if fields not in (
             _SOURCE_PAIR_LEGACY_ROW_FIELDS,
             _SOURCE_PAIR_CURRENT_ROW_FIELDS):
-        raise ValueError("Unexpected selected-CPU32 source row fields")
+        raise ValueError("Unexpected selected-CPU32 source row fields: "+
+                         ",".join(sorted(str(key) for key in fields)))
     coords = ("function", "indirectPc", "indirectTarget", "vbrPc")
     if (any(type(row.get(k)) != int or not 0 <= row[k] <= 0xffffff
                 or row[k] & 1 for k in coords)
