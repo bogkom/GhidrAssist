@@ -773,3 +773,38 @@ publisher gate passes, and must keep them static candidates: no SWE=1,
 instruction execution, timing-before-timeout, successful service, watchdog
 reset or hardware readback may be inferred.
 
+## 2026-12-10 — SWSR 55-AA source-order candidates in Analyze/RAG
+
+The publisher-reviewed SWSR service semantics are now connected to Hardware
+Analyze without treating SWSR as an initialization/configuration register or
+as a bitfield word. The scanner already retains exact direct SWSR writes from
+the Listing/XREF inventory. Full Evidence presents those sources in a separate
+watchdog-service section.
+
+A `55-AA SOURCE-ORDER CANDIDATE` is deliberately narrower than "watchdog
+serviced". It is emitted only when two **adjacent SWSR writes** in source-PC
+order belong to the same recognized Ghidra function **and the same exact SWSR
+MM-window address**, the first has an exact full-byte literal `$55`, and the
+second has `$AA`. Arbitrary non-SWSR
+instructions may occur between those write instructions, matching the manual's
+source-level sequence description. Another SWSR write between them, reversed
+`$AA->$55`, different functions, a cross-MM0/MM1 SWSR address pair, unknown
+function ownership, or an unknown literal does not form a candidate.
+
+Even a retained `$55->$AA` pair proves none of the dynamic requirements:
+instruction execution, feasible control flow, SWE=1, completion before timeout,
+successful service, avoidance of watchdog reset, or any device readback.
+SWSR therefore remains outside the initialization-site count, sourced bitfield
+decoder, MM/CS consensus and configuration-state claims. The `$55->$AA`
+meaning is applied only after explicit MC68332 selection; generic CPU32 survey
+mode retains SWSR-address/literal source rows but refuses device-specific
+service-sequence semantics. The Overview reports only its separate source-site
+count; exact pair evidence remains in Full Evidence.
+
+Focused `#hardware SWSR` RAG can retrieve the SWSR source rows and the same
+static-candidate caveat without mixing SYPCR or RSR evidence. The real Ghidra
+12.1.4 fixture contains one `MOVE.B #$55,SWSR ; NOP ; MOVE.B #$AA,SWSR`
+function and one independent reversed `$AA->$55` function. Regressions require
+four retained SWSR writes but exactly one source-order candidate. The existing
+publisher-SHA/PDF-page `HardwareSimWatchdogServiceWitness` remains the
+independent source-authentication gate for the `$55->$AA` service semantics.

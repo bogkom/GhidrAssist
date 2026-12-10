@@ -108,6 +108,13 @@ def fixture(path, with_simcr):
         # MOVE.B ($00FFFA07).L,D0 ; RTS. This is only a static source
         # reference; no live RSR byte or actual reset cause is observed.
         data[0x180:0x188]=bytes.fromhex("103900fffa074e75")
+        # SWSR source-order candidates. First function has 55 -> NOP -> AA;
+        # second has the reversed AA -> NOP -> 55 order. These are static
+        # source bytes only; no watchdog execution/timing/success is implied.
+        data[0x190:0x1a4]=bytes.fromhex(
+            "13fc005500fffa274e7113fc00aa00fffa274e75")
+        data[0x1b0:0x1c4]=bytes.fromhex(
+            "13fc00aa00fffa274e7113fc005500fffa274e75")
     path.write_bytes(data)
 
 
@@ -2195,6 +2202,7 @@ def main():
                       "synthetic_picr_pitr_full_word_sourced",
                       "synthetic_port_ef_full_byte_sourced",
                       "synthetic_rsr_read_reference_sourced",
+                      "synthetic_swsr_service_source_sourced",
                       "hardware_analyze_gui",
                       "overview_full_export_rag_consistent",
                       "ga04_real_cs_table_source_verified",

@@ -12,6 +12,10 @@ public final class HardwareReportScopeSelfTest {
         if(HardwareReportScope.isReadOnlyStatusRegister(s)!=expected)
             throw new AssertionError("Unexpected read-only status visibility for " + s);
     }
+    private static void checkService(String s,boolean expected) {
+        if(HardwareReportScope.isWatchdogServiceRegister(s)!=expected)
+            throw new AssertionError("Unexpected watchdog-service visibility for " + s);
+    }
     public static void main(String[] args) {
         for(String s:List.of("SIMCR","SYNCR","SYPCR","PICR","PITR",
                 "PORTE0","PORTE1","DDRE","PEPAR",
@@ -27,6 +31,10 @@ public final class HardwareReportScopeSelfTest {
         for(String s:List.of("SIMCR","SYPCR","PICR","PORTE0","SWSR","PORTC"))
             checkStatus(s,false);
         checkStatus(null,false);
+        checkService("SWSR",true);
+        for(String s:List.of("SIMCR","SYPCR","RSR","PICR","PORTE0","PORTC"))
+            checkService(s,false);
+        checkService(null,false);
         var review=HardwareApplyPlan.mc68332Mm1Candidates(0).stream()
             .filter(x->x.kind==HardwareApplyPlan.Kind.REGISTER).toList();
         if(review.size()<100 || review.stream().noneMatch(

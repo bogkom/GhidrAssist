@@ -283,10 +283,15 @@ public final class HardwareInventoryService {
             .append(sites.stream().filter(s->
                 HardwareReportScope.isReadOnlyStatusRegister(s.register)).count())
             .append("\n")
+          .append("- Watchdog-service register write/reference sites shown: ")
+            .append(sites.stream().filter(s->
+                HardwareReportScope.isWatchdogServiceRegister(s.register)).count())
+            .append("\n")
           .append("- Other MCU register references: ")
             .append(sites.stream().filter(s->
                 !HardwareReportScope.isInitializationRegister(s.register) &&
-                !HardwareReportScope.isReadOnlyStatusRegister(s.register)).count())
+                !HardwareReportScope.isReadOnlyStatusRegister(s.register) &&
+                !HardwareReportScope.isWatchdogServiceRegister(s.register)).count())
             .append(" (retained internally; definitions available in Review / Apply)\n")
           .append("- Firmware origin: currently loaded Ghidra project, NOT a device readback\n")
           .append("- MCU identity, active MM map, reached branches, connected chips and memory wiring: **NOT VERIFIED**\n")
@@ -408,6 +413,59 @@ public final class HardwareInventoryService {
             }
             md.append("\n");
         }
+        List<HardwareWatchdogServiceEvidence.Write> swsrWrites=new ArrayList<>();
+        for(Site site:sites) {
+            if(!HardwareReportScope.isWatchdogServiceRegister(site.register))
+                continue;
+            swsrWrites.add(new HardwareWatchdogServiceEvidence.Write(
+                site.function,site.pc.getOffset(),site.registerAddress,
+                site.write?site.literal:null));
+        }
+        var swsrEvidence=HardwareWatchdogServiceEvidence.analyze(swsrWrites,concreteDevice);
+        if(!swsrEvidence.writes().isEmpty()) {
+            md.append("## Software-watchdog service source writes (SWSR)\n\n");
+            if(concreteDevice) {
+                md.append("- **STATIC SOURCE ORDER ONLY**. SWSR $55 -> $AA is the ")
+                  .append("publisher-described MC68332 service sequence, but a candidate pair ")
+                  .append("below proves neither execution nor control-flow feasibility, ")
+                  .append("SWE=1, timing before timeout, successful watchdog service, ")
+                  .append("watchdog reset avoidance, or hardware readback.\n")
+                  .append("- SWSR source writes: ").append(swsrEvidence.writes().size())
+                  .append("; literal $55: ").append(swsrEvidence.known55())
+                  .append("; literal $AA: ").append(swsrEvidence.knownAa())
+                  .append("; other/UNKNOWN: ").append(swsrEvidence.otherOrUnknown())
+                  .append("; same-function adjacent-write 55-AA candidates: ")
+                  .append(swsrEvidence.candidates().size()).append(".\n");
+            } else {
+                md.append("- **GENERIC CPU32 ADDRESS SURVEY ONLY**. SWSR is only an ")
+                  .append("MC68332-address hypothesis here; source literals are retained ")
+                  .append("without applying MC68332 $55/$AA watchdog-service semantics.\n")
+                  .append("- SWSR-address source sites: ")
+                  .append(swsrEvidence.writes().size()).append(".\n");
+            }
+            for(Site site:sites) {
+                if(!HardwareReportScope.isWatchdogServiceRegister(site.register))
+                    continue;
+                md.append("- `").append(site.pc).append("` SWSR `")
+                  .append(hex(site.registerAddress,6)).append("` — ")
+                  .append(site.write?"WRITE SOURCE":"READ/REFERENCE SOURCE");
+                if(site.literal!=null)
+                    md.append("; source literal ").append(hex(site.literal,2));
+                else
+                    md.append("; source literal UNKNOWN");
+                md.append("; `").append(site.asm).append("`");
+                var pair=concreteDevice?
+                    swsrEvidence.endingAt(site.pc.getOffset()):null;
+                if(pair!=null)
+                    md.append("; STATIC 55-AA SOURCE-ORDER CANDIDATE after PC ")
+                      .append(String.format(Locale.ROOT,"0x%08X",
+                          pair.first().pc()))
+                      .append("; arbitrary non-SWSR instructions may lie between, ")
+                      .append("but no execution/timing/success is inferred");
+                md.append("\n");
+            }
+            md.append("\n");
+        }
         md.append("## VBR control register evidence (not memory-mapped SIM)\n\n")
           .append("- Candidate MOVEC VBR instructions: ").append(vbrCount).append("\n")
           .append(vbrEvidence).append("\n");
@@ -448,7 +506,9 @@ public final class HardwareInventoryService {
         // Proposals share the seven-column register CSV and remain review-only.
         List<HardwareFunctionNamingReview.Observation> functionWrites=new ArrayList<>();
         for(Site site:sites) {
-            if(!site.write)continue;
+            if(!site.write ||
+                    HardwareReportScope.isWatchdogServiceRegister(site.register))
+                continue;
             Function function=program.getFunctionManager().getFunctionContaining(site.pc);
             if(function==null)continue;
             functionWrites.add(new HardwareFunctionNamingReview.Observation(
@@ -489,6 +549,8 @@ public final class HardwareInventoryService {
         List<HardwareStartupEvidenceMerge.Observation> sources=new ArrayList<>();
         for(Site site:sites){
             monitor.checkCancelled();
+            if(HardwareReportScope.isWatchdogServiceRegister(site.register))
+                continue; // service protocol evidence is not startup configuration
             Function f=program.getFunctionManager().getFunctionContaining(site.pc);
             if(f==null)continue; // UNKNOWN owning function: do not invent call ancestry
             Instruction instruction=program.getListing().getInstructionAt(site.pc);
@@ -504,6 +566,8 @@ public final class HardwareInventoryService {
         }
         for(HardwareCfgWriteAudit.Site s:flowStage.report().rawCfgMmioSites){
             monitor.checkCancelled();
+            if(HardwareReportScope.isWatchdogServiceRegister(s.register()))
+                continue; // keep service protocol out of startup configuration
             sources.add(new HardwareStartupEvidenceMerge.Observation(
                 s.function(),s.pc(),s.address(),s.register(),
                 HardwareStartupEvidenceMerge.Source.CFG_PCODE,

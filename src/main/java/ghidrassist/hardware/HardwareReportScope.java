@@ -23,4 +23,8 @@ public final class HardwareReportScope {
     public static boolean isReadOnlyStatusRegister(String name) {
         return "RSR".equals(name);
     }
+    /** Watchdog-service writes are source-order evidence, not configuration state. */
+    public static boolean isWatchdogServiceRegister(String name) {
+        return "SWSR".equals(name);
+    }
 }
