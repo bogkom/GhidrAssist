@@ -48,7 +48,8 @@ public final class HardwareWatchdogServiceEvidence {
     }
 
     public record Report(List<Write> writes,List<Pair> candidates,
-                         int known55,int knownAa,int otherOrUnknown) {
+                         int known55,int knownAa,int otherOrUnknown,
+                         boolean mc68332Semantics) {
         public Report {
             if(writes==null || candidates==null ||
                     writes.size()>200000 || candidates.size()>100000 ||
@@ -69,7 +70,8 @@ public final class HardwareWatchdogServiceEvidence {
                     if(order>=0)
                         throw new IllegalArgumentException(
                             "Unordered/duplicate SWSR source inventory");
-                    if(previous.recognizedFunction() &&
+                    if(mc68332Semantics &&
+                            previous.recognizedFunction() &&
                             previous.function().equals(write.function()) &&
                             previous.registerAddress()==write.registerAddress() &&
                             Integer.valueOf(0x55).equals(previous.literal()) &&
@@ -96,7 +98,7 @@ public final class HardwareWatchdogServiceEvidence {
         }
     }
 
-    public static Report analyze(List<Write> input) {
+    public static Report analyze(List<Write> input,boolean mc68332Semantics) {
         if(input==null || input.size()>200000)
             throw new IllegalArgumentException("Invalid SWSR source inventory");
         List<Write> writes=new ArrayList<>(input);
@@ -120,7 +122,7 @@ public final class HardwareWatchdogServiceEvidence {
             else if(Integer.valueOf(0xaa).equals(write.literal()))knownAa++;
             else other++;
 
-            if(previous!=null &&
+            if(mc68332Semantics && previous!=null &&
                     previous.recognizedFunction() &&
                     previous.function().equals(write.function()) &&
                     previous.registerAddress()==write.registerAddress() &&
@@ -129,6 +131,6 @@ public final class HardwareWatchdogServiceEvidence {
                 pairs.add(new Pair(previous,write));
             previous=write;
         }
-        return new Report(writes,pairs,known55,knownAa,other);
+        return new Report(writes,pairs,known55,knownAa,other,mc68332Semantics);
     }
 }
