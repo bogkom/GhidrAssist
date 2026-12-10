@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Source contract for the twenty-seven migrated, genuine-Ghidra workflows."""
+"""Source contract for the thirty-one migrated, genuine-Ghidra workflows."""
 from pathlib import Path
 import unittest
 
@@ -31,12 +31,20 @@ WORKFLOWS = [
     "ga12-ga15-agentic-real-ghidra.yml",
     "ga12-real-midfunction-restart.yml",
     "ga12-v2-native-jvm-source-restore.yml",
-    "ga13-receipt-restart-headless.yml"
+    "ga13-receipt-restart-headless.yml",
+    "ga15-ga18-react-cancel-switch-e2e.yml",
+    "ga18-review-copy.yml",
+    "hardware-extension-build.yml",
+    "isolated-gui-regression.yml"
 ]
 NO_HEADLESS_STATUS_MARKER = {
     "ga11-real-headless-vectors.yml",
     "ga15-ga18-real-react-jsonrpc-cli-e2e.yml",
     "ga09-codebrowser-listing-gui.yml",
+    "ga15-ga18-react-cancel-switch-e2e.yml",
+    "ga18-review-copy.yml",
+    "hardware-extension-build.yml",
+    "isolated-gui-regression.yml",
 }
 NETWORK = 'bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"'
 RETRY = 'bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"'

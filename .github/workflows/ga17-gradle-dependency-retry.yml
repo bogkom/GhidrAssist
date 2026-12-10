@@ -34,6 +34,10 @@ on:
       - '.github/workflows/ga12-real-midfunction-restart.yml'
       - '.github/workflows/ga12-v2-native-jvm-source-restore.yml'
       - '.github/workflows/ga13-receipt-restart-headless.yml'
+      - '.github/workflows/ga15-ga18-react-cancel-switch-e2e.yml'
+      - '.github/workflows/ga18-review-copy.yml'
+      - '.github/workflows/hardware-extension-build.yml'
+      - '.github/workflows/isolated-gui-regression.yml'
   workflow_dispatch:
 permissions:
   contents: read
