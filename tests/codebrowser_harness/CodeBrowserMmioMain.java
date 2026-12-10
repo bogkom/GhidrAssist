@@ -594,6 +594,10 @@ public final class CodeBrowserMmioMain {
                 .getAddress(0x240);
             Address tramBarSite=first.getAddressFactory().getDefaultAddressSpace()
                 .getAddress(0x250);
+            Address cspar0Site=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x260);
+            Address cspar1Site=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x270);
             long[] portSiteOffsets={0x100L,0x110L,0x120L,0x130L,
                 0x140L,0x150L,0x160L,0x170L};
             String[] portRegisters={"PORTE0","PORTE1","DDRE","PEPAR",
@@ -755,6 +759,20 @@ public final class CodeBrowserMmioMain {
                         ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
                         "Failed to create synthetic "+tpuRamNames[tramIndex]+
                             " geometry function");
+                }
+                for(Address csparSite:new Address[]{cspar0Site,cspar1Site}) {
+                    require(new DisassembleCommand(csparSite,null,false)
+                        .applyTo(first,TaskMonitor.DUMMY),
+                        "Failed to disassemble synthetic CSPAR MOVE.W");
+                    require(new DisassembleCommand(csparSite.add(8),null,false)
+                        .applyTo(first,TaskMonitor.DUMMY),
+                        "Failed to disassemble synthetic CSPAR RTS");
+                    require(first.getFunctionManager().createFunction(
+                        "FUN_"+String.format("%08X",csparSite.getOffset()),
+                        csparSite,new ghidra.program.model.address.AddressSet(
+                            csparSite,csparSite.add(9)),
+                        ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
+                        "Failed to create synthetic CSPAR source function");
                 }
                 Address[] qsmSites={qsmControlSite,qspiControlSite,qsmQueueSite};
                 String[] qsmNames={"QSMCR","SPCR0","CR15"};
@@ -1453,6 +1471,8 @@ public final class CodeBrowserMmioMain {
                         .isReadOnlyStatusRegister(s.register) &&
                     !ghidrassist.hardware.HardwareReportScope
                         .isWatchdogServiceRegister(s.register) &&
+                    !ghidrassist.hardware.HardwareReportScope
+                        .isChipSelectPinAssignmentRegister(s.register) &&
                     !ghidrassist.hardware.HardwareTpuRamGeometryEvidence
                         .isTpuRamRegisterName(s.register) &&
                     !ghidrassist.hardware.HardwareTpuGeometryEvidence
@@ -1485,6 +1505,54 @@ public final class CodeBrowserMmioMain {
                     !tramTstRag.contains(tramMcrSite.toString()) &&
                     !tramTstRag.contains(tramBarSite.toString()),
                 "Focused real-Ghidra TRAMTST geometry RAG lost source isolation");
+            require(scan.sites.stream().anyMatch(s->
+                    s.pc.equals(cspar0Site) && s.register.equals("CSPAR0") &&
+                    s.write && s.literal!=null && s.literal==0x2f7f) &&
+                    scan.sites.stream().anyMatch(s->
+                    s.pc.equals(cspar1Site) && s.register.equals("CSPAR1") &&
+                    s.write && s.literal!=null && s.literal==0x00aa),
+                "Read-only scanner did not retain both CSPAR raw source words");
+            require(scan.overviewMarkdown.contains(
+                    "Shared CSPAR pin-assignment source sites: 2") &&
+                    scan.overviewMarkdown.contains("raw source words only") &&
+                    scan.overviewMarkdown.contains(
+                        "no active pin function, physical CS assertion"),
+                "CSPAR source-only Overview count/caveat missing");
+            String cspar0Line=scan.detailsMarkdown.lines()
+                .filter(line->line.contains(cspar0Site.toString()) &&
+                    line.contains("CSPAR0"))
+                .findFirst().orElseThrow(()->
+                    new AssertionError("CSPAR0 raw source line missing"));
+            String cspar1Line=scan.detailsMarkdown.lines()
+                .filter(line->line.contains(cspar1Site.toString()) &&
+                    line.contains("CSPAR1"))
+                .findFirst().orElseThrow(()->
+                    new AssertionError("CSPAR1 raw source line missing"));
+            require(cspar0Line.contains("0x2F7F") &&
+                    cspar0Line.contains("RAW CSPAR WORD ONLY") &&
+                    cspar0Line.contains("physical assertion and wiring UNKNOWN") &&
+                    !cspar0Line.contains("CONDITIONAL: possible assertion") &&
+                    cspar1Line.contains("0x00AA") &&
+                    cspar1Line.contains("RAW CSPAR WORD ONLY") &&
+                    !cspar1Line.contains("CONDITIONAL: possible assertion"),
+                "CSPAR source rows were promoted beyond raw shared evidence");
+            String cspar0Rag=ghidrassist.hardware.HardwareContextSelector.select(
+                scan.markdown,"#hardware CSPAR0 chip select pin assignment",2600);
+            require(cspar0Rag.contains(cspar0Site.toString()) &&
+                    cspar0Rag.contains("CSPAR0") &&
+                    cspar0Rag.contains("0x2F7F") &&
+                    cspar0Rag.contains("RAW CSPAR WORD ONLY") &&
+                    cspar0Rag.contains("physical assertion and wiring UNKNOWN") &&
+                    !cspar0Rag.contains(cspar1Site.toString()) &&
+                    !cspar0Rag.contains("CONDITIONAL: possible assertion"),
+                "Focused real-Ghidra CSPAR0 RAG lost raw-source isolation");
+            String cspar1Rag=ghidrassist.hardware.HardwareContextSelector.select(
+                scan.markdown,"#hardware CSPAR1 chip select pin assignment",2600);
+            require(cspar1Rag.contains(cspar1Site.toString()) &&
+                    cspar1Rag.contains("CSPAR1") &&
+                    cspar1Rag.contains("0x00AA") &&
+                    !cspar1Rag.contains(cspar0Site.toString()),
+                "Focused real-Ghidra CSPAR1 RAG mixed shared source sites");
             java.util.Set<String> geometryOnlyRegisters=java.util.Set.of(
                 "TPUMCR","TPU_CH15_P7","QSMCR","SPCR0","CR15","TRAMMCR","TRAMTST");
             require(scan.startupEvidence.rows().stream().noneMatch(row->
@@ -1502,6 +1570,7 @@ public final class CodeBrowserMmioMain {
                 "Geometry-only sources leaked into function-role proposals");
             result.addProperty("synthetic_geometry_only_startup_isolation",true);
             result.addProperty("synthetic_tpuram_geometry_sources_sourced",true);
+            result.addProperty("synthetic_cspar_source_rows_sourced",true);
             result.addProperty("synthetic_qsm_geometry_sources_sourced",true);
             result.addProperty("synthetic_tpu_geometry_sources_sourced",true);
             result.addProperty("synthetic_swsr_service_source_sourced",true);

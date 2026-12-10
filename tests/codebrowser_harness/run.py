@@ -129,6 +129,10 @@ def fixture(path, with_simcr):
         data[0x230:0x23a]=bytes.fromhex("33fc111100fffb004e75") # TRAMMCR
         data[0x240:0x24a]=bytes.fromhex("33fc222200fffb024e75") # TRAMTST
         data[0x250:0x25a]=bytes.fromhex("33fc333300fffb044e75") # TRAMBAR
+        # Independent MC68332 CSPAR source words. Raw shared chip-select
+        # pin-assignment candidates only; no active pin state is inferred.
+        data[0x260:0x26a]=bytes.fromhex("33fc2f7f00fffa444e75") # CSPAR0
+        data[0x270:0x27a]=bytes.fromhex("33fc00aa00fffa464e75") # CSPAR1
     path.write_bytes(data)
 
 
@@ -2220,6 +2224,7 @@ def main():
                       "synthetic_tpu_geometry_sources_sourced",
                       "synthetic_qsm_geometry_sources_sourced",
                       "synthetic_tpuram_geometry_sources_sourced",
+                      "synthetic_cspar_source_rows_sourced",
                       "synthetic_geometry_only_startup_isolation",
                       "hardware_analyze_gui",
                       "overview_full_export_rag_consistent",

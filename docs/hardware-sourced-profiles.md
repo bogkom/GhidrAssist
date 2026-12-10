@@ -172,3 +172,30 @@ cached so Overview classification stays bounded for the 200,000-row evidence
 ceiling rather than rebuilding the 120-row TPU or 64-row QSM name catalogs per
 source site.
 
+### CSPAR0/1 raw source evidence
+
+The focused MC68332 Analyze view now exposes exact Listing/XREF source rows for
+`CSPAR0` and `CSPAR1` when the MC68332 profile is explicitly selected.
+These rows are **raw shared 16-bit source words only**. They are intentionally
+kept separate from sourced bitfield decoding because the current contract does
+not claim per-pin runtime assignment from a firmware literal.
+
+CSPAR still participates in the existing function-local conditional chip-select
+snapshot together with CSBAR/CSOR. The new rows improve provenance: an operator
+can see the exact source PC, address, literal and instruction that contributed
+the shared CSPAR word instead of seeing only its downstream appearance in the
+12-row conditional CS table.
+
+No CSPAR row establishes instruction execution, active pin function, physical
+chip-select assertion, bus wiring, one simultaneous CS configuration or a
+device readback. CSPAR words are never combined across functions, MM windows or
+branch alternatives. In generic CPU32 survey mode they remain ordinary
+unverified `Other` address/name hypotheses rather than MC68332 pin-assignment
+evidence.
+
+The synthetic Ghidra 12.1.4 fixture contains isolated full-word writes
+`CSPAR0=0x2F7F` and `CSPAR1=0x00AA` in separate functions. The regression
+requires both raw rows, a separate Overview count, focused RAG isolation and
+the explicit no-physical-assertion caveat without changing the existing
+independent CSBAR0-only conditional snapshot.
+

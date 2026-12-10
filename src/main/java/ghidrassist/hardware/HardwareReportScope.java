@@ -29,6 +29,14 @@ public final class HardwareReportScope {
     }
 
     /**
+     * Shared chip-select pin-assignment source words. These are not decoded as
+     * independent per-select pin state and never establish physical assertion.
+     */
+    public static boolean isChipSelectPinAssignmentRegister(String name) {
+        return "CSPAR0".equals(name) || "CSPAR1".equals(name);
+    }
+
+    /**
      * Source-backed peripheral rows whose current contract is geometry/reference
      * only. TRAMBAR is deliberately excluded because it remains a focused
      * initialization register.

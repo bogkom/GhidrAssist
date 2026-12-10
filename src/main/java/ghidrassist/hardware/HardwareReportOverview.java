@@ -83,7 +83,7 @@ public final class HardwareReportOverview {
         if(input.size()>200000)
             throw new IllegalArgumentException(
                 "Oversized overview evidence: counts not known to be complete");
-        int visible=0,hidden=0,rsr=0,swsr=0,tpuRamGeometry=0,tpuGeometry=0,qsmGeometry=0,simcr=0,syncr=0,sypcr=0,picr=0,pitr=0,ports=0,tram=0,csbar=0,csor=0,known=0,unknown=0;
+        int visible=0,hidden=0,rsr=0,swsr=0,cspar=0,tpuRamGeometry=0,tpuGeometry=0,qsmGeometry=0,simcr=0,syncr=0,sypcr=0,picr=0,pitr=0,ports=0,tram=0,csbar=0,csor=0,known=0,unknown=0;
         for(Site site:input) {
             if(site==null || site.register()==null || site.register().isBlank() ||
                     (site.literalKnown() && !site.writeCandidate()))
@@ -94,6 +94,12 @@ public final class HardwareReportOverview {
             }
             if(HardwareReportScope.isWatchdogServiceRegister(site.register())) {
                 swsr++;
+                continue;
+            }
+            if(userSelectedMc68332 &&
+                    HardwareReportScope.isChipSelectPinAssignmentRegister(
+                        site.register())) {
+                cspar++;
                 continue;
             }
             if(userSelectedMc68332 &&
@@ -194,7 +200,10 @@ public final class HardwareReportOverview {
             "; TRAMBAR sites: "+tram+
             "; CSBAR sites: "+csbar+"; CSOR sites: "+csor+
             "; VBR MOVEC sightings: "+vbrCandidates+".\n"+
-            "- Other/omitted register references (including CSPAR): "+hidden+
+            "- Shared CSPAR pin-assignment source sites: "+cspar+
+            "; raw source words only; no active pin function, physical CS assertion, " +
+            "bus wiring or simultaneous chip-select state is established.\n"+
+            "- Other/omitted register references: "+hidden+
             " (not expanded in focused overview; full register definitions are " +
             "available in Review / Apply).\n\n"+
             "## 2. Register write history — static evidence\n\n"+

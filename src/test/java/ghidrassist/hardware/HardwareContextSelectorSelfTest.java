@@ -176,6 +176,35 @@ public final class HardwareContextSelectorSelfTest {
             !swsrRag.contains("000001b0") && !swsrRag.contains("SWE=1"),
             "focused SWSR RAG retains both service-source writes and no-success caveat");
 
+        String csparReport="## Initialization/memory-map evidence\n\n"+
+            "### cspar0 @ 000001d0\n"+
+            "- `000001d0` CSPAR0 `0xFFFA44` — WRITE; 0x2F7F; "+
+            "`MOVE.W #0x2F7F,(0x00FFFA44).L`; RAW CSPAR WORD ONLY; "+
+            "shared chip-select pin-assignment source; active pin function, "+
+            "physical assertion and wiring UNKNOWN\n"+
+            "### cspar1 @ 000001e0\n"+
+            "- `000001e0` CSPAR1 `0xFFFA46` — WRITE; 0x00AA; "+
+            "`MOVE.W #0x00AA,(0x00FFFA46).L`; RAW CSPAR WORD ONLY; "+
+            "shared chip-select pin-assignment source; active pin function, "+
+            "physical assertion and wiring UNKNOWN\n"+
+            "### unrelated @ 000001f0\n"+
+            "- `000001f0` SIMCR `0xFFFA00` — WRITE; 0x40CA\n";
+        String cspar0Rag=HardwareContextSelector.select(
+            csparReport,"#hardware CSPAR0 chip select pin assignment",1800);
+        ok(cspar0Rag.contains("CSPAR0") && cspar0Rag.contains("000001d0") &&
+            cspar0Rag.contains("0x2F7F") &&
+            cspar0Rag.contains("RAW CSPAR WORD ONLY") &&
+            cspar0Rag.contains("physical assertion and wiring UNKNOWN") &&
+            !cspar0Rag.contains("000001e0") && !cspar0Rag.contains("000001f0") &&
+            !cspar0Rag.contains("CONDITIONAL: possible assertion"),
+            "focused CSPAR0 RAG retains raw shared source without pin assertion");
+        String cspar1Rag=HardwareContextSelector.select(
+            csparReport,"#hardware CSPAR1",1800);
+        ok(cspar1Rag.contains("CSPAR1") && cspar1Rag.contains("000001e0") &&
+            cspar1Rag.contains("0x00AA") &&
+            !cspar1Rag.contains("000001d0"),
+            "focused CSPAR1 RAG isolates its own raw source row");
+
         String tpuramReport="## TPURAM control-register geometry source references\n\n"+
             "- GEOMETRY ONLY, EXPLICIT MC68332 PROFILE; runtime TPURAM state UNKNOWN\n"+
             "- `00000230` TRAMMCR `0xFFFB00` — WRITE SOURCE; width 16; access SUPERVISOR; "+
@@ -426,6 +455,23 @@ public final class HardwareContextSelectorSelfTest {
             validPin.contains("0x2F7F") &&
             validPin.contains("SOURCE PC 0x000050"),
             "shared CSPAR0 source counted once and preserved in valid table");
+        String rawPinSite=
+            "- `00000260` CSPAR0 `0xFFFA44` — WRITE; 0x2F7F; "+
+            "`MOVE.W #0x2F7F,(0x00FFFA44).L`; RAW CSPAR WORD ONLY; "+
+            "shared chip-select pin-assignment source; active pin function, "+
+            "physical assertion and wiring UNKNOWN\n";
+        String boundedPin=HardwareContextSelector.select(
+            canonicalPin+rawPinSite,"#hardware CSPAR0",2600);
+        ok(boundedPin.contains("00000260") &&
+            boundedPin.contains("RAW CSPAR WORD ONLY") &&
+            boundedPin.contains("physical assertion and wiring UNKNOWN") &&
+            boundedPin.contains("0x2F7F") &&
+            (boundedPin.contains("CS TABLE ROW COVERAGE:") ||
+             boundedPin.contains("CS TABLE CONTEXT:")) &&
+            boundedPin.contains("Listing matches are static, not an execution trace"),
+            "CSPAR-focused bounded RAG must retain exact raw source alongside "+
+            "bounded conditional CS context");
+
         String genericCs=HardwareContextSelector.select(
             "# Generic CPU32 — no MC68332 profile\n", "#hardware CSBAR0",5000);
         ok(!genericCs.contains("CS TABLE SOURCE SNAPSHOT") &&

@@ -294,6 +294,11 @@ public final class HardwareInventoryService {
             .append(sites.stream().filter(s->
                 HardwareReportScope.isWatchdogServiceRegister(s.register)).count())
             .append("\n")
+          .append("- Shared CSPAR pin-assignment source sites shown: ")
+            .append(concreteDevice ? sites.stream().filter(s->
+                HardwareReportScope.isChipSelectPinAssignmentRegister(
+                    s.register)).count() : 0)
+            .append("\n")
           .append("- TPURAM additional geometry-only reference sites shown: ")
             .append(sites.stream().filter(s->
                 tpuRamGeometry.row(s.register)!=null &&
@@ -313,6 +318,9 @@ public final class HardwareInventoryService {
                 !HardwareReportScope.isReadOnlyStatusRegister(s.register) &&
                 !HardwareReportScope.isWatchdogServiceRegister(s.register) &&
                 !(concreteDevice &&
+                    HardwareReportScope.isChipSelectPinAssignmentRegister(
+                        s.register)) &&
+                !(concreteDevice &&
                     HardwareReportScope.isGeometryOnlyPeripheralRegister(
                         s.register))).count())
             .append(" (retained internally; definitions available in Review / Apply)\n")
@@ -326,8 +334,8 @@ public final class HardwareInventoryService {
         // A numeric claim alone does not authenticate a PDF or edition.
         md.append(HardwareBitfieldSourceLedger.inspect(concreteDevice ?
             profile : HardwareProfiles.cpu32Family()).markdown());
-        md.append("## Initialization/memory-map evidence (SIMCR/MM, SYNCR, SYPCR, PICR/PITR, Port E/F, TRAMBAR, CSBAR, CSOR, VBR)\n\n")
-          .append("CSPAR contributes to conditional chip-select decoding but is not listed as a separate register site.\n\nMC68332 sourced bitfields are shown only for exact full-register immediate MOVEs: 16-bit SIMCR/SYNCR/PICR/PITR and 8-bit SYPCR/Port E/F registers. They are static candidate values, not proven execution, clock/watchdog/timer/interrupt operation, first accepted write, physical pin logic/direction, bus-control or IRQ/MODCLK assertion, ISR entry or latched MM state.\n\n");
+        md.append("## Initialization/memory-map evidence (SIMCR/MM, SYNCR, SYPCR, PICR/PITR, Port E/F, CSPAR, TRAMBAR, CSBAR, CSOR, VBR)\n\n")
+          .append("With an explicitly selected MC68332 profile, CSPAR0/1 source sites are shown as raw shared 16-bit chip-select pin-assignment words. They are not bitfield-decoded here and do not establish active pin functions, physical CS assertion, bus wiring or one simultaneous chip-select state.\n\nMC68332 sourced bitfields are shown only for exact full-register immediate MOVEs: 16-bit SIMCR/SYNCR/PICR/PITR and 8-bit SYPCR/Port E/F registers. They are static candidate values, not proven execution, clock/watchdog/timer/interrupt operation, first accepted write, physical pin logic/direction, bus-control or IRQ/MODCLK assertion, ISR entry or latched MM state.\n\n");
         for(Map.Entry<String,List<Site>> group:grouped.entrySet()){
             monitor.checkCancelled();
             if(group.getValue().stream().noneMatch(site->
@@ -359,9 +367,14 @@ public final class HardwareInventoryService {
                     csSource |= site.register.matches("CS(?:BAR|OR)(?:BT|10|[0-9])") ||
                         "CSPAR0".equals(site.register) ||
                         "CSPAR1".equals(site.register);
-                    // CSPAR and other register writes update internal context,
-                    // but only key initialization registers appear as rows.
-                    if(!HardwareReportScope.isInitializationRegister(site.register))
+                    // CSPAR contributes to the same function-local conditional
+                    // CS snapshot, but is exposed only for an explicitly selected
+                    // MC68332 profile and remains a raw shared source word.
+                    boolean csparSource=concreteDevice &&
+                        HardwareReportScope.isChipSelectPinAssignmentRegister(
+                            site.register);
+                    if(!HardwareReportScope.isInitializationRegister(site.register) &&
+                            !csparSource)
                         continue;
                     any=true;
                     md.append("- `").append(site.pc).append("` ")
@@ -370,6 +383,10 @@ public final class HardwareInventoryService {
                       .append(site.write?"WRITE":"READ/REFERENCE")
                       .append("; ").append(site.literal==null?"value UNKNOWN":hex(site.literal,4))
                       .append("; `").append(site.asm).append("`");
+                    if(csparSource)
+                        md.append("; RAW CSPAR WORD ONLY; shared chip-select ")
+                          .append("pin-assignment source; active pin function, ")
+                          .append("physical assertion and wiring UNKNOWN");
                     // Decode only exact full-register immediate MOVEs whose
                     // literal was proven above. Partial/indirect/derived writes
                     // stay UNKNOWN. SYPCR and Port E/F are byte-wide; PICR/PITR

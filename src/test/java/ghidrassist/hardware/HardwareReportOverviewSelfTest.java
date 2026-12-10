@@ -33,7 +33,9 @@ public final class HardwareReportOverviewSelfTest {
             selected.contains("PITR periodic-timer sites: 1") &&
             selected.contains("CSBAR sites: 1") &&
             selected.contains("CSOR sites: 1") &&
-            selected.contains("Other/omitted register references (including CSPAR): 1") &&
+            selected.contains("Shared CSPAR pin-assignment source sites: 1") &&
+            selected.contains("raw source words only") &&
+            selected.contains("Other/omitted register references: 0") &&
             selected.contains("Geometry-only peripheral references: TPURAM additional 0; TPU 0; QSM 1"),
             "focused site counts and complete inventory count are separate");
         // GA-04/07: twelve distinct source-coverage rows, not a
@@ -229,6 +231,26 @@ public final class HardwareReportOverviewSelfTest {
                 ports.contains("do not establish physical pin logic") &&
                 ports.contains("bus-control, IRQ or MODCLK state"),
             "Port E/F overview must expose bounded byte sources without runtime pin claims");
+        String csparOnly=HardwareReportOverview.render(true,2,0,0,0,false,
+            List.of(
+                new HardwareReportOverview.Site("CSPAR0",true,true),
+                new HardwareReportOverview.Site("CSPAR1",true,true)));
+        require(csparOnly.contains("focused initialization register sites: 0") &&
+                csparOnly.contains("Shared CSPAR pin-assignment source sites: 2") &&
+                csparOnly.contains("raw source words only") &&
+                csparOnly.contains("no active pin function, physical CS assertion") &&
+                csparOnly.contains("Other/omitted register references: 0") &&
+                csparOnly.contains("direct full-register literal values: 0"),
+            "selected MC68332 CSPAR sources must remain separate from initialization values");
+        String csparGeneric=HardwareReportOverview.render(false,2,0,0,0,false,
+            List.of(
+                new HardwareReportOverview.Site("CSPAR0",true,true),
+                new HardwareReportOverview.Site("CSPAR1",true,true)));
+        require(csparGeneric.contains("Shared CSPAR pin-assignment source sites: 0") &&
+                csparGeneric.contains("Other/omitted register references: 2") &&
+                csparGeneric.contains("CPU32 — address survey ONLY"),
+            "generic CPU32 must not promote CSPAR hypotheses to MC68332 pin evidence");
+
         String geometry=HardwareReportOverview.render(true,4,0,0,0,false,
             List.of(
                 new HardwareReportOverview.Site("TRAMMCR",true,true),
@@ -241,7 +263,7 @@ public final class HardwareReportOverviewSelfTest {
                 geometry.contains(
                     "source/address geometry only and do not establish register values") &&
                 geometry.contains(
-                    "Other/omitted register references (including CSPAR): 1") &&
+                    "Other/omitted register references: 1") &&
                 geometry.contains("direct full-register literal values: 0"),
             "selected MC68332 Overview must partition geometry-only rows from true Other");
         String geometryGeneric=HardwareReportOverview.render(
@@ -250,7 +272,7 @@ public final class HardwareReportOverviewSelfTest {
                 new HardwareReportOverview.Site("TPUMCR",true,true),
                 new HardwareReportOverview.Site("QSMCR",true,true)));
         require(geometryGeneric.contains(
-                    "Other/omitted register references (including CSPAR): 3") &&
+                    "Other/omitted register references: 3") &&
                 geometryGeneric.contains(
                     "Geometry-only peripheral references: TPURAM additional 0; TPU 0; QSM 0") &&
                 geometryGeneric.contains("CPU32 — address survey ONLY"),
@@ -261,7 +283,7 @@ public final class HardwareReportOverviewSelfTest {
         require(rsr.contains("focused initialization register sites: 0") &&
                 rsr.contains("Read-only RSR Listing/XREF references: 1") &&
                 rsr.contains("runtime RSR byte and actual reset cause UNKNOWN") &&
-                rsr.contains("Other/omitted register references (including CSPAR): 0") &&
+                rsr.contains("Other/omitted register references: 0") &&
                 rsr.contains("direct full-register literal values: 0"),
             "RSR reference must remain separate from initialization/write evidence");
         String swsr=HardwareReportOverview.render(true,2,0,0,0,false,
@@ -273,7 +295,7 @@ public final class HardwareReportOverviewSelfTest {
                 swsr.contains("55-AA source ordering is reported only in Full evidence") &&
                 swsr.contains("does NOT prove execution, SWE=1") &&
                 swsr.contains("direct full-register literal values: 0") &&
-                swsr.contains("Other/omitted register references (including CSPAR): 0"),
+                swsr.contains("Other/omitted register references: 0"),
             "SWSR must remain separate from initialization/configuration counts");
         String swsrGeneric=HardwareReportOverview.render(false,2,0,0,0,false,
             List.of(
