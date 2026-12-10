@@ -567,7 +567,7 @@ public final class CodeBrowserMmioMain {
             Address clockSite=first.getAddressFactory().getDefaultAddressSpace()
                 .getAddress(0x30);
             Address sypcrSite=first.getAddressFactory().getDefaultAddressSpace()
-                .getAddress(0xf0);
+                .getAddress(0x10);
             Address csbarSite=first.getAddressFactory().getDefaultAddressSpace()
                 .getAddress(0x50);
             // The fixture, never a private project, is the ONLY write target.
@@ -604,7 +604,7 @@ public final class CodeBrowserMmioMain {
                     .applyTo(first,TaskMonitor.DUMMY),
                     "Failed to disassemble synthetic SYPCR RTS");
                 require(first.getFunctionManager().createFunction(
-                    "FUN_000000F0",sypcrSite,
+                    "FUN_00000010",sypcrSite,
                     new ghidra.program.model.address.AddressSet(
                         sypcrSite,sypcrSite.add(9)),
                     ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
