@@ -181,3 +181,20 @@ nonfixed extraction roots and `continue-on-error`. Retry remains bounded to
 dependency-resolution HTTP 429; compiler/test/package/integrity/publish
 failures remain immediate failures.
 
+### 2026-12-10 — dynamic extension-build workflow coverage
+
+The GA-17 retry source contract no longer depends on a manually maintained list
+of migrated workflow names. It scans every `.github/workflows/*.yml` file and
+selects any workflow that either contains a raw `buildExtension` token or
+invokes the shared bounded retry helper. Every discovered extension-build path
+must use the pinned Ghidra 12.1.4 archive/SHA, Java 25, fixed extraction root,
+network preflight and bounded 429 retry helper, and must not contain raw
+`buildExtension` or `continue-on-error: true`.
+
+The GA-17 workflow itself is now triggered by any `.github/workflows/*.yml`
+change, so adding a new extension-build workflow cannot bypass the audit merely
+because its filename was not appended to a frozen list. Existing explicit
+exceptions remain only for workflows whose purpose does not emit the standard
+`PASSED_SYNTHETIC_REAL_GHIDRA_HEADLESS` status marker; a newly discovered
+workflow is fail-closed by default.
+
