@@ -29,6 +29,10 @@ public final class HardwareContextSelector {
     private static final Pattern TPU_REGISTERS=Pattern.compile(
         "(?iu)\\b(TPUMCR|TCR|DSCR|DSSR|TICR|CIER|CFSR[0-3]|HSQR[01]|"+
         "HSRR[01]|CPR[01]|CISR|LR|SGLR|DCNR|TPU_CH(?:[0-9]|1[0-5])_P[0-7])\\b");
+    private static final Pattern QSM_REGISTERS=Pattern.compile(
+        "(?iu)\\b(QSMCR|QTEST|QILR|QIVR|SCCR[01]|SCSR|SCDR|PORTQS|PQSPAR|DDRQS|"+
+        "SPCR[0-3]|SPSR|RR(?:[0-9]|1[0-5])|TR(?:[0-9]|1[0-5])|"+
+        "CR(?:[0-9]|1[0-5]))\\b");
     private static final Pattern FIELD_CITATION=Pattern.compile(
         "(?iu)^\\|\\s*(SIMCR|SYNCR)\\s*\\|\\s*[A-Z0-9_]+\\s*\\|");
     private static final Pattern SITE=Pattern.compile(
@@ -291,6 +295,15 @@ public final class HardwareContextSelector {
             while(tpuRegisters.find())
                 requested.add(tpuRegisters.group(1).toUpperCase(Locale.ROOT));
         }
+        boolean qsmFocused=subject.toUpperCase(Locale.ROOT).matches(
+            ".*\\b(QSM|SCI|QSPI|QUEUE|QSMCR|QTEST|QILR|QIVR|SCCR[01]|SCSR|SCDR|"+
+            "PORTQS|PQSPAR|DDRQS|SPCR[0-3]|SPSR|RR(?:[0-9]|1[0-5])|"+
+            "TR(?:[0-9]|1[0-5])|CR(?:[0-9]|1[0-5]))\\b.*");
+        if(qsmFocused) {
+            Matcher qsmRegisters=QSM_REGISTERS.matcher(subject);
+            while(qsmRegisters.find())
+                requested.add(qsmRegisters.group(1).toUpperCase(Locale.ROOT));
+        }
         StringBuilder out=new StringBuilder(INTRO);
         int allowance=maxChars-END.length();
         // First reserve one source-scoped CS table when the user actually
@@ -314,6 +327,10 @@ public final class HardwareContextSelector {
                 if((register==null || !requested.contains(register)) && tpuFocused) {
                     Matcher tm=TPU_REGISTERS.matcher(body);
                     if(tm.find())register=tm.group(1).toUpperCase(Locale.ROOT);
+                }
+                if((register==null || !requested.contains(register)) && qsmFocused) {
+                    Matcher qm=QSM_REGISTERS.matcher(body);
+                    if(qm.find())register=qm.group(1).toUpperCase(Locale.ROOT);
                 }
                 if(register==null || !requested.contains(register))continue;
                 String pc=site.group(1)!=null?site.group(1):site.group(2);
