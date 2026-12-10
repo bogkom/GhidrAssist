@@ -783,12 +783,13 @@ watchdog-service section.
 
 A `55-AA SOURCE-ORDER CANDIDATE` is deliberately narrower than "watchdog
 serviced". It is emitted only when two **adjacent SWSR writes** in source-PC
-order belong to the same recognized Ghidra function, the first has an exact
-full-byte literal `$55`, and the second has `$AA`. Arbitrary non-SWSR
+order belong to the same recognized Ghidra function **and the same exact SWSR
+MM-window address**, the first has an exact full-byte literal `$55`, and the
+second has `$AA`. Arbitrary non-SWSR
 instructions may occur between those write instructions, matching the manual's
 source-level sequence description. Another SWSR write between them, reversed
-`$AA->$55`, different functions, unknown function ownership, or an unknown
-literal does not form a candidate.
+`$AA->$55`, different functions, a cross-MM0/MM1 SWSR address pair, unknown
+function ownership, or an unknown literal does not form a candidate.
 
 Even a retained `$55->$AA` pair proves none of the dynamic requirements:
 instruction execution, feasible control flow, SWE=1, completion before timeout,
