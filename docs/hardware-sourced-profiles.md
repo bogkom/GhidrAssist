@@ -151,3 +151,24 @@ such as `PORTF0` therefore cannot pad a SIM-clock role:
 candidate. Chip-select confidence likewise counts only CSPAR/CSBAR/CSOR
 evidence. No runtime TPU/TPURAM state or function purpose is inferred.
 
+### Overview/Full Evidence geometry partition
+
+The three-part Hardware Analyze Overview and Full Evidence now share one
+canonical geometry-only register classifier. With an explicitly selected
+MC68332 profile, TPURAM (excluding the separately modeled TRAMBAR
+initialization row), TPU and QSM source references are counted in dedicated
+geometry-only categories instead of also inflating the catch-all
+`Other/omitted register references` count.
+
+Generic CPU32 survey mode deliberately does not inherit that MC68332
+interpretation. The same address/name hypotheses remain ordinary unverified
+`Other` references unless a concrete MC68332 profile is selected. This keeps
+the Overview and Full Evidence numerically consistent without converting
+address matches into device identification or active peripheral state.
+
+The shared classifier is also used by the existing startup/configuration and
+function-role isolation paths. Canonical TPU/QSM register-name lookups are
+cached so Overview classification stays bounded for the 200,000-row evidence
+ceiling rather than rebuilding the 120-row TPU or 64-row QSM name catalogs per
+source site.
+
