@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Canonical read-only MC68332 TPU geometry view.
@@ -39,7 +40,7 @@ public final class HardwareTpuGeometryEvidence {
         }
     }
 
-    private static List<String> names() {
+    private static List<String> buildNames() {
         List<String> out=new ArrayList<>();
         out.addAll(List.of("TPUMCR","TCR","DSCR","DSSR","TICR","CIER",
             "CFSR0","CFSR1","CFSR2","CFSR3","HSQR0","HSQR1","HSRR0",
@@ -50,8 +51,15 @@ public final class HardwareTpuGeometryEvidence {
         return List.copyOf(out);
     }
 
+    private static final List<String> NAMES=buildNames();
+    private static final Set<String> NAME_SET=Set.copyOf(NAMES);
+
+    private static List<String> names() {
+        return NAMES;
+    }
+
     public static boolean isTpuRegisterName(String name) {
-        return name!=null && names().contains(name);
+        return name!=null && NAME_SET.contains(name);
     }
 
     public static Report inspect(HardwareProfiles.Profile profile) {

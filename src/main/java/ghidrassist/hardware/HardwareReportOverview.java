@@ -83,7 +83,7 @@ public final class HardwareReportOverview {
         if(input.size()>200000)
             throw new IllegalArgumentException(
                 "Oversized overview evidence: counts not known to be complete");
-        int visible=0,hidden=0,rsr=0,swsr=0,simcr=0,syncr=0,sypcr=0,picr=0,pitr=0,ports=0,tram=0,csbar=0,csor=0,known=0,unknown=0;
+        int visible=0,hidden=0,rsr=0,swsr=0,tpuRamGeometry=0,tpuGeometry=0,qsmGeometry=0,simcr=0,syncr=0,sypcr=0,picr=0,pitr=0,ports=0,tram=0,csbar=0,csor=0,known=0,unknown=0;
         for(Site site:input) {
             if(site==null || site.register()==null || site.register().isBlank() ||
                     (site.literalKnown() && !site.writeCandidate()))
@@ -94,6 +94,19 @@ public final class HardwareReportOverview {
             }
             if(HardwareReportScope.isWatchdogServiceRegister(site.register())) {
                 swsr++;
+                continue;
+            }
+            if(userSelectedMc68332 &&
+                    HardwareReportScope.isGeometryOnlyPeripheralRegister(site.register())) {
+                if(HardwareTpuRamGeometryEvidence.isTpuRamRegisterName(site.register()))
+                    tpuRamGeometry++;
+                else if(HardwareTpuGeometryEvidence.isTpuRegisterName(site.register()))
+                    tpuGeometry++;
+                else if(HardwareQsmGeometryEvidence.isQsmRegisterName(site.register()))
+                    qsmGeometry++;
+                else
+                    throw new IllegalArgumentException(
+                        "Geometry-only register missing canonical geometry owner");
                 continue;
             }
             if(!HardwareReportScope.isInitializationRegister(site.register())) {
@@ -193,6 +206,10 @@ public final class HardwareReportOverview {
                 "55-AA source ordering is reported only in Full evidence and does NOT "+
                 "prove execution, SWE=1, timeout timing or successful service.\n":
                 "generic CPU32 address survey does not apply MC68332 55-AA service semantics.\n")+
+            "- Geometry-only peripheral references: TPURAM additional "+tpuRamGeometry+
+            "; TPU "+tpuGeometry+"; QSM "+qsmGeometry+
+            ". These are source/address geometry only and do not establish register values, "+
+            "active peripheral state, execution or device I/O.\n"+
             "- Focused write candidates with direct full-register literal values: "+known+
             "; writes with UNKNOWN literal: "+unknown+
             "; unresolved register-indirect stores in bounded CFG pass: "+

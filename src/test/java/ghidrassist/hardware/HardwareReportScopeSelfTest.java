@@ -16,6 +16,10 @@ public final class HardwareReportScopeSelfTest {
         if(HardwareReportScope.isWatchdogServiceRegister(s)!=expected)
             throw new AssertionError("Unexpected watchdog-service visibility for " + s);
     }
+    private static void checkGeometry(String s,boolean expected) {
+        if(HardwareReportScope.isGeometryOnlyPeripheralRegister(s)!=expected)
+            throw new AssertionError("Unexpected geometry-only classification for " + s);
+    }
     public static void main(String[] args) {
         for(String s:List.of("SIMCR","SYNCR","SYPCR","PICR","PITR",
                 "PORTE0","PORTE1","DDRE","PEPAR",
@@ -35,6 +39,13 @@ public final class HardwareReportScopeSelfTest {
         for(String s:List.of("SIMCR","SYPCR","RSR","PICR","PORTE0","PORTC"))
             checkService(s,false);
         checkService(null,false);
+        for(String s:List.of("TRAMMCR","TRAMTST","TPUMCR","TCR","TPU_CH0_P0",
+                "TPU_CH15_P7","QSMCR","SCCR0","PORTQS","RR0","TR15","CR15"))
+            checkGeometry(s,true);
+        for(String s:List.of("TRAMBAR","SIMCR","SYPCR","RSR","SWSR",
+                "PORTE0","CSPAR0","PORTC"))
+            checkGeometry(s,false);
+        checkGeometry(null,false);
         var review=HardwareApplyPlan.mc68332Mm1Candidates(0).stream()
             .filter(x->x.kind==HardwareApplyPlan.Kind.REGISTER).toList();
         if(review.size()<100 || review.stream().noneMatch(

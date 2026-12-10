@@ -33,7 +33,8 @@ public final class HardwareReportOverviewSelfTest {
             selected.contains("PITR periodic-timer sites: 1") &&
             selected.contains("CSBAR sites: 1") &&
             selected.contains("CSOR sites: 1") &&
-            selected.contains("Other/omitted register references (including CSPAR): 2"),
+            selected.contains("Other/omitted register references (including CSPAR): 1") &&
+            selected.contains("Geometry-only peripheral references: TPURAM additional 0; TPU 0; QSM 1"),
             "focused site counts and complete inventory count are separate");
         // GA-04/07: twelve distinct source-coverage rows, not a
         // function-spanning or MM-spanning synthetic configuration.
@@ -228,6 +229,33 @@ public final class HardwareReportOverviewSelfTest {
                 ports.contains("do not establish physical pin logic") &&
                 ports.contains("bus-control, IRQ or MODCLK state"),
             "Port E/F overview must expose bounded byte sources without runtime pin claims");
+        String geometry=HardwareReportOverview.render(true,4,0,0,0,false,
+            List.of(
+                new HardwareReportOverview.Site("TRAMMCR",true,true),
+                new HardwareReportOverview.Site("TPUMCR",true,true),
+                new HardwareReportOverview.Site("QSMCR",true,true),
+                new HardwareReportOverview.Site("PORTC",true,true)));
+        require(geometry.contains("focused initialization register sites: 0") &&
+                geometry.contains(
+                    "Geometry-only peripheral references: TPURAM additional 1; TPU 1; QSM 1") &&
+                geometry.contains(
+                    "source/address geometry only and do not establish register values") &&
+                geometry.contains(
+                    "Other/omitted register references (including CSPAR): 1") &&
+                geometry.contains("direct full-register literal values: 0"),
+            "selected MC68332 Overview must partition geometry-only rows from true Other");
+        String geometryGeneric=HardwareReportOverview.render(
+            false,3,0,0,0,false,List.of(
+                new HardwareReportOverview.Site("TRAMMCR",true,true),
+                new HardwareReportOverview.Site("TPUMCR",true,true),
+                new HardwareReportOverview.Site("QSMCR",true,true)));
+        require(geometryGeneric.contains(
+                    "Other/omitted register references (including CSPAR): 3") &&
+                geometryGeneric.contains(
+                    "Geometry-only peripheral references: TPURAM additional 0; TPU 0; QSM 0") &&
+                geometryGeneric.contains("CPU32 — address survey ONLY"),
+            "generic CPU32 must not promote MC68332 address hypotheses to sourced geometry");
+
         String rsr=HardwareReportOverview.render(true,1,0,0,0,false,
             List.of(new HardwareReportOverview.Site("RSR",false,false)));
         require(rsr.contains("focused initialization register sites: 0") &&

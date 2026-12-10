@@ -106,19 +106,6 @@ public final class HardwareInventoryService {
         return ChipSelectModel.hex(v,n);
     }
 
-    /**
-     * Source-backed peripheral rows whose current contract is geometry/reference
-     * only. TRAMBAR is deliberately excluded because it remains a focused
-     * initialization register; all other TPU/QSM/TPURAM rows must not feed
-     * startup/configuration or function-role inference.
-     */
-    private static boolean isGeometryOnlyNonInitializationRegister(String name) {
-        if(name==null || HardwareReportScope.isInitializationRegister(name))
-            return false;
-        return HardwareTpuRamGeometryEvidence.isTpuRamRegisterName(name) ||
-            HardwareTpuGeometryEvidence.isTpuRegisterName(name) ||
-            HardwareQsmGeometryEvidence.isQsmRegisterName(name);
-    }
     private static String mnemonic(Instruction insn){
         String name=insn.getMnemonicString().toUpperCase(Locale.ROOT);
         int dot=name.indexOf('.');
@@ -325,9 +312,9 @@ public final class HardwareInventoryService {
                 !HardwareReportScope.isInitializationRegister(s.register) &&
                 !HardwareReportScope.isReadOnlyStatusRegister(s.register) &&
                 !HardwareReportScope.isWatchdogServiceRegister(s.register) &&
-                tpuRamGeometry.row(s.register)==null &&
-                tpuGeometry.row(s.register)==null &&
-                qsmGeometry.row(s.register)==null).count())
+                !(concreteDevice &&
+                    HardwareReportScope.isGeometryOnlyPeripheralRegister(
+                        s.register))).count())
             .append(" (retained internally; definitions available in Review / Apply)\n")
           .append("- Firmware origin: currently loaded Ghidra project, NOT a device readback\n")
           .append("- MCU identity, active MM map, reached branches, connected chips and memory wiring: **NOT VERIFIED**\n")
@@ -628,7 +615,7 @@ public final class HardwareInventoryService {
         for(Site site:sites) {
             if(!site.write ||
                     HardwareReportScope.isWatchdogServiceRegister(site.register) ||
-                    isGeometryOnlyNonInitializationRegister(site.register))
+                    HardwareReportScope.isGeometryOnlyPeripheralRegister(site.register))
                 continue;
             Function function=program.getFunctionManager().getFunctionContaining(site.pc);
             if(function==null)continue;
@@ -671,7 +658,7 @@ public final class HardwareInventoryService {
         for(Site site:sites){
             monitor.checkCancelled();
             if(HardwareReportScope.isWatchdogServiceRegister(site.register) ||
-                    isGeometryOnlyNonInitializationRegister(site.register))
+                    HardwareReportScope.isGeometryOnlyPeripheralRegister(site.register))
                 continue; // protocol/geometry evidence is not startup configuration
             Function f=program.getFunctionManager().getFunctionContaining(site.pc);
             if(f==null)continue; // UNKNOWN owning function: do not invent call ancestry
@@ -689,7 +676,7 @@ public final class HardwareInventoryService {
         for(HardwareCfgWriteAudit.Site s:flowStage.report().rawCfgMmioSites){
             monitor.checkCancelled();
             if(HardwareReportScope.isWatchdogServiceRegister(s.register()) ||
-                    isGeometryOnlyNonInitializationRegister(s.register()))
+                    HardwareReportScope.isGeometryOnlyPeripheralRegister(s.register()))
                 continue; // keep protocol/geometry evidence out of startup configuration
             sources.add(new HardwareStartupEvidenceMerge.Observation(
                 s.function(),s.pc(),s.address(),s.register(),
