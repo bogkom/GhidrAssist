@@ -36,7 +36,7 @@ public final class HardwareReportOverviewSelfTest {
             selected.contains("Shared CSPAR pin-assignment source sites: 1") &&
             selected.contains("raw source words only") &&
             selected.contains("Other/omitted register references: 0") &&
-            selected.contains("Geometry-only peripheral references: TPURAM additional 0; TPU 0; QSM 1"),
+            selected.contains("Geometry-only peripheral references: SIM auxiliary 0; TPURAM additional 0; TPU 0; QSM 1"),
             "focused site counts and complete inventory count are separate");
         // GA-04/07: twelve distinct source-coverage rows, not a
         // function-spanning or MM-spanning synthetic configuration.
@@ -259,11 +259,11 @@ public final class HardwareReportOverviewSelfTest {
                 new HardwareReportOverview.Site("PORTC",true,true)));
         require(geometry.contains("focused initialization register sites: 0") &&
                 geometry.contains(
-                    "Geometry-only peripheral references: TPURAM additional 1; TPU 1; QSM 1") &&
+                    "Geometry-only peripheral references: SIM auxiliary 1; TPURAM additional 1; TPU 1; QSM 1") &&
                 geometry.contains(
                     "source/address geometry only and do not establish register values") &&
                 geometry.contains(
-                    "Other/omitted register references: 1") &&
+                    "Other/omitted register references: 0") &&
                 geometry.contains("direct full-register literal values: 0"),
             "selected MC68332 Overview must partition geometry-only rows from true Other");
         String geometryGeneric=HardwareReportOverview.render(
@@ -274,7 +274,7 @@ public final class HardwareReportOverviewSelfTest {
         require(geometryGeneric.contains(
                     "Other/omitted register references: 3") &&
                 geometryGeneric.contains(
-                    "Geometry-only peripheral references: TPURAM additional 0; TPU 0; QSM 0") &&
+                    "Geometry-only peripheral references: SIM auxiliary 0; TPURAM additional 0; TPU 0; QSM 0") &&
                 geometryGeneric.contains("CPU32 — address survey ONLY"),
             "generic CPU32 must not promote MC68332 address hypotheses to sourced geometry");
 
@@ -308,6 +308,22 @@ public final class HardwareReportOverviewSelfTest {
                 !swsrGeneric.contains(
                     "55-AA source ordering is reported only in Full evidence"),
             "generic CPU32 SWSR address matches must not inherit MC68332 service semantics");
+        String simAux=HardwareReportOverview.render(true,9,0,0,0,false,
+            List.of(
+                new HardwareReportOverview.Site("SIMTR",true,false),
+                new HardwareReportOverview.Site("SIMTRE",true,false),
+                new HardwareReportOverview.Site("TSTMSRA",true,false),
+                new HardwareReportOverview.Site("TSTMSRB",true,false),
+                new HardwareReportOverview.Site("TSTSC",true,false),
+                new HardwareReportOverview.Site("TSTRC",true,false),
+                new HardwareReportOverview.Site("CREG",true,false),
+                new HardwareReportOverview.Site("DREG",true,false),
+                new HardwareReportOverview.Site("PORTC",true,false)));
+        require(simAux.contains("Geometry-only peripheral references: SIM auxiliary 9") &&
+                simAux.contains("Other/omitted register references: 0") &&
+                simAux.contains("focused initialization register sites: 0") &&
+                simAux.contains("direct full-register literal values: 0"),
+            "SIM auxiliary rows must remain geometry-only and out of initialization/Other counts");
         String clockGeneric=HardwareReportOverview.render(false,2,1,0,0,false,
             List.of(new HardwareReportOverview.Site("SYNCR",true,true)));
         require(clockGeneric.contains("SYNCR clock sites: 1") &&

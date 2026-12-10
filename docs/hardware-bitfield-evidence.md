@@ -808,3 +808,32 @@ function and one independent reversed `$AA->$55` function. Regressions require
 four retained SWSR writes but exactly one source-order candidate. The existing
 publisher-SHA/PDF-page `HardwareSimWatchdogServiceWitness` remains the
 independent source-authentication gate for the `$55->$AA` service semantics.
+
+## 2026-12-10 — SIM Table D-2 auxiliary geometry-only Analyze/RAG evidence
+
+Nine already publisher-reviewed SIM Table D-2 rows are now exposed as a
+separate geometry/provenance category: `SIMTR`, `SIMTRE`, `TSTMSRA`,
+`TSTMSRB`, `TSTSC`, `TSTRC`, `CREG`, `DREG` and `PORTC`. The canonical
+`HardwareSimAuxGeometryEvidence` view requires the exact MC68332 profile
+address, width, access class and physical PDF page 218 for every row and
+publishes an empty view for generic CPU32.
+
+This category is intentionally weaker than initialization evidence. It does
+not assign bitfields, reset values, test-mode behavior, control semantics or
+runtime values, and it does not prove execution or live SIM state. Matching
+firmware references remain visible in Full Evidence and focused RAG as
+`GEOMETRY ONLY` rows.
+
+The shared geometry-only scope excludes these nine rows from unified startup
+configuration evidence and from function-role proposals. They are also
+removed from the catch-all `Other MCU register references` count when the
+MC68332 profile is explicitly selected. Generic CPU32 retains only the
+underlying unverified address-reference survey and does not inherit the
+MC68332 geometry interpretation.
+
+The real Ghidra 12.1.4 fixture contains nine isolated direct sources, one per
+row. Regressions require all nine source sites, a `9 of 9` canonical geometry
+summary, zero startup/configuration leakage, zero function-role promotion and
+focused RAG isolation for both `SIMTR` and the mixed-width/access `PORTC`
+case. The independent `HardwareSimD2RegisterWitness` remains the publisher
+Table D-2 source-authentication gate.

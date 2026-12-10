@@ -598,6 +598,10 @@ public final class CodeBrowserMmioMain {
                 .getAddress(0x260);
             Address cspar1Site=first.getAddressFactory().getDefaultAddressSpace()
                 .getAddress(0x270);
+            long[] simAuxSiteOffsets={0x280L,0x290L,0x2a0L,0x2b0L,0x2c0L,
+                0x2d0L,0x2e0L,0x2f0L,0x300L};
+            String[] simAuxRegisters={"SIMTR","SIMTRE","TSTMSRA","TSTMSRB",
+                "TSTSC","TSTRC","CREG","DREG","PORTC"};
             long[] portSiteOffsets={0x100L,0x110L,0x120L,0x130L,
                 0x140L,0x150L,0x160L,0x170L};
             String[] portRegisters={"PORTE0","PORTE1","DDRE","PEPAR",
@@ -773,6 +777,27 @@ public final class CodeBrowserMmioMain {
                             csparSite,csparSite.add(9)),
                         ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
                         "Failed to create synthetic CSPAR source function");
+                }
+                for(int simAuxIndex=0;simAuxIndex<simAuxSiteOffsets.length;
+                        simAuxIndex++) {
+                    Address simAuxSite=first.getAddressFactory()
+                        .getDefaultAddressSpace().getAddress(
+                            simAuxSiteOffsets[simAuxIndex]);
+                    require(new DisassembleCommand(simAuxSite,null,false)
+                        .applyTo(first,TaskMonitor.DUMMY),
+                        "Failed to disassemble synthetic "+
+                            simAuxRegisters[simAuxIndex]+" geometry source");
+                    require(new DisassembleCommand(simAuxSite.add(8),null,false)
+                        .applyTo(first,TaskMonitor.DUMMY),
+                        "Failed to disassemble synthetic "+
+                            simAuxRegisters[simAuxIndex]+" RTS");
+                    require(first.getFunctionManager().createFunction(
+                        "FUN_"+String.format("%08X",simAuxSite.getOffset()),
+                        simAuxSite,new ghidra.program.model.address.AddressSet(
+                            simAuxSite,simAuxSite.add(9)),
+                        ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
+                        "Failed to create synthetic "+
+                            simAuxRegisters[simAuxIndex]+" geometry function");
                 }
                 Address[] qsmSites={qsmControlSite,qspiControlSite,qsmQueueSite};
                 String[] qsmNames={"QSMCR","SPCR0","CR15"};
@@ -1473,18 +1498,14 @@ public final class CodeBrowserMmioMain {
                         .isWatchdogServiceRegister(s.register) &&
                     !ghidrassist.hardware.HardwareReportScope
                         .isChipSelectPinAssignmentRegister(s.register) &&
-                    !ghidrassist.hardware.HardwareTpuRamGeometryEvidence
-                        .isTpuRamRegisterName(s.register) &&
-                    !ghidrassist.hardware.HardwareTpuGeometryEvidence
-                        .isTpuRegisterName(s.register) &&
-                    !ghidrassist.hardware.HardwareQsmGeometryEvidence
-                        .isQsmRegisterName(s.register)).count();
+                    !ghidrassist.hardware.HardwareReportScope
+                        .isGeometryOnlyPeripheralRegister(s.register)).count();
             require(scan.detailsMarkdown.contains(
                     "TPURAM additional geometry-only reference sites shown: 2") &&
                     scan.detailsMarkdown.contains(
                         "Other MCU register references: "+expectedOtherRefs+
                         " (retained internally"),
-                "TPURAM geometry/header partition no longer matches independent site classification");
+                "Geometry/header partition no longer matches canonical site classification");
             String tramTstLine=scan.detailsMarkdown.lines()
                 .filter(line->line.contains(tramTstSite.toString()) &&
                     line.contains("TRAMTST"))
@@ -1553,21 +1574,90 @@ public final class CodeBrowserMmioMain {
                     cspar1Rag.contains("0x00AA") &&
                     !cspar1Rag.contains(cspar0Site.toString()),
                 "Focused real-Ghidra CSPAR1 RAG mixed shared source sites");
+            require(scan.overviewMarkdown.contains(
+                    "Geometry-only peripheral references: SIM auxiliary 9") &&
+                    scan.detailsMarkdown.contains(
+                        "SIM auxiliary D-2 geometry-only reference sites shown: 9") &&
+                    scan.detailsMarkdown.contains(
+                        "canonical profile rows available: 9 of 9"),
+                "SIM auxiliary geometry count/source section missing");
+            java.util.Set<String> simAuxNames=java.util.Set.of(
+                "SIMTR","SIMTRE","TSTMSRA","TSTMSRB","TSTSC",
+                "TSTRC","CREG","DREG","PORTC");
+            for(int aux=0;aux<simAuxRegisters.length;aux++) {
+                Address auxSite=first.getAddressFactory().getDefaultAddressSpace()
+                    .getAddress(simAuxSiteOffsets[aux]);
+                String reg=simAuxRegisters[aux];
+                require(scan.sites.stream().anyMatch(s->
+                        s.pc.equals(auxSite) && s.register.equals(reg) && s.write),
+                    "Read-only scanner did not retain synthetic "+reg+
+                        " auxiliary geometry source");
+                String line=scan.detailsMarkdown.lines()
+                    .filter(item->item.contains(auxSite.toString()) &&
+                        item.contains(reg))
+                    .findFirst().orElseThrow(()->
+                        new AssertionError(reg+
+                            " auxiliary geometry source line missing"));
+                require(line.contains("GEOMETRY ONLY") &&
+                        line.contains("D-4 (PDF page 218)") &&
+                        line.contains("runtime SIM state UNKNOWN") &&
+                        !line.contains("MM=") && !line.contains("SWE="),
+                    reg+" source was promoted beyond geometry: "+line);
+            }
+            Address simtrSite=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x280L);
+            Address portcSite=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x300L);
+            String simtrRag=ghidrassist.hardware.HardwareContextSelector.select(
+                scan.markdown,"#hardware SIMTR test register",2600);
+            require(simtrRag.contains(simtrSite.toString()) &&
+                    simtrRag.contains("SIMTR") &&
+                    simtrRag.contains("GEOMETRY ONLY") &&
+                    simtrRag.contains("D-4 (PDF page 218)") &&
+                    !simtrRag.contains(portcSite.toString()),
+                "Focused real-Ghidra SIMTR geometry RAG lost source isolation");
+            String portcRag=ghidrassist.hardware.HardwareContextSelector.select(
+                scan.markdown,"#hardware PORTC register",2600);
+            require(portcRag.contains(portcSite.toString()) &&
+                    portcRag.contains("PORTC") &&
+                    portcRag.contains("CONFIGURABLE_SUPERVISOR_USER") &&
+                    portcRag.contains("GEOMETRY ONLY") &&
+                    !portcRag.contains(simtrSite.toString()),
+                "Focused real-Ghidra PORTC geometry RAG lost source isolation");
+            long expectedOtherWithSimAux=scan.sites.stream().filter(s->
+                    !ghidrassist.hardware.HardwareReportScope
+                        .isInitializationRegister(s.register) &&
+                    !ghidrassist.hardware.HardwareReportScope
+                        .isReadOnlyStatusRegister(s.register) &&
+                    !ghidrassist.hardware.HardwareReportScope
+                        .isWatchdogServiceRegister(s.register) &&
+                    !ghidrassist.hardware.HardwareReportScope
+                        .isChipSelectPinAssignmentRegister(s.register) &&
+                    !ghidrassist.hardware.HardwareReportScope
+                        .isGeometryOnlyPeripheralRegister(s.register)).count();
+            require(scan.detailsMarkdown.contains(
+                    "Other MCU register references: "+expectedOtherWithSimAux+
+                    " (retained internally"),
+                "SIM auxiliary rows leaked into Other reference count");
             java.util.Set<String> geometryOnlyRegisters=java.util.Set.of(
-                "TPUMCR","TPU_CH15_P7","QSMCR","SPCR0","CR15","TRAMMCR","TRAMTST");
+                "TPUMCR","TPU_CH15_P7","QSMCR","SPCR0","CR15","TRAMMCR","TRAMTST",
+                "SIMTR","SIMTRE","TSTMSRA","TSTMSRB","TSTSC","TSTRC","CREG","DREG","PORTC");
             require(scan.startupEvidence.rows().stream().noneMatch(row->
                     geometryOnlyRegisters.contains(row.candidateRegister())),
                 "Geometry-only TPU/QSM/TPURAM evidence leaked into unified startup configuration");
             require(scan.startupEvidence.rows().stream().anyMatch(row->
                     row.candidateRegister().equals("TRAMBAR")),
                 "TRAMBAR initialization evidence was incorrectly removed with TPURAM geometry");
-            java.util.Set<Long> geometryOnlyFunctions=java.util.Set.of(
-                tpuControlSite.getOffset(),tpuParameterSite.getOffset(),
-                qsmControlSite.getOffset(),qspiControlSite.getOffset(),
-                qsmQueueSite.getOffset(),tramMcrSite.getOffset(),tramTstSite.getOffset());
+            java.util.Set<Long> geometryOnlyFunctions=new java.util.LinkedHashSet<>(
+                java.util.List.of(tpuControlSite.getOffset(),
+                    tpuParameterSite.getOffset(),qsmControlSite.getOffset(),
+                    qspiControlSite.getOffset(),qsmQueueSite.getOffset(),
+                    tramMcrSite.getOffset(),tramTstSite.getOffset()));
+            for(long auxPc:simAuxSiteOffsets)geometryOnlyFunctions.add(auxPc);
             require(scan.functionProposals.stream().noneMatch(proposal->
                     geometryOnlyFunctions.contains(proposal.functionAddress)),
                 "Geometry-only sources leaked into function-role proposals");
+            result.addProperty("synthetic_sim_aux_geometry_sources_sourced",true);
             result.addProperty("synthetic_geometry_only_startup_isolation",true);
             result.addProperty("synthetic_tpuram_geometry_sources_sourced",true);
             result.addProperty("synthetic_cspar_source_rows_sourced",true);

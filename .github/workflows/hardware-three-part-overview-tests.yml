@@ -9,6 +9,7 @@ on:
       - 'src/test/java/ghidrassist/hardware/ChipSelectTableSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareReportOverview.java'
       - 'src/main/java/ghidrassist/hardware/HardwareReportScope.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareSimAuxGeometryEvidence.java'
       - 'src/main/java/ghidrassist/hardware/HardwareInventoryService.java'
       - 'src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java'
       - 'src/test/java/ghidrassist/hardware/HardwareReportOverviewSelfTest.java'
@@ -22,6 +23,7 @@ on:
       - 'src/test/java/ghidrassist/hardware/ChipSelectTableSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareReportOverview.java'
       - 'src/main/java/ghidrassist/hardware/HardwareReportScope.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareSimAuxGeometryEvidence.java'
       - 'src/main/java/ghidrassist/hardware/HardwareInventoryService.java'
       - 'src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java'
       - 'src/test/java/ghidrassist/hardware/HardwareReportOverviewSelfTest.java'
@@ -54,6 +56,7 @@ jobs:
             src/main/java/ghidrassist/hardware/HardwareTpuRamGeometryEvidence.java \
             src/main/java/ghidrassist/hardware/HardwareTpuGeometryEvidence.java \
             src/main/java/ghidrassist/hardware/HardwareQsmGeometryEvidence.java \
+            src/main/java/ghidrassist/hardware/HardwareSimAuxGeometryEvidence.java \
             src/main/java/ghidrassist/hardware/HardwareReportScope.java \
             src/main/java/ghidrassist/hardware/HardwareStartupConfig.java \
             src/main/java/ghidrassist/hardware/HardwareStartupEvidenceMerge.java \

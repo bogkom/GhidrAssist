@@ -43,7 +43,8 @@ public final class HardwareReportScope {
      */
     public static boolean isGeometryOnlyPeripheralRegister(String name) {
         if(name==null || isInitializationRegister(name))return false;
-        return HardwareTpuRamGeometryEvidence.isTpuRamRegisterName(name) ||
+        return HardwareSimAuxGeometryEvidence.isSimAuxRegisterName(name) ||
+            HardwareTpuRamGeometryEvidence.isTpuRamRegisterName(name) ||
             HardwareTpuGeometryEvidence.isTpuRegisterName(name) ||
             HardwareQsmGeometryEvidence.isQsmRegisterName(name);
     }

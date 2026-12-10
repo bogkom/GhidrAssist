@@ -42,6 +42,13 @@ public final class HardwareReportScopeSelfTest {
         checkService("SWSR",true);
         for(String s:List.of("SIMCR","SYPCR","RSR","PICR","PORTE0","PORTC"))
             checkService(s,false);
+        for(String s:List.of("SIMTR","SIMTRE","TSTMSRA","TSTMSRB",
+                "TSTSC","TSTRC","CREG","DREG","PORTC"))
+            if(!HardwareReportScope.isGeometryOnlyPeripheralRegister(s))
+                throw new AssertionError("SIM auxiliary row must be geometry-only: "+s);
+        for(String s:List.of("SIMCR","SYNCR","RSR","SWSR","CSPAR0"))
+            if(HardwareSimAuxGeometryEvidence.isSimAuxRegisterName(s))
+                throw new AssertionError("Non-aux SIM row leaked into auxiliary geometry: "+s);
         checkService(null,false);
         checkCspar("CSPAR0",true);
         checkCspar("CSPAR1",true);
@@ -52,7 +59,7 @@ public final class HardwareReportScopeSelfTest {
                 "TPU_CH15_P7","QSMCR","SCCR0","PORTQS","RR0","TR15","CR15"))
             checkGeometry(s,true);
         for(String s:List.of("TRAMBAR","SIMCR","SYPCR","RSR","SWSR",
-                "PORTE0","CSPAR0","PORTC"))
+                "PORTE0","CSPAR0"))
             checkGeometry(s,false);
         checkGeometry(null,false);
         var review=HardwareApplyPlan.mc68332Mm1Candidates(0).stream()
