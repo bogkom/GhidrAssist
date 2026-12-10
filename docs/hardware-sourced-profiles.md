@@ -50,3 +50,33 @@ This runtime view does not authenticate local PDF bytes. The independent
 `HardwareTpuTableWitness` and SHA-pinned publisher-PDF CI remain the source
 authentication boundary for all 120 D-5/D-6 rows.
 
+## 2026-12-10 — QSM geometry-only firmware references in Analyze/RAG
+
+The already source-verified MC68332 QSM catalog from Appendix D, Table D-4 is
+now exposed to Hardware Analyze only as **geometry/reference evidence** after
+explicit MC68332 selection. The fail-closed view requires exactly 64 canonical
+QSM rows: sixteen control/SCI/QSPI registers plus sixteen 16-bit receive queue
+words, sixteen 16-bit transmit queue words and sixteen 8-bit command queue
+bytes. Every row must match the reviewed offset, width, access class and
+D-18/PDF232 source folio, retain no bitfields or reset value, and keep UNKNOWN
+write policy.
+
+When the firmware Listing/XREF inventory references one of those names, Full
+Evidence reports source PC, absolute candidate address, width, table access
+metadata, source folio and original instruction. It deliberately does **not**
+interpret source literals as QSM register values or queue contents and does not
+infer SCI/QSPI enablement, baud rate, transfer completion, interrupt activity,
+queue execution, instruction execution or live QSM state. Generic CPU32 survey
+mode publishes no MC68332 QSM geometry view.
+
+Focused Hardware RAG recognizes the control, SCI and QSPI names together with
+canonical `RR0..RR15`, `TR0..TR15` and `CR0..CR15` queue names. The
+genuine Ghidra 12.1.4 fixture covers representative endpoints and widths:
+`QSMCR` at the table start, 16-bit `SPCR0`, and the final 8-bit `CR15`
+queue byte. Each focused query must retain only its matching geometry source and
+the static-only caveat.
+
+This runtime view does not authenticate local PDF bytes. The independent
+`HardwarePeripheralTableWitness` and SHA-pinned publisher-PDF CI remain the
+source-authentication boundary for the complete D-4 QSM table.
+
