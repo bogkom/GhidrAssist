@@ -143,9 +143,11 @@ claim from table geometry alone.
 
 Such observations may still be retained as source references and may appear in
 register-name Review/RAG, but the function proposal remains
-`UNCLASSIFIED/EVIDENCE_TOO_WEAK`. Geometry-only registers also do not count
-toward the three-register confidence threshold of another semantic role: for
-example `SIMCR+SYNCR+TPUMCR` remains weak, while
+`UNCLASSIFIED/EVIDENCE_TOO_WEAK`. The confidence threshold is now role-specific rather than a count of arbitrary
+distinct register names. Geometry-only `TPUMCR` and unrelated SIM port writes
+such as `PORTF0` therefore cannot pad a SIM-clock role:
+`SIMCR+SYNCR+TPUMCR` and `SIMCR+SYNCR+PORTF0` remain weak, while
 `SIMCR+SYNCR+SYPCR` can still form the existing review-only SIM-clock
-candidate. No runtime TPU/TPURAM state or function purpose is inferred.
+candidate. Chip-select confidence likewise counts only CSPAR/CSBAR/CSOR
+evidence. No runtime TPU/TPURAM state or function purpose is inferred.
 
