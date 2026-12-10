@@ -1485,6 +1485,22 @@ public final class CodeBrowserMmioMain {
                     !tramTstRag.contains(tramMcrSite.toString()) &&
                     !tramTstRag.contains(tramBarSite.toString()),
                 "Focused real-Ghidra TRAMTST geometry RAG lost source isolation");
+            java.util.Set<String> geometryOnlyRegisters=java.util.Set.of(
+                "TPUMCR","TPU_CH15_P7","QSMCR","SPCR0","CR15","TRAMMCR","TRAMTST");
+            require(scan.startupEvidence.rows().stream().noneMatch(row->
+                    geometryOnlyRegisters.contains(row.candidateRegister())),
+                "Geometry-only TPU/QSM/TPURAM evidence leaked into unified startup configuration");
+            require(scan.startupEvidence.rows().stream().anyMatch(row->
+                    row.candidateRegister().equals("TRAMBAR")),
+                "TRAMBAR initialization evidence was incorrectly removed with TPURAM geometry");
+            java.util.Set<Long> geometryOnlyFunctions=java.util.Set.of(
+                tpuControlSite.getOffset(),tpuParameterSite.getOffset(),
+                qsmControlSite.getOffset(),qspiControlSite.getOffset(),
+                qsmQueueSite.getOffset(),tramMcrSite.getOffset(),tramTstSite.getOffset());
+            require(scan.functionProposals.stream().noneMatch(proposal->
+                    geometryOnlyFunctions.contains(proposal.functionAddress)),
+                "Geometry-only sources leaked into function-role proposals");
+            result.addProperty("synthetic_geometry_only_startup_isolation",true);
             result.addProperty("synthetic_tpuram_geometry_sources_sourced",true);
             result.addProperty("synthetic_qsm_geometry_sources_sourced",true);
             result.addProperty("synthetic_tpu_geometry_sources_sourced",true);
