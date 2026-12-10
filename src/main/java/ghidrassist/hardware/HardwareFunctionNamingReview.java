@@ -16,6 +16,10 @@ import java.util.Set;
  * Conservative, non-mutating FUNCTION naming candidates from direct hardware
  * write sites. No processor auto-identification, cross-procedural assumption,
  * function rename API or claimed reset-to-application reachability.
+ *
+ * Geometry-only peripheral rows must not create semantic function roles. In
+ * particular TPUMCR/TRAMMCR/TRAMTST cannot upgrade TRAMBAR into a
+ * CONFIGURE_TPURAM_TPU function claim.
  */
 public final class HardwareFunctionNamingReview {
     private HardwareFunctionNamingReview() {}
@@ -68,8 +72,6 @@ public final class HardwareFunctionNamingReview {
                 hasAny(names,"CSPAR")) return "CONFIGURE_CHIP_SELECTS";
         if(names.contains("SIMCR") && names.contains("SYNCR"))
             return "CONFIGURE_SIM_CLOCK";
-        if(names.contains("TRAMBAR") && names.contains("TPUMCR"))
-            return "CONFIGURE_TPURAM_TPU";
         return "";
     }
 
