@@ -138,6 +138,18 @@ jobs:
           for token in rag_tokens:
               if token not in selector:
                   raise SystemExit(token+" must remain in focused Hardware RAG register regex")
+          geometry_method=source.split(
+              "private static boolean isGeometryOnlyNonInitializationRegister",1)
+          if len(geometry_method)!=2:
+              raise SystemExit("HardwareInventoryService must centralize geometry-only filtering")
+          body=geometry_method[1]
+          for token in ("HardwareTpuRamGeometryEvidence.isTpuRamRegisterName",
+                        "HardwareTpuGeometryEvidence.isTpuRegisterName",
+                        "HardwareQsmGeometryEvidence.isQsmRegisterName"):
+              if token not in body:
+                  raise SystemExit(token+" missing from geometry-only filter")
+          if source.count("isGeometryOnlyNonInitializationRegister(")<4:
+              raise SystemExit("geometry-only filter must protect helper + role + Listing + CFG startup paths")
           print("HARDWARE INVENTORY WIDTH-CORRECT REGISTER-SPECIFIC BITFIELD DECODE PASS")
           PY
       - name: Verify SWSR source witness fails closed on synthetic text

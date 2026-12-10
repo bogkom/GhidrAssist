@@ -106,3 +106,29 @@ initialization-register reference, while `TRAMMCR`/`TRAMTST` are counted as two
 additional TPURAM geometry-only references. All three are excluded from the
 catch-all `Other MCU register references` count.
 
+## 2026-12-10 — geometry-only evidence isolation from startup/configuration
+
+TPU, QSM and TPURAM geometry/reference rows remain visible in Full Evidence and
+focused Hardware RAG, but they no longer feed the unified startup/configuration
+evidence stream or automatic function-role proposals. This preserves the
+existing geometry-only contract: a source write to one of these rows is still a
+Listing/XREF observation, not a decoded peripheral state or evidence that the
+owning function configures that peripheral.
+
+The filter is shared by the Listing and CFG/P-code startup inputs and by
+function-role observation generation. It covers all TPU D-5/D-6 rows, all QSM
+D-4 rows, and TPURAM `TRAMMCR`/`TRAMTST`. `TRAMBAR` is deliberately
+excluded from this geometry-only filter because it remains a separately
+modeled initialization-register reference; its presence still does not prove an
+active TPURAM mapping.
+
+Register naming Review/Apply remains unchanged and continues to require the
+existing user approval/undoable transaction path. The change only prevents
+geometry-only observations from being promoted into stronger startup-state or
+function-role interpretations.
+
+The real Ghidra 12.1.4 fixture verifies that representative TPU, QSM and
+TPURAM geometry references remain in `scan.sites` and their focused RAG
+sections, are absent from `startupEvidence` and geometry-only function-role
+proposals, while `TRAMBAR` remains present in startup evidence.
+
