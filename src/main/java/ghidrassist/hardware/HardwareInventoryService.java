@@ -496,7 +496,9 @@ public final class HardwareInventoryService {
         // Proposals share the seven-column register CSV and remain review-only.
         List<HardwareFunctionNamingReview.Observation> functionWrites=new ArrayList<>();
         for(Site site:sites) {
-            if(!site.write)continue;
+            if(!site.write ||
+                    HardwareReportScope.isWatchdogServiceRegister(site.register))
+                continue;
             Function function=program.getFunctionManager().getFunctionContaining(site.pc);
             if(function==null)continue;
             functionWrites.add(new HardwareFunctionNamingReview.Observation(
@@ -537,6 +539,8 @@ public final class HardwareInventoryService {
         List<HardwareStartupEvidenceMerge.Observation> sources=new ArrayList<>();
         for(Site site:sites){
             monitor.checkCancelled();
+            if(HardwareReportScope.isWatchdogServiceRegister(site.register))
+                continue; // service protocol evidence is not startup configuration
             Function f=program.getFunctionManager().getFunctionContaining(site.pc);
             if(f==null)continue; // UNKNOWN owning function: do not invent call ancestry
             Instruction instruction=program.getListing().getInstructionAt(site.pc);
