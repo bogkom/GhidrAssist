@@ -131,6 +131,8 @@ jobs:
               raise SystemExit("HardwareInventoryService must publish RSR separately from initialization")
           if "isWatchdogServiceRegister" not in source or "HardwareWatchdogServiceEvidence.analyze" not in source:
               raise SystemExit("HardwareInventoryService must publish SWSR through the conservative service model")
+          if "var pair=concreteDevice?" not in source or "GENERIC CPU32 ADDRESS SURVEY ONLY" not in source:
+              raise SystemExit("SWSR 55-AA semantics must require explicit MC68332 selection")
           selector=Path("src/main/java/ghidrassist/hardware/HardwareContextSelector.java").read_text()
           rag_tokens=("RSR","SWSR","PORTE[01]","DDRE","PEPAR","PORTF[01]","DDRF","PFPAR")
           for token in rag_tokens:
