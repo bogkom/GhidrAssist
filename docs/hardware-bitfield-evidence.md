@@ -748,3 +748,28 @@ source location while publishing no reset-status field values. This is static
 firmware-source evidence, not a device readback, runtime reset history or new
 Review/Apply authority.
 
+## 2026-12-10 — MC68332 SWSR service-sequence publisher witness
+
+The MC68332 User's Manual source has been independently reviewed before
+wiring product behavior. Printed **4-6** / physical PDF page **46** specifies
+the software-watchdog service order as a write of `$55` to SWSR followed by
+a write of `$AA`; both writes must occur before timeout and in that order,
+while arbitrary instructions may occur between them. Printed **D-11** /
+physical PDF page **225** identifies SWSR at `$YFFA27`, states that a service
+sequence is required when the software watchdog is enabled, and states that
+SWSR reads return `$00`.
+
+`HardwareSimWatchdogServiceWitness` is a source-only gate. It requires the
+existing concrete MC68332 SWSR geometry (offset +0x0A27, 8 bits, supervisor
+access), both exact physical pages, the ordered `$55 -> $AA` source text,
+and the D-11 address/read-zero semantics. Its Java inspector does **not**
+authenticate arbitrary caller text. The official GitHub Actions lane first
+downloads the complete 265-page NXP-hosted manual and requires the already
+pinned SHA-256 before extracting pages 46 and 225 and invoking the witness.
+
+This package deliberately does not yet reinterpret firmware writes. A later
+Analyze integration may label source-side `$55/$AA` writes only after this
+publisher gate passes, and must keep them static candidates: no SWE=1,
+instruction execution, timing-before-timeout, successful service, watchdog
+reset or hardware readback may be inferred.
+
