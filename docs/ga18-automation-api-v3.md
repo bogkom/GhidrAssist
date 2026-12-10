@@ -1323,9 +1323,11 @@ is accepted only for the legacy lineage shape. No other key combinations are
 accepted. Canonical safety notices are part of the verified schema and cannot
 be replaced by a rehashed claim that Resume or Apply is authorized.
 
-Source-pair rows accept exactly one of two documented shapes: the historical
-six-field CPU32 identity/uncertainty row, or the current nine-field row that
-adds `candidateVbrBase`, `resetRelation` and `resetGraphIncomplete`.
+Source-pair rows accept exactly the historical six-field CPU32
+identity/uncertainty shape or the current shape that adds
+`resetRelation` and `resetGraphIncomplete`, plus `candidateVbrBase` when
+that nullable value is present. Gson omits a null VBR-base member, so current
+rows have exactly eight or nine keys rather than permitting arbitrary extras.
 The current-only fields are type/range checked and a RESET_ROOT_UNKNOWN row
 must carry graph incompleteness. Agentic finding rows accept only `fact`,
 `evidence`, `toolUsed`, `relevance` and `timestamp`; relevance must
