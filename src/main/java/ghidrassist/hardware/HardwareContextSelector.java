@@ -23,7 +23,9 @@ public final class HardwareContextSelector {
     private static final Set<String> STOP=Set.of("the","and","for","with","czy","jak","gdzie",
         "oraz","tego","firmware","ghidra","adres","ktore","which","from","where","what");
     private static final Pattern REGISTERS=Pattern.compile(
-        "(?iu)\\b(SIMCR|SYNCR|SYPCR|RSR|SWSR|PORTE[01]|DDRE|PEPAR|PORTF[01]|DDRF|PFPAR|"+
+        "(?iu)\\b(SIMCR|SIMTR|SIMTRE|SYNCR|SYPCR|RSR|SWSR|"+
+        "TSTMSRA|TSTMSRB|TSTSC|TSTRC|CREG|DREG|PORTC|"+
+        "PORTE[01]|DDRE|PEPAR|PORTF[01]|DDRF|PFPAR|"+
         "CSPAR\\d?|CSBAR(?:BT|\\d+)?|CSOR(?:BT|\\d+)?|"+
         "TRAMBAR|TRAMMCR|TRAMTST|QSMCR|TPUMCR|PITR|PICR|VBR)\\b");
     private static final Pattern TPU_REGISTERS=Pattern.compile(
