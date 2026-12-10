@@ -58,7 +58,7 @@ public final class HardwareWatchdogServiceEvidenceSelfTest {
 
         rejects(()->HardwareWatchdogServiceEvidence.analyze(null),
             "missing inventory rejected");
-        rejects(()->new HardwareWatchdogServiceEvidence.Write("",0,0x55),
+        rejects(()->new HardwareWatchdogServiceEvidence.Write("",0,0xfffa27L,0x55),
             "missing function identity rejected");
         rejects(()->new HardwareWatchdogServiceEvidence.Write("f",0,0x100),
             "wide SWSR literal rejected");
