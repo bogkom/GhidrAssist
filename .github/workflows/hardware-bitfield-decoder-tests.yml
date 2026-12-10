@@ -113,9 +113,10 @@ jobs:
               if f'name.equals("{register}")' not in scope:
                   raise SystemExit(register+" must remain in focused initialization evidence")
           selector=Path("src/main/java/ghidrassist/hardware/HardwareContextSelector.java").read_text()
-          for register in focused[3:]:
-              if register not in selector:
-                  raise SystemExit(register+" must remain a focused Hardware RAG register")
+          rag_tokens=("PORTE[01]","DDRE","PEPAR","PORTF[01]","DDRF","PFPAR")
+          for token in rag_tokens:
+              if token not in selector:
+                  raise SystemExit(token+" must remain in focused Hardware RAG register regex")
           print("HARDWARE INVENTORY WIDTH-CORRECT REGISTER-SPECIFIC BITFIELD DECODE PASS")
           PY
       - name: Verify known bits, source references and UNKNOWN cases
