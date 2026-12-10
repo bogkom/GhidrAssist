@@ -26,6 +26,9 @@ public final class HardwareContextSelector {
         "(?iu)\\b(SIMCR|SYNCR|SYPCR|RSR|SWSR|PORTE[01]|DDRE|PEPAR|PORTF[01]|DDRF|PFPAR|"+
         "CSPAR\\d?|CSBAR(?:BT|\\d+)?|CSOR(?:BT|\\d+)?|"+
         "TRAMBAR|TRAMMCR|QSMCR|TPUMCR|PITR|PICR|VBR)\\b");
+    private static final Pattern TPU_REGISTERS=Pattern.compile(
+        "(?iu)\\b(TPUMCR|TCR|DSCR|DSSR|TICR|CIER|CFSR[0-3]|HSQR[01]|"+
+        "HSRR[01]|CPR[01]|CISR|LR|SGLR|DCNR|TPU_CH(?:[0-9]|1[0-5])_P[0-7])\\b");
     private static final Pattern FIELD_CITATION=Pattern.compile(
         "(?iu)^\\|\\s*(SIMCR|SYNCR)\\s*\\|\\s*[A-Z0-9_]+\\s*\\|");
     private static final Pattern SITE=Pattern.compile(
@@ -282,6 +285,12 @@ public final class HardwareContextSelector {
         Set<String> requested=new LinkedHashSet<>();
         Matcher registers=REGISTERS.matcher(subject);
         while(registers.find())requested.add(registers.group(1).toUpperCase(Locale.ROOT));
+        boolean tpuFocused=subject.toUpperCase(Locale.ROOT).contains("TPU");
+        if(tpuFocused) {
+            Matcher tpuRegisters=TPU_REGISTERS.matcher(subject);
+            while(tpuRegisters.find())
+                requested.add(tpuRegisters.group(1).toUpperCase(Locale.ROOT));
+        }
         StringBuilder out=new StringBuilder(INTRO);
         int allowance=maxChars-END.length();
         // First reserve one source-scoped CS table when the user actually
@@ -300,9 +309,13 @@ public final class HardwareContextSelector {
                 if(!site.matches())continue;
                 String body=site.group(3);
                 Matcher rm=REGISTERS.matcher(body);
-                if(!rm.find())continue;
-                String register=rm.group(1).toUpperCase(Locale.ROOT);
-                if(!requested.contains(register))continue;
+                String register=null;
+                if(rm.find())register=rm.group(1).toUpperCase(Locale.ROOT);
+                if((register==null || !requested.contains(register)) && tpuFocused) {
+                    Matcher tm=TPU_REGISTERS.matcher(body);
+                    if(tm.find())register=tm.group(1).toUpperCase(Locale.ROOT);
+                }
+                if(register==null || !requested.contains(register))continue;
                 String pc=site.group(1)!=null?site.group(1):site.group(2);
                 // Listing and P-code display the same address with different
                 // zero-padding (00002bca vs 0x002BCA). Normalize numerically
