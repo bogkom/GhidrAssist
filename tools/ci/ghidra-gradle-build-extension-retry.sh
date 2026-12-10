@@ -32,11 +32,13 @@ for attempt in 1 2 3; do
   if "$wrapper" --no-daemon buildExtension 2>&1 | tee "$log"; then
     exit 0
   fi
-  # Do NOT hide Java compilation errors, test failures, arbitrary repository
-  # omissions or authentication errors behind a success-shaped retry.
+  # Retry only a dependency-resolution throttle. If the same Gradle run also
+  # reports an independent compiler/test/configuration/authentication/missing-
+  # dependency failure, fail immediately instead of allowing the 429 to mask it.
+  non_transient='(^|[[:space:]])error:|Compilation failed|Execution failed for task|There were failing tests|Tests failed|Task .* not found|Could not find method|Could not get unknown property|A problem occurred evaluating|Could not compile (build|settings) file|Could not find [[:alnum:]_.-]+:[[:alnum:]_.-]+:|Received status code (400|401|403|404|405|409|410|422) from server|HTTP response code (400|401|403|404|405|409|410|422)|PKIX path building failed|SSLHandshakeException'
   if ! grep -Eq 'Received status code 429 from server|HTTP response code 429' "$log" ||
       ! grep -Eq 'Could not resolve all files for configuration|Could not determine the dependencies of task' "$log" ||
-      grep -Eq '(^|[[:space:]])error:|Compilation failed|Execution failed for task.*compile' "$log"; then
+      grep -Eq "$non_transient" "$log"; then
     echo "GA-17: build failed for reasons other than isolated dependency HTTP 429; no retry" >&2
     exit 1
   fi
