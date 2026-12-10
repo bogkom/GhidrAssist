@@ -21,10 +21,11 @@ public final class HardwareWatchdogServiceEvidence {
         return value>=0 && value<=MAX_CPU32_ADDRESS;
     }
 
-    public record Write(String function,long pc,Integer literal) {
+    public record Write(String function,long pc,long registerAddress,Integer literal) {
         public Write {
             if(function==null || function.isBlank() || function.length()>256 ||
-                    !address(pc) || literal!=null && (literal<0 || literal>0xff))
+                    !address(pc) || !address(registerAddress) ||
+                    literal!=null && (literal<0 || literal>0xff))
                 throw new IllegalArgumentException("Invalid SWSR source write");
         }
         public boolean recognizedFunction() {
@@ -37,6 +38,7 @@ public final class HardwareWatchdogServiceEvidence {
             if(first==null || second==null ||
                     !first.recognizedFunction() ||
                     !first.function().equals(second.function()) ||
+                    first.registerAddress()!=second.registerAddress() ||
                     first.pc()>=second.pc() ||
                     !Integer.valueOf(0x55).equals(first.literal()) ||
                     !Integer.valueOf(0xaa).equals(second.literal()))
@@ -69,6 +71,7 @@ public final class HardwareWatchdogServiceEvidence {
                             "Unordered/duplicate SWSR source inventory");
                     if(previous.recognizedFunction() &&
                             previous.function().equals(write.function()) &&
+                            previous.registerAddress()==write.registerAddress() &&
                             Integer.valueOf(0x55).equals(previous.literal()) &&
                             Integer.valueOf(0xaa).equals(write.literal()))
                         expected.add(new Pair(previous,write));
@@ -120,6 +123,7 @@ public final class HardwareWatchdogServiceEvidence {
             if(previous!=null &&
                     previous.recognizedFunction() &&
                     previous.function().equals(write.function()) &&
+                    previous.registerAddress()==write.registerAddress() &&
                     Integer.valueOf(0x55).equals(previous.literal()) &&
                     Integer.valueOf(0xaa).equals(write.literal()))
                 pairs.add(new Pair(previous,write));
