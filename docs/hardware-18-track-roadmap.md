@@ -364,6 +364,20 @@ not widen any acceptance claim or write authority.
   MM/IARB leakage. This remains static source evidence and does not prove
   watchdog execution or that the first SYPCR write was accepted.
 
+- [PR #538](https://github.com/bogkom/GhidrAssist/pull/538), exact HEAD
+  `5c29997eea7fb8a76023bfe5aaa32ab2455340e7`, **44/44 pull-request
+  workflows SUCCESS**, squash-merged as
+  `c3906bb6fd5c92e907080a9e3ab6ad78cb2c1baf`. The already sourced
+  MC68332 PICR/PITR definitions are now visible in focused read-only
+  Analyze/Overview/Full Evidence/RAG. Exact direct full-register `MOVE.W`
+  literals retain PIRQL/PIV and PTP/PITM candidates while partial, indirect
+  and derived writes remain UNKNOWN. The genuine Ghidra 12.1.4 CodeBrowser
+  fixture verifies disconnected `MOVE.W #$07FF,($00FFFA22).L` and
+  `MOVE.W #$01A5,($00FFFA24).L` sources and requires the explicit
+  no-active-interrupt/vector/ISR/timer/period caveat with no SIMCR MM/IARB
+  leakage. RSR remains outside initialization scope because it is read-only
+  reset-status evidence.
+
 **Scope/limits:** the hardening changes recorded in this checkpoint are
 transfer/completeness/source-isolation/input-contract, local-file/transport,
 launcher process-identity, synthetic-test capability, strict local/RPC JSON
