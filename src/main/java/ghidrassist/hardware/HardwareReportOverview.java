@@ -96,7 +96,8 @@ public final class HardwareReportOverview {
             String name=site.register();
             if("SIMCR".equals(name))simcr++;
             else if("SYNCR".equals(name))syncr++;
-            else if("SYPCR".equals(name))sypcr++;\n            else if("TRAMBAR".equals(name))tram++;
+            else if("SYPCR".equals(name))sypcr++;
+            else if("TRAMBAR".equals(name))tram++;
             else if(name.startsWith("CSBAR"))csbar++;
             else if(name.startsWith("CSOR"))csor++;
             if(site.writeCandidate()) {
