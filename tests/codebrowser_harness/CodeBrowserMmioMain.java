@@ -1168,6 +1168,64 @@ public final class CodeBrowserMmioMain {
                     rsrRag.contains("no reset cause inferred") &&
                     !rsrRag.contains(sypcrSite.toString()),
                 "Focused real-Ghidra RSR RAG omitted source/caveat or mixed SYPCR");
+            require(scan.sites.stream().filter(s->
+                    s.register.equals("SWSR") && s.write).count()==4,
+                "Read-only scanner did not retain all four synthetic SWSR writes");
+            require(scan.overviewMarkdown.contains(
+                    "SWSR watchdog-service write/reference sites: 4") &&
+                    scan.overviewMarkdown.contains(
+                        "55-AA source ordering is reported only in Full evidence") &&
+                    scan.overviewMarkdown.contains("does NOT prove execution, SWE=1"),
+                "SWSR source count/caveat missing from separate overview evidence");
+            long swsrCandidates=scan.detailsMarkdown.lines()
+                .filter(line->line.contains(
+                    "STATIC 55-AA SOURCE-ORDER CANDIDATE")).count();
+            require(swsrCandidates==1,
+                "Expected exactly one static 55-AA source-order candidate, got "+
+                    swsrCandidates);
+            Address swsr55=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x190L);
+            Address swsrAa=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x19aL);
+            Address reverseAa=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x1b0L);
+            Address reverse55=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x1baL);
+            String swsrAaLine=scan.detailsMarkdown.lines()
+                .filter(line->line.contains(swsrAa.toString()) &&
+                    line.contains("SWSR"))
+                .findFirst().orElseThrow(()->
+                    new AssertionError("SWSR AA source-site line missing"));
+            require(swsrAaLine.contains("source literal 0xAA") &&
+                    swsrAaLine.contains("after PC 0x00000190") &&
+                    swsrAaLine.contains("no execution/timing/success is inferred"),
+                "SWSR 55-AA candidate lost source-order caveat: "+swsrAaLine);
+            for(Address reversed:new Address[]{reverseAa,reverse55}) {
+                String line=scan.detailsMarkdown.lines()
+                    .filter(item->item.contains(reversed.toString()) &&
+                        item.contains("SWSR"))
+                    .findFirst().orElseThrow(()->
+                        new AssertionError("Reversed SWSR source-site line missing"));
+                require(!line.contains("SOURCE-ORDER CANDIDATE"),
+                    "Reversed AA-55 source became false watchdog-service candidate: "+
+                        line);
+            }
+            String swsrRag=ghidrassist.hardware.HardwareContextSelector.select(
+                scan.markdown,"#hardware SWSR watchdog service",3200);
+            require(swsrRag.contains(swsr55.toString()) &&
+                    swsrRag.contains(swsrAa.toString()) &&
+                    swsrRag.contains(reverseAa.toString()) &&
+                    swsrRag.contains(reverse55.toString()) &&
+                    swsrRag.contains("source literal 0x55") &&
+                    swsrRag.contains("source literal 0xAA") &&
+                    swsrRag.contains("STATIC 55-AA SOURCE-ORDER CANDIDATE") &&
+                    swsrRag.lines().filter(line->
+                        line.contains("SOURCE-ORDER CANDIDATE")).count()==1 &&
+                    !swsrRag.contains("SWE=1") &&
+                    !swsrRag.contains(rsrSite.toString()) &&
+                    !swsrRag.contains(sypcrSite.toString()),
+                "Focused real-Ghidra SWSR RAG lost conservative source isolation");
+            result.addProperty("synthetic_swsr_service_source_sourced",true);
             result.addProperty("synthetic_rsr_read_reference_sourced",true);
             result.addProperty("synthetic_port_ef_full_byte_sourced",true);
             result.addProperty("synthetic_picr_pitr_full_word_sourced",true);
