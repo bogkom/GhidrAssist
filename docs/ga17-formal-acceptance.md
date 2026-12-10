@@ -97,3 +97,34 @@ and no `continue-on-error`. Headless workflows that already expose the
 `PASSED_SYNTHETIC_REAL_GHIDRA_HEADLESS` marker continue to require it;
 CodeBrowser/ReAct and the baseline GA-11 vector workflow retain their own
 existing success assertions.
+
+### 2026-12-10 — ten more genuine-Ghidra builds use the bounded retry path
+
+Ten additional SHA-pinned Java 25 workflows now use the same common network
+policy and bounded dependency-resolution HTTP-429 retry helper instead of a raw
+`gradlew buildExtension` invocation:
+
+- GA-01 RESET exact-entry/interior-source integration;
+- GA-02/03 bounded indirect JSR;
+- GA-02/03 adjacent indirect JSR provenance;
+- GA-02/03 x GA-11 joint CALL-context / relocated-VBR integration;
+- GA-05/08 real pointer Review/Apply/Undo/Redo;
+- GA-12 durable real-Ghidra restart;
+- GA-12/15 real Program Agentic evidence;
+- GA-12 real mid-function restart;
+- GA-12 V2 native-JVM source restore;
+- GA-13 cross-JVM receipt/restart persistence.
+
+Each workflow keeps the exact Ghidra 12.1.4 archive SHA-256, Java 25 and its
+existing genuine-Ghidra assertions. The extraction root is fixed to
+`ghidra_12.1.4_PUBLIC` and verified by the wrapper executable before the
+shared network/retry helpers run. Both helper paths are workflow triggers.
+
+The GA-17 source contract now freezes **27** migrated genuine-Ghidra workflows.
+It requires the pinned archive, fixed isolated root, common network policy,
+bounded 429 retry helper, Java 25, helper triggers, absence of raw
+`gradlew buildExtension`, absence of `continue-on-error`, and each
+workflow's existing genuine-Ghidra success marker where that marker is part of
+the workflow contract. Retry remains limited to dependency-resolution HTTP 429;
+compiler, test, integrity and arbitrary failures remain immediate failures.
+
