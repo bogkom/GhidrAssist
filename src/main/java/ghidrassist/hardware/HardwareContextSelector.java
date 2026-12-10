@@ -307,10 +307,16 @@ public final class HardwareContextSelector {
         StringBuilder out=new StringBuilder(INTRO);
         int allowance=maxChars-END.length();
         // First reserve one source-scoped CS table when the user actually
-        // asks about CS registers or chip selects. Without this, the fast
-        // register-site path returns before all twelve conditional rows.
+        // asks about CS registers or chip selects. CSPAR queries also need
+        // enough room for the exact raw source row: the shared conditional
+        // table is useful context, but must never crowd out the instruction
+        // that supplied the CSPAR word.
+        boolean csparFocused=requested.contains("CSPAR0") ||
+            requested.contains("CSPAR1");
+        int sourceSiteReserve=csparFocused?900:200;
         String csTable=sourceScopedCsExcerpt(report,subject,
-            Math.min(3300,Math.max(0,allowance-out.length()-200)));
+            Math.min(3300,Math.max(0,
+                allowance-out.length()-sourceSiteReserve)));
         if(!csTable.isEmpty())out.append(csTable);
         if(!requested.isEmpty()) {
             // Scan every site BEFORE ranking any long function-local sections.
