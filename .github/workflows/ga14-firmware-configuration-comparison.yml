@@ -8,6 +8,7 @@ on:
     paths:
       - 'docs/ga14-firmware-configuration-comparison.md'
       - 'src/main/java/ghidrassist/hardware/HardwareFirmwareComparison.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareProfiles.java'
       - 'src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFactory.java'
       - 'src/main/java/ghidrassist/hardware/HardwareStartupEvidenceMerge.java'
       - 'src/test/java/ghidrassist/hardware/HardwareStartupEvidenceMergeSelfTest.java'
@@ -25,6 +26,7 @@ on:
     paths:
       - 'docs/ga14-firmware-configuration-comparison.md'
       - 'src/main/java/ghidrassist/hardware/HardwareFirmwareComparison.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareProfiles.java'
       - 'src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFactory.java'
       - 'src/main/java/ghidrassist/hardware/HardwareStartupEvidenceMerge.java'
       - 'src/test/java/ghidrassist/hardware/HardwareStartupEvidenceMergeSelfTest.java'
@@ -58,6 +60,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ga14"
           javac --release 21 -d "$RUNNER_TEMP/ga14" \
             src/main/java/ghidrassist/hardware/HardwareAnalysisRevision.java \
+            src/main/java/ghidrassist/hardware/HardwareProfiles.java \
             src/main/java/ghidrassist/hardware/HardwareStartupConfig.java \
             src/main/java/ghidrassist/hardware/HardwareStartupEvidenceMerge.java \
             src/test/java/ghidrassist/hardware/HardwareStartupEvidenceMergeSelfTest.java \
