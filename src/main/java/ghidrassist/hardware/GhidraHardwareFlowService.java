@@ -1231,6 +1231,10 @@ public final class GhidraHardwareFlowService {
                     break;
                 }
             }
+            java.util.Map<Long,HardwareDataflow.Step> sourceSteps=
+                new java.util.HashMap<>();
+            for(HardwareDataflow.Step step:steps)
+                sourceSteps.putIfAbsent(step.address,step);
             for(HardwareDataflow.Snapshot hit:result.snapshots) {
                 if(hit.kind!=HardwareDataflow.Kind.STORE_DIRECT &&
                         hit.kind!=HardwareDataflow.Kind.STORE_INDIRECT)continue;
@@ -1239,11 +1243,23 @@ public final class GhidraHardwareFlowService {
                 if(target==null &&
                         !(hit.kind==HardwareDataflow.Kind.STORE_INDIRECT &&
                           hit.effectiveAddress==null))continue;
+                Integer sourceLiteral=hit.writtenWord;
+                if(sourceLiteral==null && hit.writeBits==8) {
+                    HardwareDataflow.Step sourceStep=sourceSteps.get(hit.instruction);
+                    if(sourceStep!=null &&
+                            (sourceStep.kind==HardwareDataflow.Kind.STORE_DIRECT ||
+                             sourceStep.kind==HardwareDataflow.Kind.STORE_INDIRECT) &&
+                            sourceStep.writeBits==8 &&
+                            sourceStep.literalWord!=null &&
+                            sourceStep.literalWord>=0 &&
+                            sourceStep.literalWord<=0xff)
+                        sourceLiteral=sourceStep.literalWord;
+                }
                 cfgMmioSites.offer(new HardwareCfgWriteAudit.Site(
                     fun.getEntryPoint().getOffset(),hit.instruction,
                     target==null?"UNRESOLVED_ALIAS":target,
                     hit.effectiveAddress==null?-1L:hit.effectiveAddress,
-                    hit.indirect,hit.writeBits,hit.writtenWord,
+                    hit.indirect,hit.writeBits,sourceLiteral,
                     hit.priorMmCandidateMin,hit.priorMmCandidateMax,
                     hit.priorUnknownCall,hit.priorUnknownStore,
                     result.truncated || uncertainFlow));
