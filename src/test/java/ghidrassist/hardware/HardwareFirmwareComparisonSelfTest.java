@@ -233,11 +233,16 @@ public final class HardwareFirmwareComparisonSelfTest {
         var bounded=HardwareFirmwareComparison.compare(
             snap("/many-a",A,manyLeft,true,0,List.of(),true,0),
             snap("/many-b",B,manyRight,true,0,List.of(),true,0));
-        ok(bounded.exactCandidateChanges()==300 &&
+        ok(bounded.exactCandidateChanges()==0 &&
+            bounded.ambiguousChanges()==300 &&
             bounded.deltas().size()==HardwareFirmwareComparison.MAX_DELTA_ROWS &&
             bounded.omittedDeltas()==44 &&
+            bounded.deltas().stream().allMatch(d->
+                d.state()==HardwareFirmwareComparison.State.AMBIGUOUS_SOURCE_CHANGE &&
+                d.leftEvidence().contains("UNMODELED_REGISTER") &&
+                d.rightEvidence().contains("UNMODELED_REGISTER")) &&
             bounded.render().contains("BOUNDED DISPLAY"),
-            "large diff remains bounded with explicit omitted count");
+            "large unmodeled diff remains ambiguous and bounded with explicit omitted count");
 
         rejected(()->new HardwareFirmwareComparison.Snapshot(
             "/x","not-a-sha",LANG,"MC68332",0,List.of(),true,0,
