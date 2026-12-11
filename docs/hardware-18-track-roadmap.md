@@ -7386,3 +7386,34 @@ modeled function. It does not prove path feasibility, instruction execution,
 SWE=1, timeout timing, successful watchdog service, reset avoidance or live
 hardware state.
 
+## POST-ACCEPTANCE CHECKPOINT — GA-14 exact 8-bit register-source comparison (2026-12-11)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint extends detached GA-14
+comparison to exact, already-modeled 8-bit MC68332 initialization sources
+without widening startup/reset state or runtime hardware claims.
+
+- [PR #586](https://github.com/bogkom/GhidrAssist/pull/586), exact final HEAD
+  `960ad995f24560ee82288e61b4efbea25be757f7`, **76/76 pull-request
+  workflows SUCCESS**, squash-merged as
+  `dd967e28e8f5a9697520ea0f93986da821f4c17f`.
+  `HardwareStartupEvidenceMerge` now distinguishes exact
+  `FULL_BYTE_LITERAL_CANDIDATE` from the existing full-word class. GA-14
+  detached snapshots may compare both exact classes, while
+  `HardwareStartupConfig.Row.forStartup()` still forwards a literal only for
+  `FULL_WORD_LITERAL_CANDIDATE`; byte sources therefore do not become
+  RESET/startup configuration state. Production Analyze -> detached snapshot
+  -> comparison is exercised in real Ghidra 12.1.4 with differing SYPCR and
+  PORTF0 bytes in two Programs, alongside the existing SIMCR/CS/VBR evidence.
+  The first exact-head matrix exposed a real harness compile omission
+  (missing `HardwareStartupEvidenceMerge` import); the final HEAD includes
+  that fix. One later unrelated GA-02/03 job exhausted four bounded
+  dependency-resolution retries on Maven Central HTTP 429 before compilation;
+  only that failed job was rerun on the same HEAD and then passed full build
+  plus isolated real Ghidra, yielding the final 76/76 result.
+
+**Scope/limits:** an exact changed byte is a static candidate-source difference
+only. It does not prove execution, write-once acceptance, watchdog state,
+physical pin direction/logic, bus-control assertion, IRQ/MODCLK state or any
+live hardware behavior. Portable comparison remains read-only and
+Review/Apply authority is unchanged.
+
