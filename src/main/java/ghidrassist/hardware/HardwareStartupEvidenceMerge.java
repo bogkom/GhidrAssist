@@ -32,7 +32,8 @@ public final class HardwareStartupEvidenceMerge {
                     candidateRegister==null || candidateRegister.isBlank() ||
                     source==null || (widthBits!=0 && widthBits!=8 &&
                         widthBits!=16 && widthBits!=32) ||
-                    literalWord!=null && (literalWord<0 || literalWord>0xffff) ||
+                    literalWord!=null && (literalWord<0 || literalWord>0xffff ||
+                        widthBits==8 && literalWord>0xff) ||
                     registerAddress<0 && source!=Source.CFG_PCODE)
                 throw new IllegalArgumentException("Invalid source observation");
         }
