@@ -321,3 +321,23 @@ so this hardening does not reinterpret arbitrary historical names as documented
 MC68332 registers. It only prevents spelling variants of registers already
 known by the selected profile from fabricating source-only deltas.
 
+## Post-acceptance unmodeled-register exactness fence
+
+Detached snapshots intentionally continue to accept bounded legacy/unmodeled
+register labels for transport compatibility. Such rows are still compared by
+their retained name + address and can produce a visible source-evidence delta,
+but they can no longer qualify for `EXACT_CANDIDATE_CHANGE`.
+
+Exact register deltas now require that the register name resolves through the
+selected canonical MC68332 profile. This is necessary because an unmodeled
+label has no trusted profile width, canonical alias set or documented hardware
+semantics. Even one clean literal on each complete snapshot therefore remains
+`AMBIGUOUS_SOURCE_CHANGE` and is rendered with
+`[UNMODELED_REGISTER]` evidence.
+
+Known profile-backed registers retain the existing exact behavior when all
+other completeness/uncertainty requirements are satisfied. Portable v2
+snapshots remain format-compatible: legacy labels round-trip unchanged, but
+decode -> compare cannot promote their re-signed literals into exact modeled
+MC68332 configuration changes.
+
