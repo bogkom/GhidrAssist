@@ -578,12 +578,12 @@ public final class HardwareContextSelectorSelfTest {
                 {"TPU_CH1_P0","TPU_CH10_P0","TPU_CH11_P0","TPU_CH12_P0",
                     "TPU_CH13_P0","TPU_CH14_P0","TPU_CH15_P0"}}) {
             String target=family[0];
-            String focused=HardwareContextSelector.select(
+            String familyFocus=HardwareContextSelector.select(
                 combinedRegisterReport,"#hardware "+target,1800);
-            ok(focused.contains(registerPcs.get(target)),
+            ok(familyFocus.contains(registerPcs.get(target)),
                 "prefix-family focus lost requested site: "+target);
             for(int i=1;i<family.length;i++)
-                ok(!focused.contains(registerPcs.get(family[i])),
+                ok(!familyFocus.contains(registerPcs.get(family[i])),
                     "prefix-family focus leaked "+family[i]+" into "+target);
         }
 
