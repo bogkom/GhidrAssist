@@ -7322,3 +7322,35 @@ a non-429 code failure into PASS. The RAG work changes retrieval only; TPU/QSM
 rows remain geometry/static-source evidence with runtime peripheral state
 UNKNOWN. No new firmware writes, active TPU/QSM state, MM/CS state, ISR
 execution or physical pin behavior is inferred.
+
+## POST-ACCEPTANCE CHECKPOINT — SWSR source-order + bounded CFG refinement (2026-12-11)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint strengthens static
+MC68332 watchdog-service evidence only; it does not widen runtime hardware
+claims or Review/Apply authority.
+
+- [PR #582](https://github.com/bogkom/GhidrAssist/pull/582), exact HEAD
+  `c133d1d07515efcbcfbe41081be5cf1b626dca96`, **70/70 pull-request
+  workflows SUCCESS**, squash-merged as
+  `54ca0e9849eb33ac90d513850d1cce13c7b4afac`. Existing same-function
+  SWSR `$55->$AA` source-order candidates now receive a second, bounded
+  intraprocedural CFG classification through a dedicated structured channel:
+  `MAY_55_PRECEDE_AA`, `MAY_BOTH_DIRECTIONS_IN_CYCLE`,
+  `NO_55_TO_AA_PATH_IN_MODELED_CFG` or `UNKNOWN_CFG`. SWSR relations do
+  not enter startup/configuration evidence, the source-only configuration CSV,
+  function-role proposals or Review/Apply. Missing/stale relations, graph
+  gaps, unknown control flow and search limits never default positive.
+  The real Ghidra 12.1.4 fixture verifies the existing
+  `55 -> NOP -> AA` source function as one bounded
+  `MAY_55_PRECEDE_AA` candidate while the reversed `AA->$55` function
+  remains outside source-order candidate semantics. Two unrelated genuine
+  Ghidra jobs initially exhausted all four bounded dependency-resolution
+  retries on Maven Central HTTP 429 before compilation; only those failed jobs
+  were rerun on this same HEAD, and both then passed full build + real Ghidra,
+  giving the final 70/70 exact-head result.
+
+**Scope/limits:** even a bounded CFG MAY path is only static reachability in the
+modeled function. It does not prove path feasibility, instruction execution,
+SWE=1, timeout timing, successful watchdog service, reset avoidance or live
+hardware state.
+
