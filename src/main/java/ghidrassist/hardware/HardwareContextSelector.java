@@ -45,11 +45,11 @@ public final class HardwareContextSelector {
         return requested;
     }
 
-    private static String requestedRegisterInBody(String body,Set<String> requested) {
+    private static String registerInBody(String body) {
         Matcher matcher=REGISTER_TOKEN.matcher(body);
         while(matcher.find()) {
             String token=matcher.group().toUpperCase(Locale.ROOT);
-            if(requested.contains(token))return token;
+            if(REGISTER_VOCABULARY.contains(token))return token;
         }
         return null;
     }
@@ -330,8 +330,8 @@ public final class HardwareContextSelector {
                 Matcher site=SITE.matcher(line);
                 if(!site.matches())continue;
                 String body=site.group(3);
-                String register=requestedRegisterInBody(body,requested);
-                if(register==null)continue;
+                String register=registerInBody(body);
+                if(register==null || !requested.contains(register))continue;
                 String pc=site.group(1)!=null?site.group(1):site.group(2);
                 // Listing and P-code display the same address with different
                 // zero-padding (00002bca vs 0x002BCA). Normalize numerically
