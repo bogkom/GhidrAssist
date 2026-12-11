@@ -286,3 +286,19 @@ width is derived only for names that the selected canonical MC68332 profile
 already knows. This validation still does not authenticate snapshot authorship
 or prove source execution/live hardware state.
 
+## Post-acceptance canonical CPU32 language binding
+
+Detached comparison snapshots with the explicit `MC68332` profile now require
+the canonical Ghidra language identifier `68000:BE:32:CPU32`. Previously the
+snapshot constructor accepted any non-empty language string and comparison only
+required both sides to use the same string. Two re-signed portable files could
+therefore agree on an unrelated processor language while still claiming the
+MC68332 profile.
+
+The language/profile pair is now validated at snapshot construction, including
+portable decode after checksum recomputation. A re-signed snapshot that changes
+CPU32 to another language is rejected before evidence comparison. This is a
+schema/provenance consistency check only: it does not authenticate snapshot
+authorship, recompute the imported executable SHA-256, or prove that any static
+source candidate executed on hardware.
+
