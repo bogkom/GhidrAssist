@@ -63,7 +63,7 @@ public final class HardwareStartupEvidenceMergeSelfTest {
                 HardwareStartupEvidenceMerge.Status.FULL_BYTE_LITERAL_CANDIDATE &&
             byteRow.widthBits()==8 && byteRow.literalWord()==0xac &&
             byteRow.forStartup().word()==null &&
-            byteExact.unknownWrites()==0 &&
+            byteExact.uncertainWrites()==0 &&
             byteExact.markdown(true).contains("0xAC"),
             "matching full-byte source literal is retained for comparison but never becomes startup word state");
         var byteUnknown=HardwareStartupEvidenceMerge.reconcile(List.of(
