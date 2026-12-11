@@ -69,3 +69,27 @@ earlier path/symlink/version checks. This is a security/reliability
 improvement for **isolated GitHub Actions only**, not a production
 firmware, MCU or user-environment change. All new tests must pass on the
 exact PR commit before integration.
+
+## 2026-12-11 — four-attempt pure dependency-429 cool-down
+
+The repository-wide extension-build helper already retries only a fail-closed
+class of Maven/Gradle dependency-resolution HTTP 429 failures. A real PR run
+on 2026-12-11 demonstrated that three attempts could all fall inside the same
+short Maven Central throttle window: the build failed before compilation,
+while rerunning only that failed job later on the identical product SHA
+completed the full extension build and genuine Ghidra integration.
+
+The bounded policy is therefore extended from three attempts to four. Between
+pure 429 attempts the helper sleeps 15, 30 and 60 seconds respectively
+(105 seconds maximum cool-down before the fourth attempt). The extra attempt
+is available **only** after the same strict dependency-resolution 429
+classification. Compiler errors, failing tests, Gradle configuration errors,
+missing artifacts, authentication/authorization failures, TLS/PKIX failures
+and mixed 429+non-transient logs still fail immediately after one invocation.
+
+The deterministic no-network self-test records the stubbed sleep arguments.
+It requires normal recovery on attempt 2, late recovery only on attempt 4,
+persistent throttle failure after exactly four calls with sleeps `15 30 60`,
+and zero sleeps for every non-transient negative control. Wrapper SHA-256,
+Ghidra 12.1.4 installation path and GitHub-Actions isolation guards are
+unchanged.
