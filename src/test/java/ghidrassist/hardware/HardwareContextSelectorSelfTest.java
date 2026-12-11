@@ -530,6 +530,24 @@ public final class HardwareContextSelectorSelfTest {
             "CSPAR-focused bounded RAG must retain exact raw source alongside "+
             "bounded conditional CS context");
 
+        var completeProfile=HardwareProfiles.mc68332();
+        ok(completeProfile.registers.size()==237,
+            "profile-to-RAG vocabulary audit requires the complete 237-row MC68332 profile");
+        int vocabularyIndex=0;
+        for(HardwareProfiles.Register register:completeProfile.registers) {
+            String pc=String.format(java.util.Locale.ROOT,"%08X",0x1000+vocabularyIndex++);
+            String singleSite="- `"+pc+"` "+register.name+
+                " `0xFFFFFF` — WRITE SOURCE; GEOMETRY/STATIC SOURCE ONLY\n";
+            String direct=HardwareContextSelector.select(
+                singleSite,"#hardware "+register.name,1600);
+            ok(direct.contains("COMPLETE REPORT SCAN: requested registers") &&
+                direct.contains(register.name) &&
+                direct.contains(pc) &&
+                direct.contains("matched unique instruction/register sites=1"),
+                "every modeled MC68332 register must enter exact-site RAG by direct name: "+
+                    register.name);
+        }
+
         String genericCs=HardwareContextSelector.select(
             "# Generic CPU32 — no MC68332 profile\n", "#hardware CSBAR0",5000);
         ok(!genericCs.contains("CS TABLE SOURCE SNAPSHOT") &&
