@@ -162,6 +162,14 @@ jobs:
           if "var pair=concreteDevice?" not in source or "GENERIC CPU32 ADDRESS SURVEY ONLY" not in source:
               raise SystemExit("SWSR 55-AA semantics must require explicit MC68332 selection")
           selector=Path("src/main/java/ghidrassist/hardware/HardwareContextSelector.java").read_text()
+          if 'boolean tpuFocused=subject.toUpperCase(Locale.ROOT).contains("TPU");\n        if(tpuFocused)' in selector:
+              raise SystemExit("Direct TPU register names must not require a separate TPU keyword")
+          for token in ("Matcher tpuRegisters=TPU_REGISTERS.matcher(subject)",
+                        "tpuFocused=true",
+                        "Matcher qsmRegisters=QSM_REGISTERS.matcher(subject)",
+                        "qsmFocused=true"):
+              if token not in selector:
+                  raise SystemExit("Direct peripheral-register RAG focus contract missing: "+token)
           rag_tokens=("RSR","SWSR","PORTE[01]","DDRE","PEPAR","PORTF[01]","DDRF","PFPAR")
           for token in rag_tokens:
               if token not in selector:
