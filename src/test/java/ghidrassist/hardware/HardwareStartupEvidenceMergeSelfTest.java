@@ -73,6 +73,12 @@ public final class HardwareStartupEvidenceMergeSelfTest {
                 HardwareStartupEvidenceMerge.Status.UNKNOWN_VALUE_OR_WIDTH &&
             byteUnknown.rows().get(0).literalWord()==null,
             "unknown byte source cannot be overwritten by one known byte literal");
+        boolean wideByteRejected=false;
+        try {
+            site(29,0xfffa21,"SYPCR",cfg,true,8,0x1ac,false);
+        } catch(IllegalArgumentException expected) {wideByteRejected=true;}
+        ok(wideByteRejected,
+            "8-bit source candidate cannot carry a literal wider than one byte");
 
         var unresolved=HardwareStartupEvidenceMerge.reconcile(List.of(
             site(30,0xfffa00,"SIMCR",direct,false,0,null,false),
