@@ -162,6 +162,27 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
         rejected(()->HardwareFirmwareSnapshotCodec.decode(resignedMixedCase),
             "re-signed portable snapshot cannot encode a known register under non-canonical case");
 
+        var legacyUnknownLeft=snapshot(
+            List.of(reg(0x500,0x520,"LEGACY_REG",0xff0000,0x1111,false)),
+            List.of(),List.of());
+        var legacyUnknownRight=snapshot(
+            List.of(reg(0x600,0x620,"LEGACY_REG",0xff0000,0x2222,false)),
+            List.of(),List.of());
+        var portableLegacyLeft=HardwareFirmwareSnapshotCodec.decode(
+            HardwareFirmwareSnapshotCodec.encode(legacyUnknownLeft));
+        var portableLegacyRight=HardwareFirmwareSnapshotCodec.decode(
+            HardwareFirmwareSnapshotCodec.encode(legacyUnknownRight));
+        var portableLegacyDiff=HardwareFirmwareComparison.compare(
+            portableLegacyLeft,portableLegacyRight);
+        ok(portableLegacyDiff.exactCandidateChanges()==0 &&
+                portableLegacyDiff.ambiguousChanges()==1 &&
+                portableLegacyDiff.deltas().size()==1 &&
+                portableLegacyDiff.deltas().get(0).leftEvidence()
+                    .contains("UNMODELED_REGISTER") &&
+                portableLegacyDiff.deltas().get(0).rightEvidence()
+                    .contains("UNMODELED_REGISTER"),
+            "portable unmodeled register literals remain ambiguous after canonical round-trip");
+
         String languageToken="\t"+text(LANG)+"\tMC68332\t";
         ok(encoded.contains(languageToken),
             "fixture must contain canonical CPU32 language/profile metadata");
