@@ -106,6 +106,16 @@ public final class HardwareWatchdogServiceEvidenceSelfTest {
             "disconnected modeled CFG does not become a service path");
         ok(HardwareWatchdogServiceEvidence.cfgPathEvidence(cfgPair,List.of(
             new HardwareCfgStorePaths.Pair(0x100,0x100,0x108,"SWSR","SWSR",
+                HardwareCfgStorePaths.Relationship.B_MAY_PRECEDE_A,false)))==
+            HardwareWatchdogServiceEvidence.CfgPathEvidence.NO_55_TO_AA_PATH_IN_MODELED_CFG,
+            "reverse-only modeled path does not become a 55-to-AA path");
+        ok(HardwareWatchdogServiceEvidence.cfgPathEvidence(cfgPair,List.of(
+            new HardwareCfgStorePaths.Pair(0x100,0x100,0x108,"SWSR","SWSR",
+                HardwareCfgStorePaths.Relationship.SEARCH_LIMIT_UNKNOWN,false)))==
+            HardwareWatchdogServiceEvidence.CfgPathEvidence.UNKNOWN_CFG,
+            "bounded search limit remains UNKNOWN");
+        ok(HardwareWatchdogServiceEvidence.cfgPathEvidence(cfgPair,List.of(
+            new HardwareCfgStorePaths.Pair(0x100,0x100,0x108,"SWSR","SWSR",
                 HardwareCfgStorePaths.Relationship.A_MAY_PRECEDE_B,true)))==
             HardwareWatchdogServiceEvidence.CfgPathEvidence.UNKNOWN_CFG,
             "unknown function control flow dominates apparent may-path");
