@@ -103,6 +103,23 @@ public final class HardwareFirmwareComparisonSelfTest {
             diff.render().contains("import metadata"),
             "render keeps static/runtime and SHA provenance boundaries");
 
+        var byteLeft=snap("/byte-left",A,
+            List.of(reg(0x180,"SYPCR",0xfffa21,0xac,false)),
+            true,0,List.of(),true,0);
+        var byteRight=snap("/byte-right",B,
+            List.of(reg(0x280,"SYPCR",0xfffa21,0xad,false)),
+            true,0,List.of(),true,0);
+        var byteDiff=HardwareFirmwareComparison.compare(byteLeft,byteRight);
+        ok(byteDiff.exactCandidateChanges()==1 &&
+            byteDiff.ambiguousChanges()==0 &&
+            byteDiff.deltas().size()==1 &&
+            byteDiff.deltas().get(0).identity().startsWith("SYPCR@") &&
+            byteDiff.deltas().get(0).state()==
+                HardwareFirmwareComparison.State.EXACT_CANDIDATE_CHANGE &&
+            byteDiff.deltas().get(0).leftEvidence().contains("0x00AC") &&
+            byteDiff.deltas().get(0).rightEvidence().contains("0x00AD"),
+            "exact full-byte SYPCR source change must survive detached comparison");
+
         var conflict=snap("/conflict",B,
             List.of(
                 reg(0x200,"SIMCR",0xfffa00,0x40ca,false),
