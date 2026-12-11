@@ -7,7 +7,7 @@ public final class HardwareFirmwareComparisonSelfTest {
     private HardwareFirmwareComparisonSelfTest() {}
     private static final String A="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     private static final String B="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-    private static final String LANG="68000:BE:32:CPU32";
+    private static final String LANG=HardwareFirmwareComparison.MC68332_LANGUAGE;
 
     private static void ok(boolean value,String reason) {
         if(!value)throw new AssertionError(reason);
@@ -268,11 +268,14 @@ public final class HardwareFirmwareComparisonSelfTest {
                     reg(0x100,"SIMCR",0xfffa00,0x40ca,false)),
             true,0,List.of(),true,0),
             "duplicate source identity rejected");
-        rejected(()->HardwareFirmwareComparison.compare(base,
-            new HardwareFirmwareComparison.Snapshot(
-                "/other",B,"x86:LE:64:default","MC68332",0,
-                List.of(),true,0,List.of(),true,0)),
-            "different Ghidra languages not compared");
+        rejected(()->new HardwareFirmwareComparison.Snapshot(
+            "/other",B,"x86:LE:64:default","MC68332",0,
+            List.of(),true,0,List.of(),true,0),
+            "MC68332 snapshot cannot claim a non-CPU32 Ghidra language");
+        rejected(()->new HardwareFirmwareComparison.Snapshot(
+            "/other",B,"68000:BE:32:68020","MC68332",0,
+            List.of(),true,0,List.of(),true,0),
+            "MC68332 snapshot requires the exact canonical CPU32 language ID");
 
         System.out.println("GA-14 firmware configuration comparison: PASS");
     }
