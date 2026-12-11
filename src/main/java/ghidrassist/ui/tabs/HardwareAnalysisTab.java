@@ -1181,6 +1181,7 @@ public final class HardwareAnalysisTab extends JPanel {
         String name=selected.getName();
         if(!name.toLowerCase(java.util.Locale.ROOT).endsWith(".ghfs"))
             selected=new File(selected.getParentFile(),name+".ghfs");
+        boolean replaceExisting=selected.exists();
         if(selected.isFile() && JOptionPane.showConfirmDialog(this,
                 "Replace existing snapshot?\n"+selected.getAbsolutePath(),
                 "Confirm snapshot export",JOptionPane.YES_NO_OPTION)!=
@@ -1191,8 +1192,9 @@ public final class HardwareAnalysisTab extends JPanel {
             return;
         }
         try {
-            Files.writeString(selected.toPath(),encoded,StandardCharsets.UTF_8);
-            status.setText("Portable GA-14 snapshot saved: "+
+            ghidrassist.hardware.HardwareFirmwareSnapshotFileWriter.write(
+                selected.toPath(),encoded,replaceExisting);
+            status.setText("Portable GA-14 snapshot saved atomically: "+
                 shortSha(snapshot.executableSha256())+
                 ". Checksum protects transport bytes, not source authenticity.");
         } catch(Exception error) {
