@@ -7231,3 +7231,52 @@ values, queue/parameter contents, active TPU/QSM/TPURAM/SIM state, instruction
 execution, active MM, physical CS/pin behavior or successful watchdog service.
 The raw source-only configuration CSV remains `NEVER_AUTO_APPLY`; the stronger
 startup/configuration view excludes protocol/geometry evidence.
+
+## POST-ACCEPTANCE CHECKPOINT — GA-17 bounded dependency retry + complete register-name RAG (2026-12-11)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint records CI reliability
+hardening and focused retrieval completeness only; it does not widen runtime
+hardware claims or Review/Apply authority.
+
+- PR #570, exact HEAD `8223f4f7476ed3f0e7638e8308ac251f217e91bf`,
+  **8/8 pull-request workflows SUCCESS**, squash-merged as
+  `ff5044f9e60213c2561959b3cded9fb2d599a31e`. Five more genuine-Ghidra
+  extension builds use the bounded dependency-HTTP-429 retry helper.
+- PR #571, exact HEAD `755effeba34e761455b5741d31c81e52178893db`,
+  **12/12 SUCCESS**, squash-merged as
+  `de6b6fd08c20f482183423df9aecf89a0de92ec8`. Ten additional genuine-Ghidra
+  builds were migrated to the same pinned retry policy.
+- PR #572, exact HEAD `98815b725aa44b9f2c20f2ae52792496276965ca`,
+  **6/6 SUCCESS**, squash-merged as
+  `d9bb52d206691b1cf6a1b4eff38aec7fb7916697`. Four core extension/GUI
+  builds now share the bounded 429 policy.
+- PR #573, exact HEAD `50f2a124337a2afbbdf93389c089ec23761748e4`,
+  **7/7 SUCCESS**, squash-merged as
+  `b8d0eefd8edd3b535f63dc1b620882a71b9a8d27`. Persistence/package/release
+  extension builds were migrated without weakening non-network failures.
+- PR #574, exact HEAD `310a9f1a40bb66512a5ab753ef4f7bb4af7312e1`,
+  **8/8 SUCCESS**, squash-merged as
+  `dd149e17d7d1dc95b829127759ac45c9fd8d9d54`. GA-17 now dynamically
+  audits every extension-build workflow for the pinned helper rather than
+  freezing a manually maintained workflow count.
+- PR #575, exact HEAD `359025e12ec3712580c7aff87b2b3baa68045e07`,
+  **44/44 SUCCESS**, squash-merged as
+  `44f66c99d402ccf191547bcf18d440985fc357a8`. The helper now retries only
+  a pure dependency-resolution HTTP 429 class and fails closed if any mixed
+  compile/test/configuration/integrity error accompanies the 429 evidence.
+- PR #576, exact HEAD `13f1856a640c394595255542493fdc3057da6a3f`,
+  **33/33 SUCCESS**, squash-merged as
+  `56769be00640a188176a53e9cd7fa29b9f06b9aa`. Focused Hardware RAG no
+  longer requires a separate `TPU`/`QSM` keyword when the query already names
+  a modeled peripheral register. A dependency-free audit now requires all
+  **237/237 MC68332 profile rows** to enter the exact `COMPLETE REPORT SCAN`
+  path from `#hardware <register-name>`. Real Ghidra 12.1.4 adds CFSR0 and
+  direct CR15 checks. One GA-11 build initially exhausted its bounded retry
+  budget on Maven Central HTTP 429 before compilation; only that failed job
+  was rerun on the same HEAD and then passed full build + real Ghidra.
+
+**Scope/limits:** the retry work changes runner behavior only and never turns
+a non-429 code failure into PASS. The RAG work changes retrieval only; TPU/QSM
+rows remain geometry/static-source evidence with runtime peripheral state
+UNKNOWN. No new firmware writes, active TPU/QSM state, MM/CS state, ISR
+execution or physical pin behavior is inferred.
