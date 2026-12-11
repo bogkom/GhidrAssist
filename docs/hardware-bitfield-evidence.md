@@ -911,3 +911,27 @@ The real Ghidra 12.1.4 fixture adds a CFSR0 `MOVE.W` geometry source and
 requires `#hardware CFSR0 geometry` to return only that source without
 TPUMCR/parameter leakage; the existing CR15 fixture is also queried directly
 without a QSM keyword.
+
+## 2026-12-11 — bounded CFG refinement for SWSR 55-AA source pairs
+
+The existing SWSR source-order candidate is now refined with the same bounded
+intraprocedural CFG path model already used for static MMIO write relations.
+This is a second, strictly static evidence layer: source order remains the
+prerequisite, while the CFG relation is reported as `MAY_55_PRECEDE_AA`,
+`MAY_BOTH_DIRECTIONS_IN_CYCLE`, `NO_55_TO_AA_PATH_IN_MODELED_CFG`, or
+`UNKNOWN_CFG`. A missing/stale relation never defaults to a positive path.
+
+SWSR relations are carried through a dedicated structured channel and do not
+enter startup/configuration evidence, the source-only configuration CSV,
+function-role proposals, Review/Apply, or MM/CS consensus. Generic CPU32 still
+does not apply MC68332 55-AA service semantics.
+
+Even `MAY_55_PRECEDE_AA` proves only that the bounded modeled CFG contains a
+directed path between two static instruction addresses. It does not prove that
+the path is feasible at runtime, that either instruction executes, SWE=1,
+service-before-timeout timing, successful watchdog service, reset avoidance,
+or live hardware state. Unknown calls, computed flow, graph gaps and search
+limits keep the pair UNKNOWN. The real Ghidra 12.1.4 fixture requires the
+existing `55 -> NOP -> AA` source function to publish exactly one bounded
+`MAY_55_PRECEDE_AA` refinement while the reversed AA->55 function remains
+outside source-order candidate semantics.
