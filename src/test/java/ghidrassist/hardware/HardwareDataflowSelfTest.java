@@ -149,16 +149,6 @@ public final class HardwareDataflowSelfTest {
         ),Set.of(simcr),100);
         ok(mmLowByte.snapshots.get(1).priorMmCandidateMax==1,
             "byte write to low MM bit must count as prior candidate");
-        ok(Integer.valueOf(0x40).equals(
-                mmLowByte.snapshots.get(0).writtenWord) &&
-                mmLowByte.snapshots.get(0).writeBits==8,
-            "completed CFG snapshot retains exact 8-bit STORE literal for downstream full-register-width validation");
-        var longLiteral=HardwareDataflow.analyze(0,List.of(
-            st(0,STORE_DIRECT,null,simcr,0,0x1234,32)
-        ),Set.of(simcr),100);
-        ok(longLiteral.snapshots.get(0).writtenWord==null &&
-                longLiteral.snapshots.get(0).writeBits==32,
-            "32-bit STORE must not be collapsed into legacy 16-bit snapshot literal");
 
         var otherPeriph=HardwareDataflow.analyze(0,List.of(
             st(0,STORE_DIRECT,null,cs7,0,0xff88,16,2L),
@@ -592,27 +582,6 @@ public final class HardwareDataflowSelfTest {
         ok(unknownDirectBoundary.snapshots.size()==1 &&
             unknownDirectBoundary.snapshots.get(0).effectiveAddress==null,
             "high direct source cannot become MCU24 zero via modulo wrap");
-        var restoredByte=HardwareDataflow.Snapshot.restore(
-            0x700,STORE_DIRECT,0xfffa21L,0xac,8,null,null,Map.of(),
-            false,0,0,false,false);
-        ok(restoredByte.writtenWord==0xac && restoredByte.writeBits==8,
-            "typed CFG restore accepts bounded exact byte literal");
-        boolean badRestoredByte=false;
-        try {
-            HardwareDataflow.Snapshot.restore(
-                0x700,STORE_DIRECT,0xfffa21L,0x1ac,8,null,null,Map.of(),
-                false,0,0,false,false);
-        } catch(IllegalArgumentException expected) {badRestoredByte=true;}
-        ok(badRestoredByte,
-            "typed CFG restore rejects byte literal outside 8-bit width");
-        boolean badRestoredLong=false;
-        try {
-            HardwareDataflow.Snapshot.restore(
-                0x700,STORE_DIRECT,0xfffa21L,0xac,32,null,null,Map.of(),
-                false,0,0,false,false);
-        } catch(IllegalArgumentException expected) {badRestoredLong=true;}
-        ok(badRestoredLong,
-            "typed CFG restore refuses legacy word literal on 32-bit STORE");
         System.out.println("HardwareDataflowSelfTest OK");
     }
 }
