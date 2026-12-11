@@ -149,6 +149,18 @@ public final class HardwareDataflowSelfTest {
         ),Set.of(simcr),100);
         ok(mmLowByte.snapshots.get(1).priorMmCandidateMax==1,
             "byte write to low MM bit must count as prior candidate");
+        ok(mmLowByte.snapshots.get(0).writtenWord==null &&
+                mmLowByte.snapshots.get(0).writeBits==8,
+            "partial-width checkpoint snapshot keeps whole MMIO value UNKNOWN");
+        var byteSource=st(0,STORE_DIRECT,null,simcr+1,0,0x40,8,2L);
+        ok(Integer.valueOf(0x40).equals(
+                HardwareDataflow.sourceLiteralForAudit(
+                    byteSource,mmLowByte.snapshots.get(0))),
+            "non-durable audit may recover exact byte from the same source step");
+        var wrongByteSource=st(7,STORE_DIRECT,null,simcr+1,0,0x40,8);
+        ok(HardwareDataflow.sourceLiteralForAudit(
+                wrongByteSource,mmLowByte.snapshots.get(0))==null,
+            "audit byte cannot be borrowed from another source PC");
 
         var otherPeriph=HardwareDataflow.analyze(0,List.of(
             st(0,STORE_DIRECT,null,cs7,0,0xff88,16,2L),
