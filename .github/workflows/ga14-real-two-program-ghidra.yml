@@ -85,11 +85,14 @@ jobs:
           for key in (
               "ga14_two_program_distinct_sources",
               "ga14_two_program_register_delta",
+              "ga14_two_program_byte_register_delta",
               "ga14_two_program_vbr_delta",
               "ga14_source_scoped_cs_not_merged",
               "ga14_two_program_read_only",
           ):
               assert result[key] is True, key
+          assert "SYPCR@" in diff and "0x00AC" in diff and "0x00AD" in diff
+          assert "PORTF0@" in diff and "0x0081" in diff and "0x0001" in diff
           assert "CHIP_SELECT_WINDOW" in diff
           assert "source=" in diff
           assert "range=" in diff
