@@ -582,6 +582,8 @@ public final class CodeBrowserMmioMain {
                 .getAddress(0x1d0);
             Address tpuParameterSite=first.getAddressFactory().getDefaultAddressSpace()
                 .getAddress(0x1e0);
+            Address tpuCfsr0Site=first.getAddressFactory().getDefaultAddressSpace()
+                .getAddress(0x310);
             Address qsmControlSite=first.getAddressFactory().getDefaultAddressSpace()
                 .getAddress(0x200);
             Address qspiControlSite=first.getAddressFactory().getDefaultAddressSpace()
@@ -745,6 +747,18 @@ public final class CodeBrowserMmioMain {
                         tpuParameterSite,tpuParameterSite.add(9)),
                     ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
                     "Failed to create synthetic final TPU parameter geometry function");
+                require(new DisassembleCommand(tpuCfsr0Site,null,false)
+                    .applyTo(first,TaskMonitor.DUMMY),
+                    "Failed to disassemble synthetic CFSR0 geometry MOVE.W");
+                require(new DisassembleCommand(tpuCfsr0Site.add(8),null,false)
+                    .applyTo(first,TaskMonitor.DUMMY),
+                    "Failed to disassemble synthetic CFSR0 RTS");
+                require(first.getFunctionManager().createFunction(
+                    "FUN_00000310",tpuCfsr0Site,
+                    new ghidra.program.model.address.AddressSet(
+                        tpuCfsr0Site,tpuCfsr0Site.add(9)),
+                    ghidra.program.model.symbol.SourceType.ANALYSIS)!=null,
+                    "Failed to create synthetic CFSR0 geometry function");
                 Address[] tpuRamSites={tramMcrSite,tramTstSite,tramBarSite};
                 String[] tpuRamNames={"TRAMMCR","TRAMTST","TRAMBAR"};
                 for(int tramIndex=0;tramIndex<tpuRamSites.length;tramIndex++) {
@@ -1351,8 +1365,11 @@ public final class CodeBrowserMmioMain {
                     s.register.equals("TPUMCR") && s.write) &&
                     scan.sites.stream().anyMatch(s->
                     s.pc.equals(tpuParameterSite) &&
-                    s.register.equals("TPU_CH15_P7") && s.write),
-                "Read-only scanner did not retain both TPU geometry fixture references");
+                    s.register.equals("TPU_CH15_P7") && s.write) &&
+                    scan.sites.stream().anyMatch(s->
+                    s.pc.equals(tpuCfsr0Site) &&
+                    s.register.equals("CFSR0") && s.write),
+                "Read-only scanner did not retain TPU control/parameter/CFSR0 geometry references");
             require(scan.detailsMarkdown.contains(
                     "TPU register/parameter geometry source references") &&
                     scan.detailsMarkdown.contains(
@@ -1399,6 +1416,26 @@ public final class CodeBrowserMmioMain {
                     tpuParamRag.contains("access UNKNOWN") &&
                     !tpuParamRag.contains(tpuControlSite.toString()),
                 "Focused real-Ghidra TPU parameter RAG lost source isolation");
+            String cfsr0Line=scan.detailsMarkdown.lines()
+                .filter(line->line.contains(tpuCfsr0Site.toString()) &&
+                    line.contains("CFSR0"))
+                .findFirst().orElseThrow(()->
+                    new AssertionError("CFSR0 geometry source line missing"));
+            require(cfsr0Line.contains("width 16") &&
+                    cfsr0Line.contains("access SUPERVISOR") &&
+                    cfsr0Line.contains("D-30 (PDF page 244)") &&
+                    cfsr0Line.contains("GEOMETRY ONLY") &&
+                    cfsr0Line.contains("runtime TPU state UNKNOWN"),
+                "CFSR0 source was promoted beyond geometry: "+cfsr0Line);
+            String cfsr0DirectRag=ghidrassist.hardware.HardwareContextSelector.select(
+                scan.markdown,"#hardware CFSR0 geometry",2800);
+            require(cfsr0DirectRag.contains(tpuCfsr0Site.toString()) &&
+                    cfsr0DirectRag.contains("CFSR0") &&
+                    cfsr0DirectRag.contains("D-30 (PDF page 244)") &&
+                    cfsr0DirectRag.contains("runtime TPU state UNKNOWN") &&
+                    !cfsr0DirectRag.contains(tpuControlSite.toString()) &&
+                    !cfsr0DirectRag.contains(tpuParameterSite.toString()),
+                "Direct real-Ghidra CFSR0 query did not enter focused TPU-register RAG");
             require(scan.sites.stream().anyMatch(s->
                     s.pc.equals(qsmControlSite) &&
                     s.register.equals("QSMCR") && s.write) &&
@@ -1475,6 +1512,14 @@ public final class CodeBrowserMmioMain {
                     !qsmQueueRag.contains(qsmControlSite.toString()) &&
                     !qsmQueueRag.contains(qspiControlSite.toString()),
                 "Focused real-Ghidra CR15 queue geometry RAG lost source isolation");
+            String qsmQueueDirectRag=ghidrassist.hardware.HardwareContextSelector.select(
+                scan.markdown,"#hardware CR15 geometry",2800);
+            require(qsmQueueDirectRag.contains(qsmQueueSite.toString()) &&
+                    qsmQueueDirectRag.contains("CR15") &&
+                    qsmQueueDirectRag.contains("queue content") &&
+                    !qsmQueueDirectRag.contains(qsmControlSite.toString()) &&
+                    !qsmQueueDirectRag.contains(qspiControlSite.toString()),
+                "Direct real-Ghidra CR15 query did not enter focused QSM-register RAG");
             require(scan.sites.stream().anyMatch(s->
                     s.pc.equals(tramMcrSite) && s.register.equals("TRAMMCR") && s.write) &&
                     scan.sites.stream().anyMatch(s->
@@ -1654,7 +1699,7 @@ public final class CodeBrowserMmioMain {
                     " (retained internally"),
                 "SIM auxiliary rows leaked into Other reference count");
             java.util.Set<String> geometryOnlyRegisters=java.util.Set.of(
-                "TPUMCR","TPU_CH15_P7","QSMCR","SPCR0","CR15","TRAMMCR","TRAMTST",
+                "TPUMCR","TPU_CH15_P7","CFSR0","QSMCR","SPCR0","CR15","TRAMMCR","TRAMTST",
                 "SIMTR","SIMTRE","TSTMSRA","TSTMSRB","TSTSC","TSTRC","CREG","DREG","PORTC");
             require(scan.startupEvidence.rows().stream().noneMatch(row->
                     geometryOnlyRegisters.contains(row.candidateRegister())),
@@ -1664,7 +1709,8 @@ public final class CodeBrowserMmioMain {
                 "TRAMBAR initialization evidence was incorrectly removed with TPURAM geometry");
             java.util.Set<Long> geometryOnlyFunctions=new java.util.LinkedHashSet<>(
                 java.util.List.of(tpuControlSite.getOffset(),
-                    tpuParameterSite.getOffset(),qsmControlSite.getOffset(),
+                    tpuParameterSite.getOffset(),tpuCfsr0Site.getOffset(),
+                    qsmControlSite.getOffset(),
                     qspiControlSite.getOffset(),qsmQueueSite.getOffset(),
                     tramMcrSite.getOffset(),tramTstSite.getOffset()));
             for(long auxPc:simAuxSiteOffsets)geometryOnlyFunctions.add(auxPc);
@@ -1676,6 +1722,7 @@ public final class CodeBrowserMmioMain {
             result.addProperty("synthetic_tpuram_geometry_sources_sourced",true);
             result.addProperty("synthetic_cspar_source_rows_sourced",true);
             result.addProperty("synthetic_qsm_geometry_sources_sourced",true);
+            result.addProperty("synthetic_direct_peripheral_register_rag",true);
             result.addProperty("synthetic_tpu_geometry_sources_sourced",true);
             result.addProperty("synthetic_swsr_service_source_sourced",true);
             result.addProperty("synthetic_rsr_read_reference_sourced",true);
