@@ -694,7 +694,7 @@ public final class HardwareInventoryService {
           .append(vbrEvidence).append("\n");
         md.append("## Important limitations\n\n")
           .append("1. Site order is address order, **not a proven execution trace**. Last-write-wins cannot be assumed across branches/calls.\n")
-          .append("2. No constant propagation across register pointers, indirect writes, loops or interprocedural paths. Unknown writes invalidate values.\n")
+          .append("2. The direct Listing table above does not itself propagate values. Separate bounded CFG/P-code and interprocedural analyses recover some register-pointer, indirect-STORE and CALL provenance, but unknown aliases, loops, truncated graphs and unresolved flows remain UNKNOWN; missing recovered evidence is not proof of no write.\n")
           .append("3. CSBAR gives only a *potential* window. CSOR, CSPAR, MM, CPU function codes, exception/boot state, bus wiring and external device presence remain separate requirements.\n")
           .append("4. VBR is a CPU control register; read separate VBR analysis. A register address match is not proof of a particular physical MCU.\n")
           .append("5. This report is usable as RAG context with uncertainty preserved; do not automatically rename functions, set memory blocks or program any u-Link NT address from it.\n");
