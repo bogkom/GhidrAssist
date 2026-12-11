@@ -26,9 +26,10 @@ if [[ ! -f "$wrapper" || ! -x "$wrapper" || -L "$wrapper" ||
 fi
 log="$(mktemp "${RUNNER_TEMP%/}/ghidrassist-ga17-gradle.XXXXXXXX")"
 trap 'rm -f -- "$log"' EXIT
-for attempt in 1 2 3; do
+max_attempts=4
+for attempt in $(seq 1 "$max_attempts"); do
   : > "$log"
-  echo "GA-17: isolated pinned Gradle buildExtension attempt $attempt/3"
+  echo "GA-17: isolated pinned Gradle buildExtension attempt $attempt/$max_attempts"
   if "$wrapper" --no-daemon buildExtension 2>&1 | tee "$log"; then
     exit 0
   fi
@@ -42,13 +43,16 @@ for attempt in 1 2 3; do
     echo "GA-17: build failed for reasons other than isolated dependency HTTP 429; no retry" >&2
     exit 1
   fi
-  if ((attempt==3)); then
-    echo "GA-17: dependency HTTP 429 persisted after three bounded attempts" >&2
+  if ((attempt==max_attempts)); then
+    echo "GA-17: dependency HTTP 429 persisted after $max_attempts bounded attempts" >&2
     exit 1
   fi
   echo "GA-17: confirmed transient dependency HTTP 429; retrying same pinned build" >&2
-  # Real network backoff only on an explicit dependency 429; a test harness
-  # stubs sleep via PATH so deterministic tests do not wait or use the network.
-  sleep "$((attempt*12))"
+  # Real network backoff only on an explicit dependency 429. Use a bounded
+  # exponential cool-down so one short Maven Central throttle window does not
+  # force a manual workflow rerun. A test harness stubs sleep via PATH so
+  # deterministic tests do not wait or use the network.
+  delay="$((15 << (attempt-1)))"
+  sleep "$delay"
 done
 exit 1
