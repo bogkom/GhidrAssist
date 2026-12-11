@@ -12,7 +12,7 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
     private HardwareFirmwareSnapshotCodecSelfTest() {}
     private static final String A=
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-    private static final String LANG="68000:BE:32:CPU32";
+    private static final String LANG=HardwareFirmwareComparison.MC68332_LANGUAGE;
     private static final String LOCAL_PATH="/Project/Firmware A";
 
     private static void ok(boolean value,String reason) {
@@ -157,6 +157,15 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
             sypcrToken,"\t"+text("SYPCR")+"\tfffa23\tac\t"));
         rejected(()->HardwareFirmwareSnapshotCodec.decode(resignedWrongAddress),
             "re-signed portable snapshot cannot move known SYPCR off canonical MM aliases");
+
+        String languageToken="\t"+text(LANG)+"\t"+text("MC68332")+"\t";
+        ok(encoded.contains(languageToken),
+            "fixture must contain canonical CPU32 language/profile metadata");
+        String resignedWrongLanguage=signPayload(payload(encoded).replace(
+            languageToken,"\t"+text("x86:LE:64:default")+"\t"+
+                text("MC68332")+"\t"));
+        rejected(()->HardwareFirmwareSnapshotCodec.decode(resignedWrongLanguage),
+            "re-signed MC68332 snapshot cannot replace CPU32 with another language");
 
         String tampered=encoded.replace("\t40ca\t","\t4848\t");
         rejected(()->HardwareFirmwareSnapshotCodec.decode(tampered),
