@@ -22,19 +22,37 @@ public final class HardwareContextSelector {
     private static final Pattern TERMS=Pattern.compile("(?iu)[a-z0-9_]{3,}");
     private static final Set<String> STOP=Set.of("the","and","for","with","czy","jak","gdzie",
         "oraz","tego","firmware","ghidra","adres","ktore","which","from","where","what");
-    private static final Pattern REGISTERS=Pattern.compile(
-        "(?iu)\\b(SIMCR|SIMTR|SIMTRE|SYNCR|SYPCR|RSR|SWSR|"+
-        "TSTMSRA|TSTMSRB|TSTSC|TSTRC|CREG|DREG|PORTC|"+
-        "PORTE[01]|DDRE|PEPAR|PORTF[01]|DDRF|PFPAR|"+
-        "CSPAR\\d?|CSBAR(?:BT|\\d+)?|CSOR(?:BT|\\d+)?|"+
-        "TRAMBAR|TRAMMCR|TRAMTST|QSMCR|TPUMCR|PITR|PICR|VBR)\\b");
-    private static final Pattern TPU_REGISTERS=Pattern.compile(
-        "(?iu)\\b(TPUMCR|TCR|DSCR|DSSR|TICR|CIER|CFSR[0-3]|HSQR[01]|"+
-        "HSRR[01]|CPR[01]|CISR|LR|SGLR|DCNR|TPU_CH(?:[0-9]|1[0-5])_P[0-7])\\b");
-    private static final Pattern QSM_REGISTERS=Pattern.compile(
-        "(?iu)\\b(QSMCR|QTEST|QILR|QIVR|SCCR[01]|SCSR|SCDR|PORTQS|PQSPAR|DDRQS|"+
-        "SPCR[0-3]|SPSR|RR(?:[0-9]|1[0-5])|TR(?:[0-9]|1[0-5])|"+
-        "CR(?:[0-9]|1[0-5]))\\b");
+    private static final Pattern REGISTER_TOKEN=Pattern.compile(
+        "(?iu)\\b[A-Z][A-Z0-9_]{1,63}\\b");
+    private static final Set<String> REGISTER_VOCABULARY=registerVocabulary();
+
+    private static Set<String> registerVocabulary() {
+        LinkedHashSet<String> names=new LinkedHashSet<>();
+        for(HardwareProfiles.Register register:HardwareProfiles.mc68332().registers)
+            names.add(register.name.toUpperCase(Locale.ROOT));
+        // CPU control register, not part of the memory-mapped MC68332 profile.
+        names.add("VBR");
+        return Set.copyOf(names);
+    }
+
+    private static Set<String> requestedRegisters(String text) {
+        LinkedHashSet<String> requested=new LinkedHashSet<>();
+        Matcher matcher=REGISTER_TOKEN.matcher(text==null?"":text);
+        while(matcher.find()) {
+            String token=matcher.group().toUpperCase(Locale.ROOT);
+            if(REGISTER_VOCABULARY.contains(token))requested.add(token);
+        }
+        return requested;
+    }
+
+    private static String registerInBody(String body) {
+        Matcher matcher=REGISTER_TOKEN.matcher(body);
+        while(matcher.find()) {
+            String token=matcher.group().toUpperCase(Locale.ROOT);
+            if(REGISTER_VOCABULARY.contains(token))return token;
+        }
+        return null;
+    }
     private static final Pattern FIELD_CITATION=Pattern.compile(
         "(?iu)^\\|\\s*(SIMCR|SYNCR)\\s*\\|\\s*[A-Z0-9_]+\\s*\\|");
     private static final Pattern SITE=Pattern.compile(
@@ -288,22 +306,7 @@ public final class HardwareContextSelector {
             if(!STOP.contains(word))keywords.add(word);
         }
 
-        Set<String> requested=new LinkedHashSet<>();
-        Matcher registers=REGISTERS.matcher(subject);
-        while(registers.find())requested.add(registers.group(1).toUpperCase(Locale.ROOT));
-        boolean tpuFocused=subject.toUpperCase(Locale.ROOT).contains("TPU");
-        Matcher tpuRegisters=TPU_REGISTERS.matcher(subject);
-        while(tpuRegisters.find()) {
-            requested.add(tpuRegisters.group(1).toUpperCase(Locale.ROOT));
-            tpuFocused=true;
-        }
-        boolean qsmFocused=subject.toUpperCase(Locale.ROOT).matches(
-            ".*\\b(QSM|SCI|QSPI|QUEUE)\\b.*");
-        Matcher qsmRegisters=QSM_REGISTERS.matcher(subject);
-        while(qsmRegisters.find()) {
-            requested.add(qsmRegisters.group(1).toUpperCase(Locale.ROOT));
-            qsmFocused=true;
-        }
+        Set<String> requested=requestedRegisters(subject);
         StringBuilder out=new StringBuilder(INTRO);
         int allowance=maxChars-END.length();
         // First reserve one source-scoped CS table when the user actually
@@ -327,17 +330,7 @@ public final class HardwareContextSelector {
                 Matcher site=SITE.matcher(line);
                 if(!site.matches())continue;
                 String body=site.group(3);
-                Matcher rm=REGISTERS.matcher(body);
-                String register=null;
-                if(rm.find())register=rm.group(1).toUpperCase(Locale.ROOT);
-                if((register==null || !requested.contains(register)) && tpuFocused) {
-                    Matcher tm=TPU_REGISTERS.matcher(body);
-                    if(tm.find())register=tm.group(1).toUpperCase(Locale.ROOT);
-                }
-                if((register==null || !requested.contains(register)) && qsmFocused) {
-                    Matcher qm=QSM_REGISTERS.matcher(body);
-                    if(qm.find())register=qm.group(1).toUpperCase(Locale.ROOT);
-                }
+                String register=registerInBody(body);
                 if(register==null || !requested.contains(register))continue;
                 String pc=site.group(1)!=null?site.group(1):site.group(2);
                 // Listing and P-code display the same address with different
