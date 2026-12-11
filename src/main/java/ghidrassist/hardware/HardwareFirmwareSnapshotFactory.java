@@ -31,15 +31,19 @@ public final class HardwareFirmwareSnapshotFactory {
             new ArrayList<>();
         for(HardwareStartupEvidenceMerge.Row row:report.startupEvidence.rows()) {
             if(!row.possibleWrite())continue;
-            boolean exactLiteral=row.status()==
+            boolean completeLiteral=row.status()==
                     HardwareStartupEvidenceMerge.Status.FULL_BYTE_LITERAL_CANDIDATE ||
                 row.status()==
                     HardwareStartupEvidenceMerge.Status.FULL_WORD_LITERAL_CANDIDATE;
-            Integer literal=exactLiteral?row.literalWord():null;
+            boolean canonicalWidth=
+                HardwareFirmwareComparison.sourceWidthMatchesCanonicalRegister(
+                    row.candidateRegister(),row.widthBits());
+            Integer literal=completeLiteral?row.literalWord():null;
             registers.add(new HardwareFirmwareComparison.RegisterObservation(
                 row.function(),row.pc(),row.candidateRegister(),
                 row.registerAddress(),literal,true,
-                row.conditionalOrUncertain() || !exactLiteral));
+                row.conditionalOrUncertain() || !completeLiteral ||
+                    !canonicalWidth));
         }
 
         boolean registerComplete=report.cfgSourceComplete &&
