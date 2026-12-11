@@ -774,9 +774,13 @@ public final class HardwareDataflow {
                 Long effective=resolve(step,before);
                 State after=transfer(step,before,targets);
                 Long value=knownStoreValue(step,before);
-                Integer fullStoreLiteral=value==null?null:
-                    step.writeBits==8?(int)(value&0xff):
-                    step.writeBits==16?(int)(value&0xffff):null;
+                Integer fullStoreLiteral=null;
+                if(value!=null) {
+                    if(step.writeBits==8)
+                        fullStoreLiteral=Integer.valueOf((int)(value&0xff));
+                    else if(step.writeBits==16)
+                        fullStoreLiteral=Integer.valueOf((int)(value&0xffff));
+                }
                 found.add(new Snapshot(step,effective,fullStoreLiteral,
                     before,after));
             }
