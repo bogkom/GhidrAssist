@@ -40,7 +40,8 @@ public final class HardwareFirmwareComparison {
     public enum Kind {
         CHIP_SELECT_WORD,
         CHIP_SELECT_WINDOW,
-        PERIPHERAL_WORD,
+        PERIPHERAL_REGISTER,
+        UNMODELED_REGISTER_SOURCE,
         VBR_BASE
     }
 
@@ -266,9 +267,11 @@ public final class HardwareFirmwareComparison {
         String identity() {
             return register+"@"+hex(address,6);
         }
-        Kind kind() {
+        Kind kind(boolean modeledMc68332Register) {
+            if(!modeledMc68332Register)
+                return Kind.UNMODELED_REGISTER_SOURCE;
             return register.matches("CS(?:PAR[01]|BAR(?:BT|10|[0-9])|OR(?:BT|10|[0-9]))") ?
-                Kind.CHIP_SELECT_WORD:Kind.PERIPHERAL_WORD;
+                Kind.CHIP_SELECT_WORD:Kind.PERIPHERAL_REGISTER;
         }
     }
 
@@ -390,7 +393,9 @@ public final class HardwareFirmwareComparison {
             state=State.EXACT_CANDIDATE_CHANGE;
         else
             state=State.AMBIGUOUS_SOURCE_CHANGE;
-        return new Delta(key.kind(),key.identity(),lv,rv,state,ls,rs);
+        boolean modeled=(left!=null && left.modeledMc68332Register) ||
+            (right!=null && right.modeledMc68332Register);
+        return new Delta(key.kind(modeled),key.identity(),lv,rv,state,ls,rs);
     }
 
     private static List<Delta> chipSelectWindowDeltas(
