@@ -66,6 +66,12 @@ public final class GhidraHardwareFlowService {
          * incomplete until a fresh exact-revision Analyze.
          */
         public final HardwareChipSelectSourceEvidence.Inventory chipSelectSourceInventory;
+        /**
+         * Dedicated bounded CFG relations between SWSR source writes.
+         * These never enter startup/configuration evidence or Apply CSV.
+         */
+        public final List<HardwareCfgStorePaths.Pair> watchdogCfgRelations;
+        public final int watchdogCfgLimitedFunctions;
         Report(String md,int fn,int indirect,int vbr,int unresolved,int visited,
                 boolean limited,List<HardwarePointerRoleReview.Proposal> pointers,
                 java.util.Set<Long> resetCandidates,boolean resetRecognized,
@@ -99,12 +105,32 @@ public final class GhidraHardwareFlowService {
                 boolean cfgReviewComplete,long cfgOmitted,long pointerOmitted,
                 HardwareResetIndirectVbrCorrelation.SourceInventory sourceInventory,
                 HardwareChipSelectSourceEvidence.Inventory chipSelectSourceInventory){
+            this(md,fn,indirect,vbr,unresolved,visited,limited,pointers,
+                resetCandidates,resetRecognized,resetUnresolved,
+                configurationCsv,cfgSites,cfgReviewComplete,cfgOmitted,
+                pointerOmitted,sourceInventory,chipSelectSourceInventory,
+                List.of(),0);
+        }
+        Report(String md,int fn,int indirect,int vbr,int unresolved,int visited,
+                boolean limited,List<HardwarePointerRoleReview.Proposal> pointers,
+                java.util.Set<Long> resetCandidates,boolean resetRecognized,
+                boolean resetUnresolved,String configurationCsv,
+                List<HardwareCfgWriteAudit.Site> cfgSites,
+                boolean cfgReviewComplete,long cfgOmitted,long pointerOmitted,
+                HardwareResetIndirectVbrCorrelation.SourceInventory sourceInventory,
+                HardwareChipSelectSourceEvidence.Inventory chipSelectSourceInventory,
+                List<HardwareCfgStorePaths.Pair> watchdogCfgRelations,
+                int watchdogCfgLimitedFunctions){
             if(sourceInventory!=null && !sourceInventory.sourceBound())
                 throw new IllegalArgumentException(
                     "Production report refuses unbound joint source inventory");
             this.sourceInventory=sourceInventory;
             this.chipSelectSourceInventory=java.util.Objects.requireNonNull(
                 chipSelectSourceInventory);
+            if(watchdogCfgRelations==null || watchdogCfgLimitedFunctions<0)
+                throw new IllegalArgumentException("Invalid watchdog CFG evidence");
+            this.watchdogCfgRelations=List.copyOf(watchdogCfgRelations);
+            this.watchdogCfgLimitedFunctions=watchdogCfgLimitedFunctions;
             markdown=md;configurationEvidenceCsv=configurationCsv;
             rawCfgMmioSites=List.copyOf(cfgSites);
             pointerRoles=List.copyOf(pointers);
@@ -891,11 +917,13 @@ public final class GhidraHardwareFlowService {
         HardwareEvidenceBudget<HardwareCfgWriteAudit.Site> cfgMmioSites=
             new HardwareEvidenceBudget<>(MAX_CFG_MMIO_SITES);
         List<HardwareCfgStorePaths.Pair> cfgStoreRelations=new ArrayList<>();
+        List<HardwareCfgStorePaths.Pair> watchdogCfgRelations=new ArrayList<>();
         // Captured only for bounded co-located JSR/MOVEC source functions.
         Map<Long,List<HardwareCfgSiteOrder.Node>> cfgSiteGraphs=new HashMap<>();
         List<HardwareSimcrLocalFirst.Result> localFirstPaths=new ArrayList<>();
         int localFirstOmittedFunctions=0;
         int cfgPathLimitedFunctions=0;
+        int watchdogCfgLimitedFunctions=0;
         int foundFunctions=0,indirect=0,vbr=0,unresolved=0,visited=0,shown=0;
         int csSnapshotTablesShown=0,csSnapshotTablesOmitted=0;
         final int maxCsSnapshotTables=8;
@@ -1374,6 +1402,60 @@ public final class GhidraHardwareFlowService {
                         cfgPathLimitedFunctions++;
                     }
                 }else if(pathStores.size()>1)cfgPathLimitedFunctions++;
+            }
+            if(mc68332Selected){
+                List<HardwareCfgStorePaths.Store> swsrStores=new ArrayList<>();
+                boolean invalidWatchdogStoreSource=false;
+                for(HardwareDataflow.Snapshot hit:result.snapshots){
+                    if(hit.effectiveAddress==null ||
+                            (hit.kind!=HardwareDataflow.Kind.STORE_DIRECT &&
+                             hit.kind!=HardwareDataflow.Kind.STORE_INDIRECT))
+                        continue;
+                    String register=targets.get(hit.effectiveAddress);
+                    if(!"SWSR".equals(register))continue;
+                    if(hit.instruction<0 || hit.instruction>0xffffffffL) {
+                        invalidWatchdogStoreSource=true;
+                        continue;
+                    }
+                    swsrStores.add(new HardwareCfgStorePaths.Store(
+                        hit.instruction,"SWSR"));
+                }
+                java.util.LinkedHashMap<Long,HardwareCfgStorePaths.Store>
+                    uniqueWatchdogStores=new java.util.LinkedHashMap<>();
+                for(var store:swsrStores)
+                    if(uniqueWatchdogStores.putIfAbsent(store.pc(),store)!=null)
+                        watchdogCfgLimitedFunctions++;
+                swsrStores=new ArrayList<>(uniqueWatchdogStores.values());
+                if(invalidWatchdogStoreSource) {
+                    watchdogCfgLimitedFunctions++;
+                } else if(swsrStores.size()>1 &&
+                        (steps.size()>HardwareCfgStorePaths.MAX_SOURCE_NODES ||
+                         swsrStores.size()>HardwareCfgStorePaths.MAX_SOURCE_STORES)) {
+                    watchdogCfgLimitedFunctions++;
+                } else if(swsrStores.size()>1 &&
+                        watchdogCfgRelations.size()<500) {
+                    try {
+                        List<HardwareCfgStorePaths.Node> watchdogNodes=
+                            new ArrayList<>();
+                        for(HardwareDataflow.Step node:steps)
+                            watchdogNodes.add(new HardwareCfgStorePaths.Node(
+                                node.address,node.successors));
+                        var watchdogPaths=HardwareCfgStorePaths.analyzeOrUnknown(
+                            fun.getEntryPoint().getOffset(),watchdogNodes,
+                            swsrStores,uncertainFlow || result.truncated,1500);
+                        if(watchdogPaths.truncated())
+                            watchdogCfgLimitedFunctions++;
+                        if(watchdogCfgRelations.size()+
+                                watchdogPaths.relations().size()<=500)
+                            watchdogCfgRelations.addAll(
+                                watchdogPaths.relations());
+                        else watchdogCfgLimitedFunctions++;
+                    } catch(IllegalArgumentException invalidSource) {
+                        watchdogCfgLimitedFunctions++;
+                    }
+                } else if(swsrStores.size()>1) {
+                    watchdogCfgLimitedFunctions++;
+                }
             }
             List<HardwareDataflow.Snapshot> found=new ArrayList<>();
             for(HardwareDataflow.Snapshot hit:result.snapshots){
@@ -1936,6 +2018,7 @@ public final class GhidraHardwareFlowService {
             cfgSourcesComplete,cfgMmioSites.omitted(),pointerSites.omitted(),
             publicationSources,new HardwareChipSelectSourceEvidence.Inventory(
                 chipSelectSources,chipSelectSourceComplete,
-                chipSelectSourcesOmitted));
+                chipSelectSourcesOmitted),
+            watchdogCfgRelations,watchdogCfgLimitedFunctions);
     }
 }

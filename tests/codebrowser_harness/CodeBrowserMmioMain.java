@@ -1345,8 +1345,14 @@ public final class CodeBrowserMmioMain {
                     new AssertionError("SWSR AA source-site line missing"));
             require(swsrAaLine.contains("source literal 0xAA") &&
                     swsrAaLine.contains("after PC 0x00000190") &&
+                    swsrAaLine.contains("bounded CFG=MAY_55_PRECEDE_AA") &&
+                    swsrAaLine.contains("CFG reachability is only MAY/static") &&
                     swsrAaLine.contains("no execution/timing/success is inferred"),
-                "SWSR 55-AA candidate lost source-order caveat: "+swsrAaLine);
+                "SWSR 55-AA candidate lost bounded CFG/caveat: "+swsrAaLine);
+            require(scan.detailsMarkdown.contains("bounded CFG MAY 55->AA: 1") &&
+                    scan.detailsMarkdown.contains("MAY cycle: 0") &&
+                    scan.detailsMarkdown.contains("no modeled 55->AA path: 0"),
+                "SWSR bounded CFG summary did not retain the real sequential MAY path");
             for(Address reversed:new Address[]{reverseAa,reverse55}) {
                 String line=scan.detailsMarkdown.lines()
                     .filter(item->item.contains(reversed.toString()) &&
@@ -1366,6 +1372,7 @@ public final class CodeBrowserMmioMain {
                     swsrRag.contains("source literal 0x55") &&
                     swsrRag.contains("source literal 0xAA") &&
                     swsrRag.contains("STATIC 55-AA SOURCE-ORDER CANDIDATE") &&
+                    swsrRag.contains("bounded CFG=MAY_55_PRECEDE_AA") &&
                     swsrRag.lines().filter(line->
                         line.contains("SOURCE-ORDER CANDIDATE")).count()==1 &&
                     !swsrRag.contains("SWE=1") &&
