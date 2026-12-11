@@ -561,6 +561,15 @@ public final class HardwareFirmwareComparison {
         return List.copyOf(copy);
     }
 
+    static boolean sourceWidthMatchesCanonicalRegister(
+            String register,int widthBits) {
+        if(widthBits!=8 && widthBits!=16 && widthBits!=32)
+            return false;
+        HardwareProfiles.Register definition=HardwareProfiles.mc68332()
+            .register(register);
+        return definition==null || definition.widthBits==widthBits;
+    }
+
     private static void validateKnownMc68332Registers(
             List<RegisterObservation> observations) {
         HardwareProfiles.Profile profile=HardwareProfiles.mc68332();
