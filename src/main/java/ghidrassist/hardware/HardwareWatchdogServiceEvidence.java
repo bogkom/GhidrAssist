@@ -47,6 +47,46 @@ public final class HardwareWatchdogServiceEvidence {
         }
     }
 
+    public enum CfgPathEvidence {
+        MAY_55_PRECEDE_AA,
+        MAY_BOTH_DIRECTIONS_IN_CYCLE,
+        NO_55_TO_AA_PATH_IN_MODELED_CFG,
+        UNKNOWN_CFG
+    }
+
+    /**
+     * Refine one source-order pair with the already bounded per-function CFG
+     * relation. This remains MAY/static evidence, never execution or timing.
+     */
+    public static CfgPathEvidence cfgPathEvidence(
+            Pair source,List<HardwareCfgStorePaths.Pair> relations) {
+        if(source==null || relations==null)
+            throw new IllegalArgumentException("Invalid SWSR CFG evidence");
+        HardwareCfgStorePaths.Pair match=null;
+        for(var relation:relations) {
+            if(relation==null)
+                throw new IllegalArgumentException("Null SWSR CFG relation");
+            if(relation.aPc()!=source.first().pc() ||
+                    relation.bPc()!=source.second().pc() ||
+                    !"SWSR".equals(relation.aRegister()) ||
+                    !"SWSR".equals(relation.bRegister()))
+                continue;
+            if(match!=null)
+                return CfgPathEvidence.UNKNOWN_CFG;
+            match=relation;
+        }
+        if(match==null || match.unknownFunctionControlFlow())
+            return CfgPathEvidence.UNKNOWN_CFG;
+        return switch(match.relation()) {
+            case A_MAY_PRECEDE_B -> CfgPathEvidence.MAY_55_PRECEDE_AA;
+            case BOTH_DIRECTIONS_POSSIBLE_IN_CYCLE ->
+                CfgPathEvidence.MAY_BOTH_DIRECTIONS_IN_CYCLE;
+            case B_MAY_PRECEDE_A, NO_CONNECTING_PATH_IN_MODELED_CFG ->
+                CfgPathEvidence.NO_55_TO_AA_PATH_IN_MODELED_CFG;
+            case SEARCH_LIMIT_UNKNOWN -> CfgPathEvidence.UNKNOWN_CFG;
+        };
+    }
+
     public record Report(List<Write> writes,List<Pair> candidates,
                          int known55,int knownAa,int otherOrUnknown,
                          boolean mc68332Semantics) {
