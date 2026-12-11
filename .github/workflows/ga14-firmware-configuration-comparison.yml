@@ -117,6 +117,13 @@ jobs:
           assert "configurationEvidenceCsv" not in factory
           assert "sourceWidthMatchesCanonicalRegister" in comparator
           assert "definition.widthBits==widthBits" in comparator
+          for token in [
+              "MC68332_MM_ALIAS",
+              "modeled?0L:o.address()",
+              "addresses.equals(other.addresses)",
+              "left.sameAlias(right)",
+          ]:
+              assert token in comparator, token
           assert ".markdown" not in factory.lower()
           for token in [
               "HardwareChipSelectSourceEvidence.from(",
