@@ -1106,6 +1106,18 @@ public final class CodeBrowserMmioMain {
                 .toUpperCase(Locale.ROOT).contains("FFFA00"),
                 "Synthetic 68k direct destination was not decoded");
             var scan=new HardwareInventoryService().scan(first,true,TaskMonitor.DUMMY);
+            require(scan.detailsMarkdown.contains(
+                    "The direct Listing table above does not itself propagate values") &&
+                    scan.detailsMarkdown.contains(
+                        "Separate bounded CFG/P-code and interprocedural analyses recover some register-pointer, indirect-STORE and CALL provenance") &&
+                    scan.detailsMarkdown.contains(
+                        "unknown aliases, loops, truncated graphs and unresolved flows remain UNKNOWN") &&
+                    scan.detailsMarkdown.contains(
+                        "missing recovered evidence is not proof of no write") &&
+                    !scan.detailsMarkdown.contains(
+                        "No constant propagation across register pointers, indirect writes, loops or interprocedural paths"),
+                "Full Evidence capability caveat regressed to pre-GA-02/03 wording");
+            result.addProperty("ga020315_report_capability_caveat_verified",true);
             require(scan.sites.stream().anyMatch(s->s.pc.equals(site) &&
                     s.register.equals("SIMCR") && s.literal!=null &&
                     s.literal==0x40ca),
