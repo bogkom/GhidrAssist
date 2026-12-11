@@ -258,14 +258,18 @@ public final class HardwareFirmwareComparison {
         }
     }
 
-    private record RegisterKey(String register,long address)
+    private record RegisterKey(String register,long address,boolean modeled)
             implements Comparable<RegisterKey> {
         @Override public int compareTo(RegisterKey other) {
             int byName=register.compareTo(other.register);
-            return byName!=0?byName:Long.compareUnsigned(address,other.address);
+            if(byName!=0)return byName;
+            int byModeled=Boolean.compare(modeled,other.modeled);
+            return byModeled!=0?byModeled:
+                Long.compareUnsigned(address,other.address);
         }
         String identity() {
-            return register+"@"+hex(address,6);
+            return modeled?register+"@MC68332_MM_ALIAS":
+                register+"@"+hex(address,6);
         }
         Kind kind(boolean modeledMc68332Register) {
             if(!modeledMc68332Register)
@@ -278,6 +282,7 @@ public final class HardwareFirmwareComparison {
     private static final class RegisterEvidence {
         final boolean modeledMc68332Register;
         final TreeSet<Integer> words=new TreeSet<>();
+        final TreeSet<Long> addresses=new TreeSet<>(Long::compareUnsigned);
         int sources;
         boolean unknown;
         RegisterEvidence(boolean modeledMc68332Register) {
@@ -285,25 +290,32 @@ public final class HardwareFirmwareComparison {
         }
         void add(RegisterObservation o) {
             sources++;
+            addresses.add(o.address());
             if(!o.write() || o.literalWord()==null || o.uncertain())unknown=true;
             if(o.write() && o.literalWord()!=null)words.add(o.literalWord());
         }
         boolean exact(boolean inventoryComplete) {
             return inventoryComplete && modeledMc68332Register &&
-                !unknown && sources>0 && words.size()==1;
+                !unknown && sources>0 && words.size()==1 && addresses.size()==1;
+        }
+        boolean sameAlias(RegisterEvidence other) {
+            return other!=null && addresses.equals(other.addresses);
         }
         String display() {
+            String aliases=addresses.stream().map(v->hex(v,6))
+                .reduce((a,b)->a+", "+b).orElse("NO_ADDRESS");
             if(words.isEmpty())
-                return (unknown?"UNKNOWN":"NO_LITERAL")+
+                return (unknown?"UNKNOWN":"NO_LITERAL")+" @ "+aliases+
                     (modeledMc68332Register?"":" [UNMODELED_REGISTER]");
             String joined=words.stream().map(v->hex(v,4))
                 .reduce((a,b)->a+", "+b).orElse("UNKNOWN");
-            String value=unknown?joined+" + UNKNOWN":joined;
+            String value=(unknown?joined+" + UNKNOWN":joined)+" @ "+aliases;
             return modeledMc68332Register?value:
                 value+" [UNMODELED_REGISTER]";
         }
         boolean semanticallyEquals(RegisterEvidence other) {
-            return other!=null && words.equals(other.words) && unknown==other.unknown;
+            return other!=null && words.equals(other.words) &&
+                addresses.equals(other.addresses) && unknown==other.unknown;
         }
     }
 
@@ -389,7 +401,8 @@ public final class HardwareFirmwareComparison {
             state=State.SOURCE_ONLY_RIGHT;
         else if(right==null)
             state=State.SOURCE_ONLY_LEFT;
-        else if(left.exact(true) && right.exact(true))
+        else if(left.exact(true) && right.exact(true) &&
+                left.sameAlias(right))
             state=State.EXACT_CANDIDATE_CHANGE;
         else
             state=State.AMBIGUOUS_SOURCE_CHANGE;
@@ -525,8 +538,13 @@ public final class HardwareFirmwareComparison {
         Map<RegisterKey,RegisterEvidence> result=new LinkedHashMap<>();
         HardwareProfiles.Profile profile=HardwareProfiles.mc68332();
         for(RegisterObservation o:observations) {
-            RegisterKey key=new RegisterKey(o.register(),o.address());
             boolean modeled=profile.register(o.register())!=null;
+            // Known MC68332 MM0/MM1 addresses are alternative mappings of one
+            // documented register, not two independent semantic registers.
+            // Preserve observed aliases inside RegisterEvidence so a mapping
+            // change remains visible/ambiguous rather than source-only.
+            RegisterKey key=new RegisterKey(o.register(),
+                modeled?0L:o.address(),modeled);
             result.computeIfAbsent(key,k->new RegisterEvidence(modeled)).add(o);
         }
         return result;
@@ -546,9 +564,13 @@ public final class HardwareFirmwareComparison {
                 new RegisterObservation(source.function(),source.pc(),
                     definition.name,source.address(),source.literalWord(),
                     source.write(),source.uncertain());
+            // One source instruction cannot have two simultaneous exact
+            // destinations for one modeled register merely because MM0/MM1
+            // aliases are both valid profile addresses. Collapse the alias
+            // dimension for modeled-register duplicate-source identity.
             String id=Long.toUnsignedString(o.function())+"/"+
-                Long.toUnsignedString(o.pc())+"/"+o.register()+"/"+
-                Long.toUnsignedString(o.address());
+                Long.toUnsignedString(o.pc())+"/"+o.register()+
+                (definition==null?"/"+Long.toUnsignedString(o.address()):"");
             if(!identities.add(id))
                 throw new IllegalArgumentException(
                     "Duplicate register source observation");
