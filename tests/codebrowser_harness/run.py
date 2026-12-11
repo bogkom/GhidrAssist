@@ -153,6 +153,9 @@ def fixture(path, with_simcr):
             else:
                 data[pc:pc+10]=bytes.fromhex(
                     f"13fc00{value:02x}{address:08x}4e75")
+        # TPU CFSR0 geometry-only source used to prove direct-register RAG
+        # focus without requiring the word "TPU" in the user query.
+        data[0x310:0x31a]=bytes.fromhex("33fc9abc00fffe0c4e75")
     path.write_bytes(data)
 
 
