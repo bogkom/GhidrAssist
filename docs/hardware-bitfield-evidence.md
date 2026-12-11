@@ -901,7 +901,13 @@ remain source geometry with the existing access/source-page metadata and
 `runtime ... state UNKNOWN` caveats.
 
 The dependency-free selector regression covers direct names from several TPU
-families plus a direct QSM queue name. The real Ghidra 12.1.4 fixture adds a
-CFSR0 `MOVE.W` geometry source and requires `#hardware CFSR0 geometry` to
-return only that source without TPUMCR/parameter leakage; the existing CR15
-fixture is also queried directly without a QSM keyword.
+families plus a direct QSM queue name, then audits **all 237 modeled MC68332
+register rows**: a query containing only `#hardware <register-name>` must enter
+the exact-site `COMPLETE REPORT SCAN` path for every profile row. This is a
+retrieval-vocabulary completeness check, not a claim that every row has
+bitfield semantics.
+
+The real Ghidra 12.1.4 fixture adds a CFSR0 `MOVE.W` geometry source and
+requires `#hardware CFSR0 geometry` to return only that source without
+TPUMCR/parameter leakage; the existing CR15 fixture is also queried directly
+without a QSM keyword.
