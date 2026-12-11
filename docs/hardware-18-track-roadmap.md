@@ -7456,3 +7456,40 @@ classification only. Snapshot SHA-256 remains transport integrity rather than
 authorship proof; no source candidate is promoted to runtime execution, active
 MM/VBR/CS state, external wiring, or Review/Apply authority.
 
+## POST-ACCEPTANCE CHECKPOINT — GA-14 detached register semantics and source-width fence (2026-12-11)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint tightens detached GA-14
+source classification only; it does not widen runtime hardware claims or
+Review/Apply authority.
+
+- [PR #593](https://github.com/bogkom/GhidrAssist/pull/593), exact HEAD
+  `d7fc86d4a8a7e2e043d67a36601f3f091ea7dc1f`, **37/37 pull-request
+  workflows SUCCESS**, squash-merged as
+  `76a3281f103ced935342887a2a621d22eb99a9aa`. Register delta kinds are
+  now width-neutral and source-honest: canonical modeled MC68332 sources use
+  `PERIPHERAL_REGISTER`, while detached legacy/unmodeled rows use
+  `UNMODELED_REGISTER_SOURCE`. Chip-select and VBR kinds remain distinct;
+  the portable snapshot format is unchanged.
+- [PR #594](https://github.com/bogkom/GhidrAssist/pull/594), exact final HEAD
+  `a16effa954d5719425e7c6249f4d579a3dbafb9f`, **27/27 pull-request
+  workflows SUCCESS**, squash-merged as
+  `f0ddec3214f993adb13ca991e22eb473cb573b54`. The live
+  Analyze-to-detached-snapshot adapter now requires a complete literal source
+  to match the canonical MC68332 register width before it may remain an exact
+  candidate. A wrong-width source (for example a word write whose numeric
+  value fits the byte-wide SYPCR) is preserved as visible source evidence but
+  marked uncertain, so it cannot produce `EXACT_CANDIDATE_CHANGE`.
+  Unmodeled legacy labels retain source literals and remain ambiguous. The
+  initial pure-Java regression contained one incorrect assumption that the
+  current MC68332 profile had a modeled 32-bit register; the test was corrected
+  to the actual 8/16-bit profile. On the final HEAD, three unrelated
+  genuine-Ghidra jobs initially exhausted bounded Maven Central HTTP-429
+  retries before compilation; only those failed jobs were rerun on the same
+  SHA and all passed.
+
+**Scope/limits:** width/name/address agreement strengthens static source
+identity only. It does not prove execution, write acceptance, active SIMCR/MM,
+watchdog state, physical pin state, VBR/ISR state, chip-select wiring or any
+live hardware behavior. Snapshot checksum remains transport integrity rather
+than authorship proof.
+
