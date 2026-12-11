@@ -520,8 +520,16 @@ public final class HardwareFirmwareComparison {
             List<RegisterObservation> input) {
         ArrayList<RegisterObservation> copy=new ArrayList<>(input.size());
         Set<String> identities=new HashSet<>();
-        for(RegisterObservation o:input) {
-            if(o==null)throw new IllegalArgumentException("Null register observation");
+        HardwareProfiles.Profile profile=HardwareProfiles.mc68332();
+        for(RegisterObservation source:input) {
+            if(source==null)
+                throw new IllegalArgumentException("Null register observation");
+            HardwareProfiles.Register definition=profile.register(source.register());
+            RegisterObservation o=definition==null ||
+                    definition.name.equals(source.register())?source:
+                new RegisterObservation(source.function(),source.pc(),
+                    definition.name,source.address(),source.literalWord(),
+                    source.write(),source.uncertain());
             String id=Long.toUnsignedString(o.function())+"/"+
                 Long.toUnsignedString(o.pc())+"/"+o.register()+"/"+
                 Long.toUnsignedString(o.address());

@@ -302,3 +302,22 @@ schema/provenance consistency check only: it does not authenticate snapshot
 authorship, recompute the imported executable SHA-256, or prove that any static
 source candidate executed on hardware.
 
+## Post-acceptance canonical known-register names
+
+Known MC68332 register labels in detached snapshots are now normalized through
+the selected canonical profile before duplicate detection and comparison.
+Profile lookup is deliberately case-insensitive, so a re-signed row such as
+`sypcr` or `sYpCr` refers to the same modeled register as `SYPCR`; it must
+not become a separate comparison identity.
+
+In-memory callers therefore receive the canonical profile name, and a portable
+snapshot that re-signs a known register under non-canonical case is rejected by
+the codec's canonical round-trip check. Case variants that collapse onto the
+same function/PC/address identity are also rejected as duplicate source
+observations after normalization.
+
+Unknown legacy/unmodeled labels remain accepted and retain their original text,
+so this hardening does not reinterpret arbitrary historical names as documented
+MC68332 registers. It only prevents spelling variants of registers already
+known by the selected profile from fabricating source-only deltas.
+

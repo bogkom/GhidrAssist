@@ -251,11 +251,31 @@ public final class HardwareFirmwareComparisonSelfTest {
             List.of(reg(0x100,"SYPCR",0xfffa23,0xac,false)),
             true,0,List.of(),true,0),
             "known MC68332 register must use its canonical MM0/MM1 address");
+        var lowerKnown=snap("/lower-known",A,
+            List.of(reg(0x100,"sypcr",0xfffa21,0xac,false)),
+            true,0,List.of(),true,0);
+        ok(lowerKnown.registers().size()==1 &&
+                lowerKnown.registers().get(0).register().equals("SYPCR"),
+            "known case variants canonicalize to the profile register name");
+        var canonicalKnown=snap("/canonical-known",B,
+            List.of(reg(0x200,"SYPCR",0xfffa21,0xac,false)),
+            true,0,List.of(),true,0);
+        ok(!HardwareFirmwareComparison.compare(lowerKnown,canonicalKnown)
+                .evidenceChanged(),
+            "known case variants cannot fabricate source-only register deltas");
+        rejected(()->snap("/duplicate-case",A,
+            List.of(
+                reg(0x100,"SYPCR",0xfffa21,0xac,false),
+                reg(0x100,"sypcr",0xfffa21,0xac,false)),
+            true,0,List.of(),true,0),
+            "case variants of one known register collapse before duplicate detection");
+
         var legacyUnknown=snap("/legacy-label",A,
             List.of(reg(0x100,"LEGACY_REG",0xff0000,0xffff,false)),
             true,0,List.of(),true,0);
-        ok(legacyUnknown.registers().size()==1,
-            "unknown legacy register labels stay conservative and portable");
+        ok(legacyUnknown.registers().size()==1 &&
+                legacyUnknown.registers().get(0).register().equals("LEGACY_REG"),
+            "unknown legacy register labels stay conservative and unchanged");
         rejected(()->new HardwareFirmwareComparison.Snapshot(
             "/x",A,LANG,"CPU32",0,List.of(),true,0,List.of(),true,0),
             "generic CPU32 cannot enter model-specific compare");
