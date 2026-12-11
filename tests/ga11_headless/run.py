@@ -507,6 +507,7 @@ def main():
                     "ga14-two-program":(
                         "ga14_two_program_distinct_sources",
                         "ga14_two_program_register_delta",
+                        "ga14_two_program_byte_register_delta",
                         "ga14_two_program_vbr_delta",
                         "ga14_source_scoped_cs_not_merged",
                         "ga14_two_program_read_only"),
