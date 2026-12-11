@@ -179,7 +179,11 @@ public final class HardwareDataflow {
                     min<0 || max<min || max>2 || peripheral==null ||
                     peripheral.size()>4096 ||
                     (pointer!=null && !pointer.matches("[AD][0-7]")) ||
-                    (bits!=0 && bits!=8 && bits!=16 && bits!=32))
+                    (bits!=0 && bits!=8 && bits!=16 && bits!=32) ||
+                    writtenWord!=null && (
+                        bits==8 && (writtenWord<0 || writtenWord>0xff) ||
+                        bits==16 && (writtenWord<0 || writtenWord>0xffff) ||
+                        bits!=8 && bits!=16))
                 throw new IllegalArgumentException("Invalid decoded CFG snapshot");
             return new Snapshot(instruction,kind,address,writtenWord,bits,
                 pointer,vbr,peripheral,indirect,min,max,unknownCall,unknownStore);
