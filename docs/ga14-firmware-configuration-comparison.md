@@ -372,10 +372,11 @@ For example, a 16-bit source write to the 8-bit SYPCR address with literal
 `0x00AC` is still retained as source evidence, but it is marked uncertain
 when the detached snapshot is created. It therefore cannot produce an
 `EXACT_CANDIDATE_CHANGE`, even though the numeric value fits in eight bits.
-The same rule applies in the opposite direction and to modeled 32-bit
-registers. Correct 8-bit Port E/F/SYPCR and 16-bit SIMCR/SYNCR/PICR/PITR
-sources remain exact candidates when the rest of the bounded evidence is
-complete.
+The same rule applies in the opposite direction. The current MC68332 profile
+contains modeled 8-bit and 16-bit registers; the width fence is generic enough
+to remain fail-closed if wider modeled registers are added later. Correct 8-bit
+Port E/F/SYPCR and 16-bit SIMCR/SYNCR/PICR/PITR sources remain exact candidates
+when the rest of the bounded evidence is complete.
 
 Legacy/unmodeled register labels remain backward compatible: their literal
 source values are retained, but they are already classified as unmodeled and
