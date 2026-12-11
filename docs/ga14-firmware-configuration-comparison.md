@@ -265,3 +265,24 @@ SYPCR/PORT literal does not prove execution, write-once acceptance, watchdog
 state, physical pin direction/logic, bus-control assertion, IRQ/MODCLK state or
 any live hardware behavior.
 
+## Post-acceptance detached known-register validation
+
+Portable snapshot checksums are corruption/integrity checks, not authenticated
+provenance. After exact 8-bit source candidates were added, a re-signed
+snapshot could otherwise encode a known 8-bit MC68332 register such as SYPCR
+with a wider literal (for example `0x01AC`) or move that known register to a
+non-canonical address while still satisfying the generic transport schema.
+
+A detached `MC68332` snapshot now validates every **known canonical profile
+register** against the same profile before comparison. Its address must equal
+the register's documented MM0 or MM1 alias, and a retained literal must fit the
+register's canonical width. Thus SYPCR/Port E/F bytes cannot become 16-bit
+exact candidates merely because a portable file has been re-signed. Unknown
+legacy labels remain accepted as conservative detached evidence so the
+transport does not silently reinterpret them as documented MC68332 registers.
+
+The portable format version remains unchanged; no width field is added because
+width is derived only for names that the selected canonical MC68332 profile
+already knows. This validation still does not authenticate snapshot authorship
+or prove source execution/live hardware state.
+

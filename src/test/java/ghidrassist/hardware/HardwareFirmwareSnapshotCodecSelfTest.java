@@ -84,7 +84,7 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
             List.of(
                 reg(0x100,0x120,"SIMCR",0xfffa00,0x40ca,false),
                 reg(0x180,0x1a0,"SYPCR",0xfffa21,0x00ac,false),
-                reg(0x200,0x220,"CSBAR0",0xfffa48,0x387c,false)),
+                reg(0x200,0x220,"CSBAR0",0xfffa4c,0x387c,false)),
             List.of(new HardwareFirmwareComparison.VbrObservation(
                 0x300,0x320,0x2000L,false)),
             List.of(cs(0x400,0x420,words)));
@@ -145,6 +145,18 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
             List.of(cs(0x400,0x420,reorderedWords)));
         ok(encoded.equals(HardwareFirmwareSnapshotCodec.encode(reordered)),
             "canonical transport ignores caller collection insertion order");
+
+        String sypcrToken="\t"+text("SYPCR")+"\tfffa21\tac\t";
+        ok(encoded.contains(sypcrToken),
+            "fixture must contain canonical SYPCR portable row");
+        String resignedWideByte=signPayload(payload(encoded).replace(
+            sypcrToken,"\t"+text("SYPCR")+"\tfffa21\t1ac\t"));
+        rejected(()->HardwareFirmwareSnapshotCodec.decode(resignedWideByte),
+            "re-signed portable snapshot cannot widen known 8-bit SYPCR literal");
+        String resignedWrongAddress=signPayload(payload(encoded).replace(
+            sypcrToken,"\t"+text("SYPCR")+"\tfffa23\tac\t"));
+        rejected(()->HardwareFirmwareSnapshotCodec.decode(resignedWrongAddress),
+            "re-signed portable snapshot cannot move known SYPCR off canonical MM aliases");
 
         String tampered=encoded.replace("\t40ca\t","\t4848\t");
         rejected(()->HardwareFirmwareSnapshotCodec.decode(tampered),
