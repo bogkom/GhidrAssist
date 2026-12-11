@@ -341,3 +341,22 @@ snapshots remain format-compatible: legacy labels round-trip unchanged, but
 decode -> compare cannot promote their re-signed literals into exact modeled
 MC68332 configuration changes.
 
+## Post-acceptance register-delta kind semantics
+
+GA-14 delta kinds now reflect the current source model rather than the original
+16-bit-only implementation. A profile-backed non-chip-select register is
+reported as `PERIPHERAL_REGISTER`, which covers both exact byte sources such
+as SYPCR/Port E/F and modeled word registers. It is no longer mislabeled
+`PERIPHERAL_WORD`.
+
+A detached row whose name does not resolve through the canonical MC68332
+profile is reported as `UNMODELED_REGISTER_SOURCE`. This remains a visible,
+bounded static source delta and preserves legacy snapshot compatibility, but
+does not imply a modeled peripheral width, canonical register semantics or
+hardware state. Combined with the exactness fence, such rows remain ambiguous.
+
+Chip-select register words retain `CHIP_SELECT_WORD`, source-scoped decoded
+chip-select windows retain `CHIP_SELECT_WINDOW`, and VBR evidence retains
+`VBR_BASE`. The portable snapshot format stores source observations rather
+than report `Kind`, so no transport-version change is required.
+

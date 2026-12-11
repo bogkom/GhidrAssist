@@ -177,11 +177,13 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
         ok(portableLegacyDiff.exactCandidateChanges()==0 &&
                 portableLegacyDiff.ambiguousChanges()==1 &&
                 portableLegacyDiff.deltas().size()==1 &&
+                portableLegacyDiff.deltas().get(0).kind()==
+                    HardwareFirmwareComparison.Kind.UNMODELED_REGISTER_SOURCE &&
                 portableLegacyDiff.deltas().get(0).leftEvidence()
                     .contains("UNMODELED_REGISTER") &&
                 portableLegacyDiff.deltas().get(0).rightEvidence()
                     .contains("UNMODELED_REGISTER"),
-            "portable unmodeled register literals remain ambiguous after canonical round-trip");
+            "portable unmodeled register literals remain ambiguous unmodeled sources after canonical round-trip");
 
         String languageToken="\t"+text(LANG)+"\tMC68332\t";
         ok(encoded.contains(languageToken),

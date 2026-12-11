@@ -291,6 +291,8 @@ public final class HardwareFirmwareComparisonSelfTest {
                 legacyDiff.deltas().size()==1 &&
                 legacyDiff.deltas().get(0).state()==
                     HardwareFirmwareComparison.State.AMBIGUOUS_SOURCE_CHANGE &&
+                legacyDiff.deltas().get(0).kind()==
+                    HardwareFirmwareComparison.Kind.UNMODELED_REGISTER_SOURCE &&
                 legacyDiff.deltas().get(0).leftEvidence()
                     .contains("UNMODELED_REGISTER") &&
                 legacyDiff.deltas().get(0).rightEvidence()
@@ -304,8 +306,11 @@ public final class HardwareFirmwareComparisonSelfTest {
             true,0,List.of(),true,0);
         var knownDiff=HardwareFirmwareComparison.compare(knownLeft,knownRight);
         ok(knownDiff.exactCandidateChanges()==1 &&
-                knownDiff.ambiguousChanges()==0,
-            "known canonical MC68332 register literals remain exact candidates");
+                knownDiff.ambiguousChanges()==0 &&
+                knownDiff.deltas().size()==1 &&
+                knownDiff.deltas().get(0).kind()==
+                    HardwareFirmwareComparison.Kind.PERIPHERAL_REGISTER,
+            "known canonical MC68332 byte register remains an exact peripheral-register candidate");
         rejected(()->new HardwareFirmwareComparison.Snapshot(
             "/x",A,LANG,"CPU32",0,List.of(),true,0,List.of(),true,0),
             "generic CPU32 cannot enter model-specific compare");

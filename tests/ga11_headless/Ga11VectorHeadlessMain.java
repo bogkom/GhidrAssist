@@ -4275,7 +4275,7 @@ public final class Ga11VectorHeadlessMain {
 
                     check(comparison.deltas().stream().anyMatch(d->
                             d.kind()==ghidrassist.hardware.HardwareFirmwareComparison
-                                .Kind.PERIPHERAL_WORD &&
+                                .Kind.PERIPHERAL_REGISTER &&
                             d.identity().startsWith("SIMCR@") &&
                             d.state()==ghidrassist.hardware.HardwareFirmwareComparison
                                 .State.EXACT_CANDIDATE_CHANGE),
@@ -4289,7 +4289,7 @@ public final class Ga11VectorHeadlessMain {
                         "GA-14 two-Program CSBAR source-word delta missing");
                     check(comparison.deltas().stream().anyMatch(d->
                             d.kind()==ghidrassist.hardware.HardwareFirmwareComparison
-                                .Kind.PERIPHERAL_WORD &&
+                                .Kind.PERIPHERAL_REGISTER &&
                             d.identity().startsWith("SYPCR@") &&
                             d.leftEvidence().contains("0x00AC") &&
                             d.rightEvidence().contains("0x00AD") &&
@@ -4298,7 +4298,7 @@ public final class Ga11VectorHeadlessMain {
                         "GA-14 two-Program SYPCR full-byte candidate delta missing");
                     check(comparison.deltas().stream().anyMatch(d->
                             d.kind()==ghidrassist.hardware.HardwareFirmwareComparison
-                                .Kind.PERIPHERAL_WORD &&
+                                .Kind.PERIPHERAL_REGISTER &&
                             d.identity().startsWith("PORTF0@") &&
                             d.leftEvidence().contains("0x0081") &&
                             d.rightEvidence().contains("0x0001") &&
