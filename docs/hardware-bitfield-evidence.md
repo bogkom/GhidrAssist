@@ -935,3 +935,28 @@ limits keep the pair UNKNOWN. The real Ghidra 12.1.4 fixture requires the
 existing `55 -> NOP -> AA` source function to publish exactly one bounded
 `MAY_55_PRECEDE_AA` refinement while the reversed AA->55 function remains
 outside source-order candidate semantics.
+
+## 2026-12-11 — canonical profile-backed focused RAG vocabulary
+
+Focused Hardware RAG no longer maintains separate hand-written regex catalogs
+for SIM, TPU and QSM register names. The exact register vocabulary is derived
+from the same explicit 237-row `HardwareProfiles.mc68332()` profile used by
+Hardware Analyze, with VBR added separately because it is a CPU control
+register rather than a memory-mapped MC68332 profile row.
+
+Query extraction is exact-token based. Report-site matching first identifies
+the row's first canonical register token and only then compares it with the
+requested set. A register name appearing later in an operand, comment or
+assembly fragment cannot relabel a different register row.
+
+The dependency-free Java 21 regression now builds one adversarial report
+containing all 237 modeled register names simultaneously. Every direct
+`#hardware <register>` query must return exactly one matching source site and
+the correct PC. Additional prefix-family checks cover RR1/RR10..15,
+TR1/TR10..15, CR1/CR10..15 and TPU_CH1/TPU_CH10..15, plus an embedded-name
+negative case where a QSMCR row mentions CR15 later in its text.
+
+This is retrieval hardening only. It does not add bitfield semantics, runtime
+state, device identity, execution, peripheral activity or Review/Apply
+authority.
+
