@@ -149,6 +149,16 @@ public final class HardwareDataflowSelfTest {
         ),Set.of(simcr),100);
         ok(mmLowByte.snapshots.get(1).priorMmCandidateMax==1,
             "byte write to low MM bit must count as prior candidate");
+        ok(Integer.valueOf(0x40).equals(
+                mmLowByte.snapshots.get(0).writtenWord) &&
+                mmLowByte.snapshots.get(0).writeBits==8,
+            "completed CFG snapshot retains exact 8-bit STORE literal for downstream full-register-width validation");
+        var longLiteral=HardwareDataflow.analyze(0,List.of(
+            st(0,STORE_DIRECT,null,simcr,0,0x1234,32)
+        ),Set.of(simcr),100);
+        ok(longLiteral.snapshots.get(0).writtenWord==null &&
+                longLiteral.snapshots.get(0).writeBits==32,
+            "32-bit STORE must not be collapsed into legacy 16-bit snapshot literal");
 
         var otherPeriph=HardwareDataflow.analyze(0,List.of(
             st(0,STORE_DIRECT,null,cs7,0,0xff88,16,2L),
