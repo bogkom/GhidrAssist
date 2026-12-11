@@ -311,6 +311,22 @@ public final class HardwareFirmwareComparisonSelfTest {
                 knownDiff.deltas().get(0).kind()==
                     HardwareFirmwareComparison.Kind.PERIPHERAL_REGISTER,
             "known canonical MC68332 byte register remains an exact peripheral-register candidate");
+        ok(HardwareFirmwareComparison.sourceWidthMatchesCanonicalRegister(
+                "SYPCR",8) &&
+                !HardwareFirmwareComparison.sourceWidthMatchesCanonicalRegister(
+                    "SYPCR",16) &&
+                HardwareFirmwareComparison.sourceWidthMatchesCanonicalRegister(
+                    "SIMCR",16) &&
+                !HardwareFirmwareComparison.sourceWidthMatchesCanonicalRegister(
+                    "SIMCR",8) &&
+                !HardwareFirmwareComparison.sourceWidthMatchesCanonicalRegister(
+                    "RAMMCR",16) &&
+                HardwareFirmwareComparison.sourceWidthMatchesCanonicalRegister(
+                    "RAMMCR",32) &&
+                HardwareFirmwareComparison.sourceWidthMatchesCanonicalRegister(
+                    "LEGACY_REG",16),
+            "GA-14 canonical width fence distinguishes modeled 8/16/32-bit registers while legacy labels remain conservative");
+
         rejected(()->new HardwareFirmwareComparison.Snapshot(
             "/x",A,LANG,"CPU32",0,List.of(),true,0,List.of(),true,0),
             "generic CPU32 cannot enter model-specific compare");
