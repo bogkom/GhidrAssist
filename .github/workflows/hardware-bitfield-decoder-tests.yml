@@ -32,6 +32,7 @@ on:
       - 'src/test/java/ghidrassist/hardware/HardwareSimWatchdogServiceWitnessSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareWatchdogServiceEvidence.java'
       - 'src/test/java/ghidrassist/hardware/HardwareWatchdogServiceEvidenceSelfTest.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareCfgStorePaths.java'
       - 'src/main/java/ghidrassist/hardware/ManualPdfPageClaim.java'
       - 'src/test/java/ghidrassist/hardware/ManualPdfPageClaimSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareProfiles.java'
@@ -67,6 +68,7 @@ on:
       - 'src/main/java/ghidrassist/hardware/HardwareBitfieldDecoder.java'
       - 'src/main/java/ghidrassist/hardware/HardwareWatchdogServiceEvidence.java'
       - 'src/test/java/ghidrassist/hardware/HardwareWatchdogServiceEvidenceSelfTest.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareCfgStorePaths.java'
       - 'src/main/java/ghidrassist/hardware/ManualPdfPageClaim.java'
       - 'src/test/java/ghidrassist/hardware/ManualPdfPageClaimSelfTest.java'
       - 'src/main/java/ghidrassist/hardware/HardwareProfiles.java'
@@ -96,6 +98,7 @@ jobs:
             src/main/java/ghidrassist/hardware/HardwareBitfieldDecoder.java \
             src/main/java/ghidrassist/hardware/HardwareSimWatchdogServiceWitness.java \
             src/test/java/ghidrassist/hardware/HardwareSimWatchdogServiceWitnessSelfTest.java \
+            src/main/java/ghidrassist/hardware/HardwareCfgStorePaths.java \
             src/main/java/ghidrassist/hardware/HardwareWatchdogServiceEvidence.java \
             src/test/java/ghidrassist/hardware/HardwareWatchdogServiceEvidenceSelfTest.java \
             src/main/java/ghidrassist/hardware/HardwareBitfieldSourceLedger.java \
