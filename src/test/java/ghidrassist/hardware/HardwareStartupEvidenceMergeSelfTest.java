@@ -55,6 +55,25 @@ public final class HardwareStartupEvidenceMergeSelfTest {
             conflict.rows().get(0).status()==
                 HardwareStartupEvidenceMerge.Status.CONFLICTING_EVIDENCE,
             "contradicting literals fail closed");
+        var byteExact=HardwareStartupEvidenceMerge.reconcile(List.of(
+            site(28,0xfffa21,"SYPCR",direct,true,8,0xac,false),
+            site(28,0xfffa21,"SYPCR",cfg,true,8,0xac,false)));
+        var byteRow=byteExact.rows().get(0);
+        ok(byteRow.status()==
+                HardwareStartupEvidenceMerge.Status.FULL_BYTE_LITERAL_CANDIDATE &&
+            byteRow.widthBits()==8 && byteRow.literalWord()==0xac &&
+            byteRow.forStartup().word()==null &&
+            byteExact.unknownWrites()==0 &&
+            byteExact.markdown(true).contains("0xAC"),
+            "matching full-byte source literal is retained for comparison but never becomes startup word state");
+        var byteUnknown=HardwareStartupEvidenceMerge.reconcile(List.of(
+            site(29,0xfffa21,"SYPCR",direct,true,8,null,false),
+            site(29,0xfffa21,"SYPCR",cfg,true,8,0xac,false)));
+        ok(byteUnknown.rows().get(0).status()==
+                HardwareStartupEvidenceMerge.Status.UNKNOWN_VALUE_OR_WIDTH &&
+            byteUnknown.rows().get(0).literalWord()==null,
+            "unknown byte source cannot be overwritten by one known byte literal");
+
         var unresolved=HardwareStartupEvidenceMerge.reconcile(List.of(
             site(30,0xfffa00,"SIMCR",direct,false,0,null,false),
             site(30,0xfffa00,"SIMCR",cfg,true,16,0x40ca,false)));
