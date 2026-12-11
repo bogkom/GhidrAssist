@@ -18,6 +18,7 @@ count="$(cat "$MOCK_COUNT")"
 echo "$((count+1))" > "$MOCK_COUNT"
 case "$MOCK_MODE" in
   recover) if [[ "$count" -ge 1 ]]; then exit 0; fi ;;
+  recover-late) if [[ "$count" -ge 3 ]]; then exit 0; fi ;;
   throttle) ;;
   compile)
     echo 'Source.java:1: error: cannot find symbol'
@@ -66,36 +67,47 @@ MOCK
 chmod +x "$fixture/support/gradle/gradlew"
 stub="$RUNNER_TEMP/ga17-stub-bin"
 mkdir -p "$stub"
-printf '#!/usr/bin/env bash\nexit 0\n' > "$stub/sleep"
+cat > "$stub/sleep" <<'SLEEP'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$1" >> "$MOCK_SLEEP_LOG"
+exit 0
+SLEEP
 chmod +x "$stub/sleep"
 export PATH="$stub:$PATH"
 export MOCK_COUNT="$RUNNER_TEMP/ga17-count.txt"
+export MOCK_SLEEP_LOG="$RUNNER_TEMP/ga17-sleeps.txt"
 assert_case() {
-  local scenario="$1" expected_status="$2" expected_count="$3"
+  local scenario="$1" expected_status="$2" expected_count="$3" expected_sleeps="$4"
   export MOCK_MODE="$scenario"
   echo 0 > "$MOCK_COUNT"
+  : > "$MOCK_SLEEP_LOG"
   local result=0
   bash tools/ci/ghidra-gradle-build-extension-retry.sh "$fixture" \
     > "$RUNNER_TEMP/ga17-$scenario.log" 2>&1 || result="$?"
+  local actual_sleeps
+  actual_sleeps="$(paste -sd' ' "$MOCK_SLEEP_LOG")"
   if [[ "$result" != "$expected_status" ||
-        "$(cat "$MOCK_COUNT")" != "$expected_count" ]]; then
+        "$(cat "$MOCK_COUNT")" != "$expected_count" ||
+        "$actual_sleeps" != "$expected_sleeps" ]]; then
     cat "$RUNNER_TEMP/ga17-$scenario.log" >&2
-    echo "GA-17 $scenario: expected status $expected_status and $expected_count calls, got $result and $(cat "$MOCK_COUNT")" >&2
+    echo "GA-17 $scenario: expected status=$expected_status calls=$expected_count sleeps='$expected_sleeps'; got status=$result calls=$(cat "$MOCK_COUNT") sleeps='$actual_sleeps'" >&2
     exit 1
   fi
 }
-assert_case recover 0 2
-assert_case throttle 1 3
-assert_case compile 1 1
-assert_case missing 1 1
-assert_case mixed 1 1
-assert_case test-mixed 1 1
-assert_case config-mixed 1 1
-assert_case auth-mixed 1 1
-assert_case missing-mixed 1 1
-assert_case tls-mixed 1 1
+assert_case recover 0 2 "15"
+assert_case recover-late 0 4 "15 30 60"
+assert_case throttle 1 4 "15 30 60"
+assert_case compile 1 1 ""
+assert_case missing 1 1 ""
+assert_case mixed 1 1 ""
+assert_case test-mixed 1 1 ""
+assert_case config-mixed 1 1 ""
+assert_case auth-mixed 1 1 ""
+assert_case missing-mixed 1 1 ""
+assert_case tls-mixed 1 1 ""
 # A wrapper without the exact SHA-256 pin must not be executed.
 sed -i 's/^distributionSha256Sum=.*/distributionSha256Sum=UNPINNED/' \
   "$fixture/support/gradle/gradle-wrapper.properties"
-assert_case recover 2 0
+assert_case recover 2 0 ""
 echo "GA-17 bounded dependency-429 retry / negative controls PASS"
