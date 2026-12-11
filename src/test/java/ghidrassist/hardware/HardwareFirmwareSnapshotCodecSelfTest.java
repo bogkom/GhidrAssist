@@ -158,12 +158,11 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
         rejected(()->HardwareFirmwareSnapshotCodec.decode(resignedWrongAddress),
             "re-signed portable snapshot cannot move known SYPCR off canonical MM aliases");
 
-        String languageToken="\t"+text(LANG)+"\t"+text("MC68332")+"\t";
+        String languageToken="\t"+text(LANG)+"\tMC68332\t";
         ok(encoded.contains(languageToken),
             "fixture must contain canonical CPU32 language/profile metadata");
         String resignedWrongLanguage=signPayload(payload(encoded).replace(
-            languageToken,"\t"+text("x86:LE:64:default")+"\t"+
-                text("MC68332")+"\t"));
+            languageToken,"\t"+text("x86:LE:64:default")+"\tMC68332\t"));
         rejected(()->HardwareFirmwareSnapshotCodec.decode(resignedWrongLanguage),
             "re-signed MC68332 snapshot cannot replace CPU32 with another language");
 
