@@ -7417,3 +7417,42 @@ physical pin direction/logic, bus-control assertion, IRQ/MODCLK state or any
 live hardware behavior. Portable comparison remains read-only and
 Review/Apply authority is unchanged.
 
+### Detached snapshot identity/validation hardening
+
+- [PR #588](https://github.com/bogkom/GhidrAssist/pull/588), exact final HEAD
+  `141dc091e02656530003726bb08deea20419e99a`, **27/27 pull-request
+  workflows SUCCESS**, squash-merged as
+  `72d716bb16089a689d44a6c0ba57af1e2abfd3f7`. Known MC68332 detached
+  register rows must use a canonical MM0/MM1 alias and their literal must fit
+  the profile width; legacy/unmodeled labels remain conservative.
+- [PR #589](https://github.com/bogkom/GhidrAssist/pull/589), exact final HEAD
+  `811cf913a32df4d84f45561ed25a7af672ca6b32`, **26/26 pull-request
+  workflows SUCCESS**, squash-merged as
+  `9c9d853b583a38600c45d2d211db4939e4770fa6`. Explicit MC68332 snapshots
+  are bound to canonical Ghidra language `68000:BE:32:CPU32`; two re-signed
+  snapshots cannot agree on an unrelated processor language and still enter
+  the model-specific comparator.
+- [PR #590](https://github.com/bogkom/GhidrAssist/pull/590), exact final HEAD
+  `17ebdfb4d914e32dfa2da077b2240aaf28bd3c5c`, **26/26 pull-request
+  workflows SUCCESS**, squash-merged as
+  `12b77250a525af65718b25b22a020d6cf4c106f5`. Known register labels are
+  canonicalized case-insensitively through the selected profile before
+  duplicate detection and comparison; unknown legacy labels retain their
+  original text.
+- [PR #591](https://github.com/bogkom/GhidrAssist/pull/591), exact final HEAD
+  `7845daed0c7c5efde4755f9bbc03d1e2adf7a96d`, **26/26 pull-request
+  workflows SUCCESS**, squash-merged as
+  `506467d16ba4bd3b70d233dc3e2123066bc97fc6`. Unmodeled legacy register
+  literals remain portable and comparable but can no longer produce
+  `EXACT_CANDIDATE_CHANGE`; differing clean literals are explicitly
+  `AMBIGUOUS_SOURCE_CHANGE` and rendered as `UNMODELED_REGISTER`.
+  The first exact-head source-safe regression exposed an outdated stress-test
+  expectation that 300 fabricated legacy names were exact; the final HEAD
+  correctly requires all 300 to remain ambiguous while preserving the bounded
+  256-row display plus explicit omission count.
+
+**Scope/limits:** these checks strengthen detached evidence identity and
+classification only. Snapshot SHA-256 remains transport integrity rather than
+authorship proof; no source candidate is promoted to runtime execution, active
+MM/VBR/CS state, external wiring, or Review/Apply authority.
+
