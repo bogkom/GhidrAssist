@@ -7487,8 +7487,31 @@ Review/Apply authority.
   retries before compilation; only those failed jobs were rerun on the same
   SHA and all passed.
 
-**Scope/limits:** width/name/address agreement strengthens static source
-identity only. It does not prove execution, write acceptance, active SIMCR/MM,
+- [PR #596](https://github.com/bogkom/GhidrAssist/pull/596), exact HEAD
+  `c5736b63a8fefd5a6701407cef309dcf69d7d01f`, **27/27 pull-request
+  workflows SUCCESS**, squash-merged as
+  `a4eb4ac68cdf394143252ee6fbea023e488c0b65`. Known MC68332
+  register comparison now uses one canonical register identity across the
+  documented MM0/MM1 aliases while retaining the observed address set as
+  source evidence. A left-MM0/right-MM1 change is one
+  `AMBIGUOUS_SOURCE_CHANGE`, not misleading left/right-only rows; exact
+  changes require the same single alias on both sides. A single function/PC
+  cannot fabricate two exact destinations for one modeled register by listing
+  both aliases. Unmodeled legacy rows keep name+address identity.
+- [PR #597](https://github.com/bogkom/GhidrAssist/pull/597), exact HEAD
+  `5871547ad841cf16aa64f6fdb8a80222a8b8c1a5`, **27/27 pull-request
+  workflows SUCCESS**, squash-merged as
+  `af1b7fb3201f7931ea5ef159a818713c7b9f5128`. Source-scoped
+  chip-select contexts now require the same retained SIM MM0/MM1 base before
+  any decoded CS-window delta can be exact. Identical words at different
+  SIM bases are one ambiguous source-context change; differing words across a
+  base change also remain ambiguous. Two unrelated genuine-Ghidra jobs
+  initially exhausted the bounded Maven Central HTTP-429 retry budget before
+  compilation; only those failed workflows were rerun on the same HEAD and
+  both then passed full build and real Ghidra.
+
+**Scope/limits:** width/name/address and alias agreement strengthen static source
+identity only. They do not prove execution, write acceptance, active SIMCR/MM,
 watchdog state, physical pin state, VBR/ISR state, chip-select wiring or any
 live hardware behavior. Snapshot checksum remains transport integrity rather
 than authorship proof.
