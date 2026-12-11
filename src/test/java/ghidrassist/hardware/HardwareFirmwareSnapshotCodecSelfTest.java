@@ -157,6 +157,10 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
             sypcrToken,"\t"+text("SYPCR")+"\tfffa23\tac\t"));
         rejected(()->HardwareFirmwareSnapshotCodec.decode(resignedWrongAddress),
             "re-signed portable snapshot cannot move known SYPCR off canonical MM aliases");
+        String resignedMixedCase=signPayload(payload(encoded).replace(
+            sypcrToken,"\t"+text("sYpCr")+"\tfffa21\tac\t"));
+        rejected(()->HardwareFirmwareSnapshotCodec.decode(resignedMixedCase),
+            "re-signed portable snapshot cannot encode a known register under non-canonical case");
 
         String languageToken="\t"+text(LANG)+"\tMC68332\t";
         ok(encoded.contains(languageToken),
