@@ -83,8 +83,6 @@ public final class HardwareFirmwareSnapshotFileWriter {
             }
         } finally {
             if(temporary!=null)Files.deleteIfExists(temporary);
-            if(!published && !replaceExisting)
-                Files.deleteIfExists(absolute);
         }
     }
 }
