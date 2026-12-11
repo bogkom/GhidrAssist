@@ -484,6 +484,16 @@ public final class HardwareInventoryService {
                 site.write?site.literal:null));
         }
         var swsrEvidence=HardwareWatchdogServiceEvidence.analyze(swsrWrites,concreteDevice);
+        int swsrCfgMay=0,swsrCfgCycle=0,swsrCfgNoPath=0,swsrCfgUnknown=0;
+        if(concreteDevice)for(var candidate:swsrEvidence.candidates()) {
+            switch(HardwareWatchdogServiceEvidence.cfgPathEvidence(
+                    candidate,flowStage.report().watchdogCfgRelations)) {
+                case MAY_55_PRECEDE_AA -> swsrCfgMay++;
+                case MAY_BOTH_DIRECTIONS_IN_CYCLE -> swsrCfgCycle++;
+                case NO_55_TO_AA_PATH_IN_MODELED_CFG -> swsrCfgNoPath++;
+                case UNKNOWN_CFG -> swsrCfgUnknown++;
+            }
+        }
         if(!swsrEvidence.writes().isEmpty()) {
             md.append("## Software-watchdog service source writes (SWSR)\n\n");
             if(concreteDevice) {
@@ -497,7 +507,14 @@ public final class HardwareInventoryService {
                   .append("; literal $AA: ").append(swsrEvidence.knownAa())
                   .append("; other/UNKNOWN: ").append(swsrEvidence.otherOrUnknown())
                   .append("; same-function adjacent-write 55-AA candidates: ")
-                  .append(swsrEvidence.candidates().size()).append(".\n");
+                  .append(swsrEvidence.candidates().size())
+                  .append("; bounded CFG MAY 55->AA: ").append(swsrCfgMay)
+                  .append("; MAY cycle: ").append(swsrCfgCycle)
+                  .append("; no modeled 55->AA path: ").append(swsrCfgNoPath)
+                  .append("; CFG UNKNOWN: ").append(swsrCfgUnknown)
+                  .append("; functions with bounded/invalid watchdog CFG: ")
+                  .append(flowStage.report().watchdogCfgLimitedFunctions)
+                  .append(".\n");
             } else {
                 md.append("- **GENERIC CPU32 ADDRESS SURVEY ONLY**. SWSR is only an ")
                   .append("MC68332-address hypothesis here; source literals are retained ")
@@ -518,12 +535,18 @@ public final class HardwareInventoryService {
                 md.append("; `").append(site.asm).append("`");
                 var pair=concreteDevice?
                     swsrEvidence.endingAt(site.pc.getOffset()):null;
-                if(pair!=null)
+                if(pair!=null) {
+                    var cfgPath=HardwareWatchdogServiceEvidence.cfgPathEvidence(
+                        pair,flowStage.report().watchdogCfgRelations);
                     md.append("; STATIC 55-AA SOURCE-ORDER CANDIDATE after PC ")
                       .append(String.format(Locale.ROOT,"0x%08X",
                           pair.first().pc()))
-                      .append("; arbitrary non-SWSR instructions may lie between, ")
-                      .append("but no execution/timing/success is inferred");
+                      .append("; bounded CFG=")
+                      .append(cfgPath)
+                      .append("; arbitrary non-SWSR instructions may lie between; ")
+                      .append("CFG reachability is only MAY/static and no ")
+                      .append("execution/timing/success is inferred");
+                }
                 md.append("\n");
             }
             md.append("\n");
