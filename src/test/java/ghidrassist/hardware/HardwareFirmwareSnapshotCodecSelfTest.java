@@ -83,6 +83,7 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
         var source=snapshot(
             List.of(
                 reg(0x100,0x120,"SIMCR",0xfffa00,0x40ca,false),
+                reg(0x180,0x1a0,"SYPCR",0xfffa21,0x00ac,false),
                 reg(0x200,0x220,"CSBAR0",0xfffa48,0x387c,false)),
             List.of(new HardwareFirmwareComparison.VbrObservation(
                 0x300,0x320,0x2000L,false)),
@@ -98,6 +99,10 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
             "portable v2 must not serialize the local Program path, even encoded");
         ok(encoded.equals(HardwareFirmwareSnapshotCodec.encode(decoded)),
             "round-trip encoding is byte deterministic");
+        ok(decoded.registers().stream().anyMatch(reg->
+                reg.register().equals("SYPCR") &&
+                Integer.valueOf(0x00ac).equals(reg.literalWord())),
+            "portable snapshot preserves exact full-byte register literal");
         ok(!HardwareFirmwareComparison.compare(source,decoded).evidenceChanged(),
             "path redaction does not change detached hardware evidence");
         ok(encoded.startsWith(
