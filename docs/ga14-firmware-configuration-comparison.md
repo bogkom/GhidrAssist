@@ -360,3 +360,29 @@ chip-select windows retain `CHIP_SELECT_WINDOW`, and VBR evidence retains
 `VBR_BASE`. The portable snapshot format stores source observations rather
 than report `Kind`, so no transport-version change is required.
 
+## Post-acceptance canonical source-width fence
+
+Detached GA-14 comparison now keeps the width semantics from the live
+Listing/CFG merge when deciding whether a modeled MC68332 register source may
+be promoted to an exact candidate. A complete source literal is not sufficient
+by itself: the source width must also equal the canonical width in the selected
+MC68332 profile.
+
+For example, a 16-bit source write to the 8-bit SYPCR address with literal
+`0x00AC` is still retained as source evidence, but it is marked uncertain
+when the detached snapshot is created. It therefore cannot produce an
+`EXACT_CANDIDATE_CHANGE`, even though the numeric value fits in eight bits.
+The same rule applies in the opposite direction and to modeled 32-bit
+registers. Correct 8-bit Port E/F/SYPCR and 16-bit SIMCR/SYNCR/PICR/PITR
+sources remain exact candidates when the rest of the bounded evidence is
+complete.
+
+Legacy/unmodeled register labels remain backward compatible: their literal
+source values are retained, but they are already classified as unmodeled and
+cannot become modeled exact configuration changes. The portable snapshot v2
+format therefore does not need a transport-version change for this fence.
+
+This is still static source comparison only. Width agreement does not prove
+instruction execution, accepted writes, active SIMCR/MM, watchdog state,
+physical pin state, VBR/ISR state or chip-select wiring.
+
