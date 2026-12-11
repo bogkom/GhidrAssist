@@ -273,22 +273,31 @@ public final class HardwareFirmwareComparison {
     }
 
     private static final class RegisterEvidence {
+        final boolean modeledMc68332Register;
         final TreeSet<Integer> words=new TreeSet<>();
         int sources;
         boolean unknown;
+        RegisterEvidence(boolean modeledMc68332Register) {
+            this.modeledMc68332Register=modeledMc68332Register;
+        }
         void add(RegisterObservation o) {
             sources++;
             if(!o.write() || o.literalWord()==null || o.uncertain())unknown=true;
             if(o.write() && o.literalWord()!=null)words.add(o.literalWord());
         }
         boolean exact(boolean inventoryComplete) {
-            return inventoryComplete && !unknown && sources>0 && words.size()==1;
+            return inventoryComplete && modeledMc68332Register &&
+                !unknown && sources>0 && words.size()==1;
         }
         String display() {
-            if(words.isEmpty())return unknown?"UNKNOWN":"NO_LITERAL";
+            if(words.isEmpty())
+                return (unknown?"UNKNOWN":"NO_LITERAL")+
+                    (modeledMc68332Register?"":" [UNMODELED_REGISTER]");
             String joined=words.stream().map(v->hex(v,4))
                 .reduce((a,b)->a+", "+b).orElse("UNKNOWN");
-            return unknown?joined+" + UNKNOWN":joined;
+            String value=unknown?joined+" + UNKNOWN":joined;
+            return modeledMc68332Register?value:
+                value+" [UNMODELED_REGISTER]";
         }
         boolean semanticallyEquals(RegisterEvidence other) {
             return other!=null && words.equals(other.words) && unknown==other.unknown;
@@ -509,9 +518,11 @@ public final class HardwareFirmwareComparison {
     private static Map<RegisterKey,RegisterEvidence> registerEvidence(
             List<RegisterObservation> observations) {
         Map<RegisterKey,RegisterEvidence> result=new LinkedHashMap<>();
+        HardwareProfiles.Profile profile=HardwareProfiles.mc68332();
         for(RegisterObservation o:observations) {
             RegisterKey key=new RegisterKey(o.register(),o.address());
-            result.computeIfAbsent(key,k->new RegisterEvidence()).add(o);
+            boolean modeled=profile.register(o.register())!=null;
+            result.computeIfAbsent(key,k->new RegisterEvidence(modeled)).add(o);
         }
         return result;
     }

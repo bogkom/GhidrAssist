@@ -233,11 +233,16 @@ public final class HardwareFirmwareComparisonSelfTest {
         var bounded=HardwareFirmwareComparison.compare(
             snap("/many-a",A,manyLeft,true,0,List.of(),true,0),
             snap("/many-b",B,manyRight,true,0,List.of(),true,0));
-        ok(bounded.exactCandidateChanges()==300 &&
+        ok(bounded.exactCandidateChanges()==0 &&
+            bounded.ambiguousChanges()==300 &&
             bounded.deltas().size()==HardwareFirmwareComparison.MAX_DELTA_ROWS &&
             bounded.omittedDeltas()==44 &&
+            bounded.deltas().stream().allMatch(d->
+                d.state()==HardwareFirmwareComparison.State.AMBIGUOUS_SOURCE_CHANGE &&
+                d.leftEvidence().contains("UNMODELED_REGISTER") &&
+                d.rightEvidence().contains("UNMODELED_REGISTER")) &&
             bounded.render().contains("BOUNDED DISPLAY"),
-            "large diff remains bounded with explicit omitted count");
+            "large unmodeled diff remains ambiguous and bounded with explicit omitted count");
 
         rejected(()->new HardwareFirmwareComparison.Snapshot(
             "/x","not-a-sha",LANG,"MC68332",0,List.of(),true,0,
@@ -276,6 +281,31 @@ public final class HardwareFirmwareComparisonSelfTest {
         ok(legacyUnknown.registers().size()==1 &&
                 legacyUnknown.registers().get(0).register().equals("LEGACY_REG"),
             "unknown legacy register labels stay conservative and unchanged");
+        var legacyChanged=snap("/legacy-changed",B,
+            List.of(reg(0x200,"LEGACY_REG",0xff0000,0x1234,false)),
+            true,0,List.of(),true,0);
+        var legacyDiff=HardwareFirmwareComparison.compare(
+            legacyUnknown,legacyChanged);
+        ok(legacyDiff.exactCandidateChanges()==0 &&
+                legacyDiff.ambiguousChanges()==1 &&
+                legacyDiff.deltas().size()==1 &&
+                legacyDiff.deltas().get(0).state()==
+                    HardwareFirmwareComparison.State.AMBIGUOUS_SOURCE_CHANGE &&
+                legacyDiff.deltas().get(0).leftEvidence()
+                    .contains("UNMODELED_REGISTER") &&
+                legacyDiff.deltas().get(0).rightEvidence()
+                    .contains("UNMODELED_REGISTER"),
+            "unmodeled legacy register literal changes must remain ambiguous");
+        var knownLeft=snap("/known-left",A,
+            List.of(reg(0x100,"SYPCR",0xfffa21,0xac,false)),
+            true,0,List.of(),true,0);
+        var knownRight=snap("/known-right",B,
+            List.of(reg(0x200,"SYPCR",0xfffa21,0xad,false)),
+            true,0,List.of(),true,0);
+        var knownDiff=HardwareFirmwareComparison.compare(knownLeft,knownRight);
+        ok(knownDiff.exactCandidateChanges()==1 &&
+                knownDiff.ambiguousChanges()==0,
+            "known canonical MC68332 register literals remain exact candidates");
         rejected(()->new HardwareFirmwareComparison.Snapshot(
             "/x",A,LANG,"CPU32",0,List.of(),true,0,List.of(),true,0),
             "generic CPU32 cannot enter model-specific compare");
