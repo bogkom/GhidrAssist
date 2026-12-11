@@ -533,19 +533,47 @@ public final class HardwareContextSelectorSelfTest {
         var completeProfile=HardwareProfiles.mc68332();
         ok(completeProfile.registers.size()==237,
             "profile-to-RAG vocabulary audit requires the complete 237-row MC68332 profile");
+        StringBuilder allRegisterSites=new StringBuilder();
+        java.util.Map<String,String> registerPcs=new java.util.LinkedHashMap<>();
         int vocabularyIndex=0;
         for(HardwareProfiles.Register register:completeProfile.registers) {
             String pc=String.format(java.util.Locale.ROOT,"%08X",0x1000+vocabularyIndex++);
-            String singleSite="- `"+pc+"` "+register.name+
-                " `0xFFFFFF` — WRITE SOURCE; GEOMETRY/STATIC SOURCE ONLY\n";
-            String direct=HardwareContextSelector.select(
-                singleSite,"#hardware "+register.name,1600);
-            ok(direct.contains("COMPLETE REPORT SCAN: requested registers") &&
-                direct.contains(register.name) &&
-                direct.contains(pc) &&
-                direct.contains("matched unique instruction/register sites=1"),
-                "every modeled MC68332 register must enter exact-site RAG by direct name: "+
+            ok(registerPcs.put(register.name,pc)==null,
+                "canonical MC68332 RAG vocabulary must not contain duplicate register names: "+
                     register.name);
+            allRegisterSites.append("- `").append(pc).append("` ")
+                .append(register.name)
+                .append(" `0xFFFFFF` — WRITE SOURCE; GEOMETRY/STATIC SOURCE ONLY\n");
+        }
+        ok(registerPcs.size()==237,
+            "canonical MC68332 RAG vocabulary must cover exactly 237 unique names");
+        String combinedRegisterReport=allRegisterSites.toString();
+        for(HardwareProfiles.Register register:completeProfile.registers) {
+            String pc=registerPcs.get(register.name);
+            String direct=HardwareContextSelector.select(
+                combinedRegisterReport,"#hardware "+register.name,1800);
+            ok(direct.contains("COMPLETE REPORT SCAN: requested registers") &&
+                direct.contains("["+register.name+"]") &&
+                direct.contains(pc) &&
+                direct.contains("matched unique instruction/register sites=1") &&
+                direct.contains("COVERAGE: 1 of 1 matched sites included"),
+                "direct name must isolate exactly one site inside the full 237-row report: "+
+                    register.name);
+        }
+        for(String[] family:new String[][]{
+                {"RR1","RR10","RR11","RR12","RR13","RR14","RR15"},
+                {"TR1","TR10","TR11","TR12","TR13","TR14","TR15"},
+                {"CR1","CR10","CR11","CR12","CR13","CR14","CR15"},
+                {"TPU_CH1_P0","TPU_CH10_P0","TPU_CH11_P0","TPU_CH12_P0",
+                    "TPU_CH13_P0","TPU_CH14_P0","TPU_CH15_P0"}}) {
+            String target=family[0];
+            String focused=HardwareContextSelector.select(
+                combinedRegisterReport,"#hardware "+target,1800);
+            ok(focused.contains(registerPcs.get(target)),
+                "prefix-family focus lost requested site: "+target);
+            for(int i=1;i<family.length;i++)
+                ok(!focused.contains(registerPcs.get(family[i])),
+                    "prefix-family focus leaked "+family[i]+" into "+target);
         }
 
         String genericCs=HardwareContextSelector.select(
