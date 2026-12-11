@@ -320,12 +320,12 @@ public final class HardwareFirmwareComparisonSelfTest {
                 !HardwareFirmwareComparison.sourceWidthMatchesCanonicalRegister(
                     "SIMCR",8) &&
                 !HardwareFirmwareComparison.sourceWidthMatchesCanonicalRegister(
-                    "RAMMCR",16) &&
-                HardwareFirmwareComparison.sourceWidthMatchesCanonicalRegister(
-                    "RAMMCR",32) &&
+                    "SYPCR",32) &&
+                !HardwareFirmwareComparison.sourceWidthMatchesCanonicalRegister(
+                    "SIMCR",32) &&
                 HardwareFirmwareComparison.sourceWidthMatchesCanonicalRegister(
                     "LEGACY_REG",16),
-            "GA-14 canonical width fence distinguishes modeled 8/16/32-bit registers while legacy labels remain conservative");
+            "GA-14 canonical width fence distinguishes modeled 8/16-bit registers and rejects other widths while legacy labels remain conservative");
 
         rejected(()->new HardwareFirmwareComparison.Snapshot(
             "/x",A,LANG,"CPU32",0,List.of(),true,0,List.of(),true,0),
