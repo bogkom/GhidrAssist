@@ -41,12 +41,17 @@ public final class HardwareFirmwareComparisonSelfTest {
     private static HardwareFirmwareComparison.ChipSelectContext cs(
             long function,long pc,int candidates,boolean uncertain,
             Integer bar,Integer or,Integer par) {
+        return csAt(function,pc,0xfff000L,candidates,uncertain,bar,or,par);
+    }
+    private static HardwareFirmwareComparison.ChipSelectContext csAt(
+            long function,long pc,long simBase,int candidates,boolean uncertain,
+            Integer bar,Integer or,Integer par) {
         java.util.Map<String,Integer> words=new java.util.LinkedHashMap<>();
         if(bar!=null)words.put("CSBAR0",bar);
         if(or!=null)words.put("CSOR0",or);
         if(par!=null)words.put("CSPAR0",par);
         return new HardwareFirmwareComparison.ChipSelectContext(
-            function,pc,0xfff000L,words,candidates,uncertain);
+            function,pc,simBase,words,candidates,uncertain);
     }
 
     private static HardwareFirmwareComparison.Snapshot snapCs(String path,
@@ -209,6 +214,41 @@ public final class HardwareFirmwareComparisonSelfTest {
         var csLeft=snapCs("/cs-left",A,
             List.of(cs(0x100,0x120,1,false,0x387c,0x7c30,0x2f7f)),
             true,0);
+        var csAliasSameWords=snapCs("/cs-alias-same",B,
+            List.of(csAt(0x300,0x320,0x7ff000L,1,false,
+                0x387c,0x7c30,0x2f7f)),
+            true,0);
+        var csAliasSameDiff=HardwareFirmwareComparison.compare(
+            csLeft,csAliasSameWords);
+        ok(csAliasSameDiff.exactCandidateChanges()==0 &&
+            csAliasSameDiff.ambiguousChanges()==1 &&
+            csAliasSameDiff.deltas().size()==1 &&
+            csAliasSameDiff.deltas().get(0).kind()==
+                HardwareFirmwareComparison.Kind.CHIP_SELECT_WINDOW &&
+            csAliasSameDiff.deltas().get(0).identity()
+                .equals("FUNCTION_LOCAL_CS_CONTEXTS") &&
+            csAliasSameDiff.deltas().get(0).state()==
+                HardwareFirmwareComparison.State.AMBIGUOUS_SOURCE_CHANGE &&
+            csAliasSameDiff.deltas().get(0).leftEvidence().contains("MM1") &&
+            csAliasSameDiff.deltas().get(0).rightEvidence().contains("MM0"),
+            "identical CS words at different SIM bases remain one ambiguous source-context change");
+
+        var csAliasChangedWords=snapCs("/cs-alias-words",B,
+            List.of(csAt(0x300,0x320,0x7ff000L,1,false,
+                0x387d,0x7c30,0x2f7f)),
+            true,0);
+        var csAliasChangedDiff=HardwareFirmwareComparison.compare(
+            csLeft,csAliasChangedWords);
+        ok(csAliasChangedDiff.exactCandidateChanges()==0 &&
+            csAliasChangedDiff.ambiguousChanges()>0 &&
+            csAliasChangedDiff.deltas().stream().noneMatch(d->
+                d.kind()==HardwareFirmwareComparison.Kind.CHIP_SELECT_WINDOW &&
+                d.state()==HardwareFirmwareComparison.State.EXACT_CANDIDATE_CHANGE) &&
+            csAliasChangedDiff.deltas().stream().allMatch(d->
+                d.leftEvidence().contains("MM1") &&
+                d.rightEvidence().contains("MM0")),
+            "different SIM bases prevent exact decoded CS-window claims even when words differ");
+
         var csRight=snapCs("/cs-right",B,
             List.of(cs(0x300,0x320,1,false,0x387d,0x7c30,0x2f7f)),
             true,0);

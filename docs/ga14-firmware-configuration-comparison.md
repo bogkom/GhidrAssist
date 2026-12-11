@@ -129,8 +129,13 @@ GA-14 never merges different functions, branch/source PCs or MM0/MM1 snapshots
 into one window. When exactly one detached source exists on each firmware side,
 the comparator can decode each side independently with the existing
 `ChipSelectModel`. A full exact CS-window delta additionally requires a
-single non-uncertain candidate context and all relevant CSBAR/CSOR/CSPAR words.
-If sequential/alternative source contexts remain, the independently decoded
+single non-uncertain candidate context, all relevant CSBAR/CSOR/CSPAR words
+**and the same retained SIM MM0/MM1 source base on both firmware sides**.
+Identical CS words observed through different SIM bases are one
+`AMBIGUOUS_SOURCE_CHANGE` for the function-local source context rather than
+false equality. If the words also differ while the SIM base differs, decoded
+window deltas remain ambiguous and cannot become exact. If
+sequential/alternative source contexts remain, the independently decoded
 windows are still useful evidence, but the delta is explicitly
 `AMBIGUOUS_SOURCE_CHANGE`, not an active-map claim.
 
@@ -426,3 +431,19 @@ This is source-identity hardening only. An MM0/MM1 source address does not prove
 which SIM map is active, which write executed first, whether SIMCR/MM latched,
 or any runtime hardware state.
 
+## Post-acceptance chip-select SIM-base fence
+
+Source-scoped chip-select contexts retain the SIM base at which their
+CSBAR/CSOR/CSPAR words were observed. That MM0/MM1 base is part of the static
+source provenance and cannot be discarded merely because the register words
+match.
+
+GA-14 therefore requires equal `simBase` values before a single-context
+chip-select comparison can be exact. MM0 on one side and MM1 on the other is
+reported as ambiguous source-context change even when all retained CS words
+are identical. When the words differ as well, decoded CS-window rows remain
+ambiguous because the source mapping changed at the same time.
+
+This fence does not decide which SIM map is active. It specifically prevents
+the detached comparator from turning an unknown MM mapping transition into
+either false equality or an exact physical chip-select change.

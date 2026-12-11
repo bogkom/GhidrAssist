@@ -139,6 +139,8 @@ jobs:
               "candidateContexts()",
               "UNKNOWN_DUE_TO_INCOMPLETE_SOURCE",
               "windowEvidence(",
+              "sameSimBase=l.simBase()==r.simBase()",
+              "r.singleContextExactCandidate() && sameSimBase",
           ]:
               assert token in comparator, token
           for token in [

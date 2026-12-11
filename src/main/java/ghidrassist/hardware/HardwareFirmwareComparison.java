@@ -443,10 +443,16 @@ public final class HardwareFirmwareComparison {
         }
 
         ChipSelectContext l=a.get(0),r=b.get(0);
+        boolean sameSimBase=l.simBase()==r.simBase();
         boolean exactContext=l.singleContextExactCandidate() &&
-            r.singleContextExactCandidate();
+            r.singleContextExactCandidate() && sameSimBase;
         if(l.words().equals(r.words()) && exactContext)
             return List.of();
+        if(l.words().equals(r.words()) && !sameSimBase)
+            return List.of(new Delta(Kind.CHIP_SELECT_WINDOW,
+                "FUNCTION_LOCAL_CS_CONTEXTS",
+                contextEvidence(l),contextEvidence(r),
+                State.AMBIGUOUS_SOURCE_CHANGE,1,1));
 
         ChipSelectModel.Decoder decoder=new ChipSelectModel.Decoder(
             "MC68332","GA-14 detached function-local source context");
@@ -475,6 +481,7 @@ public final class HardwareFirmwareComparison {
         }
         if(result.isEmpty() &&
                 (!l.words().equals(r.words()) ||
+                 l.simBase()!=r.simBase() ||
                  l.candidateContexts()!=r.candidateContexts() ||
                  l.uncertain()!=r.uncertain()))
             result.add(new Delta(Kind.CHIP_SELECT_WINDOW,
