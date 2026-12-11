@@ -560,6 +560,17 @@ public final class HardwareContextSelectorSelfTest {
                 "direct name must isolate exactly one site inside the full 237-row report: "+
                     register.name);
         }
+        String embeddedRegisterMention=
+            "- `00009000` QSMCR `0xFFFC00` — WRITE SOURCE; "+
+            "`MOVE.W #0x1234,(CR15_ALIAS).L`; comment mentions CR15 but row is QSMCR\n"+
+            "- `00009010` CR15 `0xFFFD4F` — WRITE SOURCE; actual CR15 row\n";
+        String embeddedFocus=HardwareContextSelector.select(
+            embeddedRegisterMention,"#hardware CR15",1800);
+        ok(embeddedFocus.contains("00009010") &&
+            !embeddedFocus.contains("00009000") &&
+            embeddedFocus.contains("matched unique instruction/register sites=1"),
+            "requested token inside another row's operand/comment must not relabel that row");
+
         for(String[] family:new String[][]{
                 {"RR1","RR10","RR11","RR12","RR13","RR14","RR15"},
                 {"TR1","TR10","TR11","TR12","TR13","TR14","TR15"},
