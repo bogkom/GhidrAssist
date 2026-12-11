@@ -2252,6 +2252,7 @@ def main():
                       "synthetic_sim_aux_geometry_sources_sourced",
                       "synthetic_geometry_only_startup_isolation",
                       "hardware_analyze_gui",
+                      "ga020315_report_capability_caveat_verified",
                       "overview_full_export_rag_consistent",
                       "ga04_real_cs_table_source_verified",
                       "ga04_focused_cs_rag_table_verified",
