@@ -18,12 +18,40 @@ fi
 wrapper="$root/support/gradle/gradlew"
 props="$root/support/gradle/gradle-wrapper.properties"
 pin="acd53f1edaf02f1a8ff99879f8a34b302661a057d9b063ae9e35b552f804d20a"
+canonical_url_escaped='distributionUrl=https\://services.gradle.org/distributions/gradle-9.7.1-bin.zip'
+canonical_url_plain='distributionUrl=https://services.gradle.org/distributions/gradle-9.7.1-bin.zip'
 if [[ ! -f "$wrapper" || ! -x "$wrapper" || -L "$wrapper" ||
-      ! -f "$props" || -L "$props" ]] ||
-      ! grep -Fxq "distributionSha256Sum=$pin" "$props"; then
+      ! -f "$props" || -L "$props" ]]; then
   echo "Unpinned or missing isolated Gradle wrapper" >&2
   exit 2
 fi
+
+# This helper is intentionally downstream of ghidra-gradle-ci-network.sh.
+# Re-attest the exact prepared wrapper policy here so a future workflow cannot
+# accidentally skip bootstrap, retain an ambiguous duplicate property, or
+# substitute another Gradle distribution while still receiving retry behavior.
+if [[ "$(grep -c '^distributionUrl=' "$props" || true)" != "1" ]]; then
+  echo "Ambiguous or missing Gradle distribution URL" >&2
+  exit 2
+fi
+url="$(grep '^distributionUrl=' "$props")"
+if [[ "$url" != "$canonical_url_escaped" && "$url" != "$canonical_url_plain" ]]; then
+  echo "Unexpected Ghidra 12.1.4 Gradle distribution" >&2
+  exit 2
+fi
+if [[ "$(grep -c '^distributionSha256Sum=' "$props" || true)" != "1" ]] ||
+      ! grep -Fxq "distributionSha256Sum=$pin" "$props"; then
+  echo "Ambiguous or unpinned Gradle distribution checksum" >&2
+  exit 2
+fi
+for expected in     'networkTimeout=120000'     'retries=2'     'retryBackOffMs=1000'; do
+  key="${expected%%=*}"
+  if [[ "$(grep -c "^${key}=" "$props" || true)" != "1" ]] ||
+        ! grep -Fxq "$expected" "$props"; then
+    echo "Missing, ambiguous or unexpected prepared Gradle network policy: $key" >&2
+    exit 2
+  fi
+done
 log="$(mktemp "${RUNNER_TEMP%/}/ghidrassist-ga17-gradle.XXXXXXXX")"
 trap 'rm -f -- "$log"' EXIT
 max_attempts=4

@@ -7,9 +7,13 @@ if [[ "${GITHUB_ACTIONS:-}" != "true" || -z "${RUNNER_TEMP:-}" ]]; then
 fi
 fixture="${RUNNER_TEMP%/}/ghidra/ghidra_12.1.4_PUBLIC"
 mkdir -p "$fixture/support/gradle"
-printf 'distributionSha256Sum=%s\n' \
-  'acd53f1edaf02f1a8ff99879f8a34b302661a057d9b063ae9e35b552f804d20a' \
-  > "$fixture/support/gradle/gradle-wrapper.properties"
+cat > "$fixture/support/gradle/gradle-wrapper.properties" <<'PROPS'
+distributionUrl=https\://services.gradle.org/distributions/gradle-9.7.1-bin.zip
+distributionSha256Sum=acd53f1edaf02f1a8ff99879f8a34b302661a057d9b063ae9e35b552f804d20a
+networkTimeout=120000
+retries=2
+retryBackOffMs=1000
+PROPS
 cat > "$fixture/support/gradle/gradlew" <<'MOCK'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -106,8 +110,51 @@ assert_case config-mixed 1 1 ""
 assert_case auth-mixed 1 1 ""
 assert_case missing-mixed 1 1 ""
 assert_case tls-mixed 1 1 ""
-# A wrapper without the exact SHA-256 pin must not be executed.
-sed -i 's/^distributionSha256Sum=.*/distributionSha256Sum=UNPINNED/' \
-  "$fixture/support/gradle/gradle-wrapper.properties"
+props="$fixture/support/gradle/gradle-wrapper.properties"
+restore_props() {
+  cat > "$props" <<'PROPS'
+distributionUrl=https\://services.gradle.org/distributions/gradle-9.7.1-bin.zip
+distributionSha256Sum=acd53f1edaf02f1a8ff99879f8a34b302661a057d9b063ae9e35b552f804d20a
+networkTimeout=120000
+retries=2
+retryBackOffMs=1000
+PROPS
+}
+
+# The retry helper independently re-attests the prepared wrapper policy.
+# Missing/wrong/duplicated values must fail before invoking Gradle or sleeping.
+sed -i 's/^distributionSha256Sum=.*/distributionSha256Sum=UNPINNED/' "$props"
 assert_case recover 2 0 ""
-echo "GA-17 bounded dependency-429 retry / negative controls PASS"
+restore_props
+printf 'distributionSha256Sum=%s\n' \
+  'acd53f1edaf02f1a8ff99879f8a34b302661a057d9b063ae9e35b552f804d20a' >> "$props"
+assert_case recover 2 0 ""
+
+restore_props
+printf 'distributionUrl=https://services.gradle.org/distributions/gradle-9.7.1-bin.zip\n' >> "$props"
+assert_case recover 2 0 ""
+restore_props
+sed -i 's/gradle-9.7.1-bin.zip/gradle-9.8.0-bin.zip/' "$props"
+assert_case recover 2 0 ""
+
+for mutation in timeout retries backoff; do
+  restore_props
+  case "$mutation" in
+    timeout) sed -i 's/^networkTimeout=.*/networkTimeout=10000/' "$props" ;;
+    retries) sed -i 's/^retries=.*/retries=0/' "$props" ;;
+    backoff) sed -i 's/^retryBackOffMs=.*/retryBackOffMs=500/' "$props" ;;
+  esac
+  assert_case recover 2 0 ""
+done
+
+restore_props
+printf 'networkTimeout=120000\n' >> "$props"
+assert_case recover 2 0 ""
+restore_props
+printf 'retries=2\n' >> "$props"
+assert_case recover 2 0 ""
+restore_props
+printf 'retryBackOffMs=1000\n' >> "$props"
+assert_case recover 2 0 ""
+
+echo "GA-17 bounded dependency-429 retry / prepared-wrapper attestation PASS"

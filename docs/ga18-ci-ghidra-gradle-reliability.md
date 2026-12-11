@@ -93,3 +93,28 @@ persistent throttle failure after exactly four calls with sleeps `15 30 60`,
 and zero sleeps for every non-transient negative control. Wrapper SHA-256,
 Ghidra 12.1.4 installation path and GitHub-Actions isolation guards are
 unchanged.
+
+## 2026-12-11 — retry-helper prepared-wrapper attestation
+
+The shared dependency-429 retry helper now independently verifies the exact
+wrapper policy that the isolated bootstrap is required to prepare before it
+executes Gradle. It accepts exactly one canonical Gradle 9.7.1 distribution
+URL, exactly one official `distributionSha256Sum`, and exactly one each of
+`networkTimeout=120000`, `retries=2` and `retryBackOffMs=1000`.
+
+This closes a defense-in-depth gap where the retry helper previously checked
+only that the expected checksum line existed. A duplicated checksum key, a
+second distribution URL, or a skipped/modified network-policy bootstrap could
+therefore pass the helper's local preflight even though the earlier bootstrap
+was expected to reject it. The workflows already call the bootstrap first;
+the retry helper now enforces that contract itself rather than trusting call
+ordering.
+
+The deterministic no-network self-test now refuses a wrong or duplicated
+checksum, duplicated or changed distribution URL, wrong timeout/retry/backoff
+values, and duplicate network-policy keys before invoking the fake Gradle
+wrapper or sleep stub. Normal attempt-2 recovery, attempt-4 recovery,
+persistent pure-429 exhaustion and mixed/non-transient failure behavior are
+unchanged. No product code, firmware, Ghidra project, Apply path or dependency
+trust policy is widened.
+
