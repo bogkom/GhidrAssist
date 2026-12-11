@@ -44,9 +44,20 @@ The comparison consumes the already deduplicated
 `HardwareStartupEvidenceMerge` Listing + CFG/P-code rows. It never parses
 Markdown or CSV back into trusted evidence.
 
-The semantic comparison key is MCU register name + candidate MMIO address.
-Function and instruction addresses are retained as provenance but are not used
-to align firmware versions, because code may relocate.
+For a register name that resolves through the canonical MC68332 profile, the
+semantic comparison identity is the **canonical register definition**, not one
+specific MM0/MM1 alias address. The observed alias address is retained inside
+the source evidence. Therefore a firmware pair that targets SYPCR through MM0
+on one side and MM1 on the other produces one visible
+`AMBIGUOUS_SOURCE_CHANGE`, not two misleading source-only register deltas and
+not an exact configuration change. Exact modeled-register changes require both
+sides to use the same single alias address in addition to the existing
+literal/completeness/uncertainty requirements.
+
+For legacy/unmodeled labels, no canonical alias relationship is known, so the
+semantic key remains register name + candidate address. Function and
+instruction addresses are retained as provenance but are not used to align
+firmware versions, because code may relocate.
 
 An `EXACT_CANDIDATE_CHANGE` is possible only when both bounded register
 inventories are complete and each side has one non-uncertain **full-register**
@@ -386,4 +397,32 @@ format therefore does not need a transport-version change for this fence.
 This is still static source comparison only. Width agreement does not prove
 instruction execution, accepted writes, active SIMCR/MM, watchdog state,
 physical pin state, VBR/ISR state or chip-select wiring.
+
+## Post-acceptance MM0/MM1 register-identity fence
+
+Known MC68332 profile registers have two documented SIM mappings under the MM
+selection. Detached evidence must not reinterpret those two valid addresses as
+two independent hardware registers. GA-14 now groups modeled register evidence
+by the canonical register name and keeps the observed MM0/MM1 address set as
+part of the source evidence.
+
+This has three fail-closed consequences:
+
+- the same literal seen through different aliases on the two firmware sides is
+  one ambiguous alias/source change, not a left-only plus right-only pair;
+- an exact candidate change requires one alias per side and the same alias on
+  both sides;
+- one source function/PC cannot claim both aliases for the same modeled
+  register as two separate exact destinations; such a detached snapshot is
+  rejected as a duplicate source observation.
+
+Multiple different source PCs may legitimately contain candidates for both
+aliases. They remain visible as one modeled-register evidence group with both
+addresses and therefore cannot become exact. Unknown/unmodeled labels keep
+their historical name+address identity because no trusted profile relation
+exists for them.
+
+This is source-identity hardening only. An MM0/MM1 source address does not prove
+which SIM map is active, which write executed first, whether SIMCR/MM latched,
+or any runtime hardware state.
 

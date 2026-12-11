@@ -103,6 +103,54 @@ public final class HardwareFirmwareComparisonSelfTest {
             diff.render().contains("import metadata"),
             "render keeps static/runtime and SHA provenance boundaries");
 
+        var aliasLeft=snap("/alias-left",A,
+            List.of(reg(0x160,"SYPCR",0x7ffa21,0xac,false)),
+            true,0,List.of(),true,0);
+        var aliasRight=snap("/alias-right",B,
+            List.of(reg(0x260,"SYPCR",0xfffa21,0xac,false)),
+            true,0,List.of(),true,0);
+        var aliasDiff=HardwareFirmwareComparison.compare(aliasLeft,aliasRight);
+        ok(aliasDiff.exactCandidateChanges()==0 &&
+            aliasDiff.ambiguousChanges()==1 &&
+            aliasDiff.leftOnly()==0 && aliasDiff.rightOnly()==0 &&
+            aliasDiff.deltas().size()==1 &&
+            aliasDiff.deltas().get(0).kind()==
+                HardwareFirmwareComparison.Kind.PERIPHERAL_REGISTER &&
+            aliasDiff.deltas().get(0).state()==
+                HardwareFirmwareComparison.State.AMBIGUOUS_SOURCE_CHANGE &&
+            aliasDiff.deltas().get(0).identity()
+                .equals("SYPCR@MC68332_MM_ALIAS") &&
+            aliasDiff.deltas().get(0).leftEvidence().contains("0x7FFA21") &&
+            aliasDiff.deltas().get(0).rightEvidence().contains("0xFFFA21"),
+            "MM0/MM1 source-address change for one modeled register is one ambiguous alias delta");
+
+        var sameAliasChanged=HardwareFirmwareComparison.compare(
+            snap("/same-alias-a",A,
+                List.of(reg(0x160,"SYPCR",0xfffa21,0xac,false)),
+                true,0,List.of(),true,0),
+            snap("/same-alias-b",B,
+                List.of(reg(0x260,"SYPCR",0xfffa21,0xad,false)),
+                true,0,List.of(),true,0));
+        ok(sameAliasChanged.exactCandidateChanges()==1 &&
+            sameAliasChanged.ambiguousChanges()==0 &&
+            sameAliasChanged.deltas().size()==1 &&
+            sameAliasChanged.deltas().get(0).identity()
+                .equals("SYPCR@MC68332_MM_ALIAS"),
+            "same canonical alias with exact differing byte literals remains exact source change");
+
+        var multiAlias=snap("/multi-alias",A,
+            List.of(
+                reg(0x160,"SYPCR",0x7ffa21,0xac,false),
+                reg(0x168,"SYPCR",0xfffa21,0xac,false)),
+            true,0,List.of(),true,0);
+        var multiAliasDiff=HardwareFirmwareComparison.compare(
+            multiAlias,aliasRight);
+        ok(multiAliasDiff.exactCandidateChanges()==0 &&
+            multiAliasDiff.ambiguousChanges()==1 &&
+            multiAliasDiff.deltas().get(0).leftEvidence().contains("0x7FFA21") &&
+            multiAliasDiff.deltas().get(0).leftEvidence().contains("0xFFFA21"),
+            "both MM aliases in one complete source inventory remain ambiguous");
+
         var byteLeft=snap("/byte-left",A,
             List.of(reg(0x180,"SYPCR",0xfffa21,0xac,false)),
             true,0,List.of(),true,0);
@@ -339,6 +387,12 @@ public final class HardwareFirmwareComparisonSelfTest {
                     reg(0x100,"SIMCR",0xfffa00,0x40ca,false)),
             true,0,List.of(),true,0),
             "duplicate source identity rejected");
+        rejected(()->new HardwareFirmwareComparison.Snapshot(
+            "/alias-duplicate",A,LANG,"MC68332",0,
+            List.of(reg(0x100,"SYPCR",0x7ffa21,0xac,false),
+                    reg(0x100,"SYPCR",0xfffa21,0xac,false)),
+            true,0,List.of(),true,0),
+            "same modeled register at one source PC cannot duplicate through MM0/MM1 aliases");
         rejected(()->new HardwareFirmwareComparison.Snapshot(
             "/other",B,"x86:LE:64:default","MC68332",0,
             List.of(),true,0,List.of(),true,0),
