@@ -102,6 +102,8 @@ jobs:
               "report.startupEvidence.rows()",
               "FULL_BYTE_LITERAL_CANDIDATE",
               "FULL_WORD_LITERAL_CANDIDATE",
+              "sourceWidthMatchesCanonicalRegister(",
+              "row.widthBits()",
               "report.cfgSourceComplete",
               "report.cfgSitesOmitted",
               "report.startupEvidence.unboundAliasStores()",
@@ -113,6 +115,8 @@ jobs:
           for token in required_factory:
               assert token in factory, token
           assert "configurationEvidenceCsv" not in factory
+          assert "sourceWidthMatchesCanonicalRegister" in comparator
+          assert "definition.widthBits==widthBits" in comparator
           assert ".markdown" not in factory.lower()
           for token in [
               "HardwareChipSelectSourceEvidence.from(",
