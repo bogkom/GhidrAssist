@@ -138,6 +138,7 @@ public final class HardwareFirmwareComparison {
                         HardwareChipSelectSourceEvidence.MAX_SOURCES)
                 throw new IllegalArgumentException("Unbounded comparison snapshot");
             registers=canonicalRegisters(registers);
+            validateKnownMc68332Registers(registers);
             vbr=canonicalVbr(vbr);
             chipSelectContexts=canonicalChipSelectContexts(chipSelectContexts);
         }
@@ -530,6 +531,28 @@ public final class HardwareFirmwareComparison {
             .thenComparingLong(RegisterObservation::function)
             .thenComparingLong(RegisterObservation::pc));
         return List.copyOf(copy);
+    }
+
+    private static void validateKnownMc68332Registers(
+            List<RegisterObservation> observations) {
+        HardwareProfiles.Profile profile=HardwareProfiles.mc68332();
+        for(RegisterObservation observation:observations) {
+            HardwareProfiles.Register definition=profile.register(
+                observation.register());
+            if(definition==null) continue; // legacy/unmodeled label stays conservative
+            long mm0=profile.absoluteAddress(definition,0);
+            long mm1=profile.absoluteAddress(definition,1);
+            if(observation.address()!=mm0 && observation.address()!=mm1)
+                throw new IllegalArgumentException(
+                    "Known MC68332 register uses non-canonical address");
+            if(observation.literalWord()!=null) {
+                long max=definition.widthBits==32?0xffff_ffffL:
+                    (1L<<definition.widthBits)-1L;
+                if(Integer.toUnsignedLong(observation.literalWord())>max)
+                    throw new IllegalArgumentException(
+                        "Known MC68332 register literal exceeds canonical width");
+            }
+        }
     }
 
     private static List<VbrObservation> canonicalVbr(List<VbrObservation> input) {
