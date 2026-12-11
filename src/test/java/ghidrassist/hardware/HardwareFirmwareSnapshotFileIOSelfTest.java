@@ -18,7 +18,7 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     private static final String SHA_B=
         "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-    private static final String LANGUAGE="68000:BE:32:CPU32";
+    private static final String LANGUAGE=HardwareFirmwareComparison.MC68332_LANGUAGE;
 
     @FunctionalInterface
     private interface Checked {
@@ -116,13 +116,11 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             ok(same.left().transportSha256().equals(same.right().transportSha256()),
                 "same-file comparison must expose identical transport identities");
 
-            Files.writeString(otherLanguage,
-                HardwareFirmwareSnapshotCodec.encode(snapshot(
-                    "/ignored",SHA_B,"68000:BE:32:MC68020",0x4848)),
-                StandardCharsets.US_ASCII);
-            rejected(()->HardwareFirmwareSnapshotFileIO.compare(
-                    leftFile,otherLanguage),
-                "offline comparison must retain same-language refusal");
+            rejected(()->snapshot(
+                    "/ignored",SHA_B,"68000:BE:32:MC68020",0x4848),
+                "non-CPU32 MC68332 snapshot must be rejected before file publication");
+            ok(!Files.exists(otherLanguage),
+                "invalid-language snapshot must not produce an offline artifact");
 
             Files.writeString(malformed,"not-a-ghfs\n",StandardCharsets.US_ASCII);
             rejected(()->HardwareFirmwareSnapshotFileIO.load(malformed),

@@ -29,6 +29,7 @@ import java.util.TreeSet;
 public final class HardwareFirmwareComparison {
     private HardwareFirmwareComparison() {}
 
+    public static final String MC68332_LANGUAGE="68000:BE:32:CPU32";
     public static final int MAX_REGISTER_OBSERVATIONS=200_000;
     public static final int MAX_VBR_OBSERVATIONS=64;
     public static final int MAX_DELTA_ROWS=256;
@@ -123,6 +124,9 @@ public final class HardwareFirmwareComparison {
             if(!"MC68332".equals(profile))
                 throw new IllegalArgumentException(
                     "Firmware comparison requires explicit MC68332 profile");
+            if(!MC68332_LANGUAGE.equals(language))
+                throw new IllegalArgumentException(
+                    "MC68332 firmware snapshot requires canonical CPU32 language");
             if(modificationNumber<0 || omittedRegisterObservations<0 ||
                     omittedVbrObservations<0 || omittedChipSelectContexts<0)
                 throw new IllegalArgumentException("Invalid snapshot counters");
