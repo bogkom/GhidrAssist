@@ -292,19 +292,17 @@ public final class HardwareContextSelector {
         Matcher registers=REGISTERS.matcher(subject);
         while(registers.find())requested.add(registers.group(1).toUpperCase(Locale.ROOT));
         boolean tpuFocused=subject.toUpperCase(Locale.ROOT).contains("TPU");
-        if(tpuFocused) {
-            Matcher tpuRegisters=TPU_REGISTERS.matcher(subject);
-            while(tpuRegisters.find())
-                requested.add(tpuRegisters.group(1).toUpperCase(Locale.ROOT));
+        Matcher tpuRegisters=TPU_REGISTERS.matcher(subject);
+        while(tpuRegisters.find()) {
+            requested.add(tpuRegisters.group(1).toUpperCase(Locale.ROOT));
+            tpuFocused=true;
         }
         boolean qsmFocused=subject.toUpperCase(Locale.ROOT).matches(
-            ".*\\b(QSM|SCI|QSPI|QUEUE|QSMCR|QTEST|QILR|QIVR|SCCR[01]|SCSR|SCDR|"+
-            "PORTQS|PQSPAR|DDRQS|SPCR[0-3]|SPSR|RR(?:[0-9]|1[0-5])|"+
-            "TR(?:[0-9]|1[0-5])|CR(?:[0-9]|1[0-5]))\\b.*");
-        if(qsmFocused) {
-            Matcher qsmRegisters=QSM_REGISTERS.matcher(subject);
-            while(qsmRegisters.find())
-                requested.add(qsmRegisters.group(1).toUpperCase(Locale.ROOT));
+            ".*\\b(QSM|SCI|QSPI|QUEUE)\\b.*");
+        Matcher qsmRegisters=QSM_REGISTERS.matcher(subject);
+        while(qsmRegisters.find()) {
+            requested.add(qsmRegisters.group(1).toUpperCase(Locale.ROOT));
+            qsmFocused=true;
         }
         StringBuilder out=new StringBuilder(INTRO);
         int allowance=maxChars-END.length();
