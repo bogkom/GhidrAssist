@@ -592,6 +592,27 @@ public final class HardwareDataflowSelfTest {
         ok(unknownDirectBoundary.snapshots.size()==1 &&
             unknownDirectBoundary.snapshots.get(0).effectiveAddress==null,
             "high direct source cannot become MCU24 zero via modulo wrap");
+        var restoredByte=HardwareDataflow.Snapshot.restore(
+            0x700,STORE_DIRECT,0xfffa21L,0xac,8,null,null,Map.of(),
+            false,0,0,false,false);
+        ok(restoredByte.writtenWord==0xac && restoredByte.writeBits==8,
+            "typed CFG restore accepts bounded exact byte literal");
+        boolean badRestoredByte=false;
+        try {
+            HardwareDataflow.Snapshot.restore(
+                0x700,STORE_DIRECT,0xfffa21L,0x1ac,8,null,null,Map.of(),
+                false,0,0,false,false);
+        } catch(IllegalArgumentException expected) {badRestoredByte=true;}
+        ok(badRestoredByte,
+            "typed CFG restore rejects byte literal outside 8-bit width");
+        boolean badRestoredLong=false;
+        try {
+            HardwareDataflow.Snapshot.restore(
+                0x700,STORE_DIRECT,0xfffa21L,0xac,32,null,null,Map.of(),
+                false,0,0,false,false);
+        } catch(IllegalArgumentException expected) {badRestoredLong=true;}
+        ok(badRestoredLong,
+            "typed CFG restore refuses legacy word literal on 32-bit STORE");
         System.out.println("HardwareDataflowSelfTest OK");
     }
 }
