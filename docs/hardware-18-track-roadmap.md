@@ -8,6 +8,48 @@ not reactivate historical Wyse/Precision/Supervisor workers. Detailed exact-head
 evidence remains in the formal acceptance sections below.
 
 
+## POST-ACCEPTANCE CHECKPOINT — GA-17 retry attestation and report capability accuracy (2026-12-11)
+
+GA-01–GA-18 remain **18/18 DONE**. These changes harden GitHub Actions
+dependency-throttle recovery and correct a stale read-only report limitation;
+they do not widen runtime-hardware claims, Review/Apply authority or accepted
+device semantics.
+
+- [PR #578](https://github.com/bogkom/GhidrAssist/pull/578), exact HEAD
+  `c77a3d9f7a7f3051e1ba210a35d6f5f54e1c1838`, **43/43 pull-request
+  workflows SUCCESS**, squash-merged as
+  `fa426733d9c99aed497ecd4cd3f5c56426506004`. Pure dependency-resolution
+  HTTP 429 recovery is bounded to four Gradle invocations with 15/30/60-second
+  cool-downs. Compiler/test/configuration/authentication/TLS failures and mixed
+  429 plus non-transient errors still fail after one invocation.
+- [PR #579](https://github.com/bogkom/GhidrAssist/pull/579), exact HEAD
+  `1021bdddb5c6893b2e421ffdb67967eb0f7eb4b1`, **43/43 pull-request
+  workflows SUCCESS**, squash-merged as
+  `66cf482bec9e93f285f4f9a3146476a8268bc2f8`. The retry helper now
+  independently attests exactly one canonical Gradle 9.7.1 URL, one official
+  distribution SHA-256 and one prepared `networkTimeout=120000`,
+  `retries=2`, `retryBackOffMs=1000` policy before invoking Gradle.
+  Duplicate/conflicting properties or a skipped bootstrap fail closed. Two
+  first attempts were externally throttled by Maven Central through all four
+  bounded retries; only those two failed workflow runs were rerun on the same
+  exact HEAD and then passed, while the other 41 remained unchanged PASS.
+- [PR #580](https://github.com/bogkom/GhidrAssist/pull/580), exact HEAD
+  `ffdc63cc20638fbd050ceb5098632b91cc0e86f1`, **41/41 pull-request
+  workflows SUCCESS**, squash-merged as
+  `c7a5f69daf085d6738d30b878a194ff8a97bf9ed`. Full Evidence no longer
+  claims that constant propagation across register pointers, indirect writes
+  and interprocedural paths does not exist. It now distinguishes the direct
+  Listing table from the separately bounded CFG/P-code and interprocedural
+  provenance analyses, while keeping unknown aliases, loops, truncated graphs
+  and unresolved flows explicitly UNKNOWN. A real Ghidra 12.1.4 CodeBrowser
+  regression rejects the obsolete blanket sentence.
+
+**Scope/limits:** CI retry changes affect only isolated GitHub Actions. The
+report wording change describes existing static capabilities; it does not prove
+instruction execution, active SIMCR/MM, VBR/ISR state, physical chip-select
+mapping or absence of unknown writes.
+
+
 ## POST-ACCEPTANCE CHECKPOINT — bounded Automation and sourced-report hardening (2026-12-09)
 
 GA-01–GA-18 remain **18/18 DONE**; this checkpoint records post-acceptance
