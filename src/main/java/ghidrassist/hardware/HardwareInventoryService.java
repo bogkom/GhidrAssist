@@ -817,10 +817,13 @@ public final class HardwareInventoryService {
             if(HardwareReportScope.isWatchdogServiceRegister(s.register()) ||
                     HardwareReportScope.isGeometryOnlyPeripheralRegister(s.register()))
                 continue; // keep protocol/geometry evidence out of startup configuration
+            HardwareProfiles.Register definition=profile.register(s.register());
+            Integer fullRegisterLiteral=definition!=null &&
+                    definition.widthBits==s.widthBits()?s.literal():null;
             sources.add(new HardwareStartupEvidenceMerge.Observation(
                 s.function(),s.pc(),s.address(),s.register(),
                 HardwareStartupEvidenceMerge.Source.CFG_PCODE,
-                true,s.widthBits(),s.literal(),
+                true,s.widthBits(),fullRegisterLiteral,
                 s.unknownCall() || s.unknownStore() || s.functionIncomplete()));
         }
         var merged=HardwareStartupEvidenceMerge.reconcile(sources);

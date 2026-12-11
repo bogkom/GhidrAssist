@@ -31,15 +31,15 @@ public final class HardwareFirmwareSnapshotFactory {
             new ArrayList<>();
         for(HardwareStartupEvidenceMerge.Row row:report.startupEvidence.rows()) {
             if(!row.possibleWrite())continue;
-            Integer literal=row.status()==
-                HardwareStartupEvidenceMerge.Status.FULL_WORD_LITERAL_CANDIDATE ?
-                row.literalWord():null;
+            boolean exactLiteral=row.status()==
+                    HardwareStartupEvidenceMerge.Status.FULL_BYTE_LITERAL_CANDIDATE ||
+                row.status()==
+                    HardwareStartupEvidenceMerge.Status.FULL_WORD_LITERAL_CANDIDATE;
+            Integer literal=exactLiteral?row.literalWord():null;
             registers.add(new HardwareFirmwareComparison.RegisterObservation(
                 row.function(),row.pc(),row.candidateRegister(),
                 row.registerAddress(),literal,true,
-                row.conditionalOrUncertain() ||
-                    row.status()!=HardwareStartupEvidenceMerge.Status
-                        .FULL_WORD_LITERAL_CANDIDATE));
+                row.conditionalOrUncertain() || !exactLiteral));
         }
 
         boolean registerComplete=report.cfgSourceComplete &&

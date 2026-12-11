@@ -415,7 +415,14 @@ public final class GhidraHardwareFlowService {
             int width=full.endsWith(".W")?16:full.endsWith(".L")?32:
                 full.endsWith(".B")?8:0;
             if(width==16&&m.equals("CLR"))word=0;
-            if(width==16&&m.equals("MOVE")&&imm!=null)word=(int)(imm&0xffff);
+            // Keep an exact source immediate on the in-memory Step for byte
+            // and word MOVEs. HardwareDataflow.Snapshot still publishes a
+            // durable writtenWord only for the historical full-word case;
+            // GA-14 may consume the byte solely through sourceLiteralForAudit.
+            if(m.equals("MOVE")&&imm!=null) {
+                if(width==8)word=(int)(imm&0xff);
+                else if(width==16)word=(int)(imm&0xffff);
+            }
             if(!m.equals("MOVE"))from=null;
             Long actualPcodeAddress=effects==1?pcodeStore(i):null;
             // The disassembly and P-code must agree when both give an
@@ -1231,6 +1238,10 @@ public final class GhidraHardwareFlowService {
                     break;
                 }
             }
+            java.util.Map<Long,HardwareDataflow.Step> sourceSteps=
+                new java.util.HashMap<>();
+            for(HardwareDataflow.Step step:steps)
+                sourceSteps.putIfAbsent(step.address,step);
             for(HardwareDataflow.Snapshot hit:result.snapshots) {
                 if(hit.kind!=HardwareDataflow.Kind.STORE_DIRECT &&
                         hit.kind!=HardwareDataflow.Kind.STORE_INDIRECT)continue;
@@ -1239,11 +1250,13 @@ public final class GhidraHardwareFlowService {
                 if(target==null &&
                         !(hit.kind==HardwareDataflow.Kind.STORE_INDIRECT &&
                           hit.effectiveAddress==null))continue;
+                Integer sourceLiteral=HardwareDataflow.sourceLiteralForAudit(
+                    sourceSteps.get(hit.instruction),hit);
                 cfgMmioSites.offer(new HardwareCfgWriteAudit.Site(
                     fun.getEntryPoint().getOffset(),hit.instruction,
                     target==null?"UNRESOLVED_ALIAS":target,
                     hit.effectiveAddress==null?-1L:hit.effectiveAddress,
-                    hit.indirect,hit.writeBits,hit.writtenWord,
+                    hit.indirect,hit.writeBits,sourceLiteral,
                     hit.priorMmCandidateMin,hit.priorMmCandidateMax,
                     hit.priorUnknownCall,hit.priorUnknownStore,
                     result.truncated || uncertainFlow));

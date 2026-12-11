@@ -26,6 +26,7 @@ import ghidrassist.hardware.HardwareIndexedAddress;
 import ghidrassist.hardware.HardwareInventoryService;
 import ghidrassist.hardware.HardwareFlowStageCache;
 import ghidrassist.hardware.HardwareAnalysisRevision;
+import ghidrassist.hardware.HardwareStartupEvidenceMerge;
 import ghidrassist.hardware.HardwareProfiles;
 import ghidrassist.hardware.HardwareBitfieldSourceLedger;
 import java.awt.GraphicsEnvironment;
@@ -4156,12 +4157,16 @@ public final class Ga11VectorHeadlessMain {
                         "33fc387c00fffa4c"+
                         "33fc7c3000fffa4e"+
                         "33fc2f7f00fffa44"+
+                        "13fc00ac00fffa21"+
+                        "13fc008100fffa19"+
                         "4e75");
                     byte[] rightConfig=java.util.HexFormat.of().parseHex(
                         "33fc484800fffa00"+
                         "33fc387d00fffa4c"+
                         "33fc7c3000fffa4e"+
                         "33fc2f7f00fffa44"+
+                        "13fc00ad00fffa21"+
+                        "13fc000100fffa19"+
                         "4e75");
                     byte[] leftVbr=java.util.HexFormat.of().parseHex(
                         "203c000008004e7b08014e75");
@@ -4209,6 +4214,28 @@ public final class Ga11VectorHeadlessMain {
                     check(full.getModificationNumber()==leftRevision &&
                         compareImage.getModificationNumber()==rightRevision,
                         "GA-14 Analyze modified one of the two synthetic Programs");
+                    check(leftInventory.startupEvidence.rows().stream().anyMatch(row->
+                            row.candidateRegister().equals("SYPCR") &&
+                            row.status()==HardwareStartupEvidenceMerge.Status
+                                .FULL_BYTE_LITERAL_CANDIDATE &&
+                            Integer.valueOf(0xac).equals(row.literalWord())) &&
+                          rightInventory.startupEvidence.rows().stream().anyMatch(row->
+                            row.candidateRegister().equals("SYPCR") &&
+                            row.status()==HardwareStartupEvidenceMerge.Status
+                                .FULL_BYTE_LITERAL_CANDIDATE &&
+                            Integer.valueOf(0xad).equals(row.literalWord())),
+                        "GA-14 Analyze did not reconcile exact SYPCR byte candidates");
+                    check(leftInventory.startupEvidence.rows().stream().anyMatch(row->
+                            row.candidateRegister().equals("PORTF0") &&
+                            row.status()==HardwareStartupEvidenceMerge.Status
+                                .FULL_BYTE_LITERAL_CANDIDATE &&
+                            Integer.valueOf(0x81).equals(row.literalWord())) &&
+                          rightInventory.startupEvidence.rows().stream().anyMatch(row->
+                            row.candidateRegister().equals("PORTF0") &&
+                            row.status()==HardwareStartupEvidenceMerge.Status
+                                .FULL_BYTE_LITERAL_CANDIDATE &&
+                            Integer.valueOf(0x01).equals(row.literalWord())),
+                        "GA-14 Analyze did not reconcile exact PORTF0 byte candidates");
                     check(leftInventory.chipSelectSourceInventory.complete() &&
                         rightInventory.chipSelectSourceInventory.complete() &&
                         leftInventory.chipSelectSourceInventory.sources().size()==1 &&
@@ -4262,6 +4289,24 @@ public final class Ga11VectorHeadlessMain {
                         "GA-14 two-Program CSBAR source-word delta missing");
                     check(comparison.deltas().stream().anyMatch(d->
                             d.kind()==ghidrassist.hardware.HardwareFirmwareComparison
+                                .Kind.PERIPHERAL_WORD &&
+                            d.identity().startsWith("SYPCR@") &&
+                            d.leftEvidence().contains("0x00AC") &&
+                            d.rightEvidence().contains("0x00AD") &&
+                            d.state()==ghidrassist.hardware.HardwareFirmwareComparison
+                                .State.EXACT_CANDIDATE_CHANGE),
+                        "GA-14 two-Program SYPCR full-byte candidate delta missing");
+                    check(comparison.deltas().stream().anyMatch(d->
+                            d.kind()==ghidrassist.hardware.HardwareFirmwareComparison
+                                .Kind.PERIPHERAL_WORD &&
+                            d.identity().startsWith("PORTF0@") &&
+                            d.leftEvidence().contains("0x0081") &&
+                            d.rightEvidence().contains("0x0001") &&
+                            d.state()==ghidrassist.hardware.HardwareFirmwareComparison
+                                .State.EXACT_CANDIDATE_CHANGE),
+                        "GA-14 two-Program PORTF0 full-byte candidate delta missing");
+                    check(comparison.deltas().stream().anyMatch(d->
+                            d.kind()==ghidrassist.hardware.HardwareFirmwareComparison
                                 .Kind.VBR_BASE &&
                             d.state()==ghidrassist.hardware.HardwareFirmwareComparison
                                 .State.EXACT_CANDIDATE_CHANGE),
@@ -4301,6 +4346,7 @@ public final class Ga11VectorHeadlessMain {
 
                     result.addProperty("ga14_two_program_distinct_sources",true);
                     result.addProperty("ga14_two_program_register_delta",true);
+                    result.addProperty("ga14_two_program_byte_register_delta",true);
                     result.addProperty("ga14_two_program_vbr_delta",true);
                     result.addProperty("ga14_source_scoped_cs_not_merged",true);
                     result.addProperty("ga14_two_program_read_only",true);

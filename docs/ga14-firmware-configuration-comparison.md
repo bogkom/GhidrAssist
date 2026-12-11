@@ -49,10 +49,15 @@ Function and instruction addresses are retained as provenance but are not used
 to align firmware versions, because code may relocate.
 
 An `EXACT_CANDIDATE_CHANGE` is possible only when both bounded register
-inventories are complete and each side has one non-uncertain literal candidate.
-Unknown widths/values, conflicting literals, conditional source evidence,
-unknown pointer aliases, truncated CFG inventories or omitted rows prevent an
-exact claim.
+inventories are complete and each side has one non-uncertain **full-register**
+literal candidate. Reconciled 16-bit sources retain the existing
+`FULL_WORD_LITERAL_CANDIDATE` status. Exact 8-bit initialization sources such
+as SYPCR and Port E/F now retain a separate
+`FULL_BYTE_LITERAL_CANDIDATE` status for GA-14 comparison. This does **not**
+widen the RESET/startup configuration model: `HardwareStartupConfig` still
+receives a literal only for the 16-bit full-word status. Unknown widths/values,
+conflicting literals, conditional source evidence, unknown pointer aliases,
+truncated CFG inventories or omitted rows prevent an exact claim.
 
 Chip-select rows are classified separately, but this tranche compares only
 **source candidate CS register words**. It does not combine unrelated
@@ -209,6 +214,8 @@ both, detaches snapshots and compares them.
 The regression requires:
 - distinct original-import SHA metadata for the two Programs;
 - exact source-word SIMCR/CSBAR and VBR-base deltas;
+- exact full-byte SYPCR and PORTF0 source-candidate deltas produced through the
+  same production Analyze -> detached snapshot -> comparator path;
 - a decoded source-scoped CS0 candidate-window delta with source/range
   provenance; it is exact only when production evidence resolves one complete
   non-uncertain context and otherwise remains ambiguous;
@@ -236,3 +243,25 @@ This satisfies the roadmap acceptance for GA-14 without weakening any
 static/runtime, source-completeness or Review/Apply boundary. Future firmware
 comparison improvements are enhancements, not prerequisites for the accepted
 GA-14 scope.
+
+## Post-acceptance byte-register comparison hardening
+
+Later MC68332 source work exposed exact, source-authenticated 8-bit
+initialization writes for SYPCR and Port E/F. The original GA-14 merge contract
+treated every width other than 16 as `UNKNOWN_VALUE_OR_WIDTH`. Two firmware
+images with different exact `MOVE.B #imm,<register>` sources could therefore
+collapse to the same unknown comparison state and produce no delta.
+
+The reconciler now distinguishes exact full-byte and full-word source literals.
+GA-14 snapshots accept both exact classes, while the startup/reset
+configuration analyzer intentionally accepts only the full-word class. This
+preserves the original MM/CS/startup safety boundary while making detached
+firmware comparison complete for the already-supported 8-bit configuration
+sources. Portable snapshot format v2 does not change: register literals were
+already bounded integers and remain canonical.
+
+This enhancement still compares static candidate source values only. A changed
+SYPCR/PORT literal does not prove execution, write-once acceptance, watchdog
+state, physical pin direction/logic, bus-control assertion, IRQ/MODCLK state or
+any live hardware behavior.
+
