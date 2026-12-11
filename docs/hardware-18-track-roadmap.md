@@ -8,6 +8,38 @@ not reactivate historical Wyse/Precision/Supervisor workers. Detailed exact-head
 evidence remains in the formal acceptance sections below.
 
 
+## POST-ACCEPTANCE CHECKPOINT — canonical Hardware RAG register vocabulary (2026-12-11)
+
+GA-01–GA-18 remain **18/18 DONE**. This package removes duplicated retrieval
+vocabulary and strengthens exact-site isolation; it does not add device
+semantics, runtime state or write authority.
+
+- [PR #584](https://github.com/bogkom/GhidrAssist/pull/584), exact HEAD
+  `a5146e68fa1998d3c85951e6e0d4975e8ecb0736`, **29/29 pull-request
+  workflows SUCCESS**, squash-merged as
+  `977322fcc3b49beaebbe3572ca386218014c2295`. Focused Hardware RAG now
+  derives its exact register-name vocabulary from the same 237-row
+  `HardwareProfiles.mc68332()` profile used by Analyze, with VBR retained as
+  the separate CPU-control-register token. The previous hand-maintained
+  SIM/TPU/QSM regex catalogs are gone. Report-site matching binds the row's
+  first canonical register before comparing it with the requested set, so a
+  requested name mentioned later in an operand/comment cannot relabel a
+  different row. The dependency-free Java 21 regression builds one report
+  containing all 237 profile names simultaneously; every direct query must
+  return exactly one correct PC, with explicit RR/TR/CR and TPU_CH prefix
+  collision checks plus an embedded CR15-in-QSMCR negative case.
+- The first candidate test run correctly **FAILED** before product execution
+  because the new Java regression reused an existing local variable name;
+  that test-only compile error was corrected on the final HEAD. On the final
+  HEAD, one genuine-Ghidra workflow was externally blocked by Maven Central
+  HTTP 429 through all four bounded dependency attempts. Only that failed
+  workflow was rerun on the same exact HEAD; its extension build and genuine
+  Ghidra 12.1.4 integration then passed, producing the final 29/29 set.
+
+**Scope/limits:** this is source/retrieval consistency hardening. Exact name
+selection does not authenticate device identity, decode additional bitfields,
+prove execution or peripheral state, or authorize Review/Apply.
+
 ## POST-ACCEPTANCE CHECKPOINT — GA-17 retry attestation and report capability accuracy (2026-12-11)
 
 GA-01–GA-18 remain **18/18 DONE**. These changes harden GitHub Actions
