@@ -316,6 +316,34 @@ public final class HardwareContextSelectorSelfTest {
             !tpuParamRag.contains("000001d0") && !tpuParamRag.contains("000001f0"),
             "focused TPU parameter RAG retains final conventional word only");
 
+        String tpuNamedReport=tpuReport+
+            "- `000001e8` CFSR0 `0xFFFE0C` — WRITE SOURCE; width 16; "+
+            "access SUPERVISOR; source D-30 (PDF page 244); GEOMETRY ONLY; "+
+            "register value, parameter content, channel behavior and runtime TPU state UNKNOWN\n"+
+            "- `000001f8` HSRR1 `0xFFFE1A` — WRITE SOURCE; width 16; "+
+            "access CONFIGURABLE_SUPERVISOR_USER; source D-30 (PDF page 244); "+
+            "GEOMETRY ONLY; runtime TPU state UNKNOWN\n"+
+            "- `00000208` CPR0 `0xFFFE1C` — WRITE SOURCE; width 16; "+
+            "access CONFIGURABLE_SUPERVISOR_USER; source D-30 (PDF page 244); "+
+            "GEOMETRY ONLY; runtime TPU state UNKNOWN\n";
+        String cfsrDirect=HardwareContextSelector.select(
+            tpuNamedReport,"#hardware CFSR0 geometry",2200);
+        ok(cfsrDirect.contains("CFSR0") && cfsrDirect.contains("000001e8") &&
+            cfsrDirect.contains("D-30 (PDF page 244)") &&
+            cfsrDirect.contains("runtime TPU state UNKNOWN") &&
+            !cfsrDirect.contains("000001d0") && !cfsrDirect.contains("000001f8"),
+            "direct CFSR0 query must enter focused TPU-register path without TPU keyword");
+        String hsrrDirect=HardwareContextSelector.select(
+            tpuNamedReport,"#hardware HSRR1",2200);
+        ok(hsrrDirect.contains("HSRR1") && hsrrDirect.contains("000001f8") &&
+            !hsrrDirect.contains("000001e8") && !hsrrDirect.contains("00000208"),
+            "direct HSRR1 query must isolate its TPU geometry source");
+        String cprDirect=HardwareContextSelector.select(
+            tpuNamedReport,"#hardware CPR0",2200);
+        ok(cprDirect.contains("CPR0") && cprDirect.contains("00000208") &&
+            !cprDirect.contains("000001e8") && !cprDirect.contains("000001f8"),
+            "direct CPR0 query must isolate its TPU geometry source");
+
         String qsmReport="## QSM register/queue geometry source references\n\n"+
             "- GEOMETRY ONLY, EXPLICIT MC68332 PROFILE; runtime QSM state UNKNOWN\n"+
             "- `00000200` QSMCR `0xFFFC00` — WRITE SOURCE; width 16; "+
@@ -353,6 +381,12 @@ public final class HardwareContextSelectorSelfTest {
             queueRag.contains("queue content") &&
             !queueRag.contains("00000200") && !queueRag.contains("00000210"),
             "focused CR15 RAG retains final QSM queue byte only");
+        String queueDirect=HardwareContextSelector.select(
+            qsmReport,"#hardware CR15 geometry",2200);
+        ok(queueDirect.contains("CR15") && queueDirect.contains("00000220") &&
+            queueDirect.contains("queue content") &&
+            !queueDirect.contains("00000200") && !queueDirect.contains("00000210"),
+            "direct CR15 query must enter focused QSM-register path without QSM keyword");
 
         // A real selected-MCU full report has 12 independent conditional CS
         // rows, but the old fast register-site RAG path returned before
