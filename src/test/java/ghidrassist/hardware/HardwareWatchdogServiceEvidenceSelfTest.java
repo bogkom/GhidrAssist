@@ -86,6 +86,33 @@ public final class HardwareWatchdogServiceEvidenceSelfTest {
             !generic.mc68332Semantics(),
             "generic CPU32 retains source bytes but must not apply MC68332 55-AA semantics");
 
+        var cfg55=new HardwareWatchdogServiceEvidence.Write("f",0x100,0xfffa27L,0x55);
+        var cfgAa=new HardwareWatchdogServiceEvidence.Write("f",0x108,0xfffa27L,0xaa);
+        var cfgPair=new HardwareWatchdogServiceEvidence.Pair(cfg55,cfgAa);
+        ok(HardwareWatchdogServiceEvidence.cfgPathEvidence(cfgPair,List.of(
+            new HardwareCfgStorePaths.Pair(0x100,0x100,0x108,"SWSR","SWSR",
+                HardwareCfgStorePaths.Relationship.A_MAY_PRECEDE_B,false)))==
+            HardwareWatchdogServiceEvidence.CfgPathEvidence.MAY_55_PRECEDE_AA,
+            "bounded CFG may-path refines source-order pair");
+        ok(HardwareWatchdogServiceEvidence.cfgPathEvidence(cfgPair,List.of(
+            new HardwareCfgStorePaths.Pair(0x100,0x100,0x108,"SWSR","SWSR",
+                HardwareCfgStorePaths.Relationship.BOTH_DIRECTIONS_POSSIBLE_IN_CYCLE,false)))==
+            HardwareWatchdogServiceEvidence.CfgPathEvidence.MAY_BOTH_DIRECTIONS_IN_CYCLE,
+            "cycle remains MAY evidence only");
+        ok(HardwareWatchdogServiceEvidence.cfgPathEvidence(cfgPair,List.of(
+            new HardwareCfgStorePaths.Pair(0x100,0x100,0x108,"SWSR","SWSR",
+                HardwareCfgStorePaths.Relationship.NO_CONNECTING_PATH_IN_MODELED_CFG,false)))==
+            HardwareWatchdogServiceEvidence.CfgPathEvidence.NO_55_TO_AA_PATH_IN_MODELED_CFG,
+            "disconnected modeled CFG does not become a service path");
+        ok(HardwareWatchdogServiceEvidence.cfgPathEvidence(cfgPair,List.of(
+            new HardwareCfgStorePaths.Pair(0x100,0x100,0x108,"SWSR","SWSR",
+                HardwareCfgStorePaths.Relationship.A_MAY_PRECEDE_B,true)))==
+            HardwareWatchdogServiceEvidence.CfgPathEvidence.UNKNOWN_CFG,
+            "unknown function control flow dominates apparent may-path");
+        ok(HardwareWatchdogServiceEvidence.cfgPathEvidence(cfgPair,List.of())==
+            HardwareWatchdogServiceEvidence.CfgPathEvidence.UNKNOWN_CFG,
+            "missing structured relation remains UNKNOWN");
+
         var w55=new HardwareWatchdogServiceEvidence.Write("f",0x100,0xfffa27L,0x55);
         var waa=new HardwareWatchdogServiceEvidence.Write("f",0x108,0xfffa27L,0xaa);
         var pair=new HardwareWatchdogServiceEvidence.Pair(w55,waa);
