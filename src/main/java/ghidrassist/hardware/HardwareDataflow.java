@@ -179,11 +179,7 @@ public final class HardwareDataflow {
                     min<0 || max<min || max>2 || peripheral==null ||
                     peripheral.size()>4096 ||
                     (pointer!=null && !pointer.matches("[AD][0-7]")) ||
-                    (bits!=0 && bits!=8 && bits!=16 && bits!=32) ||
-                    writtenWord!=null && (
-                        bits==8 && (writtenWord<0 || writtenWord>0xff) ||
-                        bits==16 && (writtenWord<0 || writtenWord>0xffff) ||
-                        bits!=8 && bits!=16))
+                    (bits!=0 && bits!=8 && bits!=16 && bits!=32))
                 throw new IllegalArgumentException("Invalid decoded CFG snapshot");
             return new Snapshot(instruction,kind,address,writtenWord,bits,
                 pointer,vbr,peripheral,indirect,min,max,unknownCall,unknownStore);
@@ -778,14 +774,8 @@ public final class HardwareDataflow {
                 Long effective=resolve(step,before);
                 State after=transfer(step,before,targets);
                 Long value=knownStoreValue(step,before);
-                Integer fullStoreLiteral=null;
-                if(value!=null) {
-                    if(step.writeBits==8)
-                        fullStoreLiteral=Integer.valueOf((int)(value&0xff));
-                    else if(step.writeBits==16)
-                        fullStoreLiteral=Integer.valueOf((int)(value&0xffff));
-                }
-                found.add(new Snapshot(step,effective,fullStoreLiteral,
+                found.add(new Snapshot(step,effective,
+                    step.writeBits==16 && value!=null?(int)(value&0xffff):null,
                     before,after));
             }
         }
