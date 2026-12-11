@@ -146,6 +146,18 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
         ok(encoded.equals(HardwareFirmwareSnapshotCodec.encode(reordered)),
             "canonical transport ignores caller collection insertion order");
 
+        String sypcrToken="\t"+text("SYPCR")+"\tfffa21\tac\t";
+        ok(encoded.contains(sypcrToken),
+            "fixture must contain canonical SYPCR portable row");
+        String resignedWideByte=signPayload(payload(encoded).replace(
+            sypcrToken,"\t"+text("SYPCR")+"\tfffa21\t1ac\t"));
+        rejected(()->HardwareFirmwareSnapshotCodec.decode(resignedWideByte),
+            "re-signed portable snapshot cannot widen known 8-bit SYPCR literal");
+        String resignedWrongAddress=signPayload(payload(encoded).replace(
+            sypcrToken,"\t"+text("SYPCR")+"\tfffa23\tac\t"));
+        rejected(()->HardwareFirmwareSnapshotCodec.decode(resignedWrongAddress),
+            "re-signed portable snapshot cannot move known SYPCR off canonical MM aliases");
+
         String tampered=encoded.replace("\t40ca\t","\t4848\t");
         rejected(()->HardwareFirmwareSnapshotCodec.decode(tampered),
             "changed evidence with stale checksum is rejected");
