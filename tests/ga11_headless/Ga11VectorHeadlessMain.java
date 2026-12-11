@@ -4213,6 +4213,28 @@ public final class Ga11VectorHeadlessMain {
                     check(full.getModificationNumber()==leftRevision &&
                         compareImage.getModificationNumber()==rightRevision,
                         "GA-14 Analyze modified one of the two synthetic Programs");
+                    check(leftInventory.startupEvidence.rows().stream().anyMatch(row->
+                            row.candidateRegister().equals("SYPCR") &&
+                            row.status()==HardwareStartupEvidenceMerge.Status
+                                .FULL_BYTE_LITERAL_CANDIDATE &&
+                            Integer.valueOf(0xac).equals(row.literalWord())) &&
+                          rightInventory.startupEvidence.rows().stream().anyMatch(row->
+                            row.candidateRegister().equals("SYPCR") &&
+                            row.status()==HardwareStartupEvidenceMerge.Status
+                                .FULL_BYTE_LITERAL_CANDIDATE &&
+                            Integer.valueOf(0xad).equals(row.literalWord())),
+                        "GA-14 Analyze did not reconcile exact SYPCR byte candidates");
+                    check(leftInventory.startupEvidence.rows().stream().anyMatch(row->
+                            row.candidateRegister().equals("PORTF0") &&
+                            row.status()==HardwareStartupEvidenceMerge.Status
+                                .FULL_BYTE_LITERAL_CANDIDATE &&
+                            Integer.valueOf(0x81).equals(row.literalWord())) &&
+                          rightInventory.startupEvidence.rows().stream().anyMatch(row->
+                            row.candidateRegister().equals("PORTF0") &&
+                            row.status()==HardwareStartupEvidenceMerge.Status
+                                .FULL_BYTE_LITERAL_CANDIDATE &&
+                            Integer.valueOf(0x01).equals(row.literalWord())),
+                        "GA-14 Analyze did not reconcile exact PORTF0 byte candidates");
                     check(leftInventory.chipSelectSourceInventory.complete() &&
                         rightInventory.chipSelectSourceInventory.complete() &&
                         leftInventory.chipSelectSourceInventory.sources().size()==1 &&
