@@ -20,7 +20,8 @@ public final class HardwareStartupEvidenceMerge {
     public static final int MAX_SOURCE_OBSERVATIONS=200000;
     public enum Source { LISTING_REFERENCE, CFG_PCODE }
     public enum Status {
-        REFERENCE_ONLY, FULL_WORD_LITERAL_CANDIDATE,
+        REFERENCE_ONLY, FULL_BYTE_LITERAL_CANDIDATE,
+        FULL_WORD_LITERAL_CANDIDATE,
         UNKNOWN_VALUE_OR_WIDTH, CONFLICTING_EVIDENCE
     }
     public record Observation(long function,long pc,long registerAddress,
@@ -71,8 +72,10 @@ public final class HardwareStartupEvidenceMerge {
                 .append("record must not be counted as two events.\n")
                 .append("- Unknown-address aliases may affect ANY MMIO register; ")
                 .append("do not interpret a missing exact address as no write.\n")
-                .append("- Unknown widths, disagreeing words or instruction ")
-                .append("translations cannot establish a 16-bit register value. ")
+                .append("- Unknown widths, disagreeing literals or instruction ")
+                .append("translations cannot establish a full-register value. ")
+                .append("Exact byte literals are retained for source comparison only; ")
+                .append("the RESET/startup configuration model still consumes only exact 16-bit words. ")
                 .append("Function-local CFG reachability and RESET call "
                     + "graph are not hardware execution or write order.\n")
                 .append("- SIMCR write-once MM latch and all simultaneous physical ")
@@ -91,7 +94,9 @@ public final class HardwareStartupEvidenceMerge {
                     .append(" | ").append(hex(r.registerAddress()))
                     .append(" | ").append(r.sources())
                     .append(" | ").append(r.status())
-                    .append(" | ").append(r.status()==Status.FULL_WORD_LITERAL_CANDIDATE?
+                    .append(" | ").append(r.status()==Status.FULL_BYTE_LITERAL_CANDIDATE?
+                        String.format(Locale.ROOT,"0x%02X",r.literalWord()):
+                        r.status()==Status.FULL_WORD_LITERAL_CANDIDATE?
                         String.format(Locale.ROOT,"0x%04X",r.literalWord()):"UNKNOWN")
                     .append(" | ").append(r.conditionalOrUncertain())
                     .append(" |\n");
@@ -123,12 +128,12 @@ public final class HardwareStartupEvidenceMerge {
             if(!o.possibleWrite())return;
             if(!write){
                 write=true;width=o.widthBits();literal=o.literalWord();
-                unknownValue=width!=16 || literal==null;
+                unknownValue=literal==null;
             }else{
                 if(width!=o.widthBits())conflict=true;
                 if(literal!=null && o.literalWord()!=null &&
                         !literal.equals(o.literalWord()))conflict=true;
-                if(o.widthBits()!=16 || o.literalWord()==null)unknownValue=true;
+                if(o.literalWord()==null)unknownValue=true;
                 if(literal==null)literal=o.literalWord();
             }
         }
@@ -163,14 +168,19 @@ public final class HardwareStartupEvidenceMerge {
         for(Mutable g:grouped.values()){
             Status status=g.conflict?Status.CONFLICTING_EVIDENCE:
                 !g.write?Status.REFERENCE_ONLY:
-                g.unknownValue||g.width!=16 || g.literal==null?
-                    Status.UNKNOWN_VALUE_OR_WIDTH:Status.FULL_WORD_LITERAL_CANDIDATE;
+                g.unknownValue || g.literal==null?
+                    Status.UNKNOWN_VALUE_OR_WIDTH:
+                g.width==8?Status.FULL_BYTE_LITERAL_CANDIDATE:
+                g.width==16?Status.FULL_WORD_LITERAL_CANDIDATE:
+                    Status.UNKNOWN_VALUE_OR_WIDTH;
             if(g.conflict)conflicts++;
-            if(g.write && (status!=Status.FULL_WORD_LITERAL_CANDIDATE || g.uncertain))
+            boolean exactLiteral=status==Status.FULL_BYTE_LITERAL_CANDIDATE ||
+                status==Status.FULL_WORD_LITERAL_CANDIDATE;
+            if(g.write && (!exactLiteral || g.uncertain))
                 unknownWrites++;
             rows.add(new Row(g.key.function(),g.key.pc(),g.key.address(),g.register,
                 g.sources,g.write,g.width,
-                status==Status.FULL_WORD_LITERAL_CANDIDATE?g.literal:null,
+                exactLiteral?g.literal:null,
                 status,g.uncertain || status==Status.CONFLICTING_EVIDENCE));
         }
         rows.sort(Comparator.comparingLong(Row::function)
