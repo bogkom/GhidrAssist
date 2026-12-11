@@ -1403,6 +1403,60 @@ public final class GhidraHardwareFlowService {
                     }
                 }else if(pathStores.size()>1)cfgPathLimitedFunctions++;
             }
+            if(mc68332Selected){
+                List<HardwareCfgStorePaths.Store> swsrStores=new ArrayList<>();
+                boolean invalidWatchdogStoreSource=false;
+                for(HardwareDataflow.Snapshot hit:result.snapshots){
+                    if(hit.effectiveAddress==null ||
+                            (hit.kind!=HardwareDataflow.Kind.STORE_DIRECT &&
+                             hit.kind!=HardwareDataflow.Kind.STORE_INDIRECT))
+                        continue;
+                    String register=targets.get(hit.effectiveAddress);
+                    if(!"SWSR".equals(register))continue;
+                    if(hit.instruction<0 || hit.instruction>0xffffffffL) {
+                        invalidWatchdogStoreSource=true;
+                        continue;
+                    }
+                    swsrStores.add(new HardwareCfgStorePaths.Store(
+                        hit.instruction,"SWSR"));
+                }
+                java.util.LinkedHashMap<Long,HardwareCfgStorePaths.Store>
+                    uniqueWatchdogStores=new java.util.LinkedHashMap<>();
+                for(var store:swsrStores)
+                    if(uniqueWatchdogStores.putIfAbsent(store.pc(),store)!=null)
+                        watchdogCfgLimitedFunctions++;
+                swsrStores=new ArrayList<>(uniqueWatchdogStores.values());
+                if(invalidWatchdogStoreSource) {
+                    watchdogCfgLimitedFunctions++;
+                } else if(swsrStores.size()>1 &&
+                        (steps.size()>HardwareCfgStorePaths.MAX_SOURCE_NODES ||
+                         swsrStores.size()>HardwareCfgStorePaths.MAX_SOURCE_STORES)) {
+                    watchdogCfgLimitedFunctions++;
+                } else if(swsrStores.size()>1 &&
+                        watchdogCfgRelations.size()<500) {
+                    try {
+                        List<HardwareCfgStorePaths.Node> watchdogNodes=
+                            new ArrayList<>();
+                        for(HardwareDataflow.Step node:steps)
+                            watchdogNodes.add(new HardwareCfgStorePaths.Node(
+                                node.address,node.successors));
+                        var watchdogPaths=HardwareCfgStorePaths.analyzeOrUnknown(
+                            fun.getEntryPoint().getOffset(),watchdogNodes,
+                            swsrStores,uncertainFlow || result.truncated,1500);
+                        if(watchdogPaths.truncated())
+                            watchdogCfgLimitedFunctions++;
+                        if(watchdogCfgRelations.size()+
+                                watchdogPaths.relations().size()<=500)
+                            watchdogCfgRelations.addAll(
+                                watchdogPaths.relations());
+                        else watchdogCfgLimitedFunctions++;
+                    } catch(IllegalArgumentException invalidSource) {
+                        watchdogCfgLimitedFunctions++;
+                    }
+                } else if(swsrStores.size()>1) {
+                    watchdogCfgLimitedFunctions++;
+                }
+            }
             List<HardwareDataflow.Snapshot> found=new ArrayList<>();
             for(HardwareDataflow.Snapshot hit:result.snapshots){
                 if(hit.kind==HardwareDataflow.Kind.VBR_FROM_REGISTER){
@@ -1964,6 +2018,7 @@ public final class GhidraHardwareFlowService {
             cfgSourcesComplete,cfgMmioSites.omitted(),pointerSites.omitted(),
             publicationSources,new HardwareChipSelectSourceEvidence.Inventory(
                 chipSelectSources,chipSelectSourceComplete,
-                chipSelectSourcesOmitted));
+                chipSelectSourcesOmitted),
+            watchdogCfgRelations,watchdogCfgLimitedFunctions);
     }
 }
