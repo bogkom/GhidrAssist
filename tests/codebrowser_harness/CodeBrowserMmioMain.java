@@ -1512,6 +1512,14 @@ public final class CodeBrowserMmioMain {
                     !qsmQueueRag.contains(qsmControlSite.toString()) &&
                     !qsmQueueRag.contains(qspiControlSite.toString()),
                 "Focused real-Ghidra CR15 queue geometry RAG lost source isolation");
+            String qsmQueueDirectRag=ghidrassist.hardware.HardwareContextSelector.select(
+                scan.markdown,"#hardware CR15 geometry",2800);
+            require(qsmQueueDirectRag.contains(qsmQueueSite.toString()) &&
+                    qsmQueueDirectRag.contains("CR15") &&
+                    qsmQueueDirectRag.contains("queue content") &&
+                    !qsmQueueDirectRag.contains(qsmControlSite.toString()) &&
+                    !qsmQueueDirectRag.contains(qspiControlSite.toString()),
+                "Direct real-Ghidra CR15 query did not enter focused QSM-register RAG");
             require(scan.sites.stream().anyMatch(s->
                     s.pc.equals(tramMcrSite) && s.register.equals("TRAMMCR") && s.write) &&
                     scan.sites.stream().anyMatch(s->
