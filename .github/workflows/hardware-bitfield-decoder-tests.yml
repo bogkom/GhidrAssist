@@ -171,7 +171,7 @@ jobs:
               "HardwareProfiles.mc68332().registers",
               "REGISTER_VOCABULARY=registerVocabulary()",
               "REGISTER_VOCABULARY.contains(token)",
-              "requestedRegisterInBody(body,requested)",
+              "registerInBody(body)",
               'names.add("VBR")',
           )
           for token in canonical:
