@@ -348,6 +348,26 @@ public final class HardwareDataflow {
     }
 
     /**
+     * Non-durable source literal for read-only evidence export.
+     * Snapshot.writtenWord deliberately remains full-16-bit-only because it is
+     * persisted by GA-12 checkpoints. An exact byte may be re-associated only
+     * with the same in-memory source Step; it is never serialized as a whole
+     * MMIO-register value.
+     */
+    static Integer sourceLiteralForAudit(Step source,Snapshot snapshot) {
+        if(snapshot==null)return null;
+        if(snapshot.writtenWord!=null)return snapshot.writtenWord;
+        if(source==null || source.address!=snapshot.instruction ||
+                snapshot.writeBits!=8 || source.writeBits!=8 ||
+                (source.kind!=Kind.STORE_DIRECT &&
+                 source.kind!=Kind.STORE_INDIRECT) ||
+                source.literalWord==null ||
+                source.literalWord<0 || source.literalWord>0xff)
+            return null;
+        return source.literalWord;
+    }
+
+    /**
      * 68000 ADDQ/SUBQ to An adjusts the full address register regardless of
      * the instruction .W spelling. To Dn, .B/.W update only the low byte/word
      * and must NOT carry into untouched high bits. Zero means unknown size;
