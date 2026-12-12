@@ -7773,6 +7773,22 @@ runtime hardware claims or Review/Apply authority.
   bounded no-follow read and stable file identity before the codec reconstructs
   the sealed Snapshot. Public encoding remains available for UI export.
 
+- [PR #628](https://github.com/bogkom/GhidrAssist/pull/628), exact HEAD
+  `cc192848c5a1ca2dde3214d2faf80a71c9b9e9df`, **26/26 pull-request
+  workflows SUCCESS**, squash-merged as
+  `6d0fc49cf6f2de2340a20ffb088650ec15d92e6c`. Public
+  `HardwareFirmwareSnapshotFileIO.load/loadDetailed/compare` now require the
+  privacy-preserving v2 transport before package-private decode. Canonical v1
+  remains available only inside the codec for controlled migration and
+  immediate re-export; it can no longer reintroduce its historical local
+  Ghidra Program/project path into a public portable comparison report. The
+  regression constructs a genuine canonical v1, proves internal migration
+  decode still works, and proves public FileIO/compare refuse it. Three
+  unrelated broad real-Ghidra workflows initially exhausted all five bounded
+  Maven Central HTTP-429 attempts before compilation; only those failed runs
+  were selectively rerun on this unchanged HEAD and all then passed full
+  build/integration.
+
 **Scope/limits:** these checks strengthen report/snapshot construction integrity and
 local snapshot byte/path identity only. SHA-256 remains transport integrity
 rather than authorship proof. The export parent fence detects pathname identity
