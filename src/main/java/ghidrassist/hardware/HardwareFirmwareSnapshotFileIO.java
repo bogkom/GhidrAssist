@@ -337,6 +337,8 @@ public final class HardwareFirmwareSnapshotFileIO {
                 "Snapshot must contain canonical ASCII transport bytes",
                 invalidAscii);
         }
+        HardwareFirmwareSnapshotCodec.requirePrivacyPreservingFileVersion(
+            encoded);
         HardwareFirmwareComparison.Snapshot snapshot=
             HardwareFirmwareSnapshotCodec.decode(encoded);
         return new Loaded(snapshot,sha256(bytes),bytes.length);

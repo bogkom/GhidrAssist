@@ -98,6 +98,15 @@ public final class HardwareFirmwareSnapshotCodec {
         return encoded;
     }
 
+    static void requirePrivacyPreservingFileVersion(String encoded) {
+        requireTransport(encoded);
+        int newline=encoded.indexOf('\n');
+        if(newline<=0 || !magic(VERSION).equals(encoded.substring(0,newline)))
+            throw new IllegalArgumentException(
+                "Offline .ghfs FileIO requires privacy-preserving v2; "+
+                "legacy v1 must be decoded only by trusted migration code and re-exported");
+    }
+
     static HardwareFirmwareComparison.Snapshot decode(String encoded) {
         requireTransport(encoded);
         int checksumStart=encoded.lastIndexOf('\n',encoded.length()-2)+1;

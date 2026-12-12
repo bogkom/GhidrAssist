@@ -66,6 +66,7 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             Path rightFile=root.resolve("right.ghfs");
             Path otherLanguage=root.resolve("other-language.ghfs");
             Path malformed=root.resolve("malformed.ghfs");
+            Path legacyV1=root.resolve("legacy-v1.ghfs");
             Path nonAscii=root.resolve("non-ascii.ghfs");
             Path oversized=root.resolve("oversized.ghfs");
             Path symlink=root.resolve("left-link.ghfs");
@@ -88,6 +89,22 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             Files.writeString(rightFile,
                 HardwareFirmwareSnapshotCodec.encode(rightSource),
                 StandardCharsets.US_ASCII);
+
+            var legacyEncoder=HardwareFirmwareSnapshotCodec.class
+                .getDeclaredMethod("encodeVersion",
+                    HardwareFirmwareComparison.Snapshot.class,int.class);
+            legacyEncoder.setAccessible(true);
+            String legacy=(String)legacyEncoder.invoke(
+                null,leftSource,HardwareFirmwareSnapshotCodec.LEGACY_VERSION);
+            var migrationOnly=HardwareFirmwareSnapshotCodec.decode(legacy);
+            ok(migrationOnly.programPath().equals(leftSource.programPath()),
+                "package-private legacy decoder must remain available for trusted migration");
+            Files.writeString(legacyV1,legacy,StandardCharsets.US_ASCII);
+            rejected(()->HardwareFirmwareSnapshotFileIO.loadDetailed(legacyV1),
+                "public FileIO must reject path-bearing legacy v1 snapshots");
+            rejected(()->HardwareFirmwareSnapshotFileIO.compare(
+                    legacyV1,rightFile),
+                "offline comparison must reject legacy input before any rendered path can leak");
 
             byte[] leftBefore=Files.readAllBytes(leftFile);
             byte[] rightBefore=Files.readAllBytes(rightFile);
@@ -131,6 +148,10 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             ok(!rendered.contains("/private/workstation") &&
                     !rendered.contains("C:\\Users\\owner"),
                 "v2 offline receipt must not reintroduce redacted local Program paths");
+            ok(!HardwareFirmwareSnapshotCodec.PORTABLE_PROGRAM_ID.equals(
+                    migrationOnly.programPath()) &&
+                    migrationOnly.programPath().contains("/private/workstation"),
+                "legacy migration fixture must genuinely retain the private path that FileIO refuses");
             ok(Arrays.equals(leftBefore,Files.readAllBytes(leftFile)) &&
                     Arrays.equals(rightBefore,Files.readAllBytes(rightFile)),
                 "offline comparison must not modify either input snapshot");
