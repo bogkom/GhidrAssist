@@ -202,7 +202,7 @@ public final class HardwareFirmwareComparison {
                     case UNKNOWN_DUE_TO_INCOMPLETE_SOURCE -> incomplete++;
                 }
             }
-            int total=exactCandidateChanges+ambiguousChanges+
+            long total=(long)exactCandidateChanges+ambiguousChanges+
                 leftOnly+rightOnly+incompleteSourceChanges;
             if(exact>exactCandidateChanges || ambiguous>ambiguousChanges ||
                     lonly>leftOnly || ronly>rightOnly ||
