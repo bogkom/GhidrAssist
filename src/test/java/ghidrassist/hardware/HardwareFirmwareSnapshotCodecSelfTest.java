@@ -150,7 +150,7 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
             "\tfffa00\t40ca\t1\t0";
         String vbrRow="VBR\t300\t320\t2000\t0";
         String csRow="CS\t400\t420\tfff000\t1\t0\t"+
-            "CSBAR0=387c,CSPAR0=2f7f,CSOR0=7c30";
+            "CSBAR0=387c,CSOR0=7c30,CSPAR0=2f7f";
         ok(encoded.contains(regRow) && encoded.contains(vbrRow) &&
                 encoded.contains(csRow),
             "portable fixture must contain canonical even CPU32 source identities");
