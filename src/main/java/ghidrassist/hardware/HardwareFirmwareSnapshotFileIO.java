@@ -132,9 +132,11 @@ public final class HardwareFirmwareSnapshotFileIO {
             throw new IllegalArgumentException("Snapshot export path has no parent");
         BasicFileAttributes parentAttributes=Files.readAttributes(
             parent,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
-        if(!parentAttributes.isDirectory() || parentAttributes.isSymbolicLink())
+        Object parentKey=parentAttributes.fileKey();
+        if(!parentAttributes.isDirectory() || parentAttributes.isSymbolicLink() ||
+                parentKey==null)
             throw new IllegalArgumentException(
-                "Snapshot export parent must be a non-symlink directory");
+                "Snapshot export parent must be a stable non-symlink directory");
 
         validateExportDestination(destination,replaceExisting);
 
@@ -146,6 +148,7 @@ public final class HardwareFirmwareSnapshotFileIO {
                 "Encoded snapshot exceeds portable transport bound");
 
         Path temporary=null;
+        Object temporaryKey=null;
         boolean published=false;
         try {
             for(int attempt=0;attempt<32 && temporary==null;attempt++) {
@@ -170,16 +173,19 @@ public final class HardwareFirmwareSnapshotFileIO {
 
             BasicFileAttributes tempAttributes=Files.readAttributes(
                 temporary,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+            temporaryKey=tempAttributes.fileKey();
             if(!tempAttributes.isRegularFile() || tempAttributes.isSymbolicLink() ||
-                    tempAttributes.fileKey()==null ||
+                    temporaryKey==null ||
                     tempAttributes.size()!=bytes.length)
                 throw new IllegalArgumentException(
                     "Snapshot temp file identity is not stable");
+            requireStableExportParent(parent,parentKey);
 
             // Re-check immediately before publication. A race that creates a
             // final symlink after this check is still safe: createLink refuses
             // an existing path, while atomic move replaces the directory entry
             // itself rather than following the symlink target.
+            requireStableExportParent(parent,parentKey);
             validateExportDestination(destination,replaceExisting);
             if(replaceExisting) {
                 try {
@@ -203,17 +209,48 @@ public final class HardwareFirmwareSnapshotFileIO {
                 published=true;
             }
 
-            Loaded loaded=loadDetailed(destination);
-            String expectedSha=sha256(bytes);
-            if(loaded.byteCount()!=bytes.length ||
-                    !expectedSha.equals(loaded.transportSha256()))
-                throw new IllegalStateException(
-                    "Published snapshot receipt does not match encoded bytes");
             published=true;
-            return loaded;
+            try {
+                requireStableExportParent(parent,parentKey);
+                Loaded loaded=loadDetailed(destination);
+                requireStableExportParent(parent,parentKey);
+                String expectedSha=sha256(bytes);
+                if(loaded.byteCount()!=bytes.length ||
+                        !expectedSha.equals(loaded.transportSha256()))
+                    throw new IllegalStateException(
+                        "Published snapshot receipt does not match encoded bytes");
+                return loaded;
+            } catch(IOException|RuntimeException failure) {
+                deleteIfSameFileKey(destination,temporaryKey);
+                published=false;
+                throw failure;
+            }
         } finally {
-            if(temporary!=null)Files.deleteIfExists(temporary);
+            if(temporary!=null)
+                deleteIfSameFileKey(temporary,temporaryKey);
         }
+    }
+
+    private static void requireStableExportParent(Path parent,Object expectedKey)
+            throws IOException {
+        BasicFileAttributes current=Files.readAttributes(
+            parent,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+        if(!current.isDirectory() || current.isSymbolicLink() ||
+                current.fileKey()==null || !expectedKey.equals(current.fileKey()))
+            throw new IllegalArgumentException(
+                "Snapshot export parent changed during publication");
+    }
+
+    private static void deleteIfSameFileKey(Path path,Object expectedKey)
+            throws IOException {
+        if(path==null || expectedKey==null ||
+                !Files.exists(path,LinkOption.NOFOLLOW_LINKS))
+            return;
+        BasicFileAttributes current=Files.readAttributes(
+            path,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+        if(current.isRegularFile() && !current.isSymbolicLink() &&
+                expectedKey.equals(current.fileKey()))
+            Files.delete(path);
     }
 
     private static void validateExportDestination(Path destination,
