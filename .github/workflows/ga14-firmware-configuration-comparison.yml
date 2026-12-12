@@ -195,6 +195,10 @@ jobs:
               "HardwareFirmwareComparison.compare(",
               'MessageDigest.getInstance("SHA-256")',
               "portable snapshot transport receipt",
+              "public static final class Loaded",
+              "private Loaded(",
+              "public static final class Pair",
+              "private Pair(",
           ]:
               assert token in fileio, token
           for forbidden in ["ghidra.", "Files.write", "startTransaction(", "setName("]:

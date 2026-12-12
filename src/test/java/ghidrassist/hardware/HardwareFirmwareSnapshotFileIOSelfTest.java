@@ -1,5 +1,6 @@
 package ghidrassist.hardware;
 
+import java.lang.reflect.Modifier;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -81,6 +82,18 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             byte[] leftBefore=Files.readAllBytes(leftFile);
             byte[] rightBefore=Files.readAllBytes(rightFile);
             var pair=HardwareFirmwareSnapshotFileIO.compare(leftFile,rightFile);
+
+            ok(HardwareFirmwareSnapshotFileIO.Loaded.class.getConstructors().length==0 &&
+                    java.util.Arrays.stream(
+                        HardwareFirmwareSnapshotFileIO.Loaded.class
+                            .getDeclaredConstructors())
+                        .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())) &&
+                    HardwareFirmwareSnapshotFileIO.Pair.class.getConstructors().length==0 &&
+                    java.util.Arrays.stream(
+                        HardwareFirmwareSnapshotFileIO.Pair.class
+                            .getDeclaredConstructors())
+                        .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+                "transport receipt types must remain constructible only by FileIO");
 
             ok(pair.report().evidenceChanged(),
                 "offline file comparison must surface changed evidence");
