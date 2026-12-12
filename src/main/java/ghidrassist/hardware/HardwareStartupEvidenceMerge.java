@@ -83,8 +83,60 @@ public final class HardwareStartupEvidenceMerge {
             int unboundAliasStores,int conflicts,int uncertainWrites,
             Set<Long> functionsWithUnknownAlias) {
         public Report {
+            if(rows==null || functionsWithUnknownAlias==null ||
+                    rawSites<0 || rawSites>MAX_SOURCE_OBSERVATIONS ||
+                    duplicateSources<0 || unboundAliasStores<0 ||
+                    conflicts<0 || uncertainWrites<0)
+                throw new IllegalArgumentException(
+                    "Invalid startup evidence report receipt");
             rows=List.copyOf(rows);
             functionsWithUnknownAlias=Set.copyOf(functionsWithUnknownAlias);
+            if(rows.size()>rawSites ||
+                    duplicateSources>rawSites ||
+                    unboundAliasStores>rawSites ||
+                    conflicts>rows.size() || uncertainWrites>rows.size() ||
+                    (long)rows.size()+duplicateSources+unboundAliasStores>rawSites)
+                throw new IllegalArgumentException(
+                    "Contradictory startup evidence counters");
+
+            int actualConflicts=0,actualUncertainWrites=0;
+            Row previous=null;
+            for(Row row:rows) {
+                if(row==null)
+                    throw new IllegalArgumentException(
+                        "Null startup evidence row");
+                if(previous!=null) {
+                    int order=Long.compare(previous.function(),row.function());
+                    if(order==0)order=Long.compare(previous.pc(),row.pc());
+                    if(order==0)order=Long.compare(
+                        previous.registerAddress(),row.registerAddress());
+                    if(order>=0)
+                        throw new IllegalArgumentException(
+                            "Non-canonical/duplicate startup evidence row");
+                }
+                if(row.status()==Status.CONFLICTING_EVIDENCE)
+                    actualConflicts++;
+                boolean exact=row.status()==Status.FULL_BYTE_LITERAL_CANDIDATE ||
+                    row.status()==Status.FULL_WORD_LITERAL_CANDIDATE;
+                if(row.possibleWrite() &&
+                        (!exact || row.conditionalOrUncertain()))
+                    actualUncertainWrites++;
+                previous=row;
+            }
+            if(actualConflicts!=conflicts ||
+                    actualUncertainWrites!=uncertainWrites)
+                throw new IllegalArgumentException(
+                    "Contradictory startup evidence row counters");
+
+            for(Long function:functionsWithUnknownAlias)
+                if(function==null || function<0 || (function&1)!=0)
+                    throw new IllegalArgumentException(
+                        "Invalid unknown-alias function identity");
+            if(unboundAliasStores==0 && !functionsWithUnknownAlias.isEmpty() ||
+                    unboundAliasStores>0 && functionsWithUnknownAlias.isEmpty() ||
+                    functionsWithUnknownAlias.size()>unboundAliasStores)
+                throw new IllegalArgumentException(
+                    "Contradictory unknown-alias source receipt");
         }
         public String markdown(boolean selectedMc68332){
             StringBuilder out=new StringBuilder(
