@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: Verify bounded HTTP 429 recovery without masking build failures
+      - name: Verify bounded jittered five-attempt HTTP 429 recovery without masking failures
         shell: bash
         run: bash tools/ci/ghidra-gradle-build-extension-retry-selftest.sh
 
