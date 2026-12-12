@@ -192,7 +192,7 @@ public final class HardwareFirmwareSnapshotCodec {
             throw new IllegalArgumentException("Unexpected firmware snapshot records");
 
         HardwareFirmwareComparison.Snapshot snapshot=
-            new HardwareFirmwareComparison.Snapshot(
+            HardwareFirmwareComparison.snapshot(
                 programPath,executableSha,language,profile,modification,
                 registers,registerComplete,omittedRegisters,
                 vbr,vbrComplete,omittedVbr,

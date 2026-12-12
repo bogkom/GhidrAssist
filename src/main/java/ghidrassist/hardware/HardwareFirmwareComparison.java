@@ -115,23 +115,42 @@ public final class HardwareFirmwareComparison {
     /**
      * Detached evidence snapshot. executableSha256 is Ghidra's original
      * executable SHA metadata, not a hash of the current edited Program DB.
+     *
+     * <p>The receipt is publicly readable but intentionally not publicly
+     * constructible. It can only be sealed by the hardware snapshot factory
+     * or canonical transport decoder inside this package.</p>
      */
-    public record Snapshot(String programPath,String executableSha256,
-            String language,String profile,long modificationNumber,
-            List<RegisterObservation> registers,
-            boolean registerInventoryComplete,long omittedRegisterObservations,
-            List<VbrObservation> vbr,
-            boolean vbrInventoryComplete,long omittedVbrObservations,
-            List<ChipSelectContext> chipSelectContexts,
-            boolean chipSelectInventoryComplete,long omittedChipSelectContexts) {
-        public Snapshot {
-            programPath=checkedText(programPath,"program path");
-            executableSha256=checkedSha(executableSha256);
-            language=checkedText(language,"language");
+    public static final class Snapshot {
+        private final String programPath;
+        private final String executableSha256;
+        private final String language;
+        private final String profile;
+        private final long modificationNumber;
+        private final List<RegisterObservation> registers;
+        private final boolean registerInventoryComplete;
+        private final long omittedRegisterObservations;
+        private final List<VbrObservation> vbr;
+        private final boolean vbrInventoryComplete;
+        private final long omittedVbrObservations;
+        private final List<ChipSelectContext> chipSelectContexts;
+        private final boolean chipSelectInventoryComplete;
+        private final long omittedChipSelectContexts;
+
+        private Snapshot(String programPath,String executableSha256,
+                String language,String profile,long modificationNumber,
+                List<RegisterObservation> registers,
+                boolean registerInventoryComplete,long omittedRegisterObservations,
+                List<VbrObservation> vbr,
+                boolean vbrInventoryComplete,long omittedVbrObservations,
+                List<ChipSelectContext> chipSelectContexts,
+                boolean chipSelectInventoryComplete,long omittedChipSelectContexts) {
+            this.programPath=checkedText(programPath,"program path");
+            this.executableSha256=checkedSha(executableSha256);
+            this.language=checkedText(language,"language");
             if(!"MC68332".equals(profile))
                 throw new IllegalArgumentException(
                     "Firmware comparison requires explicit MC68332 profile");
-            if(!MC68332_LANGUAGE.equals(language))
+            if(!MC68332_LANGUAGE.equals(this.language))
                 throw new IllegalArgumentException(
                     "MC68332 firmware snapshot requires canonical CPU32 language");
             if(modificationNumber<0 || omittedRegisterObservations<0 ||
@@ -148,23 +167,72 @@ public final class HardwareFirmwareComparison {
                     chipSelectContexts.size()>
                         HardwareChipSelectSourceEvidence.MAX_SOURCES)
                 throw new IllegalArgumentException("Unbounded comparison snapshot");
-            registers=canonicalRegisters(registers);
-            validateKnownMc68332Registers(registers);
-            vbr=canonicalVbr(vbr);
-            chipSelectContexts=canonicalChipSelectContexts(chipSelectContexts);
+            List<RegisterObservation> canonicalRegisters=canonicalRegisters(registers);
+            validateKnownMc68332Registers(canonicalRegisters);
+            this.registers=canonicalRegisters;
+            this.vbr=canonicalVbr(vbr);
+            this.chipSelectContexts=canonicalChipSelectContexts(chipSelectContexts);
+            this.profile=profile;
+            this.modificationNumber=modificationNumber;
+            this.registerInventoryComplete=registerInventoryComplete;
+            this.omittedRegisterObservations=omittedRegisterObservations;
+            this.vbrInventoryComplete=vbrInventoryComplete;
+            this.omittedVbrObservations=omittedVbrObservations;
+            this.chipSelectInventoryComplete=chipSelectInventoryComplete;
+            this.omittedChipSelectContexts=omittedChipSelectContexts;
         }
 
-        public Snapshot(String programPath,String executableSha256,
-                String language,String profile,long modificationNumber,
-                List<RegisterObservation> registers,
-                boolean registerInventoryComplete,long omittedRegisterObservations,
-                List<VbrObservation> vbr,
-                boolean vbrInventoryComplete,long omittedVbrObservations) {
-            this(programPath,executableSha256,language,profile,
-                modificationNumber,registers,registerInventoryComplete,
-                omittedRegisterObservations,vbr,vbrInventoryComplete,
-                omittedVbrObservations,List.of(),false,0);
+        public String programPath() { return programPath; }
+        public String executableSha256() { return executableSha256; }
+        public String language() { return language; }
+        public String profile() { return profile; }
+        public long modificationNumber() { return modificationNumber; }
+        public List<RegisterObservation> registers() { return registers; }
+        public boolean registerInventoryComplete() {
+            return registerInventoryComplete;
         }
+        public long omittedRegisterObservations() {
+            return omittedRegisterObservations;
+        }
+        public List<VbrObservation> vbr() { return vbr; }
+        public boolean vbrInventoryComplete() { return vbrInventoryComplete; }
+        public long omittedVbrObservations() { return omittedVbrObservations; }
+        public List<ChipSelectContext> chipSelectContexts() {
+            return chipSelectContexts;
+        }
+        public boolean chipSelectInventoryComplete() {
+            return chipSelectInventoryComplete;
+        }
+        public long omittedChipSelectContexts() {
+            return omittedChipSelectContexts;
+        }
+    }
+
+    static Snapshot snapshot(String programPath,String executableSha256,
+            String language,String profile,long modificationNumber,
+            List<RegisterObservation> registers,
+            boolean registerInventoryComplete,long omittedRegisterObservations,
+            List<VbrObservation> vbr,
+            boolean vbrInventoryComplete,long omittedVbrObservations,
+            List<ChipSelectContext> chipSelectContexts,
+            boolean chipSelectInventoryComplete,long omittedChipSelectContexts) {
+        return new Snapshot(programPath,executableSha256,language,profile,
+            modificationNumber,registers,registerInventoryComplete,
+            omittedRegisterObservations,vbr,vbrInventoryComplete,
+            omittedVbrObservations,chipSelectContexts,
+            chipSelectInventoryComplete,omittedChipSelectContexts);
+    }
+
+    static Snapshot snapshot(String programPath,String executableSha256,
+            String language,String profile,long modificationNumber,
+            List<RegisterObservation> registers,
+            boolean registerInventoryComplete,long omittedRegisterObservations,
+            List<VbrObservation> vbr,
+            boolean vbrInventoryComplete,long omittedVbrObservations) {
+        return snapshot(programPath,executableSha256,language,profile,
+            modificationNumber,registers,registerInventoryComplete,
+            omittedRegisterObservations,vbr,vbrInventoryComplete,
+            omittedVbrObservations,List.of(),false,0);
     }
 
     public record Delta(Kind kind,String identity,String leftEvidence,

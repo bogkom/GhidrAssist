@@ -70,7 +70,7 @@ public final class HardwareFirmwareSnapshotFactory {
                 source.function(),source.pc(),source.simBase(),source.words(),
                 source.candidateContexts(),source.uncertain()));
 
-        return new HardwareFirmwareComparison.Snapshot(
+        return HardwareFirmwareComparison.snapshot(
             programPath,revision.sourceSha256(),revision.language(),"MC68332",
             revision.modificationNumber(),registers,registerComplete,
             report.cfgSitesOmitted,vbr,vbrComplete,omittedVbr,
