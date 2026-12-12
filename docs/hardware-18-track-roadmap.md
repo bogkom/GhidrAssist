@@ -7516,3 +7516,43 @@ watchdog state, physical pin state, VBR/ISR state, chip-select wiring or any
 live hardware behavior. Snapshot checksum remains transport integrity rather
 than authorship proof.
 
+## POST-ACCEPTANCE CHECKPOINT — GA-14 source multiplicity and CPU32 provenance fences (2026-12-12)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint tightens detached GA-14
+source identity and exactness only; it does not widen runtime hardware claims
+or Review/Apply authority.
+
+- [PR #599](https://github.com/bogkom/GhidrAssist/pull/599), exact final HEAD
+  `da79f1fb2653bf2b376981a727e17ce9f4b018df`, **37/37 pull-request
+  workflows SUCCESS**, squash-merged as
+  `33b4596b15f171740a56a9d20756bd5bae1f1b0e`. Exact modeled-register
+  and VBR candidate changes now require exactly one retained non-uncertain
+  source on each firmware side. Multiple independent source PCs carrying the
+  same literal/base remain visible but produce `AMBIGUOUS_SOURCE_CHANGE`
+  when the compared candidate differs. The real two-Program Ghidra 12.1.4
+  fixture exposed a previously over-strong harness assumption: its left image
+  legitimately retained multiple SIMCR sources, so the harness now verifies
+  actual retained-source counts and exact-vs-ambiguous classification instead
+  of assuming exactness. Three unrelated broad workflows initially exhausted
+  Maven Central HTTP-429 retries before compilation; only those failed runs
+  were rerun on this same HEAD and all passed.
+- [PR #600](https://github.com/bogkom/GhidrAssist/pull/600), exact final HEAD
+  `136a3c2fa90e2f96bec9807f6b666e6191c0d2c1`, **26/26 pull-request
+  workflows SUCCESS**, squash-merged as
+  `e2e418fda05eee4130dd559f0355c0adf16cd81d`. Detached MC68332
+  register, VBR and chip-select source identities now require even CPU32
+  function-entry and instruction-PC addresses. Re-signed portable REG/VBR/CS
+  rows with recomputed checksums cannot fabricate odd CPU32 source locations.
+  The fence deliberately does not require peripheral/MMIO addresses to be
+  even, preserving legitimate byte-wide odd addresses such as SYPCR and Port
+  E/F. The first source-safe run exposed only a test-fixture mistake in the
+  expected canonical chip-select map ordering; the final exact HEAD corrected
+  the test and completed source-safe, full extension and real two-Program
+  Ghidra 12.1.4 validation.
+
+**Scope/limits:** one aligned source does not prove execution, write
+acceptance, active SIMCR/MM, active VBR/ISR state, physical chip-select wiring
+or hardware behavior. Cross-version function/PC equality is still not
+required, so code relocation remains allowed. Portable snapshot checksums
+remain transport-integrity evidence rather than authorship proof.
+
