@@ -576,3 +576,23 @@ This is source-provenance composition only. Per-value multiplicity or certainty
 does not establish execution, accepted writes, active VBR/ISR state, active MM
 mapping or hardware behavior.
 
+## Post-acceptance comparison-report receipt integrity
+
+The public `HardwareFirmwareComparison.Report` receipt is self-validating.
+Its `sameOriginalExecutableSha` flag must match the two retained snapshot SHA
+values, and the five classification totals must equal the displayed delta rows
+plus `omittedDeltas`. A nonzero omitted count is valid only when the bounded
+display page is actually full at `MAX_DELTA_ROWS`.
+
+Displayed state counts must remain covered by their corresponding total
+counters, so a manually constructed report cannot claim hidden exact,
+ambiguous, source-only or incomplete changes without the matching retained or
+explicitly omitted evidence. Comparator-generated reports keep the same output
+schema and behavior.
+
+This integrity check composes with the per-value source-quality fence: receipt
+self-consistency does not collapse literal/base multiplicity or uncertainty
+ownership. The receipt still represents static source comparison only and does
+not prove execution, active MM/VBR/ISR state, physical hardware state or
+Review/Apply authority.
+
