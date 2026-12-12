@@ -7697,8 +7697,40 @@ runtime hardware claims or Review/Apply authority.
   its selective rerun on this same HEAD passed full build and real Ghidra
   12.1.4.
 
-**Scope/limits:** these checks strengthen report self-consistency and local
-snapshot byte/path identity only. SHA-256 remains transport integrity rather
-than authorship proof. No source receipt proves execution, accepted writes,
-active SIMCR/MM, VBR/ISR state, chip-select wiring, physical pin state or live
-hardware behavior, and no new path bypasses Review/Apply/Undo authorization.
+- [PR #619](https://github.com/bogkom/GhidrAssist/pull/619), exact HEAD
+  `c2c6b6958786a22bc0ea3edec1ead1ea2ae6fec7`, **43/43 pull-request
+  workflows SUCCESS**, squash-merged as
+  `c0a40c74b0c5a1a1f8a6863f2f791629d52b1e5f`. The shared isolated
+  Gradle build helper now allows a fifth attempt only for strictly classified
+  dependency-resolution HTTP-429 failures, adds deterministic per-run retry
+  jitter and a bounded pull-request startup stagger to reduce synchronized
+  Maven Central bursts. Compiler/test/config/auth/TLS and mixed failures still
+  stop after the first invocation. One GA-13 extension build exhausted all
+  five attempts with pure Maven 429; only that failed job was rerun on this
+  unchanged HEAD and then passed, while the Java21 codec regression had
+  already passed.
+- [PR #620](https://github.com/bogkom/GhidrAssist/pull/620), exact final HEAD
+  `7497d1e220710bea773efa5418ad6046e8909570`, **27/27 pull-request
+  workflows SUCCESS**, squash-merged as
+  `4ee4b5929db587dc857ff766b3036cd852c40e49`. Portable snapshot export
+  now binds the named parent directory to stable no-follow identity
+  (`fileKey + creationTime`) across temp write, publication and receipt
+  reload. Cleanup removes temp/final entries only when the current regular
+  file still matches the publication identity (`fileKey + creationTime +
+  size`), avoiding the false assumption that inode/fileKey values cannot be
+  reused immediately after deletion. A deterministic Java21 regression
+  renames/replaces the parent path and also reproduces inode reuse before
+  verifying that foreign replacement content is preserved. The final exact
+  HEAD passed the source-safe GA-14 model, full Java25/Ghidra 12.1.4 extension
+  build and real two-Program comparison. Earlier candidate heads exposed two
+  test/refactor defects (reusable fileKey-only cleanup and incomplete helper
+  call-site updates); neither candidate was merged.
+
+**Scope/limits:** these checks strengthen report self-consistency, local
+snapshot byte/path identity and GitHub-Actions dependency-throttle resilience
+only. SHA-256 remains transport integrity rather than authorship proof. The
+export parent fence detects pathname identity replacement but does not claim
+portable POSIX dir-fd anchoring. No source receipt proves execution, accepted
+writes, active SIMCR/MM, VBR/ISR state, chip-select wiring, physical pin state
+or live hardware behavior, and no new path bypasses Review/Apply/Undo
+authorization.
