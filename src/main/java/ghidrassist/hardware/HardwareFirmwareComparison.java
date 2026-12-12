@@ -385,9 +385,10 @@ public final class HardwareFirmwareComparison {
              .append("- Same original import SHA-256: ").append(sameOriginalExecutableSha)
              .append(". The SHA is import metadata, not a digest of edited Ghidra project state. ")
              .append(sameOriginalExecutableSha?
-                 "Because both snapshots refer to the same original executable, any differing "+
-                 "source evidence is classified as ambiguous analysis divergence, never an exact "+
-                 "firmware candidate change.\n":
+                 "Because both snapshots refer to the same original executable, any otherwise-exact "+
+                 "source difference is classified as ambiguous analysis divergence, never an exact "+
+                 "firmware candidate change; source-only and incomplete-source states keep their "+
+                 "more specific classifications.\n":
                  "Distinct original executable hashes permit exact candidate classification only "+
                  "when every source-quality fence also passes.\n")
              .append("- Register source inventory complete: left=")
