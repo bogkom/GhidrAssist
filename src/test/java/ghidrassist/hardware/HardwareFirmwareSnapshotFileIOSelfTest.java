@@ -220,13 +220,15 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
                 "snapshot export must refuse a symlink final parent directory");
 
             Files.createDirectory(swapParent);
-            Object originalParentKey=Files.readAttributes(
-                swapParent,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS)
-                .fileKey();
+            BasicFileAttributes originalParentAttributes=Files.readAttributes(
+                swapParent,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+            Object originalParentKey=originalParentAttributes.fileKey();
+            var originalParentCreation=originalParentAttributes.creationTime();
             ok(originalParentKey!=null,
                 "test filesystem must expose parent fileKey for export fence");
             var parentFence=HardwareFirmwareSnapshotFileIO.class
-                .getDeclaredMethod("requireStableExportParent",Path.class,Object.class);
+                .getDeclaredMethod("requireStableExportParent",Path.class,
+                    Object.class,java.nio.file.attribute.FileTime.class);
             parentFence.setAccessible(true);
             parentFence.invoke(null,swapParent,originalParentKey);
             Files.move(swapParent,swappedParentOld);
@@ -242,24 +244,27 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
 
             Path cleanupOwned=swappedParentOld.resolve("owned.tmp");
             Files.writeString(cleanupOwned,"owned",StandardCharsets.US_ASCII);
-            Object ownedKey=Files.readAttributes(
-                cleanupOwned,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS)
-                .fileKey();
+            BasicFileAttributes ownedAttributes=Files.readAttributes(
+                cleanupOwned,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+            Object ownedKey=ownedAttributes.fileKey();
             var cleanup=HardwareFirmwareSnapshotFileIO.class
-                .getDeclaredMethod("deleteIfSameFileKey",Path.class,Object.class);
+                .getDeclaredMethod("deleteIfSameFileIdentity",Path.class,Object.class,
+                    java.nio.file.attribute.FileTime.class,long.class);
             cleanup.setAccessible(true);
-            cleanup.invoke(null,cleanupOwned,ownedKey);
+            cleanup.invoke(null,cleanupOwned,ownedKey,
+                ownedAttributes.creationTime(),ownedAttributes.size());
             ok(!Files.exists(cleanupOwned),
                 "cleanup may remove the exact inode created by this publication");
 
             Path cleanupForeign=swappedParentOld.resolve("foreign.tmp");
             Files.writeString(cleanupForeign,"first",StandardCharsets.US_ASCII);
-            Object oldKey=Files.readAttributes(
-                cleanupForeign,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS)
-                .fileKey();
+            BasicFileAttributes oldAttributes=Files.readAttributes(
+                cleanupForeign,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+            Object oldKey=oldAttributes.fileKey();
             Files.delete(cleanupForeign);
             Files.writeString(cleanupForeign,"replacement",StandardCharsets.US_ASCII);
-            cleanup.invoke(null,cleanupForeign,oldKey);
+            cleanup.invoke(null,cleanupForeign,oldKey,
+                oldAttributes.creationTime(),oldAttributes.size());
             ok(Files.readString(cleanupForeign,StandardCharsets.US_ASCII)
                     .equals("replacement"),
                 "cleanup must not delete a replacement with a different fileKey");
