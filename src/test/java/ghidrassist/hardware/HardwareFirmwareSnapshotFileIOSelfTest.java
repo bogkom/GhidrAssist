@@ -64,6 +64,8 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             Path malformed=root.resolve("malformed.ghfs");
             Path nonAscii=root.resolve("non-ascii.ghfs");
             Path oversized=root.resolve("oversized.ghfs");
+            Path symlink=root.resolve("left-link.ghfs");
+            Path directory=root.resolve("not-a-snapshot");
 
             var leftSource=snapshot(
                 "/private/workstation/project/Firmware A",SHA_A,LANGUAGE,0x40ca);
@@ -137,6 +139,21 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             }
             rejected(()->HardwareFirmwareSnapshotFileIO.load(oversized),
                 "file larger than the portable transport bound must be rejected");
+
+            Files.createDirectory(directory);
+            rejected(()->HardwareFirmwareSnapshotFileIO.load(directory),
+                "directory cannot be consumed as a portable snapshot");
+
+            Files.createSymbolicLink(symlink,leftFile.getFileName());
+            rejected(()->HardwareFirmwareSnapshotFileIO.load(symlink),
+                "symlink to a valid portable snapshot must fail closed");
+
+            var hardlink=root.resolve("left-hardlink.ghfs");
+            Files.createLink(hardlink,leftFile);
+            var hardLoaded=HardwareFirmwareSnapshotFileIO.loadDetailed(hardlink);
+            ok(hardLoaded.transportSha256().equals(pair.left().transportSha256()) &&
+                    hardLoaded.byteCount()==pair.left().byteCount(),
+                "ordinary hard link to the same regular inode remains readable");
 
             rejected(()->HardwareFirmwareSnapshotFileIO.load(
                     root.resolve("missing.ghfs")),
