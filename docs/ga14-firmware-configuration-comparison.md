@@ -500,3 +500,21 @@ checks.
 This records a change in static evidence density, not runtime execution.
 Additional identical source instructions do not prove that more writes or
 MOVEC operations execute, nor do they establish active MM/VBR/ISR state.
+
+## Post-acceptance incomplete-inventory equality fence
+
+Observed equality no longer overrides bounded-source incompleteness. For
+register and VBR evidence, `UNKNOWN_DUE_TO_INCOMPLETE_SOURCE` is evaluated
+before literal/base semantic equality. Two identical retained values therefore
+cannot be reported as unchanged when either side says its source inventory is
+incomplete.
+
+If the register inventory is empty while either side is incomplete, the
+comparison emits one explicit `SOURCE_INVENTORY_STATUS / REGISTER_SOURCE_INVENTORY`
+UNKNOWN row rather than rendering `no candidate configuration delta`. VBR
+already has a single semantic channel, so an empty incomplete VBR scan emits
+the existing `VBR_BASE` UNKNOWN row. Chip-select had this ordering already.
+
+This is a completeness fence, not evidence that an omitted source actually
+changes configuration. UNKNOWN means the bounded detached evidence is
+insufficient to claim equality.
