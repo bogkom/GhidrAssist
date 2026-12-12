@@ -26,10 +26,11 @@ import java.util.UUID;
 /**
  * Bounded local-file bridge for portable GA-14 snapshots.
  *
- * <p>This class has no Ghidra Program dependency and never writes input files.
- * It only reads canonical .ghfs bytes, delegates all evidence validation to
- * {@link HardwareFirmwareSnapshotCodec}, and invokes the existing read-only
- * comparator.</p>
+ * <p>This class has no Ghidra Program dependency and never mutates an input
+ * snapshot. It reads canonical .ghfs bytes, can publish a separately encoded
+ * snapshot through a bounded atomic/no-follow output path, delegates all
+ * evidence validation to {@link HardwareFirmwareSnapshotCodec}, and invokes
+ * the existing read-only comparator.</p>
  */
 public final class HardwareFirmwareSnapshotFileIO {
     private HardwareFirmwareSnapshotFileIO() {}
