@@ -86,6 +86,7 @@ export MOCK_SLEEP_LOG="$RUNNER_TEMP/ga17-sleeps.txt"
 # no-network regression. Seed: 1000 + 1*37 = 1037.
 export GITHUB_RUN_ID=1000
 export GITHUB_RUN_ATTEMPT=1
+export GITHUB_EVENT_NAME=workflow_dispatch
 assert_case() {
   local scenario="$1" expected_status="$2" expected_count="$3" expected_sleeps="$4"
   export MOCK_MODE="$scenario"
@@ -114,6 +115,16 @@ assert_case throttle 1 5 "24 31 68 120"
 export GITHUB_RUN_ID=1001
 assert_case recover 0 2 "25"
 export GITHUB_RUN_ID=1000
+
+# Only pull_request fan-out is staggered. The stagger is deterministic and
+# precedes even a non-transient build; no retry sleep is added after failure.
+export GITHUB_EVENT_NAME=pull_request
+assert_case compile 1 1 "11"
+export GITHUB_RUN_ID=1001
+assert_case compile 1 1 "28"
+export GITHUB_RUN_ID=1000
+export GITHUB_EVENT_NAME=workflow_dispatch
+
 assert_case compile 1 1 ""
 assert_case missing 1 1 ""
 assert_case mixed 1 1 ""
