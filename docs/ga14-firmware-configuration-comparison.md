@@ -653,3 +653,18 @@ This fence authenticates only which local snapshot bytes were consumed. The
 existing transport SHA-256 remains a byte-identity receipt, not a signature;
 none of these checks authenticate firmware origin, operator identity, Ghidra
 project state or physical MCU behavior.
+
+### Non-forgeable offline transport receipt construction
+
+`HardwareFirmwareSnapshotFileIO.Loaded` and `.Pair` remain public read-only
+result types, but their constructors are now private to the enclosing FileIO
+implementation. Callers can still inspect `snapshot()`, `transportSha256()`,
+`byteCount()`, `left()`, `right()`, `report()` and `render()`, but cannot
+manufacture a transport SHA/byte-count receipt or a file-comparison pair
+without going through `loadDetailed()` / `compare()`.
+
+This composes with the no-follow stable-file read fence: the transport receipt
+is created only after an actual bounded file read and canonical snapshot
+decode, and the pair is created only after the comparator has consumed those
+exact decoded snapshot objects. The transport digest is still not a signature
+and does not authenticate firmware, operator identity or hardware state.
