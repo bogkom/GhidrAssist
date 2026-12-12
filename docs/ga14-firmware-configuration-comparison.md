@@ -518,3 +518,21 @@ the existing `VBR_BASE` UNKNOWN row. Chip-select had this ordering already.
 This is a completeness fence, not evidence that an omitted source actually
 changes configuration. UNKNOWN means the bounded detached evidence is
 insufficient to claim equality.
+
+## Post-acceptance detached observation-state consistency fence
+
+Portable detached observations must no longer contain internally contradictory
+state. A register row that says `write=false` cannot simultaneously carry a
+literal candidate; that literal was previously accepted by decode but then
+silently ignored by comparison. Reference-only rows remain representable with
+`literal=null`, and unknown writes remain representable as write rows without
+a literal.
+
+Likewise, a VBR observation with an unknown table base must be explicitly
+`uncertain=true`. Production MOVEC extraction already guarantees this whenever
+the table state is not `TABLE_BYTES_CANDIDATE`; portable decode now enforces
+the same invariant after checksum recomputation.
+
+These are detached evidence-consistency checks only. They do not promote a
+literal/base into execution, accepted writes, active VBR/ISR state or any
+hardware behavior.
