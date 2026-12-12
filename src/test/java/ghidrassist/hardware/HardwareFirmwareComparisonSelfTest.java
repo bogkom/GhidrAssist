@@ -659,6 +659,53 @@ public final class HardwareFirmwareComparisonSelfTest {
             sameSha.render().contains("not a digest of edited Ghidra project state"),
             "same import SHA is not misrepresented as current project equality");
 
+        var sameShaRegister=HardwareFirmwareComparison.compare(
+            snap("/same-reg-left",A,
+                List.of(reg(0x100,"SIMCR",0xfffa00,0x40ca,false)),
+                true,0,List.of(),true,0),
+            snap("/same-reg-right",A,
+                List.of(reg(0x200,"SIMCR",0xfffa00,0x4848,false)),
+                true,0,List.of(),true,0));
+        ok(sameShaRegister.sameOriginalExecutableSha() &&
+                sameShaRegister.exactCandidateChanges()==0 &&
+                sameShaRegister.ambiguousChanges()==1 &&
+                sameShaRegister.deltas().size()==1 &&
+                sameShaRegister.deltas().get(0).state()==
+                    HardwareFirmwareComparison.State.AMBIGUOUS_SOURCE_CHANGE &&
+                sameShaRegister.render().contains(
+                    "ambiguous analysis divergence, never an exact firmware candidate change") &&
+                sameShaRegister.render().contains(
+                    "source-only and incomplete-source states keep their more specific classifications"),
+            "same executable SHA must downgrade exact register delta to analysis ambiguity");
+
+        var sameShaVbr=HardwareFirmwareComparison.compare(
+            snap("/same-vbr-left",A,List.of(),true,0,
+                List.of(vbr(0x120,0x2000L,false)),true,0),
+            snap("/same-vbr-right",A,List.of(),true,0,
+                List.of(vbr(0x220,0x3000L,false)),true,0));
+        ok(sameShaVbr.exactCandidateChanges()==0 &&
+                sameShaVbr.ambiguousChanges()==1 &&
+                sameShaVbr.deltas().stream().allMatch(d->
+                    d.kind()==HardwareFirmwareComparison.Kind.VBR_BASE &&
+                    d.state()==HardwareFirmwareComparison.State.AMBIGUOUS_SOURCE_CHANGE),
+            "same executable SHA must downgrade exact VBR delta to analysis ambiguity");
+
+        var sameShaCs=HardwareFirmwareComparison.compare(
+            snapCs("/same-cs-left",A,
+                List.of(cs(0x300,0x320,1,false,0x387d,0x7c30,0x2f7f)),
+                true,0),
+            snapCs("/same-cs-right",A,
+                List.of(cs(0x400,0x420,1,false,0x397d,0x7c30,0x2f7f)),
+                true,0));
+        ok(sameShaCs.exactCandidateChanges()==0 &&
+                sameShaCs.ambiguousChanges()>0 &&
+                sameShaCs.deltas().stream().noneMatch(d->
+                    d.state()==HardwareFirmwareComparison.State.EXACT_CANDIDATE_CHANGE) &&
+                sameShaCs.deltas().stream().anyMatch(d->
+                    d.kind()==HardwareFirmwareComparison.Kind.CHIP_SELECT_WINDOW &&
+                    d.state()==HardwareFirmwareComparison.State.AMBIGUOUS_SOURCE_CHANGE),
+            "same executable SHA must downgrade exact chip-select delta to analysis ambiguity");
+
         List<HardwareFirmwareComparison.RegisterObservation> manyLeft=new ArrayList<>();
         List<HardwareFirmwareComparison.RegisterObservation> manyRight=new ArrayList<>();
         for(int i=0;i<300;i++) {

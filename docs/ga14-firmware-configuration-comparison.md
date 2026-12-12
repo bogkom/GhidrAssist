@@ -751,3 +751,24 @@ decoding. The codec still understands canonical v1 internally for controlled
 migration, performs canonical version/checksum/schema validation, and any
 re-export upgrades that evidence to v2. These checks are transport structure
 and privacy boundaries rather than file authorship proof.
+
+## Post-acceptance same-executable exactness fence
+
+A comparison can retain different static source evidence even when both
+snapshots carry the same original executable SHA-256. That situation can arise
+from different Ghidra analysis states, source recovery, project revisions or
+other analysis-side changes; the import SHA is not a digest of the edited
+Program database.
+
+Therefore `sameOriginalExecutableSha=true` now globally withholds
+`EXACT_CANDIDATE_CHANGE`. Any register, VBR or chip-select delta that would
+otherwise satisfy every exact source-quality condition is downgraded to
+`AMBIGUOUS_SOURCE_CHANGE` when both snapshots identify the same original
+executable. Source-only and incomplete-source classifications remain unchanged.
+
+This does not declare same-SHA snapshots equivalent. Differences remain
+visible and bounded in the report, but they are described as analysis/source
+divergence rather than as an exact firmware candidate change. Distinct original
+executable SHA-256 values are a necessary, not sufficient, condition for exact
+candidate classification; all existing completeness, multiplicity, alias,
+width and uncertainty fences still apply.
