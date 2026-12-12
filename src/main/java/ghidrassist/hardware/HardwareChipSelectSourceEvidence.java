@@ -21,7 +21,7 @@ public final class HardwareChipSelectSourceEvidence {
             boolean uncertain) {
         public Source {
             if(function<0 || function>MAX24 || pc<function || pc>MAX24 ||
-                    (pc&1)!=0 ||
+                    (function&1)!=0 || (pc&1)!=0 ||
                     (simBase!=0x7ff000L && simBase!=0xfff000L) ||
                     words==null || words.size()>32 ||
                     candidateContexts<1 ||

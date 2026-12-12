@@ -679,6 +679,18 @@ public final class HardwareFirmwareComparisonSelfTest {
         rejected(()->new HardwareFirmwareComparison.VbrObservation(
             0x300,0x321,0x2000L,false),
             "odd CPU32 MOVEC source PC rejected");
+        rejected(()->new HardwareChipSelectSourceEvidence.Source(
+            0x401,0x420,0xfff000L,
+            java.util.Map.of("CSBAR0",0x387c),1,false),
+            "live chip-select source rejects odd CPU32 function entry before detach");
+        rejected(()->new HardwareChipSelectSourceEvidence.Source(
+            0x400,0x421,0xfff000L,
+            java.util.Map.of("CSBAR0",0x387c),1,false),
+            "live chip-select source rejects odd CPU32 instruction PC");
+        ok(new HardwareChipSelectSourceEvidence.Source(
+                0x400,0x420,0xfff000L,
+                java.util.Map.of("CSBAR0",0x387c),1,false).function()==0x400,
+            "aligned live chip-select source remains valid");
         rejected(()->new HardwareFirmwareComparison.ChipSelectContext(
             0x401,0x420,0xfff000L,
             java.util.Map.of("CSBAR0",0x387c),1,false),
