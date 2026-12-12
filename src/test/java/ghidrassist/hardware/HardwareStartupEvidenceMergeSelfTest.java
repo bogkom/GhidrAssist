@@ -10,8 +10,14 @@ public final class HardwareStartupEvidenceMergeSelfTest {
     private static HardwareStartupEvidenceMerge.Observation site(long pc,long address,
             String register,HardwareStartupEvidenceMerge.Source source,
             boolean write,int width,Integer word,boolean uncertain){
-        return new HardwareStartupEvidenceMerge.Observation(0x2bc0,pc,address,
+        long function=pc>=0x2bc0?0x2bc0:0;
+        return new HardwareStartupEvidenceMerge.Observation(function,pc,address,
             register,source,write,width,word,uncertain);
+    }
+    private static void rejected(Runnable action,String reason) {
+        boolean bad=false;
+        try { action.run(); } catch(IllegalArgumentException expected) {bad=true;}
+        ok(bad,reason);
     }
     public static void main(String[] args) {
         var direct=HardwareStartupEvidenceMerge.Source.LISTING_REFERENCE;
@@ -67,22 +73,22 @@ public final class HardwareStartupEvidenceMergeSelfTest {
             byteExact.markdown(true).contains("0xAC"),
             "matching full-byte source literal is retained for comparison but never becomes startup word state");
         var byteUnknown=HardwareStartupEvidenceMerge.reconcile(List.of(
-            site(29,0xfffa21,"SYPCR",direct,true,8,null,false),
-            site(29,0xfffa21,"SYPCR",cfg,true,8,0xac,false)));
+            site(32,0xfffa21,"SYPCR",direct,true,8,null,false),
+            site(32,0xfffa21,"SYPCR",cfg,true,8,0xac,false)));
         ok(byteUnknown.rows().get(0).status()==
                 HardwareStartupEvidenceMerge.Status.UNKNOWN_VALUE_OR_WIDTH &&
             byteUnknown.rows().get(0).literalWord()==null,
             "unknown byte source cannot be overwritten by one known byte literal");
         boolean wideByteRejected=false;
         try {
-            site(29,0xfffa21,"SYPCR",cfg,true,8,0x1ac,false);
+            site(32,0xfffa21,"SYPCR",cfg,true,8,0x1ac,false);
         } catch(IllegalArgumentException expected) {wideByteRejected=true;}
         ok(wideByteRejected,
             "8-bit source candidate cannot carry a literal wider than one byte");
 
         var unresolved=HardwareStartupEvidenceMerge.reconcile(List.of(
-            site(30,0xfffa00,"SIMCR",direct,false,0,null,false),
-            site(30,0xfffa00,"SIMCR",cfg,true,16,0x40ca,false)));
+            site(34,0xfffa00,"SIMCR",direct,false,0,null,false),
+            site(34,0xfffa00,"SIMCR",cfg,true,16,0x40ca,false)));
         ok(unresolved.rows().get(0).status()==
             HardwareStartupEvidenceMerge.Status.FULL_WORD_LITERAL_CANDIDATE,
             "reference-only XREF does not disprove actual CFG candidate write");
@@ -92,6 +98,55 @@ public final class HardwareStartupEvidenceMergeSelfTest {
         ok(unknown.rows().get(0).status()==
             HardwareStartupEvidenceMerge.Status.UNKNOWN_VALUE_OR_WIDTH,
             "unknown candidate literal not silently overwritten");
+        rejected(()->new HardwareStartupEvidenceMerge.Observation(
+                0x101,0x120,0xfffa00,"SIMCR",cfg,true,16,0x40ca,false),
+            "live register source rejects odd CPU32 function entry");
+        rejected(()->new HardwareStartupEvidenceMerge.Observation(
+                0x100,0x121,0xfffa00,"SIMCR",cfg,true,16,0x40ca,false),
+            "live register source rejects odd CPU32 instruction PC");
+        rejected(()->new HardwareStartupEvidenceMerge.Observation(
+                0x120,0x100,0xfffa00,"SIMCR",cfg,true,16,0x40ca,false),
+            "live register source rejects PC before function entry");
+        rejected(()->new HardwareStartupEvidenceMerge.Observation(
+                0x100,0x120,0xfffa00,"SIMCR",direct,false,16,0x40ca,false),
+            "reference-only live source cannot carry a literal");
+
+        var oneSource=java.util.Set.of(cfg);
+        rejected(()->new HardwareStartupEvidenceMerge.Row(
+                0x101,0x120,0xfffa00,"SIMCR",oneSource,true,16,0x40ca,
+                HardwareStartupEvidenceMerge.Status.FULL_WORD_LITERAL_CANDIDATE,false),
+            "public row rejects odd CPU32 function entry");
+        rejected(()->new HardwareStartupEvidenceMerge.Row(
+                0x100,0x121,0xfffa00,"SIMCR",oneSource,true,16,0x40ca,
+                HardwareStartupEvidenceMerge.Status.FULL_WORD_LITERAL_CANDIDATE,false),
+            "public row rejects odd CPU32 instruction PC");
+        rejected(()->new HardwareStartupEvidenceMerge.Row(
+                0x120,0x100,0xfffa00,"SIMCR",oneSource,true,16,0x40ca,
+                HardwareStartupEvidenceMerge.Status.FULL_WORD_LITERAL_CANDIDATE,false),
+            "public row rejects PC before function entry");
+        rejected(()->new HardwareStartupEvidenceMerge.Row(
+                0x100,0x120,0xfffa00,"SIMCR",java.util.Set.of(),true,16,0x40ca,
+                HardwareStartupEvidenceMerge.Status.FULL_WORD_LITERAL_CANDIDATE,false),
+            "public row requires at least one retained source kind");
+        rejected(()->new HardwareStartupEvidenceMerge.Row(
+                0x100,0x120,0xfffa00,"SYPCR",oneSource,true,8,0xac,
+                HardwareStartupEvidenceMerge.Status.FULL_WORD_LITERAL_CANDIDATE,false),
+            "public row cannot label a byte literal as full-word evidence");
+        rejected(()->new HardwareStartupEvidenceMerge.Row(
+                0x100,0x120,0xfffa00,"SIMCR",oneSource,false,0,null,
+                HardwareStartupEvidenceMerge.Status.CONFLICTING_EVIDENCE,false),
+            "public conflicting row must retain explicit uncertainty");
+        rejected(()->new HardwareStartupEvidenceMerge.Row(
+                0x100,0x120,0xfffa00,"SIMCR",oneSource,true,16,0x40ca,
+                HardwareStartupEvidenceMerge.Status.UNKNOWN_VALUE_OR_WIDTH,true),
+            "public unknown row cannot retain a supposedly exact literal");
+
+        var validManualRow=new HardwareStartupEvidenceMerge.Row(
+            0x100,0x120,0xfffa00,"SIMCR",oneSource,true,16,0x40ca,
+            HardwareStartupEvidenceMerge.Status.FULL_WORD_LITERAL_CANDIDATE,false);
+        ok(validManualRow.forStartup().word()==0x40ca,
+            "self-consistent public row remains constructible");
+
         boolean immutable=false;
         try{r.rows().clear();}catch(UnsupportedOperationException ex){immutable=true;}
         ok(immutable,"read-only immutable result");
