@@ -298,9 +298,10 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             Files.delete(appeared);
 
             Path swapped=root.resolve("swapped-during-export.ghfs");
+            Path swappedOriginal=root.resolve("swapped-original-preserved.tmp");
             Files.writeString(swapped,"ORIGINAL",StandardCharsets.US_ASCII);
             Object originalIdentity=captureDestination.invoke(null,swapped,true);
-            Files.delete(swapped);
+            Files.move(swapped,swappedOriginal);
             Files.writeString(swapped,"FOREIGN!",StandardCharsets.US_ASCII);
             boolean swappedRejected=false;
             try {
@@ -313,6 +314,7 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
                     Files.readString(swapped).equals("FOREIGN!"),
                 "replaced regular inode must fail destination identity fence");
             Files.delete(swapped);
+            Files.delete(swappedOriginal);
 
             BasicFileAttributes rollbackParent=Files.readAttributes(
                 root,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
@@ -349,7 +351,9 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             Files.move(foreignNew,foreignDest,
                 StandardCopyOption.ATOMIC_MOVE,
                 StandardCopyOption.REPLACE_EXISTING);
-            Files.delete(foreignDest);
+            Path preservedPublished=root.resolve(
+                "rollback-our-new-preserved.tmp");
+            Files.move(foreignDest,preservedPublished);
             Files.writeString(foreignDest,"FOREIGN_NOW",StandardCharsets.US_ASCII);
             boolean foreignRollbackRejected=false;
             try {
@@ -366,6 +370,7 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
                     Files.readString(foreignBackupPath).equals("OLD_KEEP"),
                 "rollback must never overwrite foreign destination and must retain recovery backup");
             Files.delete(foreignDest);
+            Files.delete(preservedPublished);
             Files.delete(foreignBackupPath);
 
             var saved=HardwareFirmwareSnapshotFileIO.save(
