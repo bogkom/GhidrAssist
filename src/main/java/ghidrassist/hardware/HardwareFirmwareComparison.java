@@ -63,6 +63,7 @@ public final class HardwareFirmwareComparison {
         public RegisterObservation {
             register=checkedRegister(register);
             if(function<0 || function>MCU_MAX || pc<function || pc>MCU_MAX ||
+                    (function&1)!=0 || (pc&1)!=0 ||
                     address<0 || address>MCU_MAX ||
                     literalWord!=null && (literalWord<0 || literalWord>0xffff))
                 throw new IllegalArgumentException("Invalid MC68332 register observation");
@@ -73,6 +74,7 @@ public final class HardwareFirmwareComparison {
             boolean uncertain) {
         public VbrObservation {
             if(function<0 || function>MCU_MAX || pc<function || pc>MCU_MAX ||
+                    (function&1)!=0 || (pc&1)!=0 ||
                     tableBase!=null && (tableBase<0 || tableBase>MCU_MAX))
                 throw new IllegalArgumentException("Invalid MC68332 VBR observation");
         }
@@ -83,7 +85,7 @@ public final class HardwareFirmwareComparison {
             boolean uncertain) {
         public ChipSelectContext {
             if(function<0 || function>MCU_MAX || pc<function || pc>MCU_MAX ||
-                    (pc&1)!=0 ||
+                    (function&1)!=0 || (pc&1)!=0 ||
                     (simBase!=0x7ff000L && simBase!=0xfff000L) ||
                     words==null || words.size()>32 ||
                     candidateContexts<1 ||
