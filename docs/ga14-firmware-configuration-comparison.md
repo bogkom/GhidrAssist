@@ -694,7 +694,7 @@ Review/Apply.
 ### Stable export-parent identity fence
 
 The atomic `.ghfs` publisher now binds the named destination directory to the
-`BasicFileAttributes.fileKey()` observed before temporary-file creation.
+`BasicFileAttributes.fileKey()` **and directory creation time** observed before temporary-file creation.
 After the private temp inode is fully written/fsynced, immediately before
 publication, immediately after publication and again after receipt reload,
 the named parent path must still resolve to the same non-symlink directory
@@ -702,8 +702,9 @@ identity. A rename-and-replace of the parent path therefore fails closed
 instead of accepting an export through a newly resolved directory.
 
 Cleanup is identity-aware as well. Temporary or just-published paths are
-deleted only when their current non-symlink regular-file `fileKey` still
-matches the inode created by this publication. If an attacker or concurrent
+deleted only when their current non-symlink regular-file `fileKey`, creation
+time and byte size still match the file created by this publication. This avoids
+assuming that a filesystem inode/fileKey can never be reused after deletion. If an attacker or concurrent
 process replaces that pathname, cleanup leaves the foreign replacement
 untouched.
 
