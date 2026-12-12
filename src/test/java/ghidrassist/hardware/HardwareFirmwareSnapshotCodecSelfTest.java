@@ -43,7 +43,7 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
             List<HardwareFirmwareComparison.RegisterObservation> registers,
             List<HardwareFirmwareComparison.VbrObservation> vbr,
             List<HardwareFirmwareComparison.ChipSelectContext> chipSelect) {
-        return new HardwareFirmwareComparison.Snapshot(
+        return HardwareFirmwareComparison.snapshot(
             LOCAL_PATH,A,LANG,"MC68332",42,
             registers,true,0,vbr,true,0,chipSelect,true,0);
     }
