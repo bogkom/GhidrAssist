@@ -772,3 +772,20 @@ divergence rather than as an exact firmware candidate change. Distinct original
 executable SHA-256 values are a necessary, not sufficient, condition for exact
 candidate classification; all existing completeness, multiplicity, alias,
 width and uncertainty fences still apply.
+
+### Sealed snapshot receipt equality
+
+A sealed `Snapshot` now has value equality and a matching hash code across all
+retained receipt fields: Program identity, original executable SHA-256, CPU32
+language/profile, Program revision, canonical register/VBR/chip-select rows,
+inventory-completeness flags and omitted-source counters. This makes
+`Report.equals/hashCode` genuinely value-based after canonical snapshot
+decode instead of depending on JVM object identity.
+
+This receipt equality is intentionally stricter than hardware-evidence
+comparison. A live snapshot that still carries a local Ghidra Program path is
+not equal to its privacy-redacted v2 portable snapshot, even though
+`compare(...)` may correctly report no hardware-evidence delta. No
+`Snapshot.toString()` surface is added, so this change does not create a new
+path-bearing logging representation.
+
