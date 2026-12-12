@@ -34,7 +34,7 @@ public final class HardwareFirmwareComparisonSelfTest {
             boolean registerComplete,long omittedRegisters,
             List<HardwareFirmwareComparison.VbrObservation> vbr,
             boolean vbrComplete,long omittedVbr) {
-        return new HardwareFirmwareComparison.Snapshot(path,sha,LANG,"MC68332",7,
+        return HardwareFirmwareComparison.snapshot(path,sha,LANG,"MC68332",7,
             registers,registerComplete,omittedRegisters,
             vbr,vbrComplete,omittedVbr,List.of(),true,0);
     }
@@ -58,7 +58,7 @@ public final class HardwareFirmwareComparisonSelfTest {
     private static HardwareFirmwareComparison.Snapshot snapCs(String path,
             String sha,List<HardwareFirmwareComparison.ChipSelectContext> contexts,
             boolean complete,long omitted) {
-        return new HardwareFirmwareComparison.Snapshot(path,sha,LANG,"MC68332",7,
+        return HardwareFirmwareComparison.snapshot(path,sha,LANG,"MC68332",7,
             List.of(),true,0,List.of(),true,0,contexts,complete,omitted);
     }
 
@@ -730,7 +730,7 @@ public final class HardwareFirmwareComparisonSelfTest {
             java.util.Map.of("CSBAR0",0x387c),1,false),
             "odd CPU32 chip-select source PC rejected");
 
-        rejected(()->new HardwareFirmwareComparison.Snapshot(
+        rejected(()->HardwareFirmwareComparison.snapshot(
             "/x","not-a-sha",LANG,"MC68332",0,List.of(),true,0,
             List.of(),true,0),
             "invalid source SHA rejected");
@@ -813,29 +813,29 @@ public final class HardwareFirmwareComparisonSelfTest {
                     "LEGACY_REG",16),
             "GA-14 canonical width fence distinguishes modeled 8/16-bit registers and rejects other widths while legacy labels remain conservative");
 
-        rejected(()->new HardwareFirmwareComparison.Snapshot(
+        rejected(()->HardwareFirmwareComparison.snapshot(
             "/x",A,LANG,"CPU32",0,List.of(),true,0,List.of(),true,0),
             "generic CPU32 cannot enter model-specific compare");
-        rejected(()->new HardwareFirmwareComparison.Snapshot(
+        rejected(()->HardwareFirmwareComparison.snapshot(
             "/x",A,LANG,"MC68332",0,List.of(),true,1,List.of(),true,0),
             "complete inventory cannot report omitted rows");
-        rejected(()->new HardwareFirmwareComparison.Snapshot(
+        rejected(()->HardwareFirmwareComparison.snapshot(
             "/x",A,LANG,"MC68332",0,
             List.of(reg(0x100,"SIMCR",0xfffa00,0x40ca,false),
                     reg(0x100,"SIMCR",0xfffa00,0x40ca,false)),
             true,0,List.of(),true,0),
             "duplicate source identity rejected");
-        rejected(()->new HardwareFirmwareComparison.Snapshot(
+        rejected(()->HardwareFirmwareComparison.snapshot(
             "/alias-duplicate",A,LANG,"MC68332",0,
             List.of(reg(0x100,"SYPCR",0x7ffa21,0xac,false),
                     reg(0x100,"SYPCR",0xfffa21,0xac,false)),
             true,0,List.of(),true,0),
             "same modeled register at one source PC cannot duplicate through MM0/MM1 aliases");
-        rejected(()->new HardwareFirmwareComparison.Snapshot(
+        rejected(()->HardwareFirmwareComparison.snapshot(
             "/other",B,"x86:LE:64:default","MC68332",0,
             List.of(),true,0,List.of(),true,0),
             "MC68332 snapshot cannot claim a non-CPU32 Ghidra language");
-        rejected(()->new HardwareFirmwareComparison.Snapshot(
+        rejected(()->HardwareFirmwareComparison.snapshot(
             "/other",B,"68000:BE:32:68020","MC68332",0,
             List.of(),true,0,List.of(),true,0),
             "MC68332 snapshot requires the exact canonical CPU32 language ID");
