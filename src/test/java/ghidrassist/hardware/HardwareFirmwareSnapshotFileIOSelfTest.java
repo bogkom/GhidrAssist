@@ -6,6 +6,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.LinkOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -72,6 +74,8 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             Path exportTarget=root.resolve("export-target.txt");
             Path exportRealParent=root.resolve("export-real-parent");
             Path exportParentLink=root.resolve("export-parent-link");
+            Path swapParent=root.resolve("swap-parent");
+            Path swappedParentOld=root.resolve("swap-parent-old");
 
             var leftSource=snapshot(
                 "/private/workstation/project/Firmware A",SHA_A,LANGUAGE,0x40ca);
@@ -214,6 +218,56 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
                     exportParentLink.resolve("through-parent-link.ghfs"),
                     leftSource,false),
                 "snapshot export must refuse a symlink final parent directory");
+
+            Files.createDirectory(swapParent);
+            BasicFileAttributes originalParentAttributes=Files.readAttributes(
+                swapParent,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+            Object originalParentKey=originalParentAttributes.fileKey();
+            var originalParentCreation=originalParentAttributes.creationTime();
+            ok(originalParentKey!=null,
+                "test filesystem must expose parent fileKey for export fence");
+            var parentFence=HardwareFirmwareSnapshotFileIO.class
+                .getDeclaredMethod("requireStableExportParent",Path.class,
+                    Object.class,java.nio.file.attribute.FileTime.class);
+            parentFence.setAccessible(true);
+            parentFence.invoke(null,swapParent,originalParentKey,originalParentCreation);
+            Files.move(swapParent,swappedParentOld);
+            Files.createDirectory(swapParent);
+            boolean parentSwapRejected=false;
+            try {
+                parentFence.invoke(null,swapParent,originalParentKey,originalParentCreation);
+            } catch(java.lang.reflect.InvocationTargetException expected) {
+                parentSwapRejected=expected.getCause() instanceof IllegalArgumentException;
+            }
+            ok(parentSwapRejected,
+                "replaced export parent path must fail stable-file identity fence");
+
+            Path cleanupOwned=swappedParentOld.resolve("owned.tmp");
+            Files.writeString(cleanupOwned,"owned",StandardCharsets.US_ASCII);
+            BasicFileAttributes ownedAttributes=Files.readAttributes(
+                cleanupOwned,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+            Object ownedKey=ownedAttributes.fileKey();
+            var cleanup=HardwareFirmwareSnapshotFileIO.class
+                .getDeclaredMethod("deleteIfSameFileIdentity",Path.class,Object.class,
+                    java.nio.file.attribute.FileTime.class,long.class);
+            cleanup.setAccessible(true);
+            cleanup.invoke(null,cleanupOwned,ownedKey,
+                ownedAttributes.creationTime(),ownedAttributes.size());
+            ok(!Files.exists(cleanupOwned),
+                "cleanup may remove the exact inode created by this publication");
+
+            Path cleanupForeign=swappedParentOld.resolve("foreign.tmp");
+            Files.writeString(cleanupForeign,"first",StandardCharsets.US_ASCII);
+            BasicFileAttributes oldAttributes=Files.readAttributes(
+                cleanupForeign,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+            Object oldKey=oldAttributes.fileKey();
+            Files.delete(cleanupForeign);
+            Files.writeString(cleanupForeign,"replacement",StandardCharsets.US_ASCII);
+            cleanup.invoke(null,cleanupForeign,oldKey,
+                oldAttributes.creationTime(),oldAttributes.size());
+            ok(Files.readString(cleanupForeign,StandardCharsets.US_ASCII)
+                    .equals("replacement"),
+                "cleanup must not delete a replacement with a different fileKey");
 
             try(var entries=Files.list(root)) {
                 ok(entries.noneMatch(path->

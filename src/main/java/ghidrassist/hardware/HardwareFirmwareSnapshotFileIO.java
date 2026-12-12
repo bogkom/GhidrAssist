@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -132,9 +133,12 @@ public final class HardwareFirmwareSnapshotFileIO {
             throw new IllegalArgumentException("Snapshot export path has no parent");
         BasicFileAttributes parentAttributes=Files.readAttributes(
             parent,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
-        if(!parentAttributes.isDirectory() || parentAttributes.isSymbolicLink())
+        Object parentKey=parentAttributes.fileKey();
+        FileTime parentCreationTime=parentAttributes.creationTime();
+        if(!parentAttributes.isDirectory() || parentAttributes.isSymbolicLink() ||
+                parentKey==null || parentCreationTime==null)
             throw new IllegalArgumentException(
-                "Snapshot export parent must be a non-symlink directory");
+                "Snapshot export parent must be a stable non-symlink directory");
 
         validateExportDestination(destination,replaceExisting);
 
@@ -146,6 +150,9 @@ public final class HardwareFirmwareSnapshotFileIO {
                 "Encoded snapshot exceeds portable transport bound");
 
         Path temporary=null;
+        Object temporaryKey=null;
+        FileTime temporaryCreationTime=null;
+        long temporarySize=-1;
         boolean published=false;
         try {
             for(int attempt=0;attempt<32 && temporary==null;attempt++) {
@@ -170,16 +177,21 @@ public final class HardwareFirmwareSnapshotFileIO {
 
             BasicFileAttributes tempAttributes=Files.readAttributes(
                 temporary,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+            temporaryKey=tempAttributes.fileKey();
+            temporaryCreationTime=tempAttributes.creationTime();
+            temporarySize=tempAttributes.size();
             if(!tempAttributes.isRegularFile() || tempAttributes.isSymbolicLink() ||
-                    tempAttributes.fileKey()==null ||
-                    tempAttributes.size()!=bytes.length)
+                    temporaryKey==null || temporaryCreationTime==null ||
+                    temporarySize!=bytes.length)
                 throw new IllegalArgumentException(
                     "Snapshot temp file identity is not stable");
+            requireStableExportParent(parent,parentKey,parentCreationTime);
 
             // Re-check immediately before publication. A race that creates a
             // final symlink after this check is still safe: createLink refuses
             // an existing path, while atomic move replaces the directory entry
             // itself rather than following the symlink target.
+            requireStableExportParent(parent,parentKey,parentCreationTime);
             validateExportDestination(destination,replaceExisting);
             if(replaceExisting) {
                 try {
@@ -203,17 +215,55 @@ public final class HardwareFirmwareSnapshotFileIO {
                 published=true;
             }
 
-            Loaded loaded=loadDetailed(destination);
-            String expectedSha=sha256(bytes);
-            if(loaded.byteCount()!=bytes.length ||
-                    !expectedSha.equals(loaded.transportSha256()))
-                throw new IllegalStateException(
-                    "Published snapshot receipt does not match encoded bytes");
             published=true;
-            return loaded;
+            try {
+                requireStableExportParent(parent,parentKey,parentCreationTime);
+                Loaded loaded=loadDetailed(destination);
+                requireStableExportParent(parent,parentKey,parentCreationTime);
+                String expectedSha=sha256(bytes);
+                if(loaded.byteCount()!=bytes.length ||
+                        !expectedSha.equals(loaded.transportSha256()))
+                    throw new IllegalStateException(
+                        "Published snapshot receipt does not match encoded bytes");
+                return loaded;
+            } catch(IOException|RuntimeException failure) {
+                deleteIfSameFileIdentity(destination,temporaryKey,
+                    temporaryCreationTime,temporarySize);
+                published=false;
+                throw failure;
+            }
         } finally {
-            if(temporary!=null)Files.deleteIfExists(temporary);
+            if(temporary!=null)
+                deleteIfSameFileIdentity(temporary,temporaryKey,
+                    temporaryCreationTime,temporarySize);
         }
+    }
+
+    private static void requireStableExportParent(Path parent,
+            Object expectedKey,FileTime expectedCreationTime) throws IOException {
+        BasicFileAttributes current=Files.readAttributes(
+            parent,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+        if(!current.isDirectory() || current.isSymbolicLink() ||
+                current.fileKey()==null || current.creationTime()==null ||
+                !expectedKey.equals(current.fileKey()) ||
+                !expectedCreationTime.equals(current.creationTime()))
+            throw new IllegalArgumentException(
+                "Snapshot export parent changed during publication");
+    }
+
+    private static void deleteIfSameFileIdentity(Path path,Object expectedKey,
+            FileTime expectedCreationTime,long expectedSize) throws IOException {
+        if(path==null || expectedKey==null || expectedCreationTime==null ||
+                expectedSize<0 || !Files.exists(path,LinkOption.NOFOLLOW_LINKS))
+            return;
+        BasicFileAttributes current=Files.readAttributes(
+            path,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+        if(current.isRegularFile() && !current.isSymbolicLink() &&
+                current.fileKey()!=null && current.creationTime()!=null &&
+                expectedKey.equals(current.fileKey()) &&
+                expectedCreationTime.equals(current.creationTime()) &&
+                expectedSize==current.size())
+            Files.delete(path);
     }
 
     private static void validateExportDestination(Path destination,
