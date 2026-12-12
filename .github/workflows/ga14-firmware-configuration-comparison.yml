@@ -122,6 +122,12 @@ jobs:
               "modeled?0L:o.address()",
               "addresses.equals(other.addresses)",
               "left.sameAlias(right)",
+              "literalSources",
+              "uncertainLiteralSources",
+              "uncertainReferences",
+              "uncertainUnknownWrites",
+              "baseSources",
+              "uncertainBaseSources",
           ]:
               assert token in comparator, token
           assert ".markdown" not in factory.lower()
