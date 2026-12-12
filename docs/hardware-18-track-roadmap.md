@@ -7645,3 +7645,60 @@ wiring or hardware behavior. Cross-version function/PC equality is still not
 required, so code relocation remains allowed. Portable snapshot checksums
 remain transport-integrity evidence rather than authorship proof.
 
+## POST-ACCEPTANCE CHECKPOINT — GA-14 comparison receipts and portable FileIO fences (2026-12-12)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint hardens the detached
+comparison receipt and the local `.ghfs` transport boundary; it does not widen
+runtime hardware claims or Review/Apply authority.
+
+- [PR #614](https://github.com/bogkom/GhidrAssist/pull/614), exact HEAD
+  `9644cd0f6a7c1adea2f4e8d9d0c8fc67a2cf2746`, **27/27 pull-request
+  workflows SUCCESS**, squash-merged as
+  `8a861575d3841b197a77d619e08b3da535c5e831`. Public
+  `HardwareFirmwareComparison.Delta` receipts now require source counts that
+  agree with their classification: exact/ambiguous deltas retain sources on
+  both sides, source-only states retain exactly the claimed side, and the
+  synthetic source-inventory status channel is restricted to its canonical
+  UNKNOWN receipt. Unmodeled register sources cannot fabricate an exact change.
+- [PR #615](https://github.com/bogkom/GhidrAssist/pull/615), exact HEAD
+  `876ec52fbbd9dcf4ac13a7a9ccfdeedb5e10e0f5`, **27/27 pull-request
+  workflows SUCCESS**, squash-merged as
+  `bea4f81d6c48d1a2fa9d2c9df0a0770e1b2abc31`. Offline `.ghfs`
+  reads now use no-follow attributes plus one bounded no-follow channel and
+  revalidate provider file identity, size and modification time after the
+  read. Symlinks/directories and path replacement fail closed; an ordinary
+  hard link to the same regular inode remains valid. Three unrelated broad
+  workflows initially exhausted bounded Maven Central HTTP-429 retries before
+  compilation; only those failed runs were rerun on this unchanged HEAD and
+  all passed.
+- [PR #616](https://github.com/bogkom/GhidrAssist/pull/616), exact HEAD
+  `7d6ee91d6f80978b2dbdabb74bd13a8f17a54a7b`, **27/27 pull-request
+  workflows SUCCESS**, squash-merged as
+  `9ecd93c761dc34fa2a219f431df42adb74dc7e66`. Public FileIO result
+  types remain readable but their constructors are private, so callers cannot
+  fabricate a transport SHA/byte-count `Loaded` receipt or a comparison
+  `Pair` without executing the bounded FileIO path. The full extension build
+  initially exhausted Maven Central HTTP-429 retries; only that failed workflow
+  was rerun on the same HEAD and then passed.
+- [PR #617](https://github.com/bogkom/GhidrAssist/pull/617), exact final HEAD
+  `2f00a9b289ac3219adda457b05ef10de192076d8`, **42/42 pull-request
+  workflows SUCCESS**, squash-merged as
+  `344e90df2e98922404bf9585113e349e9fb8fe20`. Portable snapshot
+  export no longer truncates/writes the final pathname directly. Canonical
+  bytes are written to a same-directory temporary inode and forced before
+  publication; a new destination uses exclusive hard-link publication, while
+  an explicitly confirmed replacement requires a regular non-symlink target
+  and an atomic replace move. Final-component and final-parent symlinks are
+  refused, and the published artifact is reopened through the hardened loader
+  to bind its byte count/SHA receipt to the exact encoded bytes. The broad
+  matrix exposed one stale CSV regression fixture whose synthetic CPU32 PC was
+  odd (`0x2BDF`); the final HEAD corrects it to the legal even `0x2BE0`.
+  One unrelated ambiguity-gate build exhausted bounded Maven HTTP-429 retries;
+  its selective rerun on this same HEAD passed full build and real Ghidra
+  12.1.4.
+
+**Scope/limits:** these checks strengthen report self-consistency and local
+snapshot byte/path identity only. SHA-256 remains transport integrity rather
+than authorship proof. No source receipt proves execution, accepted writes,
+active SIMCR/MM, VBR/ISR state, chip-select wiring, physical pin state or live
+hardware behavior, and no new path bypasses Review/Apply/Undo authorization.
