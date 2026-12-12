@@ -458,6 +458,24 @@ public final class HardwareFirmwareComparisonSelfTest {
             "large unmodeled diff remains ambiguous and bounded with explicit omitted count");
 
         rejected(()->new HardwareFirmwareComparison.RegisterObservation(
+            0x100,0x120,"SIMCR",0xfffa00,0x40ca,false,false),
+            "reference-only detached register row cannot carry a literal");
+        ok(new HardwareFirmwareComparison.RegisterObservation(
+                0x100,0x120,"SIMCR",0xfffa00,null,false,false)
+                .literalWord()==null,
+            "reference-only detached register row without literal remains valid");
+        ok(new HardwareFirmwareComparison.RegisterObservation(
+                0x100,0x120,"SIMCR",0xfffa00,null,true,true)
+                .uncertain(),
+            "unknown detached write remains representable without fabricating a literal");
+        rejected(()->new HardwareFirmwareComparison.VbrObservation(
+            0x300,0x320,null,false),
+            "unknown VBR base must remain explicitly uncertain");
+        ok(new HardwareFirmwareComparison.VbrObservation(
+                0x300,0x320,null,true).uncertain(),
+            "uncertain VBR source without a base remains valid");
+
+        rejected(()->new HardwareFirmwareComparison.RegisterObservation(
             0x101,0x120,"SYPCR",0xfffa21,0xac,true,false),
             "odd CPU32 register-source function entry rejected");
         rejected(()->new HardwareFirmwareComparison.RegisterObservation(
