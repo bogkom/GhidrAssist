@@ -66,7 +66,8 @@ public final class HardwareFirmwareComparison {
             if(function<0 || function>MCU_MAX || pc<function || pc>MCU_MAX ||
                     (function&1)!=0 || (pc&1)!=0 ||
                     address<0 || address>MCU_MAX ||
-                    literalWord!=null && (literalWord<0 || literalWord>0xffff))
+                    literalWord!=null && (literalWord<0 || literalWord>0xffff) ||
+                    !write && literalWord!=null)
                 throw new IllegalArgumentException("Invalid MC68332 register observation");
         }
     }
@@ -76,7 +77,8 @@ public final class HardwareFirmwareComparison {
         public VbrObservation {
             if(function<0 || function>MCU_MAX || pc<function || pc>MCU_MAX ||
                     (function&1)!=0 || (pc&1)!=0 ||
-                    tableBase!=null && (tableBase<0 || tableBase>MCU_MAX))
+                    tableBase!=null && (tableBase<0 || tableBase>MCU_MAX) ||
+                    tableBase==null && !uncertain)
                 throw new IllegalArgumentException("Invalid MC68332 VBR observation");
         }
     }
