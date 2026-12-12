@@ -690,3 +690,25 @@ returns a sealed `Loaded` transport receipt. The byte count and SHA-256 must
 match the exact encoded bytes. This still authenticates only the local
 transport artifact; it does not sign firmware, prove execution or authorize
 Review/Apply.
+
+### Stable export-parent identity fence
+
+The atomic `.ghfs` publisher now binds the named destination directory to the
+`BasicFileAttributes.fileKey()` observed before temporary-file creation.
+After the private temp inode is fully written/fsynced, immediately before
+publication, immediately after publication and again after receipt reload,
+the named parent path must still resolve to the same non-symlink directory
+identity. A rename-and-replace of the parent path therefore fails closed
+instead of accepting an export through a newly resolved directory.
+
+Cleanup is identity-aware as well. Temporary or just-published paths are
+deleted only when their current non-symlink regular-file `fileKey` still
+matches the inode created by this publication. If an attacker or concurrent
+process replaces that pathname, cleanup leaves the foreign replacement
+untouched.
+
+This is a pathname-identity fence, not a claim that Java NIO provides a
+portable POSIX `dir_fd` anchor. A directory can still be renamed after an
+entry operation; such a change is detected and the export is not accepted.
+The transport SHA-256 remains a local byte receipt, not firmware or operator
+authentication, and no Review/Apply authority is added.
