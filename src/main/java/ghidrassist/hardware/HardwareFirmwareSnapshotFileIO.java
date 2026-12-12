@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -133,8 +134,9 @@ public final class HardwareFirmwareSnapshotFileIO {
         BasicFileAttributes parentAttributes=Files.readAttributes(
             parent,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
         Object parentKey=parentAttributes.fileKey();
+        FileTime parentCreationTime=parentAttributes.creationTime();
         if(!parentAttributes.isDirectory() || parentAttributes.isSymbolicLink() ||
-                parentKey==null)
+                parentKey==null || parentCreationTime==null)
             throw new IllegalArgumentException(
                 "Snapshot export parent must be a stable non-symlink directory");
 
@@ -149,6 +151,8 @@ public final class HardwareFirmwareSnapshotFileIO {
 
         Path temporary=null;
         Object temporaryKey=null;
+        FileTime temporaryCreationTime=null;
+        long temporarySize=-1;
         boolean published=false;
         try {
             for(int attempt=0;attempt<32 && temporary==null;attempt++) {
@@ -174,9 +178,11 @@ public final class HardwareFirmwareSnapshotFileIO {
             BasicFileAttributes tempAttributes=Files.readAttributes(
                 temporary,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
             temporaryKey=tempAttributes.fileKey();
+            temporaryCreationTime=tempAttributes.creationTime();
+            temporarySize=tempAttributes.size();
             if(!tempAttributes.isRegularFile() || tempAttributes.isSymbolicLink() ||
-                    temporaryKey==null ||
-                    tempAttributes.size()!=bytes.length)
+                    temporaryKey==null || temporaryCreationTime==null ||
+                    temporarySize!=bytes.length)
                 throw new IllegalArgumentException(
                     "Snapshot temp file identity is not stable");
             requireStableExportParent(parent,parentKey);
@@ -221,35 +227,42 @@ public final class HardwareFirmwareSnapshotFileIO {
                         "Published snapshot receipt does not match encoded bytes");
                 return loaded;
             } catch(IOException|RuntimeException failure) {
-                deleteIfSameFileKey(destination,temporaryKey);
+                deleteIfSameFileIdentity(destination,temporaryKey,
+                    temporaryCreationTime,temporarySize);
                 published=false;
                 throw failure;
             }
         } finally {
             if(temporary!=null)
-                deleteIfSameFileKey(temporary,temporaryKey);
+                deleteIfSameFileIdentity(temporary,temporaryKey,
+                    temporaryCreationTime,temporarySize);
         }
     }
 
-    private static void requireStableExportParent(Path parent,Object expectedKey)
-            throws IOException {
+    private static void requireStableExportParent(Path parent,
+            Object expectedKey,FileTime expectedCreationTime) throws IOException {
         BasicFileAttributes current=Files.readAttributes(
             parent,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
         if(!current.isDirectory() || current.isSymbolicLink() ||
-                current.fileKey()==null || !expectedKey.equals(current.fileKey()))
+                current.fileKey()==null || current.creationTime()==null ||
+                !expectedKey.equals(current.fileKey()) ||
+                !expectedCreationTime.equals(current.creationTime()))
             throw new IllegalArgumentException(
                 "Snapshot export parent changed during publication");
     }
 
-    private static void deleteIfSameFileKey(Path path,Object expectedKey)
-            throws IOException {
-        if(path==null || expectedKey==null ||
-                !Files.exists(path,LinkOption.NOFOLLOW_LINKS))
+    private static void deleteIfSameFileIdentity(Path path,Object expectedKey,
+            FileTime expectedCreationTime,long expectedSize) throws IOException {
+        if(path==null || expectedKey==null || expectedCreationTime==null ||
+                expectedSize<0 || !Files.exists(path,LinkOption.NOFOLLOW_LINKS))
             return;
         BasicFileAttributes current=Files.readAttributes(
             path,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
         if(current.isRegularFile() && !current.isSymbolicLink() &&
-                expectedKey.equals(current.fileKey()))
+                current.fileKey()!=null && current.creationTime()!=null &&
+                expectedKey.equals(current.fileKey()) &&
+                expectedCreationTime.equals(current.creationTime()) &&
+                expectedSize==current.size())
             Files.delete(path);
     }
 
