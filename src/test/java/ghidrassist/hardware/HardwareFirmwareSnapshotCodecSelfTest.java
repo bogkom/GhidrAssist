@@ -76,6 +76,23 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
     }
 
     public static void main(String[] args) {
+        try {
+            var decode=HardwareFirmwareSnapshotCodec.class
+                .getDeclaredMethod("decode",String.class);
+            ok(!java.lang.reflect.Modifier.isPublic(decode.getModifiers()),
+                "portable decode must remain package-private behind FileIO");
+            boolean publicLookupFailed=false;
+            try {
+                HardwareFirmwareSnapshotCodec.class
+                    .getMethod("decode",String.class);
+            } catch(NoSuchMethodException expected) {
+                publicLookupFailed=true;
+            }
+            ok(publicLookupFailed,
+                "portable decode must not be externally discoverable as public API");
+        } catch(NoSuchMethodException impossible) {
+            throw new AssertionError("decode method missing",impossible);
+        }
         Map<String,Integer> words=new LinkedHashMap<>();
         words.put("CSOR0",0x7c30);
         words.put("CSBAR0",0x387c);
