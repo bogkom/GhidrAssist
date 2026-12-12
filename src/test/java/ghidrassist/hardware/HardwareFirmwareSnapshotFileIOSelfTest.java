@@ -70,6 +70,8 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             Path exported=root.resolve("exported.ghfs");
             Path exportSymlink=root.resolve("export-link.ghfs");
             Path exportTarget=root.resolve("export-target.txt");
+            Path exportRealParent=root.resolve("export-real-parent");
+            Path exportParentLink=root.resolve("export-parent-link");
 
             var leftSource=snapshot(
                 "/private/workstation/project/Firmware A",SHA_A,LANGUAGE,0x40ca);
@@ -205,6 +207,13 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             ok(Files.readString(exportTarget,StandardCharsets.US_ASCII)
                     .equals("DO_NOT_TOUCH"),
                 "refused symlink export must not modify the symlink target");
+
+            Files.createDirectory(exportRealParent);
+            Files.createSymbolicLink(exportParentLink,exportRealParent.getFileName());
+            rejected(()->HardwareFirmwareSnapshotFileIO.save(
+                    exportParentLink.resolve("through-parent-link.ghfs"),
+                    leftSource,false),
+                "snapshot export must refuse a symlink final parent directory");
 
             try(var entries=Files.list(root)) {
                 ok(entries.noneMatch(path->
