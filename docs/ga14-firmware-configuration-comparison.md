@@ -156,8 +156,10 @@ The transport is deliberately narrower than a Ghidra project export:
   the neutral identity `portable-detached-evidence`; local paths are not
   hardware evidence and may expose workstation/profile information;
 - canonical **v1** snapshots produced by the first portable implementation
-  remain readable, including their historical display path, but any re-export
-  is upgraded to redacted v2;
+  remain decodable only inside the package-private codec for controlled
+  migration tests/tools; public `.ghfs` FileIO, UI baseline loading and
+  offline comparison require privacy-preserving v2, so a historical local
+  Program/project path cannot re-enter a rendered portable report;
 - remaining free text is URL-safe Base64 encoded so tabs/newlines cannot create
   hidden records;
 - input is bounded to 32 MiB including the checksum record, with per-line and
@@ -208,11 +210,13 @@ comparison to the precise portable files that were read and are deliberately
 shown separately from each snapshot's **original executable import SHA-256**.
 The UI title/status use the transport hashes for the offline operation.
 
-The receipt does not contain local filesystem paths. With v2 inputs it also
-cannot reconstruct the redacted Ghidra Program/project paths. The transport
-hashes and the embedded snapshot checksum are integrity/provenance identifiers,
-not signatures or proof of firmware origin, project authenticity, runtime
-execution or hardware state.
+The receipt does not contain local filesystem paths. Public FileIO accepts
+only v2 inputs, so it also cannot reconstruct a historical local Ghidra
+Program/project path from a v1 snapshot. The package-private codec still
+understands canonical v1 only so trusted migration code can decode and
+immediately re-export it as redacted v2. The transport hashes and the embedded
+snapshot checksum are integrity/provenance identifiers, not signatures or proof
+of firmware origin, project authenticity, runtime execution or hardware state.
 
 The bounded static-evidence body remains the same
 `HardwareFirmwareComparison` report used for a live Analyze comparison.
@@ -742,6 +746,8 @@ is allowed to reconstruct a sealed Snapshot.
 
 This prevents callers outside `ghidrassist.hardware` from bypassing the
 FileIO transport receipt by feeding an arbitrary in-memory string directly to
-the codec. The codec still performs canonical version/checksum/schema
-validation, but that validation is transport structure rather than file
-identity or authorship proof.
+the codec. FileIO additionally requires the privacy-preserving v2 magic before
+decoding. The codec still understands canonical v1 internally for controlled
+migration, performs canonical version/checksum/schema validation, and any
+re-export upgrades that evidence to v2. These checks are transport structure
+and privacy boundaries rather than file authorship proof.
