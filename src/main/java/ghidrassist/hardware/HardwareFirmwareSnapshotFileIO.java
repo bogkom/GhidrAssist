@@ -185,13 +185,13 @@ public final class HardwareFirmwareSnapshotFileIO {
                     temporarySize!=bytes.length)
                 throw new IllegalArgumentException(
                     "Snapshot temp file identity is not stable");
-            requireStableExportParent(parent,parentKey);
+            requireStableExportParent(parent,parentKey,parentCreationTime);
 
             // Re-check immediately before publication. A race that creates a
             // final symlink after this check is still safe: createLink refuses
             // an existing path, while atomic move replaces the directory entry
             // itself rather than following the symlink target.
-            requireStableExportParent(parent,parentKey);
+            requireStableExportParent(parent,parentKey,parentCreationTime);
             validateExportDestination(destination,replaceExisting);
             if(replaceExisting) {
                 try {
@@ -217,9 +217,9 @@ public final class HardwareFirmwareSnapshotFileIO {
 
             published=true;
             try {
-                requireStableExportParent(parent,parentKey);
+                requireStableExportParent(parent,parentKey,parentCreationTime);
                 Loaded loaded=loadDetailed(destination);
-                requireStableExportParent(parent,parentKey);
+                requireStableExportParent(parent,parentKey,parentCreationTime);
                 String expectedSha=sha256(bytes);
                 if(loaded.byteCount()!=bytes.length ||
                         !expectedSha.equals(loaded.transportSha256()))
