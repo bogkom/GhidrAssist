@@ -484,3 +484,19 @@ It also does not add a new alignment claim for a candidate VBR table base.
 The check is schema/provenance hardening only. An even source PC does not
 prove instruction execution, accepted writes, active VBR/ISR state, active
 SIM mapping or physical hardware behavior.
+
+## Post-acceptance source-multiplicity equality fence
+
+Detached source evidence is not semantically identical merely because all
+retained observations collapse to the same register literal/address or VBR
+base. Register and VBR equality now includes the retained source count.
+
+A one-source snapshot compared with two independent same-value source PCs
+therefore produces one `AMBIGUOUS_SOURCE_CHANGE` with the actual left/right
+source counts instead of disappearing as 'no change'. Chip-select contexts
+already had the equivalent multiplicity fence through the context-list size
+checks.
+
+This records a change in static evidence density, not runtime execution.
+Additional identical source instructions do not prove that more writes or
+MOVEC operations execute, nor do they establish active MM/VBR/ISR state.

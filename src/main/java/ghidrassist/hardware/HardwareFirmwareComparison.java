@@ -316,7 +316,8 @@ public final class HardwareFirmwareComparison {
                 value+" [UNMODELED_REGISTER]";
         }
         boolean semanticallyEquals(RegisterEvidence other) {
-            return other!=null && words.equals(other.words) &&
+            return other!=null && sources==other.sources &&
+                words.equals(other.words) &&
                 addresses.equals(other.addresses) && unknown==other.unknown;
         }
     }
@@ -340,7 +341,8 @@ public final class HardwareFirmwareComparison {
             return unknown?joined+" + UNKNOWN":joined;
         }
         boolean semanticallyEquals(VbrEvidence other) {
-            return other!=null && bases.equals(other.bases) && unknown==other.unknown;
+            return other!=null && sources==other.sources &&
+                bases.equals(other.bases) && unknown==other.unknown;
         }
     }
 
