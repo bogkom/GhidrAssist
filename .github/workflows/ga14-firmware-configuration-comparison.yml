@@ -94,6 +94,7 @@ jobs:
           factory=Path("src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFactory.java").read_text()
           flow=Path("src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java").read_text()
           comparator=Path("src/main/java/ghidrassist/hardware/HardwareFirmwareComparison.java").read_text()
+          cs_source=Path("src/main/java/ghidrassist/hardware/HardwareChipSelectSourceEvidence.java").read_text()
           codec=Path("src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotCodec.java").read_text()
           fileio=Path("src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFileIO.java").read_text()
           ui=Path("src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java").read_text()
@@ -116,6 +117,7 @@ jobs:
               assert token in factory, token
           assert "configurationEvidenceCsv" not in factory
           assert "sourceWidthMatchesCanonicalRegister" in comparator
+          assert "(function&1)!=0 || (pc&1)!=0" in cs_source
           assert "definition.widthBits==widthBits" in comparator
           for token in [
               "MC68332_MM_ALIAS",
