@@ -668,3 +668,25 @@ is created only after an actual bounded file read and canonical snapshot
 decode, and the pair is created only after the comparator has consumed those
 exact decoded snapshot objects. The transport digest is still not a signature
 and does not authenticate firmware, operator identity or hardware state.
+
+### Atomic no-follow portable snapshot export
+
+The GUI no longer writes `.ghfs` snapshots with a direct `Files.writeString`
+to the final pathname. `HardwareFirmwareSnapshotFileIO.save(...)` encodes the
+snapshot canonically, writes the complete bytes to a uniquely named
+same-directory temporary file, and forces the file contents before publication.
+
+For a new destination, publication uses an exclusive hard link from the
+complete temporary inode; a concurrently created destination cannot be
+overwritten. For an explicitly confirmed replacement, the destination must be
+a regular non-symlink file and publication requires `ATOMIC_MOVE` with
+`REPLACE_EXISTING`. If the filesystem cannot provide the required atomic
+replace primitive, export fails closed rather than falling back to a
+truncate-in-place write. A final-component symlink is refused even when the
+user approved replacement, so its target is never followed or modified.
+
+After publication the existing hardened loader reopens the final artifact and
+returns a sealed `Loaded` transport receipt. The byte count and SHA-256 must
+match the exact encoded bytes. This still authenticates only the local
+transport artifact; it does not sign firmware, prove execution or authorize
+Review/Apply.
