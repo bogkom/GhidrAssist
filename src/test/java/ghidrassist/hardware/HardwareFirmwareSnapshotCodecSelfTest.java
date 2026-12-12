@@ -116,6 +116,18 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
             "portable v2 must not serialize the local Program path, even encoded");
         ok(encoded.equals(HardwareFirmwareSnapshotCodec.encode(decoded)),
             "round-trip encoding is byte deterministic");
+        var decodedAgain=HardwareFirmwareSnapshotCodec.decode(encoded);
+        ok(decoded.equals(decodedAgain) &&
+                decoded.hashCode()==decodedAgain.hashCode(),
+            "canonical decode of identical bytes must yield equal Snapshot receipts");
+        ok(!source.equals(decoded),
+            "receipt equality must retain Program identity; live path and redacted v2 differ");
+        var reportA=HardwareFirmwareComparison.compare(decoded,decodedAgain);
+        var reportB=HardwareFirmwareComparison.compare(
+            HardwareFirmwareSnapshotCodec.decode(encoded),
+            HardwareFirmwareSnapshotCodec.decode(encoded));
+        ok(reportA.equals(reportB) && reportA.hashCode()==reportB.hashCode(),
+            "comparison Reports reconstructed from identical canonical snapshots must be equal");
         ok(decoded.registers().stream().anyMatch(reg->
                 reg.register().equals("SYPCR") &&
                 Integer.valueOf(0x00ac).equals(reg.literalWord())),
