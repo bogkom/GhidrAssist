@@ -213,13 +213,6 @@ public final class HardwareFirmwareSnapshotFileIO {
             return loaded;
         } finally {
             if(temporary!=null)Files.deleteIfExists(temporary);
-            if(!published && !replaceExisting) {
-                // createLink may have succeeded before a later verification
-                // failure. Remove only the just-published inode if it still
-                // aliases the same temporary file is not possible after temp
-                // cleanup, so leave a complete checksum-protected artifact
-                // rather than risk deleting an unrelated concurrent file.
-            }
         }
     }
 
