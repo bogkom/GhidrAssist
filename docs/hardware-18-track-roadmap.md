@@ -7862,13 +7862,28 @@ authority.
   selectively rerun on this unchanged HEAD and then passed full build and real
   Ghidra 12.1.4.
 
+- [PR #637](https://github.com/bogkom/GhidrAssist/pull/637), exact HEAD
+  `c9c55e812475742385beb78f6f01ea26549895a7`, **42/42 pull-request
+  workflows SUCCESS**, squash-merged as
+  `3567125ba24b0c966229ecc9b442cbc0f88cec3e`. Snapshot overwrite
+  consent in the Hardware UI is now bound before the confirmation dialog to
+  an opaque `ReplacementPermit` containing the normalized target identity
+  and stable parent-directory identity. Target inode swap/disappearance,
+  parent replacement, wrong pathname and stale permit reuse all fail closed;
+  initially absent paths remain create-no-overwrite. The UI no longer turns
+  an existence check plus YES answer into raw `save(..., true)`. Three
+  unrelated broad workflows exhausted all five bounded Maven Central HTTP-429
+  attempts before compilation; only those failed workflows were selectively
+  rerun on this unchanged HEAD and all then passed their real-Ghidra
+  integrations.
+
 **Scope/limits:** the original executable SHA is import metadata, not a digest
 of the edited Ghidra Program database. Distinct executable SHA values are now
 a necessary but still insufficient condition for exact candidate
 classification; all existing completeness, multiplicity, alias, width and
 uncertainty fences remain in force. Snapshot/FileIO value equality is receipt
-identity, not evidence authorship. Replacement rollback protects the local
-portable artifact but does not authenticate it. No delta proves execution,
-accepted writes, active SIMCR/MM, VBR/ISR state, chip-select wiring or live
-hardware behavior.
+identity, not evidence authorship. Replacement rollback and pre-dialog permits
+protect local portable-artifact identity/consent but do not authenticate
+content or firmware. No delta proves execution, accepted writes, active
+SIMCR/MM, VBR/ISR state, chip-select wiring or live hardware behavior.
 
