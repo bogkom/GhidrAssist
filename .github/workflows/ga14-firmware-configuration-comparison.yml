@@ -217,12 +217,17 @@ jobs:
               "Files.createLink(destination,temporary)",
               "StandardCopyOption.ATOMIC_MOVE",
               "StandardCopyOption.REPLACE_EXISTING",
-              "validateExportDestination(",
+              "FileIdentity originalDestination=",
+              "captureExportDestination(destination,replaceExisting)",
+              "requireSameExportDestination(destination,originalDestination)",
+              "createReplacementBackup(",
+              "rollbackReplacement(",
+              "deleteReplacementBackup(",
               "Object parentKey=parentAttributes.fileKey()",
               "FileTime parentCreationTime=parentAttributes.creationTime()",
               "requireStableExportParent(parent,parentKey,parentCreationTime)",
-              "deleteIfSameFileIdentity(destination,temporaryKey,",
-              "deleteIfSameFileIdentity(temporary,temporaryKey,",
+              "deleteIfSameFileIdentity(destination,",
+              "deleteIfSameFileIdentity(temporary,",
           ]:
               assert token in fileio, token
           for forbidden in ["ghidra.", "Files.write", "startTransaction(", "setName("]:

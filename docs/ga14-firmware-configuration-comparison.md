@@ -804,3 +804,26 @@ requires its Report to reference the exact Snapshot objects held by the two
 Loaded inputs; value-equivalent Snapshots from a different read cannot be
 substituted. No path field or `toString()` surface is added to either transport
 receipt.
+
+### Replacement destination identity and rollback
+
+`save(..., replaceExisting=true)` now binds replacement permission to the exact
+regular destination observed before temporary-file preparation. Existing targets
+retain `fileKey + creationTime + lastModifiedTime + size`; that identity must
+still match immediately before publication. If the destination was absent at
+preflight it remains create-no-overwrite even when replacement permission was
+requested, so a file that appears concurrently is never silently replaced.
+
+For an existing target, export first creates a private same-directory hard-link
+backup of the validated old inode. The new canonical snapshot is then published
+with the existing atomic same-filesystem replace. The backup is deleted only
+after the published bytes have passed the hardened FileIO reload and transport
+SHA/size receipt check.
+
+If post-publication verification fails, rollback atomically restores the backup
+only when the parent identity is still stable and the final pathname still
+resolves to the exact newly published inode. If another actor has replaced the
+destination, rollback fails closed: the foreign file is not overwritten and the
+old hard-link backup is retained as recovery evidence rather than deleted.
+These filesystem fences do not turn transport SHA-256 into an authenticity
+claim and do not widen Review/Apply authority.

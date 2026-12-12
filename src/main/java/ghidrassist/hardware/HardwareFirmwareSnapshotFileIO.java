@@ -146,6 +146,11 @@ public final class HardwareFirmwareSnapshotFileIO {
      * destinations and requires an atomic same-filesystem move. This method
      * never follows a final-component symlink.</p>
      */
+    private record FileIdentity(Object key,FileTime creationTime,
+            FileTime lastModifiedTime,long size) {}
+
+    private record ReplacementBackup(Path path,FileIdentity identity) {}
+
     public static Loaded save(Path file,
             HardwareFirmwareComparison.Snapshot snapshot,
             boolean replaceExisting) throws IOException {
@@ -164,7 +169,8 @@ public final class HardwareFirmwareSnapshotFileIO {
             throw new IllegalArgumentException(
                 "Snapshot export parent must be a stable non-symlink directory");
 
-        validateExportDestination(destination,replaceExisting);
+        FileIdentity originalDestination=
+            captureExportDestination(destination,replaceExisting);
 
         String encoded=HardwareFirmwareSnapshotCodec.encode(snapshot);
         byte[] bytes=encoded.getBytes(StandardCharsets.US_ASCII);
@@ -174,10 +180,9 @@ public final class HardwareFirmwareSnapshotFileIO {
                 "Encoded snapshot exceeds portable transport bound");
 
         Path temporary=null;
-        Object temporaryKey=null;
-        FileTime temporaryCreationTime=null;
-        long temporarySize=-1;
-        boolean published=false;
+        FileIdentity temporaryIdentity=null;
+        ReplacementBackup backup=null;
+        boolean replacementPublished=false;
         try {
             for(int attempt=0;attempt<32 && temporary==null;attempt++) {
                 Path candidate=parent.resolve(
@@ -201,23 +206,23 @@ public final class HardwareFirmwareSnapshotFileIO {
 
             BasicFileAttributes tempAttributes=Files.readAttributes(
                 temporary,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
-            temporaryKey=tempAttributes.fileKey();
-            temporaryCreationTime=tempAttributes.creationTime();
-            temporarySize=tempAttributes.size();
-            if(!tempAttributes.isRegularFile() || tempAttributes.isSymbolicLink() ||
-                    temporaryKey==null || temporaryCreationTime==null ||
-                    temporarySize!=bytes.length)
+            temporaryIdentity=stableRegularIdentity(
+                tempAttributes,"Snapshot temp file identity is not stable");
+            if(temporaryIdentity.size()!=bytes.length)
                 throw new IllegalArgumentException(
                     "Snapshot temp file identity is not stable");
             requireStableExportParent(parent,parentKey,parentCreationTime);
 
-            // Re-check immediately before publication. A race that creates a
-            // final symlink after this check is still safe: createLink refuses
-            // an existing path, while atomic move replaces the directory entry
-            // itself rather than following the symlink target.
-            requireStableExportParent(parent,parentKey,parentCreationTime);
-            validateExportDestination(destination,replaceExisting);
-            if(replaceExisting) {
+            // Bind the final path to the exact state observed before any temp
+            // write. replaceExisting=true is permission to replace THAT file,
+            // not permission to overwrite an unrelated file that appears or
+            // replaces it while the export is being prepared.
+            requireSameExportDestination(destination,originalDestination);
+
+            if(replaceExisting && originalDestination!=null) {
+                backup=createReplacementBackup(
+                    parent,destination,originalDestination);
+                requireSameExportDestination(destination,originalDestination);
                 try {
                     Files.move(temporary,destination,
                         StandardCopyOption.ATOMIC_MOVE,
@@ -228,7 +233,11 @@ public final class HardwareFirmwareSnapshotFileIO {
                         unsupported);
                 }
                 temporary=null;
+                replacementPublished=true;
             } else {
+                // Initial absence must stay create-no-overwrite even when the
+                // caller allowed replacement; a concurrent foreign file wins
+                // and is never silently overwritten.
                 try {
                     Files.createLink(destination,temporary);
                 } catch(UnsupportedOperationException unsupported) {
@@ -236,10 +245,9 @@ public final class HardwareFirmwareSnapshotFileIO {
                         "Snapshot creation requires same-filesystem hard-link support",
                         unsupported);
                 }
-                published=true;
+                replacementPublished=true;
             }
 
-            published=true;
             try {
                 requireStableExportParent(parent,parentKey,parentCreationTime);
                 Loaded loaded=loadDetailed(destination);
@@ -249,18 +257,186 @@ public final class HardwareFirmwareSnapshotFileIO {
                         !expectedSha.equals(loaded.transportSha256()))
                     throw new IllegalStateException(
                         "Published snapshot receipt does not match encoded bytes");
+                if(backup!=null) {
+                    deleteReplacementBackup(backup);
+                    backup=null;
+                }
                 return loaded;
             } catch(IOException|RuntimeException failure) {
-                deleteIfSameFileIdentity(destination,temporaryKey,
-                    temporaryCreationTime,temporarySize);
-                published=false;
+                try {
+                    if(backup!=null) {
+                        rollbackReplacement(parent,parentKey,parentCreationTime,
+                            destination,temporaryIdentity,backup);
+                        backup=null;
+                    } else {
+                        deleteIfSameFileIdentity(destination,
+                            temporaryIdentity.key(),temporaryIdentity.creationTime(),
+                            temporaryIdentity.size());
+                    }
+                    replacementPublished=false;
+                } catch(IOException|RuntimeException rollbackFailure) {
+                    failure.addSuppressed(rollbackFailure);
+                }
                 throw failure;
             }
         } finally {
-            if(temporary!=null)
-                deleteIfSameFileIdentity(temporary,temporaryKey,
-                    temporaryCreationTime,temporarySize);
+            if(temporary!=null && temporaryIdentity!=null)
+                deleteIfSameFileIdentity(temporary,temporaryIdentity.key(),
+                    temporaryIdentity.creationTime(),temporaryIdentity.size());
+            // Before publication a backup is only an extra hard link to the
+            // still-current old destination and may be removed. After a
+            // failed published replacement, preserve it if rollback could not
+            // prove that overwriting destination was safe.
+            if(backup!=null && !replacementPublished)
+                deleteReplacementBackup(backup);
         }
+    }
+
+    private static FileIdentity stableRegularIdentity(
+            BasicFileAttributes attributes,String failureMessage) {
+        if(attributes==null || !attributes.isRegularFile() ||
+                attributes.isSymbolicLink() || attributes.fileKey()==null ||
+                attributes.creationTime()==null ||
+                attributes.lastModifiedTime()==null || attributes.size()<0)
+            throw new IllegalArgumentException(failureMessage);
+        return new FileIdentity(attributes.fileKey(),attributes.creationTime(),
+            attributes.lastModifiedTime(),attributes.size());
+    }
+
+    private static FileIdentity captureExportDestination(
+            Path destination,boolean replaceExisting) throws IOException {
+        if(!Files.exists(destination,LinkOption.NOFOLLOW_LINKS))
+            return null;
+        FileIdentity identity=stableRegularIdentity(
+            Files.readAttributes(destination,BasicFileAttributes.class,
+                LinkOption.NOFOLLOW_LINKS),
+            "Snapshot export destination must be a stable regular non-symlink file");
+        if(!replaceExisting)
+            throw new IllegalArgumentException(
+                "Snapshot export destination already exists");
+        return identity;
+    }
+
+    private static void requireSameExportDestination(
+            Path destination,FileIdentity expected) throws IOException {
+        boolean exists=Files.exists(destination,LinkOption.NOFOLLOW_LINKS);
+        if(expected==null) {
+            if(exists)
+                throw new IllegalArgumentException(
+                    "Snapshot export destination appeared during publication");
+            return;
+        }
+        if(!exists)
+            throw new IllegalArgumentException(
+                "Snapshot export destination disappeared during publication");
+        FileIdentity current=stableRegularIdentity(
+            Files.readAttributes(destination,BasicFileAttributes.class,
+                LinkOption.NOFOLLOW_LINKS),
+            "Snapshot export destination changed during publication");
+        if(!expected.equals(current))
+            throw new IllegalArgumentException(
+                "Snapshot export destination changed during publication");
+    }
+
+    private static ReplacementBackup createReplacementBackup(
+            Path parent,Path destination,FileIdentity expected) throws IOException {
+        for(int attempt=0;attempt<32;attempt++) {
+            Path candidate=parent.resolve(
+                "."+destination.getFileName()+".ghidrassist-backup-"+
+                UUID.randomUUID()+".tmp");
+            try {
+                Files.createLink(candidate,destination);
+            } catch(java.nio.file.FileAlreadyExistsException collision) {
+                continue;
+            } catch(UnsupportedOperationException unsupported) {
+                throw new IllegalArgumentException(
+                    "Snapshot replacement rollback requires hard-link support",
+                    unsupported);
+            }
+            try {
+                FileIdentity backupIdentity=stableRegularIdentity(
+                    Files.readAttributes(candidate,BasicFileAttributes.class,
+                        LinkOption.NOFOLLOW_LINKS),
+                    "Snapshot replacement backup identity is not stable");
+                requireSameExportDestination(destination,expected);
+                if(!expected.equals(backupIdentity))
+                    throw new IllegalArgumentException(
+                        "Snapshot replacement backup does not match destination");
+                return new ReplacementBackup(candidate,backupIdentity);
+            } catch(IOException|RuntimeException failure) {
+                deleteIfSameIdentity(candidate,expected);
+                throw failure;
+            }
+        }
+        throw new IOException("Could not allocate snapshot replacement backup");
+    }
+
+    private static void deleteReplacementBackup(ReplacementBackup backup)
+            throws IOException {
+        if(backup==null)return;
+        if(!deleteIfSameIdentity(backup.path(),backup.identity()))
+            throw new IllegalArgumentException(
+                "Snapshot replacement backup changed before cleanup");
+    }
+
+    private static void rollbackReplacement(Path parent,Object parentKey,
+            FileTime parentCreationTime,Path destination,
+            FileIdentity publishedIdentity,ReplacementBackup backup)
+            throws IOException {
+        requireStableExportParent(parent,parentKey,parentCreationTime);
+        if(publishedIdentity==null || backup==null)
+            throw new IllegalArgumentException(
+                "Missing snapshot replacement rollback identity");
+        FileIdentity current=stableRegularIdentity(
+            Files.readAttributes(destination,BasicFileAttributes.class,
+                LinkOption.NOFOLLOW_LINKS),
+            "Published snapshot changed before rollback");
+        if(!publishedIdentity.equals(current))
+            throw new IllegalArgumentException(
+                "Published snapshot changed before rollback");
+        FileIdentity retained=stableRegularIdentity(
+            Files.readAttributes(backup.path(),BasicFileAttributes.class,
+                LinkOption.NOFOLLOW_LINKS),
+            "Snapshot replacement backup changed before rollback");
+        if(!backup.identity().equals(retained))
+            throw new IllegalArgumentException(
+                "Snapshot replacement backup changed before rollback");
+        try {
+            Files.move(backup.path(),destination,
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING);
+        } catch(AtomicMoveNotSupportedException unsupported) {
+            throw new IllegalArgumentException(
+                "Snapshot rollback requires atomic same-filesystem move",
+                unsupported);
+        }
+        requireStableExportParent(parent,parentKey,parentCreationTime);
+        FileIdentity restored=stableRegularIdentity(
+            Files.readAttributes(destination,BasicFileAttributes.class,
+                LinkOption.NOFOLLOW_LINKS),
+            "Restored snapshot identity is not stable");
+        if(!backup.identity().equals(restored))
+            throw new IllegalStateException(
+                "Snapshot rollback did not restore original destination");
+    }
+
+    private static boolean deleteIfSameIdentity(
+            Path path,FileIdentity expected) throws IOException {
+        if(path==null || expected==null ||
+                !Files.exists(path,LinkOption.NOFOLLOW_LINKS))
+            return false;
+        BasicFileAttributes attributes=Files.readAttributes(
+            path,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+        FileIdentity current;
+        try {
+            current=stableRegularIdentity(attributes,
+                "Snapshot cleanup candidate is not a stable regular file");
+        } catch(IllegalArgumentException changed) {
+            return false;
+        }
+        if(!expected.equals(current))return false;
+        Files.delete(path);
+        return true;
     }
 
     private static void requireStableExportParent(Path parent,
@@ -288,20 +464,6 @@ public final class HardwareFirmwareSnapshotFileIO {
                 expectedCreationTime.equals(current.creationTime()) &&
                 expectedSize==current.size())
             Files.delete(path);
-    }
-
-    private static void validateExportDestination(Path destination,
-            boolean replaceExisting) throws IOException {
-        if(!Files.exists(destination,LinkOption.NOFOLLOW_LINKS))
-            return;
-        BasicFileAttributes attributes=Files.readAttributes(
-            destination,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
-        if(attributes.isSymbolicLink() || !attributes.isRegularFile())
-            throw new IllegalArgumentException(
-                "Snapshot export destination must be a regular non-symlink file");
-        if(!replaceExisting)
-            throw new IllegalArgumentException(
-                "Snapshot export destination already exists");
     }
 
     public static Loaded loadDetailed(Path file) throws IOException {
