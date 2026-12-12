@@ -713,3 +713,21 @@ portable POSIX `dir_fd` anchor. A directory can still be renamed after an
 entry operation; such a change is detected and the export is not accepted.
 The transport SHA-256 remains a local byte receipt, not firmware or operator
 authentication, and no Review/Apply authority is added.
+
+## Sealed snapshot receipts
+
+`HardwareFirmwareComparison.Snapshot` is a public immutable read surface but
+not a public construction surface. Its constructor is private. New live
+snapshots are sealed only by `HardwareFirmwareSnapshotFactory`, which derives
+them from one completed MC68332 Hardware Analyze result and revision metadata;
+portable snapshots are reconstructed only by
+`HardwareFirmwareSnapshotCodec.decode`, which revalidates the bounded
+canonical transport before sealing the object.
+
+This mirrors the already sealed comparison `Report` and FileIO transport
+receipts: a caller cannot wrap arbitrary hand-built register/VBR/chip-select
+observations in a self-consistent-looking Snapshot and then feed that fabricated
+receipt directly to the comparator. Snapshot accessors remain public and
+read-only. SHA-256 is still transport/import identity, not authorship or runtime
+hardware proof.
+
