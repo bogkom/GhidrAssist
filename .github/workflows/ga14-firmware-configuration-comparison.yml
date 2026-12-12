@@ -126,8 +126,13 @@ jobs:
               "Delta source counts contradict classification",
               "Invalid source-inventory status delta",
               "Unmodeled register source cannot be an exact candidate change",
+              "public static final class Snapshot",
+              "private Snapshot(",
+              "static Snapshot snapshot(",
           ]:
               assert token in comparator, token
+          assert "new HardwareFirmwareComparison.Snapshot(" not in factory
+          assert "new HardwareFirmwareComparison.Snapshot(" not in codec
           for token in [
               "MC68332_MM_ALIAS",
               "modeled?0L:o.address()",
