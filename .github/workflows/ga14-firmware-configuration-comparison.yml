@@ -212,9 +212,10 @@ jobs:
               "StandardCopyOption.REPLACE_EXISTING",
               "validateExportDestination(",
               "Object parentKey=parentAttributes.fileKey()",
-              "requireStableExportParent(parent,parentKey)",
-              "deleteIfSameFileKey(destination,temporaryKey)",
-              "deleteIfSameFileKey(temporary,temporaryKey)",
+              "FileTime parentCreationTime=parentAttributes.creationTime()",
+              "requireStableExportParent(parent,parentKey,parentCreationTime)",
+              "deleteIfSameFileIdentity(destination,temporaryKey,",
+              "deleteIfSameFileIdentity(temporary,temporaryKey,",
           ]:
               assert token in fileio, token
           for forbidden in ["ghidra.", "Files.write", "startTransaction(", "setName("]:
