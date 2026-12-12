@@ -7832,11 +7832,43 @@ authority.
   even when `compare(...)` finds no hardware evidence delta. No new
   path-bearing `toString()` surface was added.
 
+- [PR #634](https://github.com/bogkom/GhidrAssist/pull/634), exact HEAD
+  `c245746f03576e006d700dafbdd05be6245a15bf`, **26/26 pull-request
+  workflows SUCCESS**, squash-merged as
+  `f53be97979ae680083e66fcd44326da722ac3427`. The sealed portable
+  FileIO receipts now extend value-based equality through the transport
+  boundary: independent reads of identical canonical bytes yield equal
+  `Loaded` receipts, and independent comparisons of the same pair yield
+  equal `Pair` receipts. The private Pair constructor still requires its
+  Report to reference the exact Snapshot objects from those Loaded inputs, so
+  value equality does not weaken provenance binding.
+- [PR #635](https://github.com/bogkom/GhidrAssist/pull/635), exact HEAD
+  `b3d6a984ebb7a9a9c949608139b394d447ced803`, **27/27 pull-request
+  workflows SUCCESS**, squash-merged as
+  `e6dd95c9bf8592b0068597134bdd07da9a7de061`. Portable snapshot
+  replacement permission is now bound to the exact preflight destination
+  identity (`fileKey + creationTime + lastModifiedTime + size`). An
+  initially absent path remains create-no-overwrite even with replacement
+  permission, and a changed existing inode is refused. Replacing an existing
+  snapshot first creates a private hard-link backup; the backup is deleted
+  only after hardened reload plus SHA/size verification. A failed
+  post-publication verification restores the old inode atomically only if the
+  destination still matches the newly published inode; a foreign replacement
+  is never overwritten and the recovery backup is retained if rollback cannot
+  be proved safe. Deterministic Java regressions cover appeared/swapped
+  targets, successful rollback and foreign-file refusal without relying on
+  inode reuse. One unrelated GA-18 workflow exhausted all five bounded Maven
+  Central HTTP-429 attempts before compilation; only that failed workflow was
+  selectively rerun on this unchanged HEAD and then passed full build and real
+  Ghidra 12.1.4.
+
 **Scope/limits:** the original executable SHA is import metadata, not a digest
 of the edited Ghidra Program database. Distinct executable SHA values are now
 a necessary but still insufficient condition for exact candidate
 classification; all existing completeness, multiplicity, alias, width and
-uncertainty fences remain in force. Snapshot value equality is receipt
-identity, not evidence authorship. No delta proves execution, accepted writes,
-active SIMCR/MM, VBR/ISR state, chip-select wiring or live hardware behavior.
+uncertainty fences remain in force. Snapshot/FileIO value equality is receipt
+identity, not evidence authorship. Replacement rollback protects the local
+portable artifact but does not authenticate it. No delta proves execution,
+accepted writes, active SIMCR/MM, VBR/ISR state, chip-select wiring or live
+hardware behavior.
 
