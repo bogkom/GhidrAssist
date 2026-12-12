@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.LinkOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
@@ -257,6 +258,115 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             rejected(()->HardwareFirmwareSnapshotFileIO.load(
                     root.resolve("missing.ghfs")),
                 "missing local snapshot must be rejected");
+
+            var captureDestination=HardwareFirmwareSnapshotFileIO.class
+                .getDeclaredMethod("captureExportDestination",
+                    Path.class,boolean.class);
+            captureDestination.setAccessible(true);
+            Class<?> fileIdentityType=captureDestination.getReturnType();
+            var requireDestination=HardwareFirmwareSnapshotFileIO.class
+                .getDeclaredMethod("requireSameExportDestination",
+                    Path.class,fileIdentityType);
+            requireDestination.setAccessible(true);
+            var createBackup=HardwareFirmwareSnapshotFileIO.class
+                .getDeclaredMethod("createReplacementBackup",
+                    Path.class,Path.class,fileIdentityType);
+            createBackup.setAccessible(true);
+            Class<?> backupType=createBackup.getReturnType();
+            var rollback=HardwareFirmwareSnapshotFileIO.class
+                .getDeclaredMethod("rollbackReplacement",
+                    Path.class,Object.class,FileTime.class,Path.class,
+                    fileIdentityType,backupType);
+            rollback.setAccessible(true);
+            var backupPathAccessor=backupType.getDeclaredMethod("path");
+            backupPathAccessor.setAccessible(true);
+
+            Path appeared=root.resolve("appeared-during-export.ghfs");
+            Object absent=captureDestination.invoke(null,appeared,true);
+            ok(absent==null,"initially absent destination must capture absent state");
+            Files.writeString(appeared,"FOREIGN",StandardCharsets.US_ASCII);
+            boolean appearedRejected=false;
+            try {
+                requireDestination.invoke(null,appeared,absent);
+            } catch(java.lang.reflect.InvocationTargetException expected) {
+                appearedRejected=
+                    expected.getCause() instanceof IllegalArgumentException;
+            }
+            ok(appearedRejected &&
+                    Files.readString(appeared).equals("FOREIGN"),
+                "file appearing after preflight must not become replaceExisting target");
+            Files.delete(appeared);
+
+            Path swapped=root.resolve("swapped-during-export.ghfs");
+            Files.writeString(swapped,"ORIGINAL",StandardCharsets.US_ASCII);
+            Object originalIdentity=captureDestination.invoke(null,swapped,true);
+            Files.delete(swapped);
+            Files.writeString(swapped,"FOREIGN!",StandardCharsets.US_ASCII);
+            boolean swappedRejected=false;
+            try {
+                requireDestination.invoke(null,swapped,originalIdentity);
+            } catch(java.lang.reflect.InvocationTargetException expected) {
+                swappedRejected=
+                    expected.getCause() instanceof IllegalArgumentException;
+            }
+            ok(swappedRejected &&
+                    Files.readString(swapped).equals("FOREIGN!"),
+                "replaced regular inode must fail destination identity fence");
+            Files.delete(swapped);
+
+            BasicFileAttributes rollbackParent=Files.readAttributes(
+                root,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+            Path rollbackDest=root.resolve("rollback-destination.ghfs");
+            Path rollbackNew=root.resolve("rollback-new.tmp");
+            Files.writeString(rollbackDest,"OLD_RECEIPT",StandardCharsets.US_ASCII);
+            Object rollbackOld=captureDestination.invoke(null,rollbackDest,true);
+            Object backup=createBackup.invoke(null,root,rollbackDest,rollbackOld);
+            Path backupPath=(Path)backupPathAccessor.invoke(backup);
+            Files.writeString(rollbackNew,"NEW_RECEIPT",StandardCharsets.US_ASCII);
+            Object rollbackNewIdentity=
+                captureDestination.invoke(null,rollbackNew,true);
+            Files.move(rollbackNew,rollbackDest,
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING);
+            rollback.invoke(null,root,rollbackParent.fileKey(),
+                rollbackParent.creationTime(),rollbackDest,
+                rollbackNewIdentity,backup);
+            ok(Files.readString(rollbackDest).equals("OLD_RECEIPT") &&
+                    !Files.exists(backupPath,LinkOption.NOFOLLOW_LINKS),
+                "post-publication rollback must atomically restore old inode");
+            Files.delete(rollbackDest);
+
+            Path foreignDest=root.resolve("rollback-foreign.ghfs");
+            Path foreignNew=root.resolve("rollback-foreign-new.tmp");
+            Files.writeString(foreignDest,"OLD_KEEP",StandardCharsets.US_ASCII);
+            Object foreignOld=captureDestination.invoke(null,foreignDest,true);
+            Object foreignBackup=createBackup.invoke(
+                null,root,foreignDest,foreignOld);
+            Path foreignBackupPath=(Path)backupPathAccessor.invoke(foreignBackup);
+            Files.writeString(foreignNew,"OUR_NEW",StandardCharsets.US_ASCII);
+            Object foreignNewIdentity=
+                captureDestination.invoke(null,foreignNew,true);
+            Files.move(foreignNew,foreignDest,
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING);
+            Files.delete(foreignDest);
+            Files.writeString(foreignDest,"FOREIGN_NOW",StandardCharsets.US_ASCII);
+            boolean foreignRollbackRejected=false;
+            try {
+                rollback.invoke(null,root,rollbackParent.fileKey(),
+                    rollbackParent.creationTime(),foreignDest,
+                    foreignNewIdentity,foreignBackup);
+            } catch(java.lang.reflect.InvocationTargetException expected) {
+                foreignRollbackRejected=
+                    expected.getCause() instanceof IllegalArgumentException;
+            }
+            ok(foreignRollbackRejected &&
+                    Files.readString(foreignDest).equals("FOREIGN_NOW") &&
+                    Files.exists(foreignBackupPath,LinkOption.NOFOLLOW_LINKS) &&
+                    Files.readString(foreignBackupPath).equals("OLD_KEEP"),
+                "rollback must never overwrite foreign destination and must retain recovery backup");
+            Files.delete(foreignDest);
+            Files.delete(foreignBackupPath);
 
             var saved=HardwareFirmwareSnapshotFileIO.save(
                 exported,leftSource,false);
