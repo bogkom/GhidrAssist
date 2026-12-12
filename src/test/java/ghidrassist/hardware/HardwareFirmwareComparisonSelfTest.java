@@ -80,6 +80,28 @@ public final class HardwareFirmwareComparisonSelfTest {
         ok(!identical.evidenceChanged() && identical.deltas().isEmpty() &&
             !identical.sameOriginalExecutableSha(),
             "relocated source PCs with identical candidate values are not config deltas");
+        rejected(()->new HardwareFirmwareComparison.Report(
+            base,base,false,0,0,0,0,0,0,List.of()),
+            "public report cannot forge same-original-SHA status");
+        rejected(()->new HardwareFirmwareComparison.Report(
+            base,same,false,1,0,0,0,0,0,List.of()),
+            "public report cannot claim hidden exact changes without omitted rows");
+        rejected(()->new HardwareFirmwareComparison.Report(
+            base,same,false,0,0,0,0,1,1,List.of()),
+            "public report cannot claim omitted deltas without a full display page");
+        var oneAmbiguous=new HardwareFirmwareComparison.Delta(
+            HardwareFirmwareComparison.Kind.PERIPHERAL_REGISTER,
+            "SIMCR@MC68332_MM_ALIAS","left","right",
+            HardwareFirmwareComparison.State.AMBIGUOUS_SOURCE_CHANGE,1,1);
+        rejected(()->new HardwareFirmwareComparison.Report(
+            base,same,false,0,0,0,0,1,0,List.of(oneAmbiguous)),
+            "public report category totals must cover displayed delta states");
+        var validManualReport=new HardwareFirmwareComparison.Report(
+            base,same,false,0,1,0,0,0,0,List.of(oneAmbiguous));
+        ok(validManualReport.evidenceChanged() &&
+                validManualReport.ambiguousChanges()==1 &&
+                validManualReport.deltas().size()==1,
+            "self-consistent public report receipt remains constructible");
 
         var sameObservedRegisterButIncomplete=HardwareFirmwareComparison.compare(
             snap("/complete-reg",A,
