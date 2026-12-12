@@ -42,7 +42,8 @@ public final class HardwareFirmwareComparison {
         CHIP_SELECT_WINDOW,
         PERIPHERAL_REGISTER,
         UNMODELED_REGISTER_SOURCE,
-        VBR_BASE
+        VBR_BASE,
+        SOURCE_INVENTORY_STATUS
     }
 
     /**
@@ -367,6 +368,18 @@ public final class HardwareFirmwareComparison {
                 right.registerInventoryComplete());
             if(d!=null)all.add(d);
         }
+        if(keys.isEmpty() &&
+                (!left.registerInventoryComplete() ||
+                 !right.registerInventoryComplete())) {
+            all.add(new Delta(Kind.SOURCE_INVENTORY_STATUS,
+                "REGISTER_SOURCE_INVENTORY",
+                inventoryEvidence(left.registerInventoryComplete(),
+                    left.omittedRegisterObservations(),left.registers().size()),
+                inventoryEvidence(right.registerInventoryComplete(),
+                    right.omittedRegisterObservations(),right.registers().size()),
+                State.UNKNOWN_DUE_TO_INCOMPLETE_SOURCE,
+                left.registers().size(),right.registers().size()));
+        }
 
         all.addAll(chipSelectWindowDeltas(left,right));
         Delta vbr=vbrDelta(left,right);
@@ -393,14 +406,14 @@ public final class HardwareFirmwareComparison {
 
     private static Delta registerDelta(RegisterKey key,RegisterEvidence left,
             RegisterEvidence right,boolean leftComplete,boolean rightComplete) {
-        if(left!=null && right!=null && left.semanticallyEquals(right))
-            return null;
         int ls=left==null?0:left.sources,rs=right==null?0:right.sources;
         String lv=left==null?"NO_SOURCE":left.display();
         String rv=right==null?"NO_SOURCE":right.display();
         State state;
         if(!leftComplete || !rightComplete)
             state=State.UNKNOWN_DUE_TO_INCOMPLETE_SOURCE;
+        else if(left!=null && right!=null && left.semanticallyEquals(right))
+            return null;
         else if(left==null)
             state=State.SOURCE_ONLY_RIGHT;
         else if(right==null)
@@ -495,6 +508,11 @@ public final class HardwareFirmwareComparison {
         return List.copyOf(result);
     }
 
+    private static String inventoryEvidence(boolean complete,long omitted,
+            int retained) {
+        return "complete="+complete+", retained="+retained+", omitted="+omitted;
+    }
+
     private static String contextSummary(Snapshot snapshot) {
         return "contexts="+snapshot.chipSelectContexts().size()+
             ", complete="+snapshot.chipSelectInventoryComplete()+
@@ -528,10 +546,10 @@ public final class HardwareFirmwareComparison {
         VbrEvidence a=new VbrEvidence(),b=new VbrEvidence();
         for(VbrObservation o:left.vbr())a.add(o);
         for(VbrObservation o:right.vbr())b.add(o);
-        if(a.semanticallyEquals(b))return null;
         State state;
         if(!left.vbrInventoryComplete() || !right.vbrInventoryComplete())
             state=State.UNKNOWN_DUE_TO_INCOMPLETE_SOURCE;
+        else if(a.semanticallyEquals(b))return null;
         else if(a.sources==0)
             state=State.SOURCE_ONLY_RIGHT;
         else if(b.sources==0)

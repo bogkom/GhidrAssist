@@ -81,6 +81,59 @@ public final class HardwareFirmwareComparisonSelfTest {
             !identical.sameOriginalExecutableSha(),
             "relocated source PCs with identical candidate values are not config deltas");
 
+        var sameObservedRegisterButIncomplete=HardwareFirmwareComparison.compare(
+            snap("/complete-reg",A,
+                List.of(reg(0x100,"SIMCR",0xfffa00,0x40ca,false)),
+                true,0,List.of(),true,0),
+            snap("/incomplete-reg",B,
+                List.of(reg(0x200,"SIMCR",0xfffa00,0x40ca,false)),
+                false,1,List.of(),true,0));
+        ok(sameObservedRegisterButIncomplete.exactCandidateChanges()==0 &&
+            sameObservedRegisterButIncomplete.incompleteSourceChanges()==1 &&
+            sameObservedRegisterButIncomplete.deltas().size()==1 &&
+            sameObservedRegisterButIncomplete.deltas().get(0).state()==
+                HardwareFirmwareComparison.State.UNKNOWN_DUE_TO_INCOMPLETE_SOURCE,
+            "identical observed register literal cannot hide incomplete inventory");
+
+        var emptyIncompleteRegisters=HardwareFirmwareComparison.compare(
+            snap("/empty-incomplete-reg",A,List.of(),false,1,List.of(),true,0),
+            snap("/empty-complete-reg",B,List.of(),true,0,List.of(),true,0));
+        ok(emptyIncompleteRegisters.evidenceChanged() &&
+            emptyIncompleteRegisters.incompleteSourceChanges()==1 &&
+            emptyIncompleteRegisters.deltas().size()==1 &&
+            emptyIncompleteRegisters.deltas().get(0).kind()==
+                HardwareFirmwareComparison.Kind.SOURCE_INVENTORY_STATUS &&
+            emptyIncompleteRegisters.deltas().get(0).identity()
+                .equals("REGISTER_SOURCE_INVENTORY") &&
+            emptyIncompleteRegisters.render().contains("complete=false") &&
+            !emptyIncompleteRegisters.render().contains(
+                "no candidate configuration delta"),
+            "empty incomplete register scan must remain visible as UNKNOWN source status");
+
+        var sameObservedVbrButIncomplete=HardwareFirmwareComparison.compare(
+            snap("/complete-vbr",A,List.of(),true,0,
+                List.of(vbr(0x120,0x2000L,false)),true,0),
+            snap("/incomplete-vbr",B,List.of(),true,0,
+                List.of(vbr(0x220,0x2000L,false)),false,1));
+        ok(sameObservedVbrButIncomplete.incompleteSourceChanges()==1 &&
+            sameObservedVbrButIncomplete.deltas().size()==1 &&
+            sameObservedVbrButIncomplete.deltas().get(0).kind()==
+                HardwareFirmwareComparison.Kind.VBR_BASE &&
+            sameObservedVbrButIncomplete.deltas().get(0).state()==
+                HardwareFirmwareComparison.State.UNKNOWN_DUE_TO_INCOMPLETE_SOURCE,
+            "identical observed VBR base cannot hide incomplete VBR inventory");
+
+        var emptyIncompleteVbr=HardwareFirmwareComparison.compare(
+            snap("/empty-vbr-a",A,List.of(),true,0,List.of(),false,1),
+            snap("/empty-vbr-b",B,List.of(),true,0,List.of(),true,0));
+        ok(emptyIncompleteVbr.incompleteSourceChanges()==1 &&
+            emptyIncompleteVbr.deltas().size()==1 &&
+            emptyIncompleteVbr.deltas().get(0).kind()==
+                HardwareFirmwareComparison.Kind.VBR_BASE &&
+            emptyIncompleteVbr.deltas().get(0).leftSources()==0 &&
+            emptyIncompleteVbr.deltas().get(0).rightSources()==0,
+            "empty incomplete VBR scan must remain visible as UNKNOWN evidence");
+
         var changed=snap("/right",B,
             List.of(
                 reg(0x200,"SIMCR",0xfffa00,0x4848,false),
