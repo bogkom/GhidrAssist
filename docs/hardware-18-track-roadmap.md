@@ -7751,7 +7751,29 @@ runtime hardware claims or Review/Apply authority.
   GA-14 regression, full extension build and real two-Program Ghidra 12.1.4
   comparison all passed on the exact HEAD.
 
-**Scope/limits:** these checks strengthen report construction integrity and
+- [PR #625](https://github.com/bogkom/GhidrAssist/pull/625), exact HEAD
+  `823cccf94b64daf3b0099706e2981479b51866a9`, **27/27 pull-request
+  workflows SUCCESS**, squash-merged as
+  `ac33d0789a6247130d7f1342ca21970c87ec72fa`. The detached
+  `HardwareFirmwareComparison.Snapshot` remains a public immutable read
+  surface but no longer has any public constructor. Live snapshots are sealed
+  only through the Hardware snapshot factory and canonical portable snapshots
+  through the package-internal construction path used by the codec. External
+  callers cannot wrap arbitrary hand-built register/VBR/chip-select rows in a
+  self-consistent-looking Snapshot and pass that receipt directly to the
+  comparator. Source-safe GA-14, the full Java25/Ghidra 12.1.4 extension build
+  and real two-Program comparison all passed on the exact HEAD.
+- [PR #626](https://github.com/bogkom/GhidrAssist/pull/626), exact HEAD
+  `c80e10b624688c0986b9542351abee8ad8b5a30b`, **27/27 pull-request
+  workflows SUCCESS**, squash-merged as
+  `02b0461a3a124c2e634e462b1ebe06e448006e91`. Portable
+  `HardwareFirmwareSnapshotCodec.decode(String)` is now package-private.
+  Production offline imports must pass through hardened
+  `HardwareFirmwareSnapshotFileIO`, which binds canonical bytes to one
+  bounded no-follow read and stable file identity before the codec reconstructs
+  the sealed Snapshot. Public encoding remains available for UI export.
+
+**Scope/limits:** these checks strengthen report/snapshot construction integrity and
 local snapshot byte/path identity only. SHA-256 remains transport integrity
 rather than authorship proof. The export parent fence detects pathname identity
 replacement but does not claim portable POSIX dir-fd anchoring. No source
