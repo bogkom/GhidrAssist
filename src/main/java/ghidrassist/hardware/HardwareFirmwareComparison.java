@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
@@ -288,18 +289,37 @@ public final class HardwareFirmwareComparison {
         final boolean modeledMc68332Register;
         final TreeSet<Integer> words=new TreeSet<>();
         final TreeSet<Long> addresses=new TreeSet<>(Long::compareUnsigned);
+        final TreeMap<Integer,Integer> literalSources=new TreeMap<>();
+        final TreeMap<Integer,Integer> uncertainLiteralSources=new TreeMap<>();
         int sources,writes,uncertainSources;
+        int references,uncertainReferences;
+        int unknownWrites,uncertainUnknownWrites;
         boolean unknown;
         RegisterEvidence(boolean modeledMc68332Register) {
             this.modeledMc68332Register=modeledMc68332Register;
         }
         void add(RegisterObservation o) {
             sources++;
-            if(o.write())writes++;
             if(o.uncertain())uncertainSources++;
             addresses.add(o.address());
-            if(!o.write() || o.literalWord()==null || o.uncertain())unknown=true;
-            if(o.write() && o.literalWord()!=null)words.add(o.literalWord());
+            if(!o.write()) {
+                references++;
+                if(o.uncertain())uncertainReferences++;
+                unknown=true;
+                return;
+            }
+            writes++;
+            if(o.literalWord()==null) {
+                unknownWrites++;
+                if(o.uncertain())uncertainUnknownWrites++;
+                unknown=true;
+                return;
+            }
+            words.add(o.literalWord());
+            literalSources.merge(o.literalWord(),1,Integer::sum);
+            if(o.uncertain())
+                uncertainLiteralSources.merge(o.literalWord(),1,Integer::sum);
+            if(o.uncertain())unknown=true;
         }
         boolean exact(boolean inventoryComplete) {
             return inventoryComplete && modeledMc68332Register &&
@@ -308,12 +328,24 @@ public final class HardwareFirmwareComparison {
         boolean sameAlias(RegisterEvidence other) {
             return other!=null && addresses.equals(other.addresses);
         }
+        private String literalQuality() {
+            if(literalSources.isEmpty())return "{}";
+            List<String> rows=new ArrayList<>();
+            for(var e:literalSources.entrySet())
+                rows.add(hex(e.getKey(),4)+":"+e.getValue()+
+                    "/u"+uncertainLiteralSources.getOrDefault(e.getKey(),0));
+            return "{"+String.join(",",rows)+"}";
+        }
         String display() {
             String aliases=addresses.stream().map(v->hex(v,6))
                 .reduce((a,b)->a+", "+b).orElse("NO_ADDRESS");
             String quality=" [sources="+sources+", writes="+writes+
-                ", references="+(sources-writes)+
-                ", uncertain="+uncertainSources+"]";
+                ", references="+references+
+                ", uncertain="+uncertainSources+
+                ", uncertain_references="+uncertainReferences+
+                ", unknown_writes="+unknownWrites+
+                ", uncertain_unknown_writes="+uncertainUnknownWrites+
+                ", literal_quality="+literalQuality()+"]";
             if(words.isEmpty())
                 return (unknown?"UNKNOWN":"NO_LITERAL")+" @ "+aliases+quality+
                     (modeledMc68332Register?"":" [UNMODELED_REGISTER]");
@@ -328,6 +360,12 @@ public final class HardwareFirmwareComparison {
             return other!=null && sources==other.sources &&
                 writes==other.writes &&
                 uncertainSources==other.uncertainSources &&
+                references==other.references &&
+                uncertainReferences==other.uncertainReferences &&
+                unknownWrites==other.unknownWrites &&
+                uncertainUnknownWrites==other.uncertainUnknownWrites &&
+                literalSources.equals(other.literalSources) &&
+                uncertainLiteralSources.equals(other.uncertainLiteralSources) &&
                 words.equals(other.words) &&
                 addresses.equals(other.addresses) && unknown==other.unknown;
         }
@@ -335,22 +373,42 @@ public final class HardwareFirmwareComparison {
 
     private static final class VbrEvidence {
         final TreeSet<Long> bases=new TreeSet<>(Long::compareUnsigned);
+        final TreeMap<Long,Integer> baseSources=
+            new TreeMap<>(Long::compareUnsigned);
+        final TreeMap<Long,Integer> uncertainBaseSources=
+            new TreeMap<>(Long::compareUnsigned);
         int sources,uncertainSources,unknownBaseSources;
         boolean unknown;
         void add(VbrObservation o) {
             sources++;
             if(o.uncertain())uncertainSources++;
-            if(o.tableBase()==null)unknownBaseSources++;
-            if(o.tableBase()==null || o.uncertain())unknown=true;
-            if(o.tableBase()!=null)bases.add(o.tableBase());
+            if(o.tableBase()==null) {
+                unknownBaseSources++;
+                unknown=true;
+                return;
+            }
+            bases.add(o.tableBase());
+            baseSources.merge(o.tableBase(),1,Integer::sum);
+            if(o.uncertain())
+                uncertainBaseSources.merge(o.tableBase(),1,Integer::sum);
+            if(o.uncertain())unknown=true;
         }
         boolean exact(boolean complete) {
             return complete && !unknown && sources==1 && bases.size()==1;
         }
+        private String baseQuality() {
+            if(baseSources.isEmpty())return "{}";
+            List<String> rows=new ArrayList<>();
+            for(var e:baseSources.entrySet())
+                rows.add(hex(e.getKey(),6)+":"+e.getValue()+
+                    "/u"+uncertainBaseSources.getOrDefault(e.getKey(),0));
+            return "{"+String.join(",",rows)+"}";
+        }
         String display() {
             String quality=" [sources="+sources+
                 ", uncertain="+uncertainSources+
-                ", unknown_base="+unknownBaseSources+"]";
+                ", unknown_base="+unknownBaseSources+
+                ", base_quality="+baseQuality()+"]";
             if(bases.isEmpty())return (unknown?"UNKNOWN":"NO_SOURCE")+quality;
             String joined=bases.stream().map(v->hex(v,6))
                 .reduce((a,b)->a+", "+b).orElse("UNKNOWN");
@@ -360,6 +418,8 @@ public final class HardwareFirmwareComparison {
             return other!=null && sources==other.sources &&
                 uncertainSources==other.uncertainSources &&
                 unknownBaseSources==other.unknownBaseSources &&
+                baseSources.equals(other.baseSources) &&
+                uncertainBaseSources.equals(other.uncertainBaseSources) &&
                 bases.equals(other.bases) && unknown==other.unknown;
         }
     }
