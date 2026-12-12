@@ -596,3 +596,22 @@ ownership. The receipt still represents static source comparison only and does
 not prove execution, active MM/VBR/ISR state, physical hardware state or
 Review/Apply authority.
 
+### Live register-source receipt fence
+
+The source-safe comparison path validates CPU32 source identity before a live
+Listing/CFG observation can become a detached register row. Function entries
+and instruction PCs must be even, the instruction PC cannot precede its
+function entry, and reference-only observations cannot carry a literal.
+
+The reconciled public row is also self-validating. It requires at least one
+retained source kind and checks that `REFERENCE_ONLY`,
+`FULL_BYTE_LITERAL_CANDIDATE`, `FULL_WORD_LITERAL_CANDIDATE`,
+`UNKNOWN_VALUE_OR_WIDTH`, and `CONFLICTING_EVIDENCE` agree with the
+write flag, width, literal and uncertainty fields. A caller therefore cannot
+bypass the live-observation fence by manually constructing a contradictory
+row and feeding it toward detached snapshot creation.
+
+These are CPU32 static-source integrity checks only. They do not prove that a
+source instruction executes, that a write is accepted, or that any peripheral,
+SIMCR/MM, VBR/ISR or chip-select state is active.
+

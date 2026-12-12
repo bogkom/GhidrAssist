@@ -28,12 +28,14 @@ public final class HardwareStartupEvidenceMerge {
             String candidateRegister,Source source,boolean possibleWrite,
             int widthBits,Integer literalWord,boolean uncertain) {
         public Observation {
-            if(function<0 || pc<0 || registerAddress< -1 ||
+            if(function<0 || pc<function || (function&1)!=0 || (pc&1)!=0 ||
+                    registerAddress< -1 ||
                     candidateRegister==null || candidateRegister.isBlank() ||
                     source==null || (widthBits!=0 && widthBits!=8 &&
                         widthBits!=16 && widthBits!=32) ||
                     literalWord!=null && (literalWord<0 || literalWord>0xffff ||
                         widthBits==8 && literalWord>0xff) ||
+                    !possibleWrite && literalWord!=null ||
                     registerAddress<0 && source!=Source.CFG_PCODE)
                 throw new IllegalArgumentException("Invalid source observation");
         }
@@ -41,7 +43,33 @@ public final class HardwareStartupEvidenceMerge {
     public record Row(long function,long pc,long registerAddress,String candidateRegister,
             Set<Source> sources,boolean possibleWrite,int widthBits,
             Integer literalWord,Status status,boolean conditionalOrUncertain) {
-        public Row {sources=Set.copyOf(sources);}
+        public Row {
+            if(function<0 || pc<function || (function&1)!=0 || (pc&1)!=0 ||
+                    registerAddress<0 ||
+                    candidateRegister==null || candidateRegister.isBlank() ||
+                    sources==null || sources.isEmpty() || status==null ||
+                    (widthBits!=0 && widthBits!=8 &&
+                        widthBits!=16 && widthBits!=32) ||
+                    literalWord!=null && (literalWord<0 || literalWord>0xffff ||
+                        widthBits==8 && literalWord>0xff))
+                throw new IllegalArgumentException("Invalid reconciled source row");
+            boolean valid=switch(status) {
+                case REFERENCE_ONLY ->
+                    !possibleWrite && widthBits==0 && literalWord==null;
+                case FULL_BYTE_LITERAL_CANDIDATE ->
+                    possibleWrite && widthBits==8 && literalWord!=null;
+                case FULL_WORD_LITERAL_CANDIDATE ->
+                    possibleWrite && widthBits==16 && literalWord!=null;
+                case UNKNOWN_VALUE_OR_WIDTH ->
+                    possibleWrite && literalWord==null;
+                case CONFLICTING_EVIDENCE ->
+                    literalWord==null && conditionalOrUncertain;
+            };
+            if(!valid)
+                throw new IllegalArgumentException(
+                    "Contradictory reconciled source row");
+            sources=Set.copyOf(sources);
+        }
         public HardwareStartupConfig.Site forStartup() {
             return forStartup(false);
         }
