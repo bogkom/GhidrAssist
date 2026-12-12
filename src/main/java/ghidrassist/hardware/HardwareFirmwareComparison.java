@@ -296,7 +296,7 @@ public final class HardwareFirmwareComparison {
         }
         boolean exact(boolean inventoryComplete) {
             return inventoryComplete && modeledMc68332Register &&
-                !unknown && sources>0 && words.size()==1 && addresses.size()==1;
+                !unknown && sources==1 && words.size()==1 && addresses.size()==1;
         }
         boolean sameAlias(RegisterEvidence other) {
             return other!=null && addresses.equals(other.addresses);
@@ -329,7 +329,7 @@ public final class HardwareFirmwareComparison {
             if(o.tableBase()!=null)bases.add(o.tableBase());
         }
         boolean exact(boolean complete) {
-            return complete && !unknown && sources>0 && bases.size()==1;
+            return complete && !unknown && sources==1 && bases.size()==1;
         }
         String display() {
             if(bases.isEmpty())return unknown?"UNKNOWN":"NO_SOURCE";
