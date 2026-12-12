@@ -64,6 +64,9 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             Path malformed=root.resolve("malformed.ghfs");
             Path nonAscii=root.resolve("non-ascii.ghfs");
             Path oversized=root.resolve("oversized.ghfs");
+            Path symlink=root.resolve("linked.ghfs");
+            Path hardlink=root.resolve("hard-linked.ghfs");
+            Path directory=root.resolve("directory.ghfs");
 
             var leftSource=snapshot(
                 "/private/workstation/project/Firmware A",SHA_A,LANGUAGE,0x40ca);
@@ -115,6 +118,20 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
                 "comparing one canonical file with itself must be evidence-equal");
             ok(same.left().transportSha256().equals(same.right().transportSha256()),
                 "same-file comparison must expose identical transport identities");
+
+            Files.createSymbolicLink(symlink,leftFile.getFileName());
+            rejected(()->HardwareFirmwareSnapshotFileIO.loadDetailed(symlink),
+                "portable snapshot reader must reject symlink inputs without following them");
+
+            Files.createLink(hardlink,leftFile);
+            var hardLoaded=HardwareFirmwareSnapshotFileIO.loadDetailed(hardlink);
+            ok(hardLoaded.transportSha256().equals(pair.left().transportSha256()) &&
+                    hardLoaded.byteCount()==pair.left().byteCount(),
+                "a regular hard link to the same inode remains a valid exact-byte input");
+
+            Files.createDirectory(directory);
+            rejected(()->HardwareFirmwareSnapshotFileIO.loadDetailed(directory),
+                "portable snapshot reader must reject directory inputs before opening");
 
             rejected(()->snapshot(
                     "/ignored",SHA_B,"68000:BE:32:MC68020",0x4848),
