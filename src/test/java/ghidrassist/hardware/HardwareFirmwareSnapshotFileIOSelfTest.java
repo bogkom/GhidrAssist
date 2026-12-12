@@ -50,7 +50,7 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
 
     private static HardwareFirmwareComparison.Snapshot snapshot(
             String path,String sha,String language,int simcr) {
-        return new HardwareFirmwareComparison.Snapshot(
+        return HardwareFirmwareComparison.snapshot(
             path,sha,language,"MC68332",7,
             List.of(new HardwareFirmwareComparison.RegisterObservation(
                 0x100,0x120,"SIMCR",0xfffa00L,simcr,true,false)),
