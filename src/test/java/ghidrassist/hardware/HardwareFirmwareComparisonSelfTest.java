@@ -143,6 +143,42 @@ public final class HardwareFirmwareComparisonSelfTest {
                 .equals("SYPCR@MC68332_MM_ALIAS"),
             "same canonical alias with exact differing byte literals remains exact source change");
 
+        var repeatedSameAlias=HardwareFirmwareComparison.compare(
+            snap("/repeat-reg-a",A,
+                List.of(
+                    reg(0x160,"SYPCR",0xfffa21,0xac,false),
+                    reg(0x168,"SYPCR",0xfffa21,0xac,false)),
+                true,0,List.of(),true,0),
+            snap("/repeat-reg-b",B,
+                List.of(reg(0x260,"SYPCR",0xfffa21,0xad,false)),
+                true,0,List.of(),true,0));
+        ok(repeatedSameAlias.exactCandidateChanges()==0 &&
+            repeatedSameAlias.ambiguousChanges()==1 &&
+            repeatedSameAlias.deltas().size()==1 &&
+            repeatedSameAlias.deltas().get(0).state()==
+                HardwareFirmwareComparison.State.AMBIGUOUS_SOURCE_CHANGE &&
+            repeatedSameAlias.deltas().get(0).leftSources()==2 &&
+            repeatedSameAlias.deltas().get(0).rightSources()==1,
+            "multiple same-value register source sites cannot satisfy one-source exactness");
+
+        var repeatedVbr=HardwareFirmwareComparison.compare(
+            snap("/repeat-vbr-a",A,List.of(),true,0,
+                List.of(
+                    vbr(0x120,0x2000L,false),
+                    vbr(0x128,0x2000L,false)),true,0),
+            snap("/repeat-vbr-b",B,List.of(),true,0,
+                List.of(vbr(0x220,0x3000L,false)),true,0));
+        ok(repeatedVbr.exactCandidateChanges()==0 &&
+            repeatedVbr.ambiguousChanges()==1 &&
+            repeatedVbr.deltas().size()==1 &&
+            repeatedVbr.deltas().get(0).kind()==
+                HardwareFirmwareComparison.Kind.VBR_BASE &&
+            repeatedVbr.deltas().get(0).state()==
+                HardwareFirmwareComparison.State.AMBIGUOUS_SOURCE_CHANGE &&
+            repeatedVbr.deltas().get(0).leftSources()==2 &&
+            repeatedVbr.deltas().get(0).rightSources()==1,
+            "multiple same-base MOVEC sources cannot satisfy one-source VBR exactness");
+
         var multiAlias=snap("/multi-alias",A,
             List.of(
                 reg(0x160,"SYPCR",0x7ffa21,0xac,false),
