@@ -73,6 +73,11 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             Path symlink=root.resolve("left-link.ghfs");
             Path directory=root.resolve("not-a-snapshot");
             Path exported=root.resolve("exported.ghfs");
+            Path permitTarget=root.resolve("permit-target.ghfs");
+            Path permitOriginal=root.resolve("permit-original-preserved.tmp");
+            Path permitOther=root.resolve("permit-other.ghfs");
+            Path permitParent=root.resolve("permit-parent");
+            Path permitParentOld=root.resolve("permit-parent-old");
             Path exportSymlink=root.resolve("export-link.ghfs");
             Path exportTarget=root.resolve("export-target.txt");
             Path exportRealParent=root.resolve("export-real-parent");
@@ -372,6 +377,79 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             Files.delete(foreignDest);
             Files.delete(preservedPublished);
             Files.delete(foreignBackupPath);
+
+            var permitSeed=HardwareFirmwareSnapshotFileIO.save(
+                permitTarget,leftSource,false);
+            byte[] permitSeedBytes=Files.readAllBytes(permitTarget);
+            var stalePermit=HardwareFirmwareSnapshotFileIO.prepareReplacement(
+                permitTarget);
+            ok(HardwareFirmwareSnapshotFileIO.ReplacementPermit.class
+                    .getConstructors().length==0 &&
+                    java.util.Arrays.stream(
+                        HardwareFirmwareSnapshotFileIO.ReplacementPermit.class
+                            .getDeclaredConstructors())
+                        .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+                "replacement permit must remain opaque and FileIO-sealed");
+            Files.move(permitTarget,permitOriginal);
+            Files.writeString(permitTarget,"FOREIGN_AFTER_DIALOG",
+                StandardCharsets.US_ASCII);
+            rejected(()->HardwareFirmwareSnapshotFileIO.save(
+                    permitTarget,rightSource,stalePermit),
+                "permit must refuse a destination swapped after user authorization");
+            ok(Files.readString(permitTarget,StandardCharsets.US_ASCII)
+                    .equals("FOREIGN_AFTER_DIALOG") &&
+                    Arrays.equals(permitSeedBytes,Files.readAllBytes(permitOriginal)),
+                "stale permit refusal must preserve both foreign and originally authorized bytes");
+            Files.delete(permitTarget);
+            Files.move(permitOriginal,permitTarget);
+
+            var freshPermit=HardwareFirmwareSnapshotFileIO.prepareReplacement(
+                permitTarget);
+            var permitReplaced=HardwareFirmwareSnapshotFileIO.save(
+                permitTarget,rightSource,freshPermit);
+            byte[] permitReplacedBytes=Files.readAllBytes(permitTarget);
+            ok(!Arrays.equals(permitSeedBytes,permitReplacedBytes) &&
+                    permitReplaced.snapshot().executableSha256().equals(SHA_B),
+                "fresh exact replacement permit must publish the confirmed target");
+            rejected(()->HardwareFirmwareSnapshotFileIO.save(
+                    permitTarget,leftSource,freshPermit),
+                "replacement permit must become stale after successful replacement");
+            ok(Arrays.equals(permitReplacedBytes,Files.readAllBytes(permitTarget)),
+                "stale permit reuse must preserve current snapshot bytes");
+
+            HardwareFirmwareSnapshotFileIO.save(permitOther,leftSource,false);
+            var otherBefore=Files.readAllBytes(permitOther);
+            rejected(()->HardwareFirmwareSnapshotFileIO.save(
+                    permitOther,rightSource,
+                    HardwareFirmwareSnapshotFileIO.prepareReplacement(permitTarget)),
+                "replacement permit cannot authorize another pathname");
+            ok(Arrays.equals(otherBefore,Files.readAllBytes(permitOther)),
+                "wrong-path permit refusal must preserve unrelated snapshot");
+            Files.delete(permitTarget);
+            Files.delete(permitOther);
+
+            Files.createDirectory(permitParent);
+            Path parentBoundTarget=permitParent.resolve("bound.ghfs");
+            HardwareFirmwareSnapshotFileIO.save(
+                parentBoundTarget,leftSource,false);
+            var parentBoundPermit=
+                HardwareFirmwareSnapshotFileIO.prepareReplacement(
+                    parentBoundTarget);
+            Files.move(permitParent,permitParentOld);
+            Files.createDirectory(permitParent);
+            Path oldBoundTarget=permitParentOld.resolve("bound.ghfs");
+            Path newBoundTarget=permitParent.resolve("bound.ghfs");
+            Files.createLink(newBoundTarget,oldBoundTarget);
+            rejected(()->HardwareFirmwareSnapshotFileIO.save(
+                    newBoundTarget,rightSource,parentBoundPermit),
+                "replacement permit must reject a swapped parent even when target inode is unchanged");
+            ok(Arrays.equals(Files.readAllBytes(oldBoundTarget),
+                    Files.readAllBytes(newBoundTarget)),
+                "parent-swap refusal must preserve the authorized inode");
+            Files.delete(newBoundTarget);
+            Files.delete(permitParent);
+            Files.delete(oldBoundTarget);
+            Files.delete(permitParentOld);
 
             var saved=HardwareFirmwareSnapshotFileIO.save(
                 exported,leftSource,false);

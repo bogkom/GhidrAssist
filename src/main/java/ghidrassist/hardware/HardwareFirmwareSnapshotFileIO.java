@@ -151,6 +151,51 @@ public final class HardwareFirmwareSnapshotFileIO {
 
     private record ReplacementBackup(Path path,FileIdentity identity) {}
 
+    /**
+     * Opaque replacement consent receipt. It binds the pathname selected by
+     * the UI to the exact parent directory and regular-file identity observed
+     * before the user is asked to confirm replacement.
+     */
+    public static final class ReplacementPermit {
+        private final Path destination;
+        private final Object parentKey;
+        private final FileTime parentCreationTime;
+        private final FileIdentity destinationIdentity;
+
+        private ReplacementPermit(Path destination,Object parentKey,
+                FileTime parentCreationTime,FileIdentity destinationIdentity) {
+            this.destination=destination;
+            this.parentKey=parentKey;
+            this.parentCreationTime=parentCreationTime;
+            this.destinationIdentity=destinationIdentity;
+        }
+    }
+
+    public static ReplacementPermit prepareReplacement(Path file)
+            throws IOException {
+        if(file==null)
+            throw new IllegalArgumentException("Missing snapshot replacement path");
+        Path destination=file.toAbsolutePath().normalize();
+        Path parent=destination.getParent();
+        if(parent==null || destination.getFileName()==null)
+            throw new IllegalArgumentException("Snapshot export path has no parent");
+        BasicFileAttributes parentAttributes=Files.readAttributes(
+            parent,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+        Object parentKey=parentAttributes.fileKey();
+        FileTime parentCreationTime=parentAttributes.creationTime();
+        if(!parentAttributes.isDirectory() || parentAttributes.isSymbolicLink() ||
+                parentKey==null || parentCreationTime==null)
+            throw new IllegalArgumentException(
+                "Snapshot export parent must be a stable non-symlink directory");
+        FileIdentity destinationIdentity=
+            captureExportDestination(destination,true);
+        if(destinationIdentity==null)
+            throw new IllegalArgumentException(
+                "Snapshot replacement target does not exist");
+        return new ReplacementPermit(destination,parentKey,
+            parentCreationTime,destinationIdentity);
+    }
+
     public static Loaded save(Path file,
             HardwareFirmwareComparison.Snapshot snapshot,
             boolean replaceExisting) throws IOException {
@@ -168,9 +213,37 @@ public final class HardwareFirmwareSnapshotFileIO {
                 parentKey==null || parentCreationTime==null)
             throw new IllegalArgumentException(
                 "Snapshot export parent must be a stable non-symlink directory");
-
         FileIdentity originalDestination=
             captureExportDestination(destination,replaceExisting);
+        return saveAuthorized(destination,snapshot,replaceExisting,
+            parentKey,parentCreationTime,originalDestination);
+    }
+
+    public static Loaded save(Path file,
+            HardwareFirmwareComparison.Snapshot snapshot,
+            ReplacementPermit permit) throws IOException {
+        if(file==null || snapshot==null || permit==null)
+            throw new IllegalArgumentException(
+                "Missing snapshot replacement authorization");
+        Path destination=file.toAbsolutePath().normalize();
+        if(!destination.equals(permit.destination))
+            throw new IllegalArgumentException(
+                "Snapshot replacement permit belongs to another destination");
+        return saveAuthorized(destination,snapshot,true,
+            permit.parentKey,permit.parentCreationTime,
+            permit.destinationIdentity);
+    }
+
+    private static Loaded saveAuthorized(Path destination,
+            HardwareFirmwareComparison.Snapshot snapshot,
+            boolean replaceExisting,Object parentKey,
+            FileTime parentCreationTime,FileIdentity originalDestination)
+            throws IOException {
+        Path parent=destination.getParent();
+        if(parent==null || destination.getFileName()==null)
+            throw new IllegalArgumentException("Snapshot export path has no parent");
+        requireStableExportParent(parent,parentKey,parentCreationTime);
+        requireSameExportDestination(destination,originalDestination);
 
         String encoded=HardwareFirmwareSnapshotCodec.encode(snapshot);
         byte[] bytes=encoded.getBytes(StandardCharsets.US_ASCII);

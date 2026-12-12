@@ -193,6 +193,11 @@ jobs:
               "private void exportFirmwareComparisonSnapshot()",1)[1].split(
               "private File chooseFirmwareSnapshot",1)[0]
           assert "HardwareFirmwareSnapshotFileIO.save(" in export_method
+          assert "HardwareFirmwareSnapshotFileIO.ReplacementPermit" in export_method
+          assert ".prepareReplacement(selected.toPath())" in export_method
+          assert "Replace this exact existing snapshot?" in export_method
+          assert "selected.toPath(),snapshot,replacementPermit" in export_method
+          assert "selected.toPath(),snapshot,replaceExisting" not in export_method
           assert "LinkOption.NOFOLLOW_LINKS" in export_method
           assert "Files.writeString(" not in export_method
           for forbidden in ["setName(", "createMemoryBlock", "startTransaction("]:
@@ -212,6 +217,11 @@ jobs:
               "private Loaded(",
               "public static final class Pair",
               "private Pair(",
+              "public static final class ReplacementPermit",
+              "private ReplacementPermit(",
+              "public static ReplacementPermit prepareReplacement(",
+              "ReplacementPermit permit) throws IOException",
+              "saveAuthorized(destination,snapshot,true,",
               "FileChannel.open(",
               "channel.force(true)",
               "Files.createLink(destination,temporary)",

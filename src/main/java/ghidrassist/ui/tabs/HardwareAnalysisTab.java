@@ -1182,20 +1182,39 @@ public final class HardwareAnalysisTab extends JPanel {
         String name=selected.getName();
         if(!name.toLowerCase(java.util.Locale.ROOT).endsWith(".ghfs"))
             selected=new File(selected.getParentFile(),name+".ghfs");
-        boolean replaceExisting=Files.exists(
-            selected.toPath(),LinkOption.NOFOLLOW_LINKS);
-        if(replaceExisting && JOptionPane.showConfirmDialog(this,
-                "Replace existing snapshot?\n"+selected.getAbsolutePath(),
-                "Confirm snapshot export",JOptionPane.YES_NO_OPTION)!=
-                JOptionPane.YES_OPTION)return;
+        ghidrassist.hardware.HardwareFirmwareSnapshotFileIO.ReplacementPermit
+            replacementPermit=null;
+        if(Files.exists(selected.toPath(),LinkOption.NOFOLLOW_LINKS)) {
+            try {
+                // Capture exact target + parent identity BEFORE asking for
+                // consent. A path/inode swap after the dialog is therefore
+                // refused by FileIO instead of inheriting the old YES answer.
+                replacementPermit=
+                    ghidrassist.hardware.HardwareFirmwareSnapshotFileIO
+                        .prepareReplacement(selected.toPath());
+            } catch(Exception unsafe) {
+                JOptionPane.showMessageDialog(this,
+                    "Cannot authorize snapshot replacement:\n"+unsafe.getMessage(),
+                    "Snapshot replacement refused",JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            if(JOptionPane.showConfirmDialog(this,
+                    "Replace this exact existing snapshot?\n"+
+                        selected.getAbsolutePath(),
+                    "Confirm snapshot export",JOptionPane.YES_NO_OPTION)!=
+                    JOptionPane.YES_OPTION)return;
+        }
         if(!currentScan() || latestFirmwareSnapshot!=snapshot){
             exportCompareSnapshot.setEnabled(false);
             status.setText("Program/revision changed before snapshot export; nothing saved.");
             return;
         }
         try {
-            var receipt=ghidrassist.hardware.HardwareFirmwareSnapshotFileIO.save(
-                selected.toPath(),snapshot,replaceExisting);
+            var receipt=replacementPermit==null?
+                ghidrassist.hardware.HardwareFirmwareSnapshotFileIO.save(
+                    selected.toPath(),snapshot,false):
+                ghidrassist.hardware.HardwareFirmwareSnapshotFileIO.save(
+                    selected.toPath(),snapshot,replacementPermit);
             status.setText("Portable GA-14 snapshot saved: "+
                 shortSha(snapshot.executableSha256())+
                 "; transport "+shortSha(receipt.transportSha256())+
