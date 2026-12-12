@@ -76,6 +76,8 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             Path permitTarget=root.resolve("permit-target.ghfs");
             Path permitOriginal=root.resolve("permit-original-preserved.tmp");
             Path permitOther=root.resolve("permit-other.ghfs");
+            Path permitParent=root.resolve("permit-parent");
+            Path permitParentOld=root.resolve("permit-parent-old");
             Path exportSymlink=root.resolve("export-link.ghfs");
             Path exportTarget=root.resolve("export-target.txt");
             Path exportRealParent=root.resolve("export-real-parent");
@@ -425,6 +427,29 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
                 "wrong-path permit refusal must preserve unrelated snapshot");
             Files.delete(permitTarget);
             Files.delete(permitOther);
+
+            Files.createDirectory(permitParent);
+            Path parentBoundTarget=permitParent.resolve("bound.ghfs");
+            HardwareFirmwareSnapshotFileIO.save(
+                parentBoundTarget,leftSource,false);
+            var parentBoundPermit=
+                HardwareFirmwareSnapshotFileIO.prepareReplacement(
+                    parentBoundTarget);
+            Files.move(permitParent,permitParentOld);
+            Files.createDirectory(permitParent);
+            Path oldBoundTarget=permitParentOld.resolve("bound.ghfs");
+            Path newBoundTarget=permitParent.resolve("bound.ghfs");
+            Files.createLink(newBoundTarget,oldBoundTarget);
+            rejected(()->HardwareFirmwareSnapshotFileIO.save(
+                    newBoundTarget,rightSource,parentBoundPermit),
+                "replacement permit must reject a swapped parent even when target inode is unchanged");
+            ok(Arrays.equals(Files.readAllBytes(oldBoundTarget),
+                    Files.readAllBytes(newBoundTarget)),
+                "parent-swap refusal must preserve the authorized inode");
+            Files.delete(newBoundTarget);
+            Files.delete(permitParent);
+            Files.delete(oldBoundTarget);
+            Files.delete(permitParentOld);
 
             var saved=HardwareFirmwareSnapshotFileIO.save(
                 exported,leftSource,false);
