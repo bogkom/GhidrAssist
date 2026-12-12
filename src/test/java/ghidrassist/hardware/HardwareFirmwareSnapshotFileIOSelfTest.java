@@ -67,6 +67,9 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             Path oversized=root.resolve("oversized.ghfs");
             Path symlink=root.resolve("left-link.ghfs");
             Path directory=root.resolve("not-a-snapshot");
+            Path exported=root.resolve("exported.ghfs");
+            Path exportSymlink=root.resolve("export-link.ghfs");
+            Path exportTarget=root.resolve("export-target.txt");
 
             var leftSource=snapshot(
                 "/private/workstation/project/Firmware A",SHA_A,LANGUAGE,0x40ca);
@@ -171,6 +174,44 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             rejected(()->HardwareFirmwareSnapshotFileIO.load(
                     root.resolve("missing.ghfs")),
                 "missing local snapshot must be rejected");
+
+            var saved=HardwareFirmwareSnapshotFileIO.save(
+                exported,leftSource,false);
+            byte[] exportedFirst=Files.readAllBytes(exported);
+            ok(saved.byteCount()==exportedFirst.length &&
+                    saved.transportSha256().equals(sha256(exportedFirst)) &&
+                    HardwareFirmwareSnapshotCodec.PORTABLE_PROGRAM_ID.equals(
+                        saved.snapshot().programPath()),
+                "new snapshot export must return receipt for exact canonical bytes");
+            rejected(()->HardwareFirmwareSnapshotFileIO.save(
+                    exported,rightSource,false),
+                "existing snapshot cannot be replaced without explicit permission");
+            ok(Arrays.equals(exportedFirst,Files.readAllBytes(exported)),
+                "refused no-replace export must preserve existing bytes");
+
+            var replaced=HardwareFirmwareSnapshotFileIO.save(
+                exported,rightSource,true);
+            byte[] exportedSecond=Files.readAllBytes(exported);
+            ok(!Arrays.equals(exportedFirst,exportedSecond) &&
+                    replaced.transportSha256().equals(sha256(exportedSecond)) &&
+                    replaced.snapshot().executableSha256().equals(SHA_B),
+                "explicit replacement must atomically publish the new canonical snapshot");
+
+            Files.writeString(exportTarget,"DO_NOT_TOUCH",StandardCharsets.US_ASCII);
+            Files.createSymbolicLink(exportSymlink,exportTarget.getFileName());
+            rejected(()->HardwareFirmwareSnapshotFileIO.save(
+                    exportSymlink,leftSource,true),
+                "snapshot export must refuse a symlink destination even with replace permission");
+            ok(Files.readString(exportTarget,StandardCharsets.US_ASCII)
+                    .equals("DO_NOT_TOUCH"),
+                "refused symlink export must not modify the symlink target");
+
+            try(var entries=Files.list(root)) {
+                ok(entries.noneMatch(path->
+                        path.getFileName().toString().contains(".ghidrassist-") &&
+                        path.getFileName().toString().endsWith(".tmp")),
+                    "snapshot export must clean all same-directory temp files");
+            }
 
             System.out.println("GA-14 offline two-snapshot file comparison: PASS");
         } finally {
