@@ -143,6 +143,42 @@ public final class HardwareFirmwareComparisonSelfTest {
                 .equals("SYPCR@MC68332_MM_ALIAS"),
             "same canonical alias with exact differing byte literals remains exact source change");
 
+        var sameValueDifferentMultiplicity=HardwareFirmwareComparison.compare(
+            snap("/same-value-count-a",A,
+                List.of(reg(0x160,"SYPCR",0xfffa21,0xac,false)),
+                true,0,List.of(),true,0),
+            snap("/same-value-count-b",B,
+                List.of(
+                    reg(0x260,"SYPCR",0xfffa21,0xac,false),
+                    reg(0x268,"SYPCR",0xfffa21,0xac,false)),
+                true,0,List.of(),true,0));
+        ok(sameValueDifferentMultiplicity.exactCandidateChanges()==0 &&
+            sameValueDifferentMultiplicity.ambiguousChanges()==1 &&
+            sameValueDifferentMultiplicity.deltas().size()==1 &&
+            sameValueDifferentMultiplicity.deltas().get(0).state()==
+                HardwareFirmwareComparison.State.AMBIGUOUS_SOURCE_CHANGE &&
+            sameValueDifferentMultiplicity.deltas().get(0).leftSources()==1 &&
+            sameValueDifferentMultiplicity.deltas().get(0).rightSources()==2,
+            "same register value/address with changed source multiplicity remains visible evidence");
+
+        var sameVbrDifferentMultiplicity=HardwareFirmwareComparison.compare(
+            snap("/same-vbr-count-a",A,List.of(),true,0,
+                List.of(vbr(0x120,0x2000L,false)),true,0),
+            snap("/same-vbr-count-b",B,List.of(),true,0,
+                List.of(
+                    vbr(0x220,0x2000L,false),
+                    vbr(0x228,0x2000L,false)),true,0));
+        ok(sameVbrDifferentMultiplicity.exactCandidateChanges()==0 &&
+            sameVbrDifferentMultiplicity.ambiguousChanges()==1 &&
+            sameVbrDifferentMultiplicity.deltas().size()==1 &&
+            sameVbrDifferentMultiplicity.deltas().get(0).kind()==
+                HardwareFirmwareComparison.Kind.VBR_BASE &&
+            sameVbrDifferentMultiplicity.deltas().get(0).state()==
+                HardwareFirmwareComparison.State.AMBIGUOUS_SOURCE_CHANGE &&
+            sameVbrDifferentMultiplicity.deltas().get(0).leftSources()==1 &&
+            sameVbrDifferentMultiplicity.deltas().get(0).rightSources()==2,
+            "same VBR base with changed MOVEC source multiplicity remains visible evidence");
+
         var repeatedSameAlias=HardwareFirmwareComparison.compare(
             snap("/repeat-reg-a",A,
                 List.of(
