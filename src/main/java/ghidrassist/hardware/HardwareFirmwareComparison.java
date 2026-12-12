@@ -48,9 +48,13 @@ public final class HardwareFirmwareComparison {
     }
 
     /**
-     * EXACT_CANDIDATE_CHANGE means both bounded inventories are complete and
-     * each side has exactly one non-uncertain source literal. It still does
-     * not mean that the write executes or represents active hardware state.
+     * EXACT_CANDIDATE_CHANGE means both bounded inventories are complete,
+     * each side has exactly one non-uncertain source literal, and the original
+     * executable SHA-256 values differ. It still does not mean that the write
+     * executes or represents active hardware state. Two snapshots of the same
+     * original executable can differ because their Ghidra analysis state
+     * differs, so same-SHA evidence is never classified as an exact firmware
+     * candidate change.
      */
     public enum State {
         EXACT_CANDIDATE_CHANGE,
@@ -379,7 +383,13 @@ public final class HardwareFirmwareComparison {
              .append(right.executableSha256()).append("; Program revision ")
              .append(right.modificationNumber()).append(".\n")
              .append("- Same original import SHA-256: ").append(sameOriginalExecutableSha)
-             .append(". The SHA is import metadata, not a digest of edited Ghidra project state.\n")
+             .append(". The SHA is import metadata, not a digest of edited Ghidra project state. ")
+             .append(sameOriginalExecutableSha?
+                 "Because both snapshots refer to the same original executable, any differing "+
+                 "source evidence is classified as ambiguous analysis divergence, never an exact "+
+                 "firmware candidate change.\n":
+                 "Distinct original executable hashes permit exact candidate classification only "+
+                 "when every source-quality fence also passes.\n")
              .append("- Register source inventory complete: left=")
              .append(left.registerInventoryComplete()).append(", right=")
              .append(right.registerInventoryComplete()).append("; omitted=")
@@ -615,6 +625,19 @@ public final class HardwareFirmwareComparison {
         all.addAll(chipSelectWindowDeltas(left,right));
         Delta vbr=vbrDelta(left,right);
         if(vbr!=null)all.add(vbr);
+
+        boolean sameExecutableSha=
+            left.executableSha256().equals(right.executableSha256());
+        if(sameExecutableSha) {
+            for(int i=0;i<all.size();i++) {
+                Delta delta=all.get(i);
+                if(delta.state()==State.EXACT_CANDIDATE_CHANGE)
+                    all.set(i,new Delta(delta.kind(),delta.identity(),
+                        delta.leftEvidence(),delta.rightEvidence(),
+                        State.AMBIGUOUS_SOURCE_CHANGE,
+                        delta.leftSources(),delta.rightSources()));
+            }
+        }
         all.sort(Comparator.comparing((Delta d)->d.kind().ordinal())
             .thenComparing(Delta::identity).thenComparing(d->d.state().ordinal()));
 
@@ -629,8 +652,7 @@ public final class HardwareFirmwareComparison {
             }
         }
         int shown=Math.min(MAX_DELTA_ROWS,all.size());
-        return new Report(left,right,
-            left.executableSha256().equals(right.executableSha256()),
+        return new Report(left,right,sameExecutableSha,
             exact,ambiguous,lonly,ronly,incomplete,all.size()-shown,
             all.subList(0,shown));
     }
