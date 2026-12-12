@@ -185,7 +185,11 @@ jobs:
           for forbidden in ["setName(", "createMemoryBlock", "startTransaction("]:
               assert forbidden not in factory, forbidden
           for token in [
-              "Files.newInputStream(",
+              "Files.newByteChannel(",
+              "LinkOption.NOFOLLOW_LINKS",
+              "BasicFileAttributes",
+              "fileKey()",
+              "Channels.newInputStream(",
               "readNBytes(",
               "HardwareFirmwareSnapshotCodec.decode(",
               "HardwareFirmwareComparison.compare(",

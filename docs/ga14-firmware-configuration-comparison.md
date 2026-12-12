@@ -635,3 +635,21 @@ These checks harden report-receipt self-consistency only. They do not upgrade a
 source count into execution evidence, prove an accepted write, establish active
 MM/VBR/ISR/chip-select state, or authorize Review/Apply.
 
+### Offline snapshot no-follow / stable-file read fence
+
+The local `.ghfs` reader now treats the snapshot pathname as an untrusted file
+boundary. It reads `BasicFileAttributes` with `NOFOLLOW_LINKS`, requires a real
+regular file and a non-null provider file identity, then opens the same pathname
+through a read-only `SeekableByteChannel` with `NOFOLLOW_LINKS`. The bounded
+bytes are consumed from that one open channel.
+
+After the read, the pathname is revalidated with no-follow attributes. The
+provider `fileKey`, byte size and modification time must still match the
+pre-read receipt. A symlink, directory, replacement file or ordinary
+stat/open/read path swap therefore fails closed instead of silently comparing a
+different local artifact. A hard link to the same regular inode remains valid.
+
+This fence authenticates only which local snapshot bytes were consumed. The
+existing transport SHA-256 remains a byte-identity receipt, not a signature;
+none of these checks authenticate firmware origin, operator identity, Ghidra
+project state or physical MCU behavior.
