@@ -4273,13 +4273,31 @@ public final class Ga11VectorHeadlessMain {
                         ghidrassist.hardware.HardwareFirmwareComparison.compare(
                             leftSnapshot,rightSnapshot);
 
-                    check(comparison.deltas().stream().anyMatch(d->
-                            d.kind()==ghidrassist.hardware.HardwareFirmwareComparison
+                    long leftSimcrSources=leftSnapshot.registers().stream()
+                        .filter(row->row.register().equals("SIMCR")).count();
+                    long rightSimcrSources=rightSnapshot.registers().stream()
+                        .filter(row->row.register().equals("SIMCR")).count();
+                    var simcrDelta=comparison.deltas().stream()
+                        .filter(d->d.kind()==
+                            ghidrassist.hardware.HardwareFirmwareComparison
                                 .Kind.PERIPHERAL_REGISTER &&
-                            d.identity().startsWith("SIMCR@") &&
-                            d.state()==ghidrassist.hardware.HardwareFirmwareComparison
-                                .State.EXACT_CANDIDATE_CHANGE),
-                        "GA-14 two-Program SIMCR candidate delta missing");
+                            d.identity().startsWith("SIMCR@"))
+                        .findFirst().orElseThrow(()->
+                            new AssertionError(
+                                "GA-14 two-Program SIMCR candidate delta missing"));
+                    var expectedSimcrState=
+                        leftSimcrSources==1 && rightSimcrSources==1 ?
+                            ghidrassist.hardware.HardwareFirmwareComparison
+                                .State.EXACT_CANDIDATE_CHANGE :
+                            ghidrassist.hardware.HardwareFirmwareComparison
+                                .State.AMBIGUOUS_SOURCE_CHANGE;
+                    check(simcrDelta.leftSources()==leftSimcrSources &&
+                        simcrDelta.rightSources()==rightSimcrSources &&
+                        simcrDelta.state()==expectedSimcrState &&
+                        (leftSimcrSources>1 || rightSimcrSources>1),
+                        "GA-14 real SIMCR multiplicity fence lost retained-source counts: "+
+                            leftSimcrSources+"/"+rightSimcrSources+" -> "+
+                            simcrDelta.state());
                     check(comparison.deltas().stream().anyMatch(d->
                             d.kind()==ghidrassist.hardware.HardwareFirmwareComparison
                                 .Kind.CHIP_SELECT_WORD &&
@@ -4305,12 +4323,27 @@ public final class Ga11VectorHeadlessMain {
                             d.state()==ghidrassist.hardware.HardwareFirmwareComparison
                                 .State.EXACT_CANDIDATE_CHANGE),
                         "GA-14 two-Program PORTF0 full-byte candidate delta missing");
-                    check(comparison.deltas().stream().anyMatch(d->
-                            d.kind()==ghidrassist.hardware.HardwareFirmwareComparison
-                                .Kind.VBR_BASE &&
-                            d.state()==ghidrassist.hardware.HardwareFirmwareComparison
-                                .State.EXACT_CANDIDATE_CHANGE),
-                        "GA-14 two-Program VBR source-base delta missing");
+                    long leftVbrSources=leftSnapshot.vbr().size();
+                    long rightVbrSources=rightSnapshot.vbr().size();
+                    var vbrDelta=comparison.deltas().stream()
+                        .filter(d->d.kind()==
+                            ghidrassist.hardware.HardwareFirmwareComparison
+                                .Kind.VBR_BASE)
+                        .findFirst().orElseThrow(()->
+                            new AssertionError(
+                                "GA-14 two-Program VBR source-base delta missing"));
+                    var expectedVbrState=
+                        leftVbrSources==1 && rightVbrSources==1 ?
+                            ghidrassist.hardware.HardwareFirmwareComparison
+                                .State.EXACT_CANDIDATE_CHANGE :
+                            ghidrassist.hardware.HardwareFirmwareComparison
+                                .State.AMBIGUOUS_SOURCE_CHANGE;
+                    check(vbrDelta.leftSources()==leftVbrSources &&
+                        vbrDelta.rightSources()==rightVbrSources &&
+                        vbrDelta.state()==expectedVbrState,
+                        "GA-14 real VBR multiplicity classification lost retained-source counts: "+
+                            leftVbrSources+"/"+rightVbrSources+" -> "+
+                            vbrDelta.state());
                     var csWindowDeltas=comparison.deltas().stream()
                         .filter(d->d.kind()==
                             ghidrassist.hardware.HardwareFirmwareComparison
