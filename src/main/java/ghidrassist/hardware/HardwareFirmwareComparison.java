@@ -177,6 +177,25 @@ public final class HardwareFirmwareComparison {
             rightEvidence=checkedText(rightEvidence,"right evidence");
             if(leftSources<0 || rightSources<0)
                 throw new IllegalArgumentException("Invalid source counts");
+            boolean sourceCountsMatchState=switch(state) {
+                case EXACT_CANDIDATE_CHANGE, AMBIGUOUS_SOURCE_CHANGE ->
+                    leftSources>0 && rightSources>0;
+                case SOURCE_ONLY_LEFT -> leftSources>0 && rightSources==0;
+                case SOURCE_ONLY_RIGHT -> leftSources==0 && rightSources>0;
+                case UNKNOWN_DUE_TO_INCOMPLETE_SOURCE -> true;
+            };
+            if(!sourceCountsMatchState)
+                throw new IllegalArgumentException(
+                    "Delta source counts contradict classification");
+            if(kind==Kind.SOURCE_INVENTORY_STATUS &&
+                    (state!=State.UNKNOWN_DUE_TO_INCOMPLETE_SOURCE ||
+                     !"REGISTER_SOURCE_INVENTORY".equals(identity)))
+                throw new IllegalArgumentException(
+                    "Invalid source-inventory status delta");
+            if(kind==Kind.UNMODELED_REGISTER_SOURCE &&
+                    state==State.EXACT_CANDIDATE_CHANGE)
+                throw new IllegalArgumentException(
+                    "Unmodeled register source cannot be an exact candidate change");
         }
     }
 
