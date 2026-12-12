@@ -466,3 +466,21 @@ silently discarded when claiming exactness.
 This remains static source comparison only. One retained source per side does
 not prove execution, accepted writes, active VBR, ISR state, active MM mapping
 or hardware behavior.
+
+## Post-acceptance CPU32 source-alignment fence
+
+Detached MC68332 snapshots are bound to Ghidra language `68000:BE:32:CPU32`.
+The source function entry and instruction PC retained by register, VBR and
+chip-select evidence must therefore be valid even CPU32 code addresses.
+Portable decode now rejects a re-signed snapshot that places any of those
+source identities at an odd address, even when the checksum and all other
+schema fields are valid.
+
+This alignment fence applies only to code/source provenance. It deliberately
+does **not** require peripheral register addresses to be even: modeled byte
+registers such as SYPCR and Port E/F legitimately occupy odd MMIO addresses.
+It also does not add a new alignment claim for a candidate VBR table base.
+
+The check is schema/provenance hardening only. An even source PC does not
+prove instruction execution, accepted writes, active VBR/ISR state, active
+SIM mapping or physical hardware behavior.
