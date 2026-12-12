@@ -54,7 +54,28 @@ for expected in     'networkTimeout=120000'     'retries=2'     'retryBackOffMs=
 done
 log="$(mktemp "${RUNNER_TEMP%/}/ghidrassist-ga17-gradle.XXXXXXXX")"
 trap 'rm -f -- "$log"' EXIT
-max_attempts=4
+# Parallel pull-request workflows often hit the same Maven throttle and,
+# without a per-run offset, retry at 15/30/60 seconds in lockstep. Derive a
+# small deterministic jitter from GitHub's immutable run identity so sibling
+# workflow runs spread their retries without introducing untestable randomness.
+run_id="${GITHUB_RUN_ID:-0}"
+run_attempt="${GITHUB_RUN_ATTEMPT:-1}"
+[[ "$run_id" =~ ^[0-9]+$ ]] || run_id=0
+[[ "$run_attempt" =~ ^[0-9]+$ ]] || run_attempt=1
+retry_seed=$(( (run_id % 1000003) + (run_attempt % 1000) * 37 ))
+
+# Pull requests can fan out into 40+ independent extension builds. Spread only
+# that initial CI fan-out over one bounded minute. Sequential GitHub run IDs
+# advance by 17 modulo 61 rather than clustering in adjacent seconds.
+if [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" ]]; then
+  initial_stagger="$(( (retry_seed * 17 + 11) % 61 ))"
+  if ((initial_stagger>0)); then
+    echo "GA-17: pull-request Gradle fan-out stagger ${initial_stagger}s" >&2
+    sleep "$initial_stagger"
+  fi
+fi
+
+max_attempts=5
 for attempt in $(seq 1 "$max_attempts"); do
   : > "$log"
   echo "GA-17: isolated pinned Gradle buildExtension attempt $attempt/$max_attempts"
@@ -76,11 +97,14 @@ for attempt in $(seq 1 "$max_attempts"); do
     exit 1
   fi
   echo "GA-17: confirmed transient dependency HTTP 429; retrying same pinned build" >&2
-  # Real network backoff only on an explicit dependency 429. Use a bounded
-  # exponential cool-down so one short Maven Central throttle window does not
-  # force a manual workflow rerun. A test harness stubs sleep via PATH so
-  # deterministic tests do not wait or use the network.
-  delay="$((15 << (attempt-1)))"
+  # Real network backoff only on an explicit dependency 429. Keep the
+  # exponential base, then add a small run-scoped deterministic offset so
+  # dozens of sibling workflows do not form a synchronized retry herd.
+  # Four sleeps before the fifth attempt are bounded to 15/30/60/120 + 0..14s.
+  base_delay="$((15 << (attempt-1)))"
+  jitter="$(( (retry_seed + attempt * 7) % 15 ))"
+  delay="$((base_delay + jitter))"
+  echo "GA-17: dependency-429 cool-down ${delay}s (base=${base_delay}s jitter=${jitter}s)" >&2
   sleep "$delay"
 done
 exit 1
