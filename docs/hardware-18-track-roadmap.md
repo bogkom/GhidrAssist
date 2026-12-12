@@ -7584,10 +7584,41 @@ or Review/Apply authority.
   ambiguity-gate build exhausted Maven Central HTTP-429 retries before
   compilation; its selective rerun on the same SHA completed successfully.
 
-**Scope/limits:** aligned/consistent source receipts and complete bounded
-inventories still do not prove execution, write acceptance, active SIMCR/MM,
-active VBR/ISR state, physical chip-select wiring or hardware behavior.
-Cross-version function/PC equality is still not required, so code relocation
-remains allowed. Portable snapshot checksums remain transport-integrity
-evidence rather than authorship proof.
+- [PR #606](https://github.com/bogkom/GhidrAssist/pull/606), exact HEAD
+  `844bca419d862a1f355785a2bec4f91d797a43fb`, **26/26 pull-request
+  workflows SUCCESS**, squash-merged as
+  `ed19cb3a874b0d1946ede38c50d6c3c6dcde17de`. Detached register
+  equality now preserves write/reference counts and uncertain-source counts;
+  VBR equality preserves uncertain and unknown-base source counts. Moving from
+  a reference-only row to an unknown write, or changing the aggregate quality
+  composition without changing the retained value set, remains a visible
+  `AMBIGUOUS_SOURCE_CHANGE`.
+- [PR #608](https://github.com/bogkom/GhidrAssist/pull/608), exact HEAD
+  `a1e29c86367ae4226bee56f2816a464d8b01ee4f`, **27/27 pull-request
+  workflows SUCCESS**, squash-merged as
+  `00b860884829d2f23ef95bd5910fe3e195514c7b`. Equality now also
+  preserves quality **per retained value**: register literal and VBR-base
+  multiplicity plus uncertainty ownership cannot move between candidates while
+  leaving the same global counters/value set and disappearing as equality.
+  Adversarial regressions cover `A,A,B` versus `A,B,B` and uncertainty
+  moving from A to B for both registers and VBR. One unrelated bounded
+  indirect-JSR workflow exhausted all four Maven Central HTTP-429 retries
+  before compilation; only that failed workflow was rerun on the same HEAD and
+  then passed full build plus real Ghidra 12.1.4.
+- [PR #609](https://github.com/bogkom/GhidrAssist/pull/609), exact HEAD
+  `91dc0af0fabe4a43ebfa8c3e524ae760999780f3`, **26/26 pull-request
+  workflows SUCCESS**, squash-merged as
+  `6ffdaeabcf9dc18fcda0ad84dfb61f2dab9b54b1`. The public comparison
+  `Report` receipt is now self-consistent: its same-SHA flag must match the
+  retained snapshots, classification totals must equal displayed plus omitted
+  deltas, and nonzero omission is allowed only behind a full bounded display
+  page. This was reconstructed on current master after the pre-#608 branch
+  (#607) conflicted; #607 remains closed without merge.
+
+**Scope/limits:** aligned/consistent source receipts, per-value source-quality
+composition and complete bounded inventories still do not prove execution,
+write acceptance, active SIMCR/MM, active VBR/ISR state, physical chip-select
+wiring or hardware behavior. Cross-version function/PC equality is still not
+required, so code relocation remains allowed. Portable snapshot checksums
+remain transport-integrity evidence rather than authorship proof.
 
