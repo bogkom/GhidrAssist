@@ -293,7 +293,8 @@ public final class HardwareFirmwareSnapshotFileIO {
             throw new IllegalArgumentException(
                 "Snapshot must be an existing non-symlink regular file");
         Object beforeKey=before.fileKey();
-        if(beforeKey==null)
+        FileTime beforeCreationTime=before.creationTime();
+        if(beforeKey==null || beforeCreationTime==null)
             throw new IllegalArgumentException(
                 "Snapshot filesystem cannot provide stable file identity");
 
@@ -322,13 +323,8 @@ public final class HardwareFirmwareSnapshotFileIO {
 
         BasicFileAttributes after=Files.readAttributes(
             file,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
-        if(!after.isRegularFile() || after.isSymbolicLink() ||
-                after.fileKey()==null ||
-                !beforeKey.equals(after.fileKey()) ||
-                statedSize!=after.size() ||
-                !before.lastModifiedTime().equals(after.lastModifiedTime()))
-            throw new IllegalArgumentException(
-                "Snapshot changed or was replaced during read");
+        requireStableReadIdentity(after,beforeKey,beforeCreationTime,
+            statedSize,before.lastModifiedTime());
 
         final String encoded;
         try {
@@ -344,6 +340,22 @@ public final class HardwareFirmwareSnapshotFileIO {
         HardwareFirmwareComparison.Snapshot snapshot=
             HardwareFirmwareSnapshotCodec.decode(encoded);
         return new Loaded(snapshot,sha256(bytes),bytes.length);
+    }
+
+    private static void requireStableReadIdentity(
+            BasicFileAttributes current,Object expectedKey,
+            FileTime expectedCreationTime,long expectedSize,
+            FileTime expectedLastModifiedTime) {
+        if(current==null || expectedKey==null || expectedCreationTime==null ||
+                expectedLastModifiedTime==null || expectedSize<0 ||
+                !current.isRegularFile() || current.isSymbolicLink() ||
+                current.fileKey()==null || current.creationTime()==null ||
+                !expectedKey.equals(current.fileKey()) ||
+                !expectedCreationTime.equals(current.creationTime()) ||
+                expectedSize!=current.size() ||
+                !expectedLastModifiedTime.equals(current.lastModifiedTime()))
+            throw new IllegalArgumentException(
+                "Snapshot changed or was replaced during read");
     }
 
     public static HardwareFirmwareComparison.Snapshot load(Path file)

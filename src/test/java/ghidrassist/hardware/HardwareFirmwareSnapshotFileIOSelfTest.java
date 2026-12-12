@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.LinkOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -176,6 +177,33 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             ok(hardLoaded.transportSha256().equals(pair.left().transportSha256()) &&
                     hardLoaded.byteCount()==pair.left().byteCount(),
                 "ordinary hard link to the same regular inode remains readable");
+
+            BasicFileAttributes stableReadAttributes=Files.readAttributes(
+                leftFile,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+            var readIdentityFence=HardwareFirmwareSnapshotFileIO.class
+                .getDeclaredMethod("requireStableReadIdentity",
+                    BasicFileAttributes.class,Object.class,FileTime.class,
+                    long.class,FileTime.class);
+            readIdentityFence.setAccessible(true);
+            readIdentityFence.invoke(null,stableReadAttributes,
+                stableReadAttributes.fileKey(),
+                stableReadAttributes.creationTime(),
+                stableReadAttributes.size(),
+                stableReadAttributes.lastModifiedTime());
+            boolean creationMismatchRejected=false;
+            try {
+                readIdentityFence.invoke(null,stableReadAttributes,
+                    stableReadAttributes.fileKey(),
+                    FileTime.fromMillis(
+                        stableReadAttributes.creationTime().toMillis()+1),
+                    stableReadAttributes.size(),
+                    stableReadAttributes.lastModifiedTime());
+            } catch(java.lang.reflect.InvocationTargetException expected) {
+                creationMismatchRejected=
+                    expected.getCause() instanceof IllegalArgumentException;
+            }
+            ok(creationMismatchRejected,
+                "read identity fence must reject creation-time mismatch even when fileKey/size/mtime agree");
 
             rejected(()->HardwareFirmwareSnapshotFileIO.load(
                     root.resolve("missing.ghfs")),
