@@ -87,6 +87,12 @@ public final class HardwareFirmwareComparisonSelfTest {
                         .getDeclaredConstructors())
                     .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
             "comparison Report receipt must be constructible only by the comparator");
+        ok(HardwareFirmwareComparison.Snapshot.class.getConstructors().length==0 &&
+                java.util.Arrays.stream(
+                    HardwareFirmwareComparison.Snapshot.class
+                        .getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "firmware Snapshot receipt must be publicly readable but privately constructed");
         rejected(()->new HardwareFirmwareComparison.Delta(
                 HardwareFirmwareComparison.Kind.PERIPHERAL_REGISTER,
                 "SIMCR@MC68332_MM_ALIAS","left","right",
