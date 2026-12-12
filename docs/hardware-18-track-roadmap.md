@@ -7796,3 +7796,33 @@ replacement but does not claim portable POSIX dir-fd anchoring. No source
 receipt proves execution, accepted writes, active SIMCR/MM, VBR/ISR state,
 chip-select wiring, physical pin state or live hardware behavior, and no new
 path bypasses Review/Apply/Undo authorization.
+
+## POST-ACCEPTANCE CHECKPOINT — GA-14 same-executable exactness fence (2026-12-12)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint tightens detached GA-14
+classification only; it does not widen runtime hardware claims or Review/Apply
+authority.
+
+- [PR #630](https://github.com/bogkom/GhidrAssist/pull/630), exact final HEAD
+  `f6e96c66244bb6c6d2910df6de1feacd97142a15`, **26/26 pull-request
+  workflows SUCCESS**, squash-merged as
+  `eeed08af285a279ac4fe1bc18d57fc818850f5db`. When both sealed
+  snapshots carry the same original executable SHA-256, any register, VBR or
+  chip-select delta that would otherwise qualify as
+  `EXACT_CANDIDATE_CHANGE` is now downgraded to
+  `AMBIGUOUS_SOURCE_CHANGE`. Same-SHA evidence can differ because Ghidra
+  analysis/project state differs; it is therefore not an exact firmware
+  candidate change. Source-only and incomplete-source classifications keep
+  their more specific states. Regressions cover all three exact-capable delta
+  classes and the rendered report explains the distinction. One unrelated
+  real-Ghidra workflow exhausted all five bounded Maven Central HTTP-429
+  attempts before compilation; only that failed workflow was rerun on this
+  unchanged HEAD and then passed full build/integration.
+
+**Scope/limits:** the original executable SHA is import metadata, not a digest
+of the edited Ghidra Program database. Distinct executable SHA values are now
+a necessary but still insufficient condition for exact candidate
+classification; all existing completeness, multiplicity, alias, width and
+uncertainty fences remain in force. No delta proves execution, accepted writes,
+active SIMCR/MM, VBR/ISR state, chip-select wiring or live hardware behavior.
+
