@@ -827,3 +827,23 @@ destination, rollback fails closed: the foreign file is not overwritten and the
 old hard-link backup is retained as recovery evidence rather than deleted.
 These filesystem fences do not turn transport SHA-256 into an authenticity
 claim and do not widen Review/Apply authority.
+
+### Pre-dialog replacement consent receipt
+
+The GUI no longer converts a pathname-exists check directly into
+`save(..., true)` after a confirmation dialog. For an existing target, FileIO
+first issues an opaque `ReplacementPermit` that binds the normalized pathname,
+the exact target file identity and the stable parent-directory identity. Only
+then is the user asked to confirm replacement; the permit is passed back to
+the save operation.
+
+A target inode swap, target disappearance, parent-directory replacement or
+use of the permit for another path is refused even when the user previously
+clicked YES. A successful replacement makes that permit stale automatically
+because the authorized old inode no longer occupies the path. Initially
+absent paths continue through create-no-overwrite save and never receive a
+synthetic replacement permit.
+
+`ReplacementPermit` has no public constructor, path accessor or `toString()`
+surface. This mechanism binds GUI consent to one local filesystem identity;
+it is not an authenticity proof for snapshot content or firmware.
