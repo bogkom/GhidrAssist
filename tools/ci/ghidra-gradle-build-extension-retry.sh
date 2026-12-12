@@ -64,6 +64,17 @@ run_attempt="${GITHUB_RUN_ATTEMPT:-1}"
 [[ "$run_attempt" =~ ^[0-9]+$ ]] || run_attempt=1
 retry_seed=$(( (run_id % 1000003) + (run_attempt % 1000) * 37 ))
 
+# Pull requests can fan out into 40+ independent extension builds. Spread only
+# that initial CI fan-out over one bounded minute. Sequential GitHub run IDs
+# advance by 17 modulo 61 rather than clustering in adjacent seconds.
+if [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" ]]; then
+  initial_stagger="$(( (retry_seed * 17 + 11) % 61 ))"
+  if ((initial_stagger>0)); then
+    echo "GA-17: pull-request Gradle fan-out stagger ${initial_stagger}s" >&2
+    sleep "$initial_stagger"
+  fi
+fi
+
 max_attempts=5
 for attempt in $(seq 1 "$max_attempts"); do
   : > "$log"
