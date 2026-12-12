@@ -23,6 +23,7 @@ echo "$((count+1))" > "$MOCK_COUNT"
 case "$MOCK_MODE" in
   recover) if [[ "$count" -ge 1 ]]; then exit 0; fi ;;
   recover-late) if [[ "$count" -ge 3 ]]; then exit 0; fi ;;
+  recover-fifth) if [[ "$count" -ge 4 ]]; then exit 0; fi ;;
   throttle) ;;
   compile)
     echo 'Source.java:1: error: cannot find symbol'
@@ -81,6 +82,11 @@ chmod +x "$stub/sleep"
 export PATH="$stub:$PATH"
 export MOCK_COUNT="$RUNNER_TEMP/ga17-count.txt"
 export MOCK_SLEEP_LOG="$RUNNER_TEMP/ga17-sleeps.txt"
+# Freeze GitHub run identity so retry jitter is deterministic in this
+# no-network regression. Seed: 1000 + 1*37 = 1037.
+export GITHUB_RUN_ID=1000
+export GITHUB_RUN_ATTEMPT=1
+export GITHUB_EVENT_NAME=workflow_dispatch
 assert_case() {
   local scenario="$1" expected_status="$2" expected_count="$3" expected_sleeps="$4"
   export MOCK_MODE="$scenario"
@@ -99,9 +105,26 @@ assert_case() {
     exit 1
   fi
 }
-assert_case recover 0 2 "15"
-assert_case recover-late 0 4 "15 30 60"
-assert_case throttle 1 4 "15 30 60"
+assert_case recover 0 2 "24"
+assert_case recover-late 0 4 "24 31 68"
+assert_case recover-fifth 0 5 "24 31 68 120"
+assert_case throttle 1 5 "24 31 68 120"
+
+# Adjacent workflow-run IDs must not retry in lockstep. With run 1001 the
+# first retry shifts by one second while product/error classification is equal.
+export GITHUB_RUN_ID=1001
+assert_case recover 0 2 "25"
+export GITHUB_RUN_ID=1000
+
+# Only pull_request fan-out is staggered. The stagger is deterministic and
+# precedes even a non-transient build; no retry sleep is added after failure.
+export GITHUB_EVENT_NAME=pull_request
+assert_case compile 1 1 "11"
+export GITHUB_RUN_ID=1001
+assert_case compile 1 1 "28"
+export GITHUB_RUN_ID=1000
+export GITHUB_EVENT_NAME=workflow_dispatch
+
 assert_case compile 1 1 ""
 assert_case missing 1 1 ""
 assert_case mixed 1 1 ""

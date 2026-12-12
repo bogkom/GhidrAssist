@@ -118,3 +118,42 @@ persistent pure-429 exhaustion and mixed/non-transient failure behavior are
 unchanged. No product code, firmware, Ghidra project, Apply path or dependency
 trust policy is widened.
 
+## 2026-12-12 — fifth pure-429 attempt with run-scoped retry jitter
+
+Repeated exact-SHA runs on PRs #615–#617 showed that four bounded attempts can
+still all land inside a Maven Central throttle interval. The product build did
+not start in those failures; selectively rerunning only the failed workflow on
+the unchanged HEAD later completed the same full extension and genuine Ghidra
+tests. With dozens of independent pull-request workflows running in parallel,
+the previous fixed `15/30/60` sleeps also caused confirmed 429 jobs to retry
+at nearly the same moments, recreating a small thundering herd.
+
+The shared helper now permits a **fifth** wrapper invocation only after the
+same strict pure dependency-resolution HTTP-429 classification. The four
+pre-retry base delays are `15`, `30`, `60` and `120` seconds. Each receives
+a deterministic `0..14` second offset derived from `GITHUB_RUN_ID`,
+`GITHUB_RUN_ATTEMPT` and the retry number. Sibling workflow runs therefore
+spread their retry requests instead of using one synchronized schedule. The
+retry-only maximum total sleep before attempt five is 281 seconds.
+
+The first live fan-out on this PR showed that retry jitter alone was not enough:
+two jobs still received pure Maven 429 through all five attempts. Pull-request
+runs therefore also receive one deterministic `0..60` second **initial**
+stagger derived from the same run identity before the first Gradle invocation.
+Sequential run IDs advance by 17 modulo 61, distributing the initial wave
+instead of starting 40+ dependency resolutions together. Push,
+`workflow_dispatch` and other non-PR events do not receive this startup
+stagger. A pull-request job can therefore sleep at most 341 seconds in total
+before attempt five (60 initial + 281 retry-only).
+
+The jitter is not random and does not change dependency trust. The deterministic
+no-network self-test freezes the run identity, verifies attempt-2, attempt-4
+and attempt-5 recovery, persistent throttle exhaustion after exactly five
+calls, distinct retry schedules for adjacent run IDs, and distinct bounded
+initial PR staggers. Compiler/test/config, missing dependency,
+authentication/authorization, TLS and mixed 429 failures still stop after the
+first Gradle invocation with **zero retry sleeps**; a PR job may have only its
+bounded pre-build fan-out stagger before that first invocation.
+
+Gradle 9.7.1 SHA-256, Ghidra 12.1.4 archive identity, wrapper timeout/retry
+properties and the isolated GitHub-Actions-only path guards are unchanged.
