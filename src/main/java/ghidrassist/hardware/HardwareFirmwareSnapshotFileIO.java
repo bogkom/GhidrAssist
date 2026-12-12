@@ -83,6 +83,9 @@ public final class HardwareFirmwareSnapshotFileIO {
     public static Loaded loadDetailed(Path file) throws IOException {
         if(file==null)
             throw new IllegalArgumentException("Missing snapshot path");
+        if(!Files.exists(file,LinkOption.NOFOLLOW_LINKS))
+            throw new IllegalArgumentException(
+                "Snapshot must be an existing local file");
 
         BasicFileAttributes before=Files.readAttributes(
             file,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
