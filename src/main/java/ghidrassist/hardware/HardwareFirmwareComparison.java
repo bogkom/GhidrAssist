@@ -199,21 +199,40 @@ public final class HardwareFirmwareComparison {
         }
     }
 
-    public record Report(Snapshot left,Snapshot right,
-            boolean sameOriginalExecutableSha,
-            int exactCandidateChanges,int ambiguousChanges,
-            int leftOnly,int rightOnly,int incompleteSourceChanges,
-            int omittedDeltas,List<Delta> deltas) {
-        public Report {
-            Objects.requireNonNull(left,"left");
-            Objects.requireNonNull(right,"right");
+    public static final class Report {
+        private final Snapshot left;
+        private final Snapshot right;
+        private final boolean sameOriginalExecutableSha;
+        private final int exactCandidateChanges;
+        private final int ambiguousChanges;
+        private final int leftOnly;
+        private final int rightOnly;
+        private final int incompleteSourceChanges;
+        private final int omittedDeltas;
+        private final List<Delta> deltas;
+
+        private Report(Snapshot left,Snapshot right,
+                boolean sameOriginalExecutableSha,
+                int exactCandidateChanges,int ambiguousChanges,
+                int leftOnly,int rightOnly,int incompleteSourceChanges,
+                int omittedDeltas,List<Delta> deltas) {
+            this.left=Objects.requireNonNull(left,"left");
+            this.right=Objects.requireNonNull(right,"right");
             if(exactCandidateChanges<0 || ambiguousChanges<0 || leftOnly<0 ||
                     rightOnly<0 || incompleteSourceChanges<0 || omittedDeltas<0 ||
                     deltas==null || deltas.size()>MAX_DELTA_ROWS)
                 throw new IllegalArgumentException("Invalid comparison report");
-            deltas=List.copyOf(deltas);
+            this.exactCandidateChanges=exactCandidateChanges;
+            this.ambiguousChanges=ambiguousChanges;
+            this.leftOnly=leftOnly;
+            this.rightOnly=rightOnly;
+            this.incompleteSourceChanges=incompleteSourceChanges;
+            this.omittedDeltas=omittedDeltas;
+            this.deltas=List.copyOf(deltas);
+            this.sameOriginalExecutableSha=sameOriginalExecutableSha;
+
             int exact=0,ambiguous=0,lonly=0,ronly=0,incomplete=0;
-            for(Delta d:deltas) {
+            for(Delta d:this.deltas) {
                 switch(d.state()) {
                     case EXACT_CANDIDATE_CHANGE -> exact++;
                     case AMBIGUOUS_SOURCE_CHANGE -> ambiguous++;
@@ -227,12 +246,54 @@ public final class HardwareFirmwareComparison {
             if(exact>exactCandidateChanges || ambiguous>ambiguousChanges ||
                     lonly>leftOnly || ronly>rightOnly ||
                     incomplete>incompleteSourceChanges ||
-                    total!=deltas.size()+omittedDeltas ||
-                    omittedDeltas>0 && deltas.size()!=MAX_DELTA_ROWS ||
+                    total!=this.deltas.size()+omittedDeltas ||
+                    omittedDeltas>0 && this.deltas.size()!=MAX_DELTA_ROWS ||
                     sameOriginalExecutableSha!=
                         left.executableSha256().equals(right.executableSha256()))
                 throw new IllegalArgumentException(
                     "Contradictory comparison report receipt");
+        }
+
+        public Snapshot left() { return left; }
+        public Snapshot right() { return right; }
+        public boolean sameOriginalExecutableSha() {
+            return sameOriginalExecutableSha;
+        }
+        public int exactCandidateChanges() { return exactCandidateChanges; }
+        public int ambiguousChanges() { return ambiguousChanges; }
+        public int leftOnly() { return leftOnly; }
+        public int rightOnly() { return rightOnly; }
+        public int incompleteSourceChanges() { return incompleteSourceChanges; }
+        public int omittedDeltas() { return omittedDeltas; }
+        public List<Delta> deltas() { return deltas; }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Report report))return false;
+            return sameOriginalExecutableSha==report.sameOriginalExecutableSha &&
+                exactCandidateChanges==report.exactCandidateChanges &&
+                ambiguousChanges==report.ambiguousChanges &&
+                leftOnly==report.leftOnly && rightOnly==report.rightOnly &&
+                incompleteSourceChanges==report.incompleteSourceChanges &&
+                omittedDeltas==report.omittedDeltas &&
+                left.equals(report.left) && right.equals(report.right) &&
+                deltas.equals(report.deltas);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(left,right,sameOriginalExecutableSha,
+                exactCandidateChanges,ambiguousChanges,leftOnly,rightOnly,
+                incompleteSourceChanges,omittedDeltas,deltas);
+        }
+
+        @Override public String toString() {
+            return "Report[left="+left+", right="+right+
+                ", sameOriginalExecutableSha="+sameOriginalExecutableSha+
+                ", exactCandidateChanges="+exactCandidateChanges+
+                ", ambiguousChanges="+ambiguousChanges+
+                ", leftOnly="+leftOnly+", rightOnly="+rightOnly+
+                ", incompleteSourceChanges="+incompleteSourceChanges+
+                ", omittedDeltas="+omittedDeltas+", deltas="+deltas+"]";
         }
 
         public boolean evidenceChanged() {
