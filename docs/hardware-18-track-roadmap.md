@@ -7615,6 +7615,29 @@ or Review/Apply authority.
   page. This was reconstructed on current master after the pre-#608 branch
   (#607) conflicted; #607 remains closed without merge.
 
+- [PR #611](https://github.com/bogkom/GhidrAssist/pull/611), exact HEAD
+  `c171a9a309775c7ed1d6783a20a7b99682256577`, **27/27 pull-request
+  workflows SUCCESS**, squash-merged as
+  `99707a258d1959329fac63a5eaf8bf61f8f19f91`. The live
+  `HardwareChipSelectSourceEvidence.Source` now requires even CPU32
+  function-entry and instruction-PC identities, matching the detached
+  `ChipSelectContext` fence from #600 instead of accepting an impossible
+  live source and failing only during later snapshot conversion. The final
+  broad branch-return workflow initially exhausted Maven Central HTTP-429
+  retries before compilation; only that failed workflow was rerun on the same
+  HEAD and then passed full build plus real Ghidra 12.1.4.
+- [PR #612](https://github.com/bogkom/GhidrAssist/pull/612), exact HEAD
+  `05e8cd7d1f404cb70c9d15f6435b62658e4be937`, **28/28 pull-request
+  workflows SUCCESS**, squash-merged as
+  `6749ec0e0c0d5f965d40d7ce82581b1ef2320a14`. Live register
+  `Observation` receipts now require even CPU32 function/PC identities with
+  PC at-or-after the function entry and reject literals on reference-only
+  observations. Public reconciled `Row` receipts validate source presence
+  and the consistency of status/write/width/literal/uncertainty fields, so a
+  caller cannot bypass live-source validation by manually constructing a
+  contradictory row. Source-safe GA-14, full extension build and real
+  two-Program Ghidra 12.1.4 all passed on the exact HEAD.
+
 **Scope/limits:** aligned/consistent source receipts, per-value source-quality
 composition and complete bounded inventories still do not prove execution,
 write acceptance, active SIMCR/MM, active VBR/ISR state, physical chip-select
