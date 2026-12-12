@@ -185,8 +185,10 @@ jobs:
               "CHECKSUM",
               "MAX_FILE_BYTES",
               "non-canonical",
+              "static HardwareFirmwareComparison.Snapshot decode(String encoded)",
           ]:
               assert token in codec, token
+          assert "public static HardwareFirmwareComparison.Snapshot decode(" not in codec
           export_method=ui.split(
               "private void exportFirmwareComparisonSnapshot()",1)[1].split(
               "private File chooseFirmwareSnapshot",1)[0]
