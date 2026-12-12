@@ -6,6 +6,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.LinkOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -72,6 +74,8 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             Path exportTarget=root.resolve("export-target.txt");
             Path exportRealParent=root.resolve("export-real-parent");
             Path exportParentLink=root.resolve("export-parent-link");
+            Path swapParent=root.resolve("swap-parent");
+            Path swappedParentOld=root.resolve("swap-parent-old");
 
             var leftSource=snapshot(
                 "/private/workstation/project/Firmware A",SHA_A,LANGUAGE,0x40ca);
@@ -214,6 +218,51 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
                     exportParentLink.resolve("through-parent-link.ghfs"),
                     leftSource,false),
                 "snapshot export must refuse a symlink final parent directory");
+
+            Files.createDirectory(swapParent);
+            Object originalParentKey=Files.readAttributes(
+                swapParent,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS)
+                .fileKey();
+            ok(originalParentKey!=null,
+                "test filesystem must expose parent fileKey for export fence");
+            var parentFence=HardwareFirmwareSnapshotFileIO.class
+                .getDeclaredMethod("requireStableExportParent",Path.class,Object.class);
+            parentFence.setAccessible(true);
+            parentFence.invoke(null,swapParent,originalParentKey);
+            Files.move(swapParent,swappedParentOld);
+            Files.createDirectory(swapParent);
+            boolean parentSwapRejected=false;
+            try {
+                parentFence.invoke(null,swapParent,originalParentKey);
+            } catch(java.lang.reflect.InvocationTargetException expected) {
+                parentSwapRejected=expected.getCause() instanceof IllegalArgumentException;
+            }
+            ok(parentSwapRejected,
+                "replaced export parent path must fail stable-file identity fence");
+
+            Path cleanupOwned=swappedParentOld.resolve("owned.tmp");
+            Files.writeString(cleanupOwned,"owned",StandardCharsets.US_ASCII);
+            Object ownedKey=Files.readAttributes(
+                cleanupOwned,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS)
+                .fileKey();
+            var cleanup=HardwareFirmwareSnapshotFileIO.class
+                .getDeclaredMethod("deleteIfSameFileKey",Path.class,Object.class);
+            cleanup.setAccessible(true);
+            cleanup.invoke(null,cleanupOwned,ownedKey);
+            ok(!Files.exists(cleanupOwned),
+                "cleanup may remove the exact inode created by this publication");
+
+            Path cleanupForeign=swappedParentOld.resolve("foreign.tmp");
+            Files.writeString(cleanupForeign,"first",StandardCharsets.US_ASCII);
+            Object oldKey=Files.readAttributes(
+                cleanupForeign,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS)
+                .fileKey();
+            Files.delete(cleanupForeign);
+            Files.writeString(cleanupForeign,"replacement",StandardCharsets.US_ASCII);
+            cleanup.invoke(null,cleanupForeign,oldKey);
+            ok(Files.readString(cleanupForeign,StandardCharsets.US_ASCII)
+                    .equals("replacement"),
+                "cleanup must not delete a replacement with a different fileKey");
 
             try(var entries=Files.list(root)) {
                 ok(entries.noneMatch(path->
