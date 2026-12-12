@@ -76,6 +76,7 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             Path exportParentLink=root.resolve("export-parent-link");
             Path swapParent=root.resolve("swap-parent");
             Path swappedParentOld=root.resolve("swap-parent-old");
+            Path readIdentityFile=root.resolve("read-identity.ghfs");
 
             var leftSource=snapshot(
                 "/private/workstation/project/Firmware A",SHA_A,LANGUAGE,0x40ca);
@@ -169,6 +170,55 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             Files.createSymbolicLink(symlink,leftFile.getFileName());
             rejected(()->HardwareFirmwareSnapshotFileIO.load(symlink),
                 "symlink to a valid portable snapshot must fail closed");
+
+            Files.writeString(readIdentityFile,
+                HardwareFirmwareSnapshotCodec.encode(leftSource),
+                StandardCharsets.US_ASCII);
+            BasicFileAttributes readIdentity=Files.readAttributes(
+                readIdentityFile,BasicFileAttributes.class,
+                LinkOption.NOFOLLOW_LINKS);
+            var readFence=HardwareFirmwareSnapshotFileIO.class
+                .getDeclaredMethod("requireStableSnapshotReadIdentity",
+                    Path.class,Object.class,
+                    java.nio.file.attribute.FileTime.class,long.class,
+                    java.nio.file.attribute.FileTime.class);
+            readFence.setAccessible(true);
+            readFence.invoke(null,readIdentityFile,readIdentity.fileKey(),
+                readIdentity.creationTime(),readIdentity.size(),
+                readIdentity.lastModifiedTime());
+
+            long createdMillis=readIdentity.creationTime().toMillis();
+            var wrongCreation=java.nio.file.attribute.FileTime.fromMillis(
+                createdMillis==Long.MIN_VALUE?createdMillis+1:createdMillis-1);
+            boolean creationMismatchRejected=false;
+            try {
+                readFence.invoke(null,readIdentityFile,readIdentity.fileKey(),
+                    wrongCreation,readIdentity.size(),
+                    readIdentity.lastModifiedTime());
+            } catch(java.lang.reflect.InvocationTargetException expected) {
+                creationMismatchRejected=
+                    expected.getCause() instanceof IllegalArgumentException;
+            }
+            ok(creationMismatchRejected,
+                "snapshot read identity must include creation time, not only fileKey/size/mtime");
+
+            byte[] sameLengthReplacement=Files.readAllBytes(readIdentityFile);
+            sameLengthReplacement[sameLengthReplacement.length-2]^=1;
+            Files.delete(readIdentityFile);
+            Files.write(readIdentityFile,sameLengthReplacement);
+            Files.setLastModifiedTime(
+                readIdentityFile,readIdentity.lastModifiedTime());
+            boolean replacementRejected=false;
+            try {
+                readFence.invoke(null,readIdentityFile,readIdentity.fileKey(),
+                    readIdentity.creationTime(),readIdentity.size(),
+                    readIdentity.lastModifiedTime());
+            } catch(java.lang.reflect.InvocationTargetException expected) {
+                replacementRejected=
+                    expected.getCause() instanceof IllegalArgumentException;
+            }
+            ok(replacementRejected,
+                "same-size same-mtime replacement must fail stable snapshot read identity");
 
             var hardlink=root.resolve("left-hardlink.ghfs");
             Files.createLink(hardlink,leftFile);
