@@ -7819,10 +7819,24 @@ authority.
   attempts before compilation; only that failed workflow was rerun on this
   unchanged HEAD and then passed full build/integration.
 
+- [PR #632](https://github.com/bogkom/GhidrAssist/pull/632), exact HEAD
+  `73549690a99f5cd5b1a2c3a375bacb8a45c76b8c`, **26/26 pull-request
+  workflows SUCCESS**, squash-merged as
+  `64f170dcda81f1cea33a55260478fc1257019dd9`. Sealed `Snapshot`
+  receipts now implement value-based `equals/hashCode` across every retained
+  receipt field. Consequently independently decoded copies of the same
+  canonical v2 bytes, and `Report` objects derived from those copies, compare
+  equal instead of depending on JVM object identity. Receipt equality remains
+  intentionally stricter than hardware-evidence equality: a live path-bearing
+  Snapshot and its privacy-redacted v2 representation are not equal receipts
+  even when `compare(...)` finds no hardware evidence delta. No new
+  path-bearing `toString()` surface was added.
+
 **Scope/limits:** the original executable SHA is import metadata, not a digest
 of the edited Ghidra Program database. Distinct executable SHA values are now
 a necessary but still insufficient condition for exact candidate
 classification; all existing completeness, multiplicity, alias, width and
-uncertainty fences remain in force. No delta proves execution, accepted writes,
+uncertainty fences remain in force. Snapshot value equality is receipt
+identity, not evidence authorship. No delta proves execution, accepted writes,
 active SIMCR/MM, VBR/ISR state, chip-select wiring or live hardware behavior.
 
