@@ -731,3 +731,17 @@ receipt directly to the comparator. Snapshot accessors remain public and
 read-only. SHA-256 is still transport/import identity, not authorship or runtime
 hardware proof.
 
+## Offline decode boundary
+
+Portable snapshot encoding remains public because the Hardware UI exports a
+detached `.ghfs` representation. Decoding is intentionally package-private.
+Production imports must pass through
+`HardwareFirmwareSnapshotFileIO.loadDetailed/load/compare`, which bind the
+bytes to one bounded no-follow read plus stable file identity before the codec
+is allowed to reconstruct a sealed Snapshot.
+
+This prevents callers outside `ghidrassist.hardware` from bypassing the
+FileIO transport receipt by feeding an arbitrary in-memory string directly to
+the codec. The codec still performs canonical version/checksum/schema
+validation, but that validation is transport structure rather than file
+identity or authorship proof.
