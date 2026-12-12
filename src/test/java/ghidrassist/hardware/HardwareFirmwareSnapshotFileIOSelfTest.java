@@ -109,6 +109,14 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             byte[] leftBefore=Files.readAllBytes(leftFile);
             byte[] rightBefore=Files.readAllBytes(rightFile);
             var pair=HardwareFirmwareSnapshotFileIO.compare(leftFile,rightFile);
+            var pairAgain=HardwareFirmwareSnapshotFileIO.compare(leftFile,rightFile);
+            ok(pair.equals(pairAgain) &&
+                    pair.hashCode()==pairAgain.hashCode() &&
+                    pair.left().equals(pairAgain.left()) &&
+                    pair.left().hashCode()==pairAgain.left().hashCode() &&
+                    pair.right().equals(pairAgain.right()) &&
+                    pair.right().hashCode()==pairAgain.right().hashCode(),
+                "independent reads of identical .ghfs inputs must yield equal transport receipts");
 
             ok(HardwareFirmwareSnapshotFileIO.Loaded.class.getConstructors().length==0 &&
                     java.util.Arrays.stream(
@@ -159,8 +167,10 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             var same=HardwareFirmwareSnapshotFileIO.compare(leftFile,leftFile);
             ok(!same.report().evidenceChanged(),
                 "comparing one canonical file with itself must be evidence-equal");
-            ok(same.left().transportSha256().equals(same.right().transportSha256()),
-                "same-file comparison must expose identical transport identities");
+            ok(same.left().transportSha256().equals(same.right().transportSha256()) &&
+                    same.left().equals(same.right()) &&
+                    same.left().hashCode()==same.right().hashCode(),
+                "same-file comparison must expose equal transport receipts");
 
             rejected(()->snapshot(
                     "/ignored",SHA_B,"68000:BE:32:MC68020",0x4848),
@@ -196,8 +206,10 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             Files.createLink(hardlink,leftFile);
             var hardLoaded=HardwareFirmwareSnapshotFileIO.loadDetailed(hardlink);
             ok(hardLoaded.transportSha256().equals(pair.left().transportSha256()) &&
-                    hardLoaded.byteCount()==pair.left().byteCount(),
-                "ordinary hard link to the same regular inode remains readable");
+                    hardLoaded.byteCount()==pair.left().byteCount() &&
+                    hardLoaded.equals(pair.left()) &&
+                    hardLoaded.hashCode()==pair.left().hashCode(),
+                "ordinary hard link to the same canonical bytes yields the same Loaded receipt");
 
             BasicFileAttributes stableReadAttributes=Files.readAttributes(
                 leftFile,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
