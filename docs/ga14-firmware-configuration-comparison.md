@@ -615,3 +615,23 @@ These are CPU32 static-source integrity checks only. They do not prove that a
 source instruction executes, that a write is accepted, or that any peripheral,
 SIMCR/MM, VBR/ISR or chip-select state is active.
 
+### Public delta classification/source-count receipt fence
+
+The public `HardwareFirmwareComparison.Delta` receipt now validates that its
+classification agrees with its retained source counts. Exact and ambiguous
+changes require at least one source on both sides; `SOURCE_ONLY_LEFT` requires
+a nonzero left count and zero right count, and `SOURCE_ONLY_RIGHT` requires the
+mirror image. `UNKNOWN_DUE_TO_INCOMPLETE_SOURCE` may still carry zero retained
+rows on either side because bounded incompleteness can be known even when no
+row survived the retained page.
+
+The synthetic `SOURCE_INVENTORY_STATUS` channel is restricted to the canonical
+`REGISTER_SOURCE_INVENTORY` identity and the incomplete-source UNKNOWN state.
+An `UNMODELED_REGISTER_SOURCE` can never claim
+`EXACT_CANDIDATE_CHANGE`, because exactness requires a modeled MC68332
+register definition.
+
+These checks harden report-receipt self-consistency only. They do not upgrade a
+source count into execution evidence, prove an accepted write, establish active
+MM/VBR/ISR/chip-select state, or authorize Review/Apply.
+

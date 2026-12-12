@@ -89,6 +89,52 @@ public final class HardwareFirmwareComparisonSelfTest {
         rejected(()->new HardwareFirmwareComparison.Report(
             base,same,false,0,0,0,0,1,1,List.of()),
             "public report cannot claim omitted deltas without a full display page");
+        rejected(()->new HardwareFirmwareComparison.Delta(
+                HardwareFirmwareComparison.Kind.PERIPHERAL_REGISTER,
+                "SIMCR@MC68332_MM_ALIAS","left","right",
+                HardwareFirmwareComparison.State.EXACT_CANDIDATE_CHANGE,0,1),
+            "exact delta requires retained sources on both sides");
+        rejected(()->new HardwareFirmwareComparison.Delta(
+                HardwareFirmwareComparison.Kind.PERIPHERAL_REGISTER,
+                "SIMCR@MC68332_MM_ALIAS","left","right",
+                HardwareFirmwareComparison.State.AMBIGUOUS_SOURCE_CHANGE,1,0),
+            "ambiguous delta requires retained sources on both sides");
+        rejected(()->new HardwareFirmwareComparison.Delta(
+                HardwareFirmwareComparison.Kind.PERIPHERAL_REGISTER,
+                "SIMCR@MC68332_MM_ALIAS","left","right",
+                HardwareFirmwareComparison.State.SOURCE_ONLY_LEFT,1,1),
+            "left-only delta cannot retain right-side sources");
+        rejected(()->new HardwareFirmwareComparison.Delta(
+                HardwareFirmwareComparison.Kind.PERIPHERAL_REGISTER,
+                "SIMCR@MC68332_MM_ALIAS","left","right",
+                HardwareFirmwareComparison.State.SOURCE_ONLY_RIGHT,1,1),
+            "right-only delta cannot retain left-side sources");
+        rejected(()->new HardwareFirmwareComparison.Delta(
+                HardwareFirmwareComparison.Kind.PERIPHERAL_REGISTER,
+                "SIMCR@MC68332_MM_ALIAS","left","right",
+                HardwareFirmwareComparison.State.SOURCE_ONLY_LEFT,0,0),
+            "source-only delta must retain its claimed source side");
+        ok(new HardwareFirmwareComparison.Delta(
+                HardwareFirmwareComparison.Kind.VBR_BASE,
+                "MOVEC_VBR_CANDIDATE_BASE","left","right",
+                HardwareFirmwareComparison.State.UNKNOWN_DUE_TO_INCOMPLETE_SOURCE,
+                0,0).leftSources()==0,
+            "incomplete-source delta may legitimately retain no bounded rows");
+        rejected(()->new HardwareFirmwareComparison.Delta(
+                HardwareFirmwareComparison.Kind.SOURCE_INVENTORY_STATUS,
+                "REGISTER_SOURCE_INVENTORY","left","right",
+                HardwareFirmwareComparison.State.AMBIGUOUS_SOURCE_CHANGE,1,1),
+            "source-inventory status delta must remain UNKNOWN");
+        rejected(()->new HardwareFirmwareComparison.Delta(
+                HardwareFirmwareComparison.Kind.SOURCE_INVENTORY_STATUS,
+                "NOT_THE_REGISTER_INVENTORY","left","right",
+                HardwareFirmwareComparison.State.UNKNOWN_DUE_TO_INCOMPLETE_SOURCE,0,0),
+            "source-inventory status delta requires canonical identity");
+        rejected(()->new HardwareFirmwareComparison.Delta(
+                HardwareFirmwareComparison.Kind.UNMODELED_REGISTER_SOURCE,
+                "LEGACY_REG@0xFF0000","left","right",
+                HardwareFirmwareComparison.State.EXACT_CANDIDATE_CHANGE,1,1),
+            "unmodeled register sources cannot claim exact candidate changes");
         var oneAmbiguous=new HardwareFirmwareComparison.Delta(
             HardwareFirmwareComparison.Kind.PERIPHERAL_REGISTER,
             "SIMCR@MC68332_MM_ALIAS","left","right",

@@ -123,6 +123,12 @@ jobs:
           assert "Contradictory reconciled source row" in startup_merge
           assert "definition.widthBits==widthBits" in comparator
           for token in [
+              "Delta source counts contradict classification",
+              "Invalid source-inventory status delta",
+              "Unmodeled register source cannot be an exact candidate change",
+          ]:
+              assert token in comparator, token
+          for token in [
               "MC68332_MM_ALIAS",
               "modeled?0L:o.address()",
               "addresses.equals(other.addresses)",
