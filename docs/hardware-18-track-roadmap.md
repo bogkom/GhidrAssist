@@ -7550,9 +7550,44 @@ or Review/Apply authority.
   the test and completed source-safe, full extension and real two-Program
   Ghidra 12.1.4 validation.
 
-**Scope/limits:** one aligned source does not prove execution, write
-acceptance, active SIMCR/MM, active VBR/ISR state, physical chip-select wiring
-or hardware behavior. Cross-version function/PC equality is still not
-required, so code relocation remains allowed. Portable snapshot checksums
-remain transport-integrity evidence rather than authorship proof.
+- [PR #602](https://github.com/bogkom/GhidrAssist/pull/602), exact final HEAD
+  `879d5d05abb545ee562691efe036fae039d67543`, **26/26 pull-request
+  workflows SUCCESS**, squash-merged as
+  `65a1bc7950269a581444862b86ed6f0f5c34082f`. Register/VBR semantic
+  equality now includes retained source multiplicity. A one-source snapshot
+  compared with two independent same-value source PCs is no longer silently
+  treated as unchanged; it produces one `AMBIGUOUS_SOURCE_CHANGE` with
+  actual left/right counts. One unrelated package-A build initially exhausted
+  Maven Central HTTP-429 retries before compilation; only that workflow was
+  rerun on the same HEAD and passed.
+- [PR #603](https://github.com/bogkom/GhidrAssist/pull/603), exact final HEAD
+  `621c9224d4e9d650e3b249704b90b91d29ad1dd1`, **26/26 pull-request
+  workflows SUCCESS**, squash-merged as
+  `72fb5f23c929fb9fcb468b7c6df9985216ab3b19`. Register and VBR
+  inventory incompleteness now takes precedence over observed equality.
+  Identical retained values cannot hide an incomplete bounded source scan, and
+  an empty incomplete register inventory emits an explicit
+  `SOURCE_INVENTORY_STATUS / REGISTER_SOURCE_INVENTORY` UNKNOWN row instead
+  of “no candidate configuration delta”. Several broad workflows were blocked
+  only by Maven Central HTTP-429 before compilation; each failed run was
+  selectively retried on this unchanged HEAD and all passed, including real
+  two-Program Ghidra 12.1.4.
+- [PR #604](https://github.com/bogkom/GhidrAssist/pull/604), exact final HEAD
+  `72c077e11a6f397d8c5777729bf50e2bfc394e18`, **26/26 pull-request
+  workflows SUCCESS**, squash-merged as
+  `6de6272769fe0f4af8aa794fb00a328d12ba78af`. Detached register rows
+  now reject a literal paired with `write=false`, and VBR rows with an
+  unknown table base require `uncertain=true`, matching the production
+  extraction path. Re-signed portable rows with recomputed checksums are
+  rejected for both contradictions. Reference-only register rows without a
+  literal and uncertain writes without a literal remain valid. One broad
+  ambiguity-gate build exhausted Maven Central HTTP-429 retries before
+  compilation; its selective rerun on the same SHA completed successfully.
+
+**Scope/limits:** aligned/consistent source receipts and complete bounded
+inventories still do not prove execution, write acceptance, active SIMCR/MM,
+active VBR/ISR state, physical chip-select wiring or hardware behavior.
+Cross-version function/PC equality is still not required, so code relocation
+remains allowed. Portable snapshot checksums remain transport-integrity
+evidence rather than authorship proof.
 
