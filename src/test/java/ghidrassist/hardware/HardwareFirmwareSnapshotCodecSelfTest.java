@@ -146,6 +146,39 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
         ok(encoded.equals(HardwareFirmwareSnapshotCodec.encode(reordered)),
             "canonical transport ignores caller collection insertion order");
 
+        String regRow="REG\t100\t120\t"+text("SIMCR")+
+            "\tfffa00\t40ca\t1\t0";
+        String vbrRow="VBR\t300\t320\t2000\t0";
+        String csRow="CS\t400\t420\tfff000\t1\t0\t"+
+            "CSBAR0=387c,CSOR0=7c30,CSPAR0=2f7f";
+        ok(encoded.contains(regRow) && encoded.contains(vbrRow) &&
+                encoded.contains(csRow),
+            "portable fixture must contain canonical even CPU32 source identities");
+        rejected(()->HardwareFirmwareSnapshotCodec.decode(signPayload(
+                payload(encoded).replace(regRow,
+                    regRow.replace("REG\t100\t120\t","REG\t101\t120\t")))),
+            "re-signed REG row cannot invent odd CPU32 function entry");
+        rejected(()->HardwareFirmwareSnapshotCodec.decode(signPayload(
+                payload(encoded).replace(regRow,
+                    regRow.replace("REG\t100\t120\t","REG\t100\t121\t")))),
+            "re-signed REG row cannot invent odd CPU32 instruction PC");
+        rejected(()->HardwareFirmwareSnapshotCodec.decode(signPayload(
+                payload(encoded).replace(vbrRow,
+                    "VBR\t301\t320\t2000\t0"))),
+            "re-signed VBR row cannot invent odd CPU32 function entry");
+        rejected(()->HardwareFirmwareSnapshotCodec.decode(signPayload(
+                payload(encoded).replace(vbrRow,
+                    "VBR\t300\t321\t2000\t0"))),
+            "re-signed VBR row cannot invent odd MOVEC instruction PC");
+        rejected(()->HardwareFirmwareSnapshotCodec.decode(signPayload(
+                payload(encoded).replace(csRow,
+                    csRow.replace("CS\t400\t420\t","CS\t401\t420\t")))),
+            "re-signed CS row cannot invent odd CPU32 function entry");
+        rejected(()->HardwareFirmwareSnapshotCodec.decode(signPayload(
+                payload(encoded).replace(csRow,
+                    csRow.replace("CS\t400\t420\t","CS\t400\t421\t")))),
+            "re-signed CS row cannot invent odd CPU32 source PC");
+
         String sypcrToken="\t"+text("SYPCR")+"\tfffa21\tac\t";
         ok(encoded.contains(sypcrToken),
             "fixture must contain canonical SYPCR portable row");
