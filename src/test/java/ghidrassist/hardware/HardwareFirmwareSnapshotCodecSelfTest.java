@@ -156,6 +156,15 @@ public final class HardwareFirmwareSnapshotCodecSelfTest {
             "portable fixture must contain canonical even CPU32 source identities");
         rejected(()->HardwareFirmwareSnapshotCodec.decode(signPayload(
                 payload(encoded).replace(regRow,
+                    regRow.replace("\t40ca\t1\t0","\t40ca\t0\t0")))),
+            "re-signed REG row cannot carry a literal while claiming no write");
+        rejected(()->HardwareFirmwareSnapshotCodec.decode(signPayload(
+                payload(encoded).replace(vbrRow,
+                    "VBR\t300\t320\t-\t0"))),
+            "re-signed VBR row cannot claim a known-clean source with unknown base");
+
+        rejected(()->HardwareFirmwareSnapshotCodec.decode(signPayload(
+                payload(encoded).replace(regRow,
                     regRow.replace("REG\t100\t120\t","REG\t101\t120\t")))),
             "re-signed REG row cannot invent odd CPU32 function entry");
         rejected(()->HardwareFirmwareSnapshotCodec.decode(signPayload(
