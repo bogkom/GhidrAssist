@@ -536,3 +536,20 @@ the same invariant after checksum recomputation.
 These are detached evidence-consistency checks only. They do not promote a
 literal/base into execution, accepted writes, active VBR/ISR state or any
 hardware behavior.
+
+## Post-acceptance source-quality composition fence
+
+Detached equality now preserves more than the final candidate value set.
+Register evidence tracks retained write/reference counts and the number of
+uncertain source rows. VBR evidence tracks uncertain rows and rows whose table
+base remains unknown. These quality counts participate in semantic equality
+and are shown in the evidence text.
+
+Therefore a reference-only register source and an unknown write at the same
+register/address are not equivalent, and changing one of two VBR sources from
+a known uncertain base to an unknown-base source remains visible even when the
+remaining base set and total source count are unchanged.
+
+This describes source-evidence quality only. More writes, fewer uncertain
+sources or a known base do not prove execution, accepted writes, active VBR,
+ISR activity or physical hardware state.

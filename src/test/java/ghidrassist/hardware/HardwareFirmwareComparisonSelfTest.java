@@ -196,6 +196,82 @@ public final class HardwareFirmwareComparisonSelfTest {
                 .equals("SYPCR@MC68332_MM_ALIAS"),
             "same canonical alias with exact differing byte literals remains exact source change");
 
+        var referenceVsUnknownWrite=HardwareFirmwareComparison.compare(
+            snap("/reference-reg",A,
+                List.of(new HardwareFirmwareComparison.RegisterObservation(
+                    0,0x160,"SIMCR",0xfffa00,null,false,false)),
+                true,0,List.of(),true,0),
+            snap("/unknown-write-reg",B,
+                List.of(new HardwareFirmwareComparison.RegisterObservation(
+                    0,0x260,"SIMCR",0xfffa00,null,true,false)),
+                true,0,List.of(),true,0));
+        ok(referenceVsUnknownWrite.ambiguousChanges()==1 &&
+            referenceVsUnknownWrite.deltas().size()==1 &&
+            referenceVsUnknownWrite.deltas().get(0).state()==
+                HardwareFirmwareComparison.State.AMBIGUOUS_SOURCE_CHANGE &&
+            referenceVsUnknownWrite.deltas().get(0).leftEvidence()
+                .contains("writes=0") &&
+            referenceVsUnknownWrite.deltas().get(0).rightEvidence()
+                .contains("writes=1"),
+            "reference-only versus unknown write remains visible source-quality evidence");
+
+        var uncertainRegisterComposition=HardwareFirmwareComparison.compare(
+            snap("/uncertain-reg-a",A,
+                List.of(
+                    new HardwareFirmwareComparison.RegisterObservation(
+                        0,0x160,"SIMCR",0xfffa00,0x40ca,true,true),
+                    new HardwareFirmwareComparison.RegisterObservation(
+                        0,0x168,"SIMCR",0xfffa00,0x40ca,true,false)),
+                true,0,List.of(),true,0),
+            snap("/uncertain-reg-b",B,
+                List.of(
+                    new HardwareFirmwareComparison.RegisterObservation(
+                        0,0x260,"SIMCR",0xfffa00,0x40ca,true,true),
+                    new HardwareFirmwareComparison.RegisterObservation(
+                        0,0x268,"SIMCR",0xfffa00,0x40ca,true,true)),
+                true,0,List.of(),true,0));
+        ok(uncertainRegisterComposition.ambiguousChanges()==1 &&
+            uncertainRegisterComposition.deltas().size()==1 &&
+            uncertainRegisterComposition.deltas().get(0).leftEvidence()
+                .contains("uncertain=1") &&
+            uncertainRegisterComposition.deltas().get(0).rightEvidence()
+                .contains("uncertain=2"),
+            "changed uncertain-register source composition cannot collapse to equality");
+
+        var uncertainVbrComposition=HardwareFirmwareComparison.compare(
+            snap("/uncertain-vbr-a",A,List.of(),true,0,
+                List.of(
+                    vbr(0x120,0x2000L,true),
+                    vbr(0x128,0x2000L,false)),true,0),
+            snap("/uncertain-vbr-b",B,List.of(),true,0,
+                List.of(
+                    vbr(0x220,0x2000L,true),
+                    vbr(0x228,0x2000L,true)),true,0));
+        ok(uncertainVbrComposition.ambiguousChanges()==1 &&
+            uncertainVbrComposition.deltas().size()==1 &&
+            uncertainVbrComposition.deltas().get(0).leftEvidence()
+                .contains("uncertain=1") &&
+            uncertainVbrComposition.deltas().get(0).rightEvidence()
+                .contains("uncertain=2"),
+            "changed uncertain-VBR source composition cannot collapse to equality");
+
+        var unknownBaseComposition=HardwareFirmwareComparison.compare(
+            snap("/unknown-base-a",A,List.of(),true,0,
+                List.of(
+                    vbr(0x120,0x2000L,true),
+                    vbr(0x128,null,true)),true,0),
+            snap("/unknown-base-b",B,List.of(),true,0,
+                List.of(
+                    vbr(0x220,0x2000L,true),
+                    vbr(0x228,0x2000L,true)),true,0));
+        ok(unknownBaseComposition.ambiguousChanges()==1 &&
+            unknownBaseComposition.deltas().size()==1 &&
+            unknownBaseComposition.deltas().get(0).leftEvidence()
+                .contains("unknown_base=1") &&
+            unknownBaseComposition.deltas().get(0).rightEvidence()
+                .contains("unknown_base=0"),
+            "unknown-base source composition remains visible even with same base set");
+
         var sameValueDifferentMultiplicity=HardwareFirmwareComparison.compare(
             snap("/same-value-count-a",A,
                 List.of(reg(0x160,"SYPCR",0xfffa21,0xac,false)),
