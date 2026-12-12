@@ -288,13 +288,15 @@ public final class HardwareFirmwareComparison {
         final boolean modeledMc68332Register;
         final TreeSet<Integer> words=new TreeSet<>();
         final TreeSet<Long> addresses=new TreeSet<>(Long::compareUnsigned);
-        int sources;
+        int sources,writes,uncertainSources;
         boolean unknown;
         RegisterEvidence(boolean modeledMc68332Register) {
             this.modeledMc68332Register=modeledMc68332Register;
         }
         void add(RegisterObservation o) {
             sources++;
+            if(o.write())writes++;
+            if(o.uncertain())uncertainSources++;
             addresses.add(o.address());
             if(!o.write() || o.literalWord()==null || o.uncertain())unknown=true;
             if(o.write() && o.literalWord()!=null)words.add(o.literalWord());
@@ -309,17 +311,23 @@ public final class HardwareFirmwareComparison {
         String display() {
             String aliases=addresses.stream().map(v->hex(v,6))
                 .reduce((a,b)->a+", "+b).orElse("NO_ADDRESS");
+            String quality=" [sources="+sources+", writes="+writes+
+                ", references="+(sources-writes)+
+                ", uncertain="+uncertainSources+"]";
             if(words.isEmpty())
-                return (unknown?"UNKNOWN":"NO_LITERAL")+" @ "+aliases+
+                return (unknown?"UNKNOWN":"NO_LITERAL")+" @ "+aliases+quality+
                     (modeledMc68332Register?"":" [UNMODELED_REGISTER]");
             String joined=words.stream().map(v->hex(v,4))
                 .reduce((a,b)->a+", "+b).orElse("UNKNOWN");
-            String value=(unknown?joined+" + UNKNOWN":joined)+" @ "+aliases;
+            String value=(unknown?joined+" + UNKNOWN":joined)+" @ "+aliases+
+                quality;
             return modeledMc68332Register?value:
                 value+" [UNMODELED_REGISTER]";
         }
         boolean semanticallyEquals(RegisterEvidence other) {
             return other!=null && sources==other.sources &&
+                writes==other.writes &&
+                uncertainSources==other.uncertainSources &&
                 words.equals(other.words) &&
                 addresses.equals(other.addresses) && unknown==other.unknown;
         }
@@ -327,10 +335,12 @@ public final class HardwareFirmwareComparison {
 
     private static final class VbrEvidence {
         final TreeSet<Long> bases=new TreeSet<>(Long::compareUnsigned);
-        int sources;
+        int sources,uncertainSources,unknownBaseSources;
         boolean unknown;
         void add(VbrObservation o) {
             sources++;
+            if(o.uncertain())uncertainSources++;
+            if(o.tableBase()==null)unknownBaseSources++;
             if(o.tableBase()==null || o.uncertain())unknown=true;
             if(o.tableBase()!=null)bases.add(o.tableBase());
         }
@@ -338,13 +348,18 @@ public final class HardwareFirmwareComparison {
             return complete && !unknown && sources==1 && bases.size()==1;
         }
         String display() {
-            if(bases.isEmpty())return unknown?"UNKNOWN":"NO_SOURCE";
+            String quality=" [sources="+sources+
+                ", uncertain="+uncertainSources+
+                ", unknown_base="+unknownBaseSources+"]";
+            if(bases.isEmpty())return (unknown?"UNKNOWN":"NO_SOURCE")+quality;
             String joined=bases.stream().map(v->hex(v,6))
                 .reduce((a,b)->a+", "+b).orElse("UNKNOWN");
-            return unknown?joined+" + UNKNOWN":joined;
+            return (unknown?joined+" + UNKNOWN":joined)+quality;
         }
         boolean semanticallyEquals(VbrEvidence other) {
             return other!=null && sources==other.sources &&
+                uncertainSources==other.uncertainSources &&
+                unknownBaseSources==other.unknownBaseSources &&
                 bases.equals(other.bases) && unknown==other.unknown;
         }
     }
