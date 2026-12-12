@@ -33,6 +33,7 @@ import java.util.regex.Pattern;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -1181,7 +1182,9 @@ public final class HardwareAnalysisTab extends JPanel {
         String name=selected.getName();
         if(!name.toLowerCase(java.util.Locale.ROOT).endsWith(".ghfs"))
             selected=new File(selected.getParentFile(),name+".ghfs");
-        if(selected.isFile() && JOptionPane.showConfirmDialog(this,
+        boolean replaceExisting=Files.exists(
+            selected.toPath(),LinkOption.NOFOLLOW_LINKS);
+        if(replaceExisting && JOptionPane.showConfirmDialog(this,
                 "Replace existing snapshot?\n"+selected.getAbsolutePath(),
                 "Confirm snapshot export",JOptionPane.YES_NO_OPTION)!=
                 JOptionPane.YES_OPTION)return;
@@ -1191,9 +1194,11 @@ public final class HardwareAnalysisTab extends JPanel {
             return;
         }
         try {
-            Files.writeString(selected.toPath(),encoded,StandardCharsets.UTF_8);
+            var receipt=ghidrassist.hardware.HardwareFirmwareSnapshotFileIO.save(
+                selected.toPath(),snapshot,replaceExisting);
             status.setText("Portable GA-14 snapshot saved: "+
                 shortSha(snapshot.executableSha256())+
+                "; transport "+shortSha(receipt.transportSha256())+
                 ". Checksum protects transport bytes, not source authenticity.");
         } catch(Exception error) {
             JOptionPane.showMessageDialog(this,

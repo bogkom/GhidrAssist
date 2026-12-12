@@ -4,13 +4,16 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
+import java.nio.channels.FileChannel;
 import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
@@ -18,14 +21,16 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Bounded local-file bridge for portable GA-14 snapshots.
  *
- * <p>This class has no Ghidra Program dependency and never writes input files.
- * It only reads canonical .ghfs bytes, delegates all evidence validation to
- * {@link HardwareFirmwareSnapshotCodec}, and invokes the existing read-only
- * comparator.</p>
+ * <p>This class has no Ghidra Program dependency and never mutates an input
+ * snapshot. It reads canonical .ghfs bytes, can publish a separately encoded
+ * snapshot through a bounded atomic/no-follow output path, delegates all
+ * evidence validation to {@link HardwareFirmwareSnapshotCodec}, and invokes
+ * the existing read-only comparator.</p>
  */
 public final class HardwareFirmwareSnapshotFileIO {
     private HardwareFirmwareSnapshotFileIO() {}
@@ -105,6 +110,124 @@ public final class HardwareFirmwareSnapshotFileIO {
                     "Ghidra project, operator or hardware state.\n\n"+
                 report.render();
         }
+    }
+
+    /**
+     * Atomically publish one canonical portable snapshot.
+     *
+     * <p>New destinations use an exclusive same-directory hard link from a
+     * fully written/fsynced temporary inode, so concurrent creation cannot be
+     * overwritten. Explicit replacement refuses symlink/non-regular
+     * destinations and requires an atomic same-filesystem move. This method
+     * never follows a final-component symlink.</p>
+     */
+    public static Loaded save(Path file,
+            HardwareFirmwareComparison.Snapshot snapshot,
+            boolean replaceExisting) throws IOException {
+        if(file==null || snapshot==null)
+            throw new IllegalArgumentException("Missing snapshot export input");
+        Path destination=file.toAbsolutePath().normalize();
+        Path parent=destination.getParent();
+        if(parent==null || destination.getFileName()==null)
+            throw new IllegalArgumentException("Snapshot export path has no parent");
+        BasicFileAttributes parentAttributes=Files.readAttributes(
+            parent,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+        if(!parentAttributes.isDirectory() || parentAttributes.isSymbolicLink())
+            throw new IllegalArgumentException(
+                "Snapshot export parent must be a non-symlink directory");
+
+        validateExportDestination(destination,replaceExisting);
+
+        String encoded=HardwareFirmwareSnapshotCodec.encode(snapshot);
+        byte[] bytes=encoded.getBytes(StandardCharsets.US_ASCII);
+        if(bytes.length<=0 ||
+                bytes.length>HardwareFirmwareSnapshotCodec.MAX_FILE_BYTES)
+            throw new IllegalArgumentException(
+                "Encoded snapshot exceeds portable transport bound");
+
+        Path temporary=null;
+        boolean published=false;
+        try {
+            for(int attempt=0;attempt<32 && temporary==null;attempt++) {
+                Path candidate=parent.resolve(
+                    "."+destination.getFileName()+".ghidrassist-"+
+                    UUID.randomUUID()+".tmp");
+                try(FileChannel channel=FileChannel.open(candidate,Set.of(
+                        StandardOpenOption.CREATE_NEW,
+                        StandardOpenOption.WRITE,
+                        LinkOption.NOFOLLOW_LINKS))) {
+                    temporary=candidate;
+                    ByteBuffer buffer=ByteBuffer.wrap(bytes);
+                    while(buffer.hasRemaining())channel.write(buffer);
+                    channel.force(true);
+                } catch(java.nio.file.FileAlreadyExistsException collision) {
+                    temporary=null;
+                }
+            }
+            if(temporary==null)
+                throw new IOException(
+                    "Could not allocate same-directory snapshot temp file");
+
+            BasicFileAttributes tempAttributes=Files.readAttributes(
+                temporary,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+            if(!tempAttributes.isRegularFile() || tempAttributes.isSymbolicLink() ||
+                    tempAttributes.fileKey()==null ||
+                    tempAttributes.size()!=bytes.length)
+                throw new IllegalArgumentException(
+                    "Snapshot temp file identity is not stable");
+
+            // Re-check immediately before publication. A race that creates a
+            // final symlink after this check is still safe: createLink refuses
+            // an existing path, while atomic move replaces the directory entry
+            // itself rather than following the symlink target.
+            validateExportDestination(destination,replaceExisting);
+            if(replaceExisting) {
+                try {
+                    Files.move(temporary,destination,
+                        StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING);
+                } catch(AtomicMoveNotSupportedException unsupported) {
+                    throw new IllegalArgumentException(
+                        "Snapshot replacement requires atomic same-filesystem move",
+                        unsupported);
+                }
+                temporary=null;
+            } else {
+                try {
+                    Files.createLink(destination,temporary);
+                } catch(UnsupportedOperationException unsupported) {
+                    throw new IllegalArgumentException(
+                        "Snapshot creation requires same-filesystem hard-link support",
+                        unsupported);
+                }
+                published=true;
+            }
+
+            Loaded loaded=loadDetailed(destination);
+            String expectedSha=sha256(bytes);
+            if(loaded.byteCount()!=bytes.length ||
+                    !expectedSha.equals(loaded.transportSha256()))
+                throw new IllegalStateException(
+                    "Published snapshot receipt does not match encoded bytes");
+            published=true;
+            return loaded;
+        } finally {
+            if(temporary!=null)Files.deleteIfExists(temporary);
+        }
+    }
+
+    private static void validateExportDestination(Path destination,
+            boolean replaceExisting) throws IOException {
+        if(!Files.exists(destination,LinkOption.NOFOLLOW_LINKS))
+            return;
+        BasicFileAttributes attributes=Files.readAttributes(
+            destination,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+        if(attributes.isSymbolicLink() || !attributes.isRegularFile())
+            throw new IllegalArgumentException(
+                "Snapshot export destination must be a regular non-symlink file");
+        if(!replaceExisting)
+            throw new IllegalArgumentException(
+                "Snapshot export destination already exists");
     }
 
     public static Loaded loadDetailed(Path file) throws IOException {

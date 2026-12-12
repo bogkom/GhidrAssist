@@ -48,7 +48,7 @@ public final class HardwareConfigurationEvidenceCsvSelfTest {
                 0xfffa00,"SIMCR",cfg,true,16,0x40ca,false),
             new HardwareStartupEvidenceMerge.Observation(0x2bc0,0x2bcc,
                 0xfffa4c,"CSBAR0",cfg,true,8,null,true),
-            new HardwareStartupEvidenceMerge.Observation(0x2bc0,0x2bdf,
+            new HardwareStartupEvidenceMerge.Observation(0x2bc0,0x2be0,
                 -1,"UNRESOLVED_ALIAS",cfg,true,0,null,true)));
         String unified=HardwareConfigurationEvidenceCsv.withUnifiedSources(
             csv,merged,true);
