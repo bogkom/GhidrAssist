@@ -35,32 +35,59 @@ public final class HardwareFirmwareSnapshotFileIO {
      * transport SHA-256 identifies the local .ghfs bytes that were read; it is
      * not a signature and does not authenticate firmware or hardware state.
      */
-    public record Loaded(
-            HardwareFirmwareComparison.Snapshot snapshot,
-            String transportSha256,int byteCount) {
-        public Loaded {
-            Objects.requireNonNull(snapshot,"snapshot");
+    public static final class Loaded {
+        private final HardwareFirmwareComparison.Snapshot snapshot;
+        private final String transportSha256;
+        private final int byteCount;
+
+        private Loaded(HardwareFirmwareComparison.Snapshot snapshot,
+                String transportSha256,int byteCount) {
+            this.snapshot=Objects.requireNonNull(snapshot,"snapshot");
             if(transportSha256==null ||
                     !transportSha256.matches("[0-9a-f]{64}") ||
                     byteCount<=0 ||
                     byteCount>HardwareFirmwareSnapshotCodec.MAX_FILE_BYTES)
                 throw new IllegalArgumentException(
                     "Invalid portable snapshot transport identity");
+            this.transportSha256=transportSha256;
+            this.byteCount=byteCount;
+        }
+
+        public HardwareFirmwareComparison.Snapshot snapshot() {
+            return snapshot;
+        }
+        public String transportSha256() {
+            return transportSha256;
+        }
+        public int byteCount() {
+            return byteCount;
         }
     }
 
-    public record Pair(
-            Loaded left,
-            Loaded right,
-            HardwareFirmwareComparison.Report report) {
-        public Pair {
-            Objects.requireNonNull(left,"left");
-            Objects.requireNonNull(right,"right");
-            Objects.requireNonNull(report,"report");
+    public static final class Pair {
+        private final Loaded left;
+        private final Loaded right;
+        private final HardwareFirmwareComparison.Report report;
+
+        private Pair(Loaded left,Loaded right,
+                HardwareFirmwareComparison.Report report) {
+            this.left=Objects.requireNonNull(left,"left");
+            this.right=Objects.requireNonNull(right,"right");
+            this.report=Objects.requireNonNull(report,"report");
             if(report.left()!=left.snapshot() ||
                     report.right()!=right.snapshot())
                 throw new IllegalArgumentException(
                     "Snapshot comparison result is not bound to loaded inputs");
+        }
+
+        public Loaded left() {
+            return left;
+        }
+        public Loaded right() {
+            return right;
+        }
+        public HardwareFirmwareComparison.Report report() {
+            return report;
         }
 
         /**
