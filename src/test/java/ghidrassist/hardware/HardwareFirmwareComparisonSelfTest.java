@@ -673,7 +673,9 @@ public final class HardwareFirmwareComparisonSelfTest {
                 sameShaRegister.deltas().get(0).state()==
                     HardwareFirmwareComparison.State.AMBIGUOUS_SOURCE_CHANGE &&
                 sameShaRegister.render().contains(
-                    "ambiguous analysis divergence, never an exact firmware candidate change"),
+                    "ambiguous analysis divergence, never an exact firmware candidate change") &&
+                sameShaRegister.render().contains(
+                    "source-only and incomplete-source states keep their more specific classifications"),
             "same executable SHA must downgrade exact register delta to analysis ambiguity");
 
         var sameShaVbr=HardwareFirmwareComparison.compare(
