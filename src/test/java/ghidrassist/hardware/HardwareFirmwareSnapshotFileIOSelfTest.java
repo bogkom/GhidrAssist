@@ -230,12 +230,12 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
                 .getDeclaredMethod("requireStableExportParent",Path.class,
                     Object.class,java.nio.file.attribute.FileTime.class);
             parentFence.setAccessible(true);
-            parentFence.invoke(null,swapParent,originalParentKey);
+            parentFence.invoke(null,swapParent,originalParentKey,originalParentCreation);
             Files.move(swapParent,swappedParentOld);
             Files.createDirectory(swapParent);
             boolean parentSwapRejected=false;
             try {
-                parentFence.invoke(null,swapParent,originalParentKey);
+                parentFence.invoke(null,swapParent,originalParentKey,originalParentCreation);
             } catch(java.lang.reflect.InvocationTargetException expected) {
                 parentSwapRejected=expected.getCause() instanceof IllegalArgumentException;
             }
