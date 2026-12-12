@@ -553,3 +553,26 @@ remaining base set and total source count are unchanged.
 This describes source-evidence quality only. More writes, fewer uncertain
 sources or a known base do not prove execution, accepted writes, active VBR,
 ISR activity or physical hardware state.
+
+## Post-acceptance per-value source-quality fence
+
+Detached equality now preserves **which retained value** owns each source and
+uncertainty contribution, not only the global source-quality totals.
+
+For modeled/unmodeled register evidence the comparator retains, per literal
+candidate, its source multiplicity and uncertain-source multiplicity. It also
+keeps reference-only and unknown-write quality separate. Therefore snapshots
+such as `A,A,B` versus `A,B,B`, or "A uncertain / B certain" versus
+"A certain / B uncertain", no longer collapse merely because the overall
+source count, value set and global uncertain count are equal.
+
+VBR comparison applies the same rule per retained table-base candidate. Moving
+one uncertain MOVEC source from base A to base B, or redistributing repeated
+same-base sources between A and B, remains a visible
+`AMBIGUOUS_SOURCE_CHANGE` even when the final base set and global counters
+match.
+
+This is source-provenance composition only. Per-value multiplicity or certainty
+does not establish execution, accepted writes, active VBR/ISR state, active MM
+mapping or hardware behavior.
+

@@ -272,6 +272,96 @@ public final class HardwareFirmwareComparisonSelfTest {
                 .contains("unknown_base=0"),
             "unknown-base source composition remains visible even with same base set");
 
+        var uncertaintyMovedBetweenRegisterLiterals=
+            HardwareFirmwareComparison.compare(
+                snap("/uncertain-literal-a",A,
+                    List.of(
+                        new HardwareFirmwareComparison.RegisterObservation(
+                            0,0x160,"SIMCR",0xfffa00,0x40ca,true,true),
+                        new HardwareFirmwareComparison.RegisterObservation(
+                            0,0x168,"SIMCR",0xfffa00,0x4848,true,false)),
+                    true,0,List.of(),true,0),
+                snap("/uncertain-literal-b",B,
+                    List.of(
+                        new HardwareFirmwareComparison.RegisterObservation(
+                            0,0x260,"SIMCR",0xfffa00,0x40ca,true,false),
+                        new HardwareFirmwareComparison.RegisterObservation(
+                            0,0x268,"SIMCR",0xfffa00,0x4848,true,true)),
+                    true,0,List.of(),true,0));
+        ok(uncertaintyMovedBetweenRegisterLiterals.ambiguousChanges()==1 &&
+            uncertaintyMovedBetweenRegisterLiterals.deltas().size()==1 &&
+            uncertaintyMovedBetweenRegisterLiterals.deltas().get(0)
+                .leftEvidence().contains("0x40CA:1/u1") &&
+            uncertaintyMovedBetweenRegisterLiterals.deltas().get(0)
+                .leftEvidence().contains("0x4848:1/u0") &&
+            uncertaintyMovedBetweenRegisterLiterals.deltas().get(0)
+                .rightEvidence().contains("0x40CA:1/u0") &&
+            uncertaintyMovedBetweenRegisterLiterals.deltas().get(0)
+                .rightEvidence().contains("0x4848:1/u1"),
+            "uncertainty moving between retained register literals must remain visible");
+
+        var registerMultiplicityRedistributed=
+            HardwareFirmwareComparison.compare(
+                snap("/literal-count-a",A,
+                    List.of(
+                        reg(0x160,"SIMCR",0xfffa00,0x40ca,false),
+                        reg(0x168,"SIMCR",0xfffa00,0x40ca,false),
+                        reg(0x170,"SIMCR",0xfffa00,0x4848,false)),
+                    true,0,List.of(),true,0),
+                snap("/literal-count-b",B,
+                    List.of(
+                        reg(0x260,"SIMCR",0xfffa00,0x40ca,false),
+                        reg(0x268,"SIMCR",0xfffa00,0x4848,false),
+                        reg(0x270,"SIMCR",0xfffa00,0x4848,false)),
+                    true,0,List.of(),true,0));
+        ok(registerMultiplicityRedistributed.ambiguousChanges()==1 &&
+            registerMultiplicityRedistributed.deltas().size()==1 &&
+            registerMultiplicityRedistributed.deltas().get(0)
+                .leftEvidence().contains("0x40CA:2/u0") &&
+            registerMultiplicityRedistributed.deltas().get(0)
+                .rightEvidence().contains("0x4848:2/u0"),
+            "same register value set with redistributed per-literal multiplicity cannot collapse to equality");
+
+        var uncertaintyMovedBetweenVbrBases=HardwareFirmwareComparison.compare(
+            snap("/vbr-quality-a",A,List.of(),true,0,
+                List.of(
+                    vbr(0x120,0x2000L,true),
+                    vbr(0x128,0x3000L,false)),true,0),
+            snap("/vbr-quality-b",B,List.of(),true,0,
+                List.of(
+                    vbr(0x220,0x2000L,false),
+                    vbr(0x228,0x3000L,true)),true,0));
+        ok(uncertaintyMovedBetweenVbrBases.ambiguousChanges()==1 &&
+            uncertaintyMovedBetweenVbrBases.deltas().size()==1 &&
+            uncertaintyMovedBetweenVbrBases.deltas().get(0)
+                .leftEvidence().contains("0x002000:1/u1") &&
+            uncertaintyMovedBetweenVbrBases.deltas().get(0)
+                .leftEvidence().contains("0x003000:1/u0") &&
+            uncertaintyMovedBetweenVbrBases.deltas().get(0)
+                .rightEvidence().contains("0x002000:1/u0") &&
+            uncertaintyMovedBetweenVbrBases.deltas().get(0)
+                .rightEvidence().contains("0x003000:1/u1"),
+            "uncertainty moving between retained VBR bases must remain visible");
+
+        var vbrMultiplicityRedistributed=HardwareFirmwareComparison.compare(
+            snap("/vbr-count-a",A,List.of(),true,0,
+                List.of(
+                    vbr(0x120,0x2000L,false),
+                    vbr(0x128,0x2000L,false),
+                    vbr(0x130,0x3000L,false)),true,0),
+            snap("/vbr-count-b",B,List.of(),true,0,
+                List.of(
+                    vbr(0x220,0x2000L,false),
+                    vbr(0x228,0x3000L,false),
+                    vbr(0x230,0x3000L,false)),true,0));
+        ok(vbrMultiplicityRedistributed.ambiguousChanges()==1 &&
+            vbrMultiplicityRedistributed.deltas().size()==1 &&
+            vbrMultiplicityRedistributed.deltas().get(0)
+                .leftEvidence().contains("0x002000:2/u0") &&
+            vbrMultiplicityRedistributed.deltas().get(0)
+                .rightEvidence().contains("0x003000:2/u0"),
+            "same VBR base set with redistributed per-base multiplicity cannot collapse to equality");
+
         var sameValueDifferentMultiplicity=HardwareFirmwareComparison.compare(
             snap("/same-value-count-a",A,
                 List.of(reg(0x160,"SYPCR",0xfffa21,0xac,false)),
