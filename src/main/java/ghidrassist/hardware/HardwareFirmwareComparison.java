@@ -202,11 +202,17 @@ public final class HardwareFirmwareComparison {
                     case UNKNOWN_DUE_TO_INCOMPLETE_SOURCE -> incomplete++;
                 }
             }
+            int total=exactCandidateChanges+ambiguousChanges+
+                leftOnly+rightOnly+incompleteSourceChanges;
             if(exact>exactCandidateChanges || ambiguous>ambiguousChanges ||
                     lonly>leftOnly || ronly>rightOnly ||
-                    incomplete>incompleteSourceChanges)
+                    incomplete>incompleteSourceChanges ||
+                    total!=deltas.size()+omittedDeltas ||
+                    omittedDeltas>0 && deltas.size()!=MAX_DELTA_ROWS ||
+                    sameOriginalExecutableSha!=
+                        left.executableSha256().equals(right.executableSha256()))
                 throw new IllegalArgumentException(
-                    "Displayed delta counts exceed total counts");
+                    "Contradictory comparison report receipt");
         }
 
         public boolean evidenceChanged() {
