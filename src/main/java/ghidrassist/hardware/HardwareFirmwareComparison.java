@@ -210,6 +210,39 @@ public final class HardwareFirmwareComparison {
         public long omittedChipSelectContexts() {
             return omittedChipSelectContexts;
         }
+
+        /**
+         * Exact detached-receipt equality, including transport-visible Program
+         * identity and analysis revision. This is intentionally stricter than
+         * compare(...), which ignores source relocation/path metadata when
+         * deciding whether hardware evidence changed.
+         */
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Snapshot snapshot))return false;
+            return modificationNumber==snapshot.modificationNumber &&
+                registerInventoryComplete==snapshot.registerInventoryComplete &&
+                omittedRegisterObservations==snapshot.omittedRegisterObservations &&
+                vbrInventoryComplete==snapshot.vbrInventoryComplete &&
+                omittedVbrObservations==snapshot.omittedVbrObservations &&
+                chipSelectInventoryComplete==snapshot.chipSelectInventoryComplete &&
+                omittedChipSelectContexts==snapshot.omittedChipSelectContexts &&
+                programPath.equals(snapshot.programPath) &&
+                executableSha256.equals(snapshot.executableSha256) &&
+                language.equals(snapshot.language) &&
+                profile.equals(snapshot.profile) &&
+                registers.equals(snapshot.registers) &&
+                vbr.equals(snapshot.vbr) &&
+                chipSelectContexts.equals(snapshot.chipSelectContexts);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(programPath,executableSha256,language,profile,
+                modificationNumber,registers,registerInventoryComplete,
+                omittedRegisterObservations,vbr,vbrInventoryComplete,
+                omittedVbrObservations,chipSelectContexts,
+                chipSelectInventoryComplete,omittedChipSelectContexts);
+        }
     }
 
     static Snapshot snapshot(String programPath,String executableSha256,
