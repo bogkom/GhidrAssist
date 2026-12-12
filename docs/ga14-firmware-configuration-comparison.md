@@ -553,3 +553,20 @@ remaining base set and total source count are unchanged.
 This describes source-evidence quality only. More writes, fewer uncertain
 sources or a known base do not prove execution, accepted writes, active VBR,
 ISR activity or physical hardware state.
+
+## Post-acceptance comparison-report receipt integrity
+
+The public `HardwareFirmwareComparison.Report` receipt is now self-validating.
+Its `sameOriginalExecutableSha` flag must match the two snapshot SHA values,
+the five classification totals must equal displayed rows plus `omittedDeltas`,
+and nonzero omitted rows are valid only when the bounded display page is
+actually full (`MAX_DELTA_ROWS`). Displayed state counts must remain covered
+by their corresponding total counters.
+
+This prevents a manually constructed report from claiming hidden exact or
+incomplete changes, omitted rows, or a forged same-SHA status that is not
+present in its retained delta evidence. Comparator-generated reports keep the
+same output schema and behavior.
+
+The receipt still represents static source comparison only; internal
+consistency does not prove execution or active hardware state.
