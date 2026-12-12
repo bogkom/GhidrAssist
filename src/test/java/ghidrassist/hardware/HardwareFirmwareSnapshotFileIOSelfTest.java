@@ -117,6 +117,22 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
                     pair.right().equals(pairAgain.right()) &&
                     pair.right().hashCode()==pairAgain.right().hashCode(),
                 "independent reads of identical .ghfs inputs must yield equal transport receipts");
+            var pairCtor=HardwareFirmwareSnapshotFileIO.Pair.class
+                .getDeclaredConstructor(
+                    HardwareFirmwareSnapshotFileIO.Loaded.class,
+                    HardwareFirmwareSnapshotFileIO.Loaded.class,
+                    HardwareFirmwareComparison.Report.class);
+            pairCtor.setAccessible(true);
+            boolean crossReadBindingRejected=false;
+            try {
+                pairCtor.newInstance(
+                    pairAgain.left(),pairAgain.right(),pair.report());
+            } catch(java.lang.reflect.InvocationTargetException expected) {
+                crossReadBindingRejected=
+                    expected.getCause() instanceof IllegalArgumentException;
+            }
+            ok(crossReadBindingRejected,
+                "value equality must not weaken Pair binding to the exact loaded Snapshot objects");
 
             ok(HardwareFirmwareSnapshotFileIO.Loaded.class.getConstructors().length==0 &&
                     java.util.Arrays.stream(
