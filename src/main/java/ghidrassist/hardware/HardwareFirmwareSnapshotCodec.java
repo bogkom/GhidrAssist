@@ -98,7 +98,7 @@ public final class HardwareFirmwareSnapshotCodec {
         return encoded;
     }
 
-    public static HardwareFirmwareComparison.Snapshot decode(String encoded) {
+    static HardwareFirmwareComparison.Snapshot decode(String encoded) {
         requireTransport(encoded);
         int checksumStart=encoded.lastIndexOf('\n',encoded.length()-2)+1;
         if(checksumStart<=0)
