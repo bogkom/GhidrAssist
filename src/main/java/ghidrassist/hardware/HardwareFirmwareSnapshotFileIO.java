@@ -280,6 +280,22 @@ public final class HardwareFirmwareSnapshotFileIO {
                 "Snapshot export destination already exists");
     }
 
+    private static void requireStableSnapshotReadIdentity(Path file,
+            Object expectedKey,FileTime expectedCreationTime,long expectedSize,
+            FileTime expectedModifiedTime) throws IOException {
+        BasicFileAttributes current=Files.readAttributes(
+            file,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+        if(!current.isRegularFile() || current.isSymbolicLink() ||
+                current.fileKey()==null || current.creationTime()==null ||
+                current.lastModifiedTime()==null ||
+                !expectedKey.equals(current.fileKey()) ||
+                !expectedCreationTime.equals(current.creationTime()) ||
+                expectedSize!=current.size() ||
+                !expectedModifiedTime.equals(current.lastModifiedTime()))
+            throw new IllegalArgumentException(
+                "Snapshot changed or was replaced during read");
+    }
+
     public static Loaded loadDetailed(Path file) throws IOException {
         if(file==null)
             throw new IllegalArgumentException("Missing snapshot path");
@@ -293,7 +309,8 @@ public final class HardwareFirmwareSnapshotFileIO {
             throw new IllegalArgumentException(
                 "Snapshot must be an existing non-symlink regular file");
         Object beforeKey=before.fileKey();
-        if(beforeKey==null)
+        FileTime beforeCreationTime=before.creationTime();
+        if(beforeKey==null || beforeCreationTime==null)
             throw new IllegalArgumentException(
                 "Snapshot filesystem cannot provide stable file identity");
 
@@ -320,15 +337,8 @@ public final class HardwareFirmwareSnapshotFileIO {
                     "Snapshot exceeds 32 MiB transport bound");
         }
 
-        BasicFileAttributes after=Files.readAttributes(
-            file,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
-        if(!after.isRegularFile() || after.isSymbolicLink() ||
-                after.fileKey()==null ||
-                !beforeKey.equals(after.fileKey()) ||
-                statedSize!=after.size() ||
-                !before.lastModifiedTime().equals(after.lastModifiedTime()))
-            throw new IllegalArgumentException(
-                "Snapshot changed or was replaced during read");
+        requireStableSnapshotReadIdentity(file,beforeKey,
+            beforeCreationTime,statedSize,before.lastModifiedTime());
 
         final String encoded;
         try {
