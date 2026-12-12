@@ -466,20 +466,6 @@ public final class HardwareFirmwareSnapshotFileIO {
             Files.delete(path);
     }
 
-    private static void validateExportDestination(Path destination,
-            boolean replaceExisting) throws IOException {
-        if(!Files.exists(destination,LinkOption.NOFOLLOW_LINKS))
-            return;
-        BasicFileAttributes attributes=Files.readAttributes(
-            destination,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
-        if(attributes.isSymbolicLink() || !attributes.isRegularFile())
-            throw new IllegalArgumentException(
-                "Snapshot export destination must be a regular non-symlink file");
-        if(!replaceExisting)
-            throw new IllegalArgumentException(
-                "Snapshot export destination already exists");
-    }
-
     public static Loaded loadDetailed(Path file) throws IOException {
         if(file==null)
             throw new IllegalArgumentException("Missing snapshot path");
