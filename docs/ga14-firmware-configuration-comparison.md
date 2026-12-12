@@ -447,3 +447,22 @@ ambiguous because the source mapping changed at the same time.
 This fence does not decide which SIM map is active. It specifically prevents
 the detached comparator from turning an unknown MM mapping transition into
 either false equality or an exact physical chip-select change.
+
+## Post-acceptance single-source exactness fence
+
+`EXACT_CANDIDATE_CHANGE` now requires exactly one retained non-uncertain
+source observation on each firmware side for modeled register and VBR
+comparisons. Previously, several independent source PCs carrying the same
+literal/base collapsed to one value set and could still satisfy the exactness
+predicate.
+
+Multiple same-value register writes or multiple same-base MOVEC-to-VBR sources
+remain visible source evidence but are classified as
+`AMBIGUOUS_SOURCE_CHANGE` whenever the compared candidate differs. This does
+not require function/PC equality across firmware versions and therefore still
+allows code relocation; it only prevents source multiplicity from being
+silently discarded when claiming exactness.
+
+This remains static source comparison only. One retained source per side does
+not prove execution, accepted writes, active VBR, ISR state, active MM mapping
+or hardware behavior.
