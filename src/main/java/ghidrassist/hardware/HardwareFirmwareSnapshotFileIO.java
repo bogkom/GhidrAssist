@@ -3,15 +3,21 @@ package ghidrassist.hardware;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
+import java.nio.channels.Channels;
+import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Bounded local-file bridge for portable GA-14 snapshots.
@@ -75,11 +81,20 @@ public final class HardwareFirmwareSnapshotFileIO {
     }
 
     public static Loaded loadDetailed(Path file) throws IOException {
-        if(file==null || !Files.isRegularFile(file))
-            throw new IllegalArgumentException(
-                "Snapshot must be an existing local regular file");
+        if(file==null)
+            throw new IllegalArgumentException("Missing snapshot path");
 
-        long statedSize=Files.size(file);
+        BasicFileAttributes before=Files.readAttributes(
+            file,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+        if(!before.isRegularFile() || before.isSymbolicLink())
+            throw new IllegalArgumentException(
+                "Snapshot must be an existing non-symlink regular file");
+        Object beforeKey=before.fileKey();
+        if(beforeKey==null)
+            throw new IllegalArgumentException(
+                "Snapshot filesystem cannot provide stable file identity");
+
+        long statedSize=before.size();
         if(statedSize<=0)
             throw new IllegalArgumentException("Snapshot file is empty");
         if(statedSize>HardwareFirmwareSnapshotCodec.MAX_FILE_BYTES)
@@ -87,7 +102,13 @@ public final class HardwareFirmwareSnapshotFileIO {
                 "Snapshot exceeds 32 MiB transport bound");
 
         byte[] bytes;
-        try(InputStream input=Files.newInputStream(file)) {
+        Set<java.nio.file.OpenOption> options=Set.of(
+            StandardOpenOption.READ,LinkOption.NOFOLLOW_LINKS);
+        try(SeekableByteChannel channel=Files.newByteChannel(file,options);
+                InputStream input=Channels.newInputStream(channel)) {
+            if(channel.size()!=statedSize)
+                throw new IllegalArgumentException(
+                    "Snapshot changed before bounded read");
             bytes=input.readNBytes(
                 HardwareFirmwareSnapshotCodec.MAX_FILE_BYTES+1);
             if(bytes.length>HardwareFirmwareSnapshotCodec.MAX_FILE_BYTES ||
@@ -95,6 +116,16 @@ public final class HardwareFirmwareSnapshotFileIO {
                 throw new IllegalArgumentException(
                     "Snapshot exceeds 32 MiB transport bound");
         }
+
+        BasicFileAttributes after=Files.readAttributes(
+            file,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+        if(!after.isRegularFile() || after.isSymbolicLink() ||
+                after.fileKey()==null ||
+                !beforeKey.equals(after.fileKey()) ||
+                statedSize!=after.size() ||
+                !before.lastModifiedTime().equals(after.lastModifiedTime()))
+            throw new IllegalArgumentException(
+                "Snapshot changed or was replaced during read");
 
         final String encoded;
         try {
