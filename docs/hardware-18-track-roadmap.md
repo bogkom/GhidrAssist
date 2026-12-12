@@ -7726,11 +7726,35 @@ runtime hardware claims or Review/Apply authority.
   test/refactor defects (reusable fileKey-only cleanup and incomplete helper
   call-site updates); neither candidate was merged.
 
-**Scope/limits:** these checks strengthen report self-consistency, local
-snapshot byte/path identity and GitHub-Actions dependency-throttle resilience
-only. SHA-256 remains transport integrity rather than authorship proof. The
-export parent fence detects pathname identity replacement but does not claim
-portable POSIX dir-fd anchoring. No source receipt proves execution, accepted
-writes, active SIMCR/MM, VBR/ISR state, chip-select wiring, physical pin state
-or live hardware behavior, and no new path bypasses Review/Apply/Undo
-authorization.
+- [PR #622](https://github.com/bogkom/GhidrAssist/pull/622), exact HEAD
+  `7d46616fb31a3539993d95298834285d058f0446`, **26/26 pull-request
+  workflows SUCCESS**, squash-merged as
+  `840493b7fb744162ea8917daf37e538ae7da85d3`. Hardened offline
+  `.ghfs` reads now bind the bounded no-follow read to
+  `fileKey + creationTime + size + lastModifiedTime` rather than
+  `fileKey + size + lastModifiedTime` alone, aligning consume-side identity
+  with the inode/fileKey-reuse lesson already enforced on export cleanup.
+  A deterministic Java regression proves that creation-time mismatch fails
+  closed even when the remaining identity fields agree. One unrelated
+  GA-02/03 real-Ghidra job exhausted all five bounded Maven Central HTTP-429
+  retries before compilation; only that failed job was rerun on the same SHA
+  and then passed, yielding final 26/26 exact-head CI.
+- [PR #623](https://github.com/bogkom/GhidrAssist/pull/623), exact HEAD
+  `3ae8d5b6eae021b0ba1710b414a9aaed2766c4af`, **26/26 pull-request
+  workflows SUCCESS**, squash-merged as
+  `b0cddd3dfee7189f4f3c51f9f4513c64a7533e1f`. The public
+  `HardwareFirmwareComparison.Report` remains readable through the same
+  accessors/render contract but can now be constructed only inside the
+  comparator. Callers can no longer wrap arbitrary manually created deltas in
+  a self-consistent-looking report whose counters happen to add up but whose
+  rows do not derive from the retained left/right snapshots. The source-safe
+  GA-14 regression, full extension build and real two-Program Ghidra 12.1.4
+  comparison all passed on the exact HEAD.
+
+**Scope/limits:** these checks strengthen report construction integrity and
+local snapshot byte/path identity only. SHA-256 remains transport integrity
+rather than authorship proof. The export parent fence detects pathname identity
+replacement but does not claim portable POSIX dir-fd anchoring. No source
+receipt proves execution, accepted writes, active SIMCR/MM, VBR/ISR state,
+chip-select wiring, physical pin state or live hardware behavior, and no new
+path bypasses Review/Apply/Undo authorization.
