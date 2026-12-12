@@ -368,6 +368,31 @@ public final class HardwareFirmwareComparisonSelfTest {
             bounded.render().contains("BOUNDED DISPLAY"),
             "large unmodeled diff remains ambiguous and bounded with explicit omitted count");
 
+        rejected(()->new HardwareFirmwareComparison.RegisterObservation(
+            0x101,0x120,"SYPCR",0xfffa21,0xac,true,false),
+            "odd CPU32 register-source function entry rejected");
+        rejected(()->new HardwareFirmwareComparison.RegisterObservation(
+            0x100,0x121,"SYPCR",0xfffa21,0xac,true,false),
+            "odd CPU32 register-source instruction PC rejected");
+        ok(new HardwareFirmwareComparison.RegisterObservation(
+                0x100,0x120,"SYPCR",0xfffa21,0xac,true,false)
+                .address()==0xfffa21L,
+            "odd byte-register MMIO address remains valid; only source identity is aligned");
+        rejected(()->new HardwareFirmwareComparison.VbrObservation(
+            0x301,0x320,0x2000L,false),
+            "odd CPU32 VBR-source function entry rejected");
+        rejected(()->new HardwareFirmwareComparison.VbrObservation(
+            0x300,0x321,0x2000L,false),
+            "odd CPU32 MOVEC source PC rejected");
+        rejected(()->new HardwareFirmwareComparison.ChipSelectContext(
+            0x401,0x420,0xfff000L,
+            java.util.Map.of("CSBAR0",0x387c),1,false),
+            "odd CPU32 chip-select source function entry rejected");
+        rejected(()->new HardwareFirmwareComparison.ChipSelectContext(
+            0x400,0x421,0xfff000L,
+            java.util.Map.of("CSBAR0",0x387c),1,false),
+            "odd CPU32 chip-select source PC rejected");
+
         rejected(()->new HardwareFirmwareComparison.Snapshot(
             "/x","not-a-sha",LANG,"MC68332",0,List.of(),true,0,
             List.of(),true,0),
