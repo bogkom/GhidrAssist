@@ -68,6 +68,18 @@ public final class HardwareFirmwareSnapshotFileIO {
         public int byteCount() {
             return byteCount;
         }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Loaded loaded))return false;
+            return byteCount==loaded.byteCount &&
+                snapshot.equals(loaded.snapshot) &&
+                transportSha256.equals(loaded.transportSha256);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(snapshot,transportSha256,byteCount);
+        }
     }
 
     public static final class Pair {
@@ -94,6 +106,18 @@ public final class HardwareFirmwareSnapshotFileIO {
         }
         public HardwareFirmwareComparison.Report report() {
             return report;
+        }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Pair pair))return false;
+            return left.equals(pair.left) &&
+                right.equals(pair.right) &&
+                report.equals(pair.report);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(left,right,report);
         }
 
         /**

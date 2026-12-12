@@ -789,3 +789,18 @@ not equal to its privacy-redacted v2 portable snapshot, even though
 `Snapshot.toString()` surface is added, so this change does not create a new
 path-bearing logging representation.
 
+### Portable FileIO receipt equality
+
+The sealed FileIO read surfaces now extend the same value contract through the
+transport boundary. Two independent `loadDetailed()` calls over identical
+canonical bytes produce equal `Loaded` receipts with matching hash codes, and
+two independent `compare()` calls over the same pair of `.ghfs` inputs
+produce equal `Pair` receipts. Equality covers the decoded sealed Snapshot,
+transport SHA-256 and byte count for `Loaded`, and both Loaded receipts plus
+the sealed comparison Report for `Pair`.
+
+This does not weaken provenance binding. The private `Pair` constructor still
+requires its Report to reference the exact Snapshot objects held by the two
+Loaded inputs; value-equivalent Snapshots from a different read cannot be
+substituted. No path field or `toString()` surface is added to either transport
+receipt.
