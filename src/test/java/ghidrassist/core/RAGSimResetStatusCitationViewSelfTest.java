@@ -35,7 +35,7 @@ public final class RAGSimResetStatusCitationViewSelfTest {
             "D.2.5 SIMTRE - System Integration Test Register";
     }
     private static Map<Integer,RAGIndexedPdfPageEvidence.Page> pages(){
-        return Map.of(221,new RAGIndexedPdfPageEvidence.Page(
+        return Map.of(221,evidencePage(
             221,page(),HardwareBitfieldSourceLedger.MC68332_PUBLIC_PDF_SHA256,
             "/isolated/MC68332UM.pdf","isolated",1));
     }
@@ -62,7 +62,7 @@ public final class RAGSimResetStatusCitationViewSelfTest {
         denied(()->RAGSimResetStatusCitationView.render(
             "MC68332","MC68332UM.pdf","invented",pages()),
             "unreviewed RSR field refused");
-        var forged=Map.of(221,new RAGIndexedPdfPageEvidence.Page(
+        var forged=Map.of(221,evidencePage(
             221,page(),"0".repeat(64),"/isolated/MC68332UM.pdf","isolated",1));
         denied(()->RAGSimResetStatusCitationView.render(
             "MC68332","MC68332UM.pdf",null,forged),
