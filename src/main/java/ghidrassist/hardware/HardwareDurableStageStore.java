@@ -6,6 +6,7 @@ import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.FileTime;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -84,17 +85,41 @@ public final class HardwareDurableStageStore {
      * recomputing a report. This is a local filesystem safety check, not
      * authentication against concurrent hostile directory owners.
      */
-    private static void checkDestination(Path target)throws IOException {
+    private record DestinationIdentity(Object fileKey,FileTime creationTime,
+            FileTime lastModifiedTime,long size) {}
+
+    private static DestinationIdentity captureDestination(Path target)
+            throws IOException {
         BasicFileAttributes attrs;
         try {
             attrs=Files.readAttributes(target,BasicFileAttributes.class,
                 NOFOLLOW_LINKS);
         }catch(NoSuchFileException absent) {
-            return;
+            return null;
         }
-        if(!attrs.isRegularFile())
+        if(!attrs.isRegularFile() || attrs.isSymbolicLink())
             throw new IOException("Refusing non-regular checkpoint destination");
         rejectSharedWriter(target);
+        if(attrs.fileKey()==null || attrs.creationTime()==null ||
+                attrs.lastModifiedTime()==null || attrs.size()<0)
+            throw new IOException(
+                "Checkpoint replacement target has no stable file identity");
+        return new DestinationIdentity(attrs.fileKey(),attrs.creationTime(),
+            attrs.lastModifiedTime(),attrs.size());
+    }
+
+    private static void requireSameDestination(Path target,
+            DestinationIdentity expected) throws IOException {
+        DestinationIdentity current=captureDestination(target);
+        if(expected==null) {
+            if(current!=null)
+                throw new IOException(
+                    "Checkpoint destination appeared during publication");
+            return;
+        }
+        if(current==null || !expected.equals(current))
+            throw new IOException(
+                "Checkpoint destination changed during publication");
     }
     /** Exact byte prefix shared by the writer and the strict reader. */
     private static void writePrefix(DataOutputStream out,Key key)
@@ -111,12 +136,23 @@ public final class HardwareDurableStageStore {
 
     public static void save(Path directory,Key key,byte[] stage)
             throws IOException{
+        save(directory,key,stage,null);
+    }
+
+    /**
+     * Package-private deterministic race hook for the isolated regression.
+     * Production callers use the public overload above. The hook runs only
+     * after the complete temp file is fsynced and before the final
+     * destination-identity check; it grants no replacement authority.
+     */
+    static void save(Path directory,Key key,byte[] stage,Runnable beforePublish)
+            throws IOException{
         checkDirectory(directory);
         if(key==null || stage==null || stage.length==0 ||
                 stage.length>MAX_PAYLOAD_BYTES)
             throw new IllegalArgumentException("Invalid complete-stage payload");
         Path target=checkpointPath(directory,key);
-        checkDestination(target);
+        DestinationIdentity originalDestination=captureDestination(target);
         ByteArrayOutputStream body=new ByteArrayOutputStream();
         try(DataOutputStream out=new DataOutputStream(body)){
             writePrefix(out,key);
@@ -146,10 +182,13 @@ public final class HardwareDurableStageStore {
                 output.write(sha(headerAndBody));
                 channel.force(true);
             }
-            // Recheck the local publication boundary after the potentially
-            // slow write. Do not silently relax the original safety policy.
+            if(beforePublish!=null)beforePublish.run();
+            // The publication permission is bound to the exact destination
+            // state seen before the slow temp write. A new foreign file may
+            // not be silently overwritten, and replacement authority applies
+            // only to the same stable regular file identity.
             checkDirectory(directory);
-            checkDestination(target);
+            requireSameDestination(target,originalDestination);
             Files.move(temp,target,StandardCopyOption.ATOMIC_MOVE,
                 StandardCopyOption.REPLACE_EXISTING);
         }finally{
