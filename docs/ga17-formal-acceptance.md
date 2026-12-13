@@ -222,11 +222,13 @@ HTTP 429 attempts before any product compilation. One run also showed an
 unrelated JitPack 401 after Maven Central throttling, which made a transient
 dependency event look like a mixed non-transient authentication failure.
 
-GA-17 now keeps dependency resolution inside Maven Central: the normal
-`mavenCentral()` endpoint is followed only by the official alternate Central
-hostname `https://repo1.maven.org/maven2`. The unrelated JitPack fallback is
-removed, so a Central throttle cannot be converted into a JitPack auth 401 while
-the alternate Central CDN can satisfy the same pinned coordinates. Pull-request `buildExtension` runs are deterministically
+GA-17 now keeps dependency resolution inside Maven Central but uses the
+official `https://repo1.maven.org/maven2` endpoint directly. Testing showed
+that Gradle treats HTTP 429 from an earlier repository as a terminal resolution
+failure instead of consulting a later repository, so an ordered Central
+"fallback" did not provide the intended protection. The unrelated JitPack
+resolver remains removed, preventing a Central throttle from being converted
+into a JitPack auth 401. Pull-request `buildExtension` runs are deterministically
 spread across 0–180 seconds; adjacent GitHub run IDs advance by 73 modulo 181
 instead of landing a few seconds apart. Retry backoff remains separately bounded to five attempts. It activates for
 pure dependency HTTP 429 resolution failures and for one additional observed
@@ -238,7 +240,7 @@ retried. Compiler/test/configuration failures, 4xx authentication/authorization
 errors, TLS failures and wrapper-policy violations still fail immediately.
 
 The no-network GA-17 self-test freezes adjacent-run stagger receipts, the
-official-Maven-Central-endpoints-only resolver policy, recovery/persistence for the repository-wide
+direct-repo1-Maven-Central resolver policy, recovery/persistence for the repository-wide
 mass-miss case, and a negative mass-miss+compile case, while retaining all
 existing mixed-failure controls. This change reduces CI request bursts only; it does not
 weaken exact Ghidra 12.1.4 archive pinning, Java25 build requirements or any
