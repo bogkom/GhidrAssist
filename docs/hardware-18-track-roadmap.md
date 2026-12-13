@@ -8109,3 +8109,41 @@ binding receipt; it is not Program authentication, durable provenance, an
 executed indirect JSR/direct CALL edge, active SIMCR/MM, selected VBR/ISR,
 physical mapping or Review/Apply authority. Existing exact Program revision,
 generation and stage-epoch publication fences remain authoritative.
+
+## POST-ACCEPTANCE CHECKPOINT — GA-10/16 sealed derived RAG evidence (2026-12-13)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint hardens in-process
+construction integrity for derived RAG provenance/page objects; it does not
+turn index metadata into current-file, publisher, MCU or hardware-state
+authentication.
+
+- [PR #646](https://github.com/bogkom/GhidrAssist/pull/646), exact final HEAD
+  `11e77c333a39dd1bde2d9d45745e78c3117b3b05`, **9/9 pull-request
+  workflows SUCCESS**, squash-merged as
+  `5dd4f48eee6f350951025ce35f159cd15cb8cd66`. `RAGSourceProvenance.Assessment`
+  is now an immutable public read class with a private constructor and can be
+  issued only by `RAGSourceProvenance.inspect(...)`. `RAGIndexedPdfPageEvidence.Page`
+  likewise has a private constructor; its raw-chunk `join(...)` factory is
+  package-local so derived pages are assembled inside `ghidrassist.core` by
+  the same path used by `RAGEngine`. The raw `Chunk` DTO remains public and
+  explicitly untrusted. Public accessors plus record-style equality/hash and
+  citation rendering remain intact.
+
+  Reflection regressions require no public constructors for both derived
+  result types and require `join(...)` to remain non-public. All GA-10/16
+  citation fixtures now construct pages through the package-local join,
+  including malformed/legacy digest, path and library cases. RAG source
+  digest/integrity, official MC68332UM PDF/folio verification, physical/
+  printed-page sequence, sourced bitfield tests, profile audits and the full
+  Java25/Ghidra 12.1.4 extension build with real-Ghidra regressions all
+  passed on the exact final HEAD.
+
+**Scope/limits:** sealing derived constructors prevents external in-process
+code from directly minting an `OFFICIAL_MC68332UM_SHA256_AT_INDEX` assessment
+or a ready-made indexed `Page` without the intended inspection/join path.
+It does not make consistent raw index rows authentic. Index SHA/path/library
+metadata remains index-time evidence only; opening a local PDF still requires
+`RAGSourceProvenance.requireCurrentPdf`, and reviewed publisher/folio/excerpt
+witnesses remain separate requirements. No RAG object proves firmware
+execution, MCU selection, active SIMCR/MM/VBR/ISR, physical pin state or
+Review/Apply authority.
