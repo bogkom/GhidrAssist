@@ -71,9 +71,9 @@ public final class RAGSimPortCitationViewSelfTest {
     private static Map<Integer,RAGIndexedPdfPageEvidence.Page> pages(){
         String sha=HardwareBitfieldSourceLedger.MC68332_PUBLIC_PDF_SHA256;
         return Map.of(
-            222,new RAGIndexedPdfPageEvidence.Page(
+            222,evidencePage(
                 222,e(),sha,"/isolated/MC68332UM.pdf","isolated",1),
-            223,new RAGIndexedPdfPageEvidence.Page(
+            223,evidencePage(
                 223,f(),sha,"/isolated/MC68332UM.pdf","isolated",1));
     }
     public static void main(String[] args){
@@ -107,7 +107,7 @@ public final class RAGSimPortCitationViewSelfTest {
             !ddre.contains("ASSIGNMENT_INDEXED_EXCERPT_SHA256"),
             "DDRE field uses register-level prose, not invented per-bit excerpt");
         var incomplete=Map.of(
-            222,new RAGIndexedPdfPageEvidence.Page(
+            222,evidencePage(
                 222,e().replace("This register can be read or written at any time.",
                     "Different terminal sentence."),
                 HardwareBitfieldSourceLedger.MC68332_PUBLIC_PDF_SHA256,
@@ -126,18 +126,18 @@ public final class RAGSimPortCitationViewSelfTest {
             "MC68332","MC68332UM.pdf","PEPAR","invented",pages()),
             "unreviewed port field refused");
         var forged=Map.of(
-            222,new RAGIndexedPdfPageEvidence.Page(
+            222,evidencePage(
                 222,e(),"0".repeat(64),"/isolated/MC68332UM.pdf","isolated",1),
-            223,new RAGIndexedPdfPageEvidence.Page(
+            223,evidencePage(
                 223,f(),"0".repeat(64),"/isolated/MC68332UM.pdf","isolated",1));
         denied(()->RAGSimPortCitationView.render(
             "MC68332","MC68332UM.pdf","PEPAR",null,forged),
             "nonpublisher indexed digest refused");
         var mismatched=Map.of(
-            222,new RAGIndexedPdfPageEvidence.Page(
+            222,evidencePage(
                 222,e(),HardwareBitfieldSourceLedger.MC68332_PUBLIC_PDF_SHA256,
                 "/isolated/A.pdf","isolated",1),
-            223,new RAGIndexedPdfPageEvidence.Page(
+            223,evidencePage(
                 223,f(),HardwareBitfieldSourceLedger.MC68332_PUBLIC_PDF_SHA256,
                 "/isolated/B.pdf","isolated",1));
         denied(()->RAGSimPortCitationView.render(
