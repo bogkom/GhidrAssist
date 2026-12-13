@@ -1,5 +1,7 @@
 package ghidrassist.hardware;
 
+import java.lang.reflect.Modifier;
+import java.util.Arrays;
 import java.util.List;
 
 /** Standalone regression for read-only MMIO access inventory (GA-09). */
@@ -10,6 +12,19 @@ public final class HardwareMmioExplorerSelfTest {
     }
 
     public static void main(String[] args) {
+        check(HardwareMmioExplorer.Row.class.getConstructors().length==0 &&
+                Arrays.stream(HardwareMmioExplorer.Row.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived MMIO Row cannot be publicly constructed");
+        check(HardwareMmioExplorer.Page.class.getConstructors().length==0 &&
+                Arrays.stream(HardwareMmioExplorer.Page.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived MMIO Page cannot be publicly constructed");
+        check(HardwareMmioExplorer.Observation.class.getConstructors().length==1 &&
+                Modifier.isPublic(
+                    HardwareMmioExplorer.Observation.class.getConstructors()[0]
+                        .getModifiers()),
+            "Raw MMIO Observation remains public untrusted input");
         var input=List.of(
             new HardwareMmioExplorer.Observation(0x200L,0xfffa4cL,"CSBAR0",
                 "FUN_B","move.w d0,(0xfffa4c).l",true,null),
@@ -33,6 +48,10 @@ public final class HardwareMmioExplorerSelfTest {
         check(generic.stream().allMatch(r->r.deviceScope().contains("SURVEY ONLY")),
             "generic CPU32 may not claim device identification");
         var selected=HardwareMmioExplorer.rows(input,true);
+        var selectedAgain=HardwareMmioExplorer.rows(input,true);
+        check(selected.equals(selectedAgain) &&
+                selected.hashCode()==selectedAgain.hashCode(),
+            "Sealed derived rows preserve record-style value equality");
         check(selected.stream().allMatch(r->r.deviceScope().contains("USER-SELECTED")),
             "profile selection must be explicit hypothesis");
         check(selected.get(0).matches("0x00000100") &&
@@ -73,6 +92,10 @@ public final class HardwareMmioExplorerSelfTest {
             HardwareMmioExplorer.filter(selected,"   ").equals(selected),
             "blank query preserves complete source inventory");
         var firstPage=HardwareMmioExplorer.page(selected,"",0,2);
+        var firstPageAgain=HardwareMmioExplorer.page(selectedAgain,"",0,2);
+        check(firstPage.equals(firstPageAgain) &&
+                firstPage.hashCode()==firstPageAgain.hashCode(),
+            "Sealed MMIO pages preserve record-style value equality");
         var secondPage=HardwareMmioExplorer.page(selected,"",2,2);
         check(firstPage.total()==3 && secondPage.total()==3 &&
             firstPage.rows().size()==2 && secondPage.rows().size()==1 &&
