@@ -80,3 +80,33 @@ does not authenticate a human/AI actor, provide an append-only history of
 undone/rejected decisions, or cryptographically sign authorship. Neither
 acceptance grants unrelated Apply authority or proves firmware execution,
 hardware state, manual GUI or Supervisor PASS.
+
+## 2026-12-13 — identity-bound publication for local evidence/review text exports
+
+The Hardware UI no longer turns an `isFile()`/`exists()` check plus an
+overwrite confirmation into an unrestricted `Files.writeString` call.
+Markdown evidence, CFG evidence CSV, review-only naming CSV, combined
+persisted rename-audit CSV, and review-provenance CSV now share one local
+publication boundary.
+
+New destinations are create-no-overwrite. Replacing an existing destination
+requires an opaque single-use permit captured **before** the confirmation
+dialog and bound to the normalized pathname, stable parent identity and exact
+regular-file identity/metadata. A pathname that appears after preflight, a
+symlink/non-regular target, a replaced inode, same-inode content/metadata
+change, wrong pathname or permit reuse fails closed. Temporary text is written
+and forced before publication; replacement requires an atomic same-filesystem
+move. Review/naming exports additionally recheck the full current analysis
+revision after all modal dialogs and after content rendering. The GA-13
+combined audit continues to use its existing revision-bound snapshot around
+CSV rendering.
+
+Deterministic Java21 tests cover create-only publication, successful exact
+replacement, single-use permits, wrong-path refusal, replacement-inode race,
+concurrent creation of an absent slot, non-regular/symlink refusal, stale
+same-inode metadata and temporary-file cleanup. This protects local
+publication identity only: it is not content authentication, actor
+authentication, an append-only audit journal, or Review/Apply authority.
+Generic Java NIO still cannot provide an atomic compare-file-identity-and-
+replace primitive, so the narrow post-check/pre-atomic-move race remains
+explicitly outside this guarantee.

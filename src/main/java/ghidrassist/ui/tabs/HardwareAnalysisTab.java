@@ -61,6 +61,8 @@ import javax.swing.event.DocumentListener;
 import javax.swing.event.DocumentEvent;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
 /**
@@ -1634,6 +1636,45 @@ public final class HardwareAnalysisTab extends JPanel {
         };
         worker.execute();
     }
+    /**
+     * Shared GA-07/08/13 local text publication boundary. Existing-path
+     * replacement authority is captured before the modal confirmation and is
+     * bound to the exact file identity. New destinations are create-only.
+     * The caller-supplied revision predicate is rechecked after all nested
+     * Swing dialogs and again after content rendering, immediately before
+     * publication.
+     */
+    private boolean publishTextExport(java.awt.Component parent,File destination,
+            Supplier<String> content,BooleanSupplier stillCurrent,
+            String replaceQuestion,String confirmTitle) throws Exception {
+        if(destination==null || content==null)
+            throw new IllegalArgumentException("Missing local text export input");
+        var path=destination.toPath();
+        ghidrassist.hardware.HardwareTextExportFileIO.ReplacementPermit permit=null;
+        if(Files.exists(path,LinkOption.NOFOLLOW_LINKS)) {
+            permit=ghidrassist.hardware.HardwareTextExportFileIO
+                .prepareReplacement(path);
+            if(JOptionPane.showConfirmDialog(parent,
+                    replaceQuestion+"\n"+destination.getAbsolutePath(),
+                    confirmTitle,JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)
+                return false;
+        }
+        if(stillCurrent!=null && !stillCurrent.getAsBoolean())
+            throw new IllegalStateException(
+                "STALE_REVISION: evidence changed during export confirmation");
+        String text=content.get();
+        if(text==null)
+            throw new IllegalStateException("Text export content is unavailable");
+        if(stillCurrent!=null && !stillCurrent.getAsBoolean())
+            throw new IllegalStateException(
+                "STALE_REVISION: evidence changed while rendering export");
+        if(permit==null)
+            ghidrassist.hardware.HardwareTextExportFileIO.save(path,text);
+        else
+            ghidrassist.hardware.HardwareTextExportFileIO.save(path,text,permit);
+        return true;
+    }
+
     private void exportMarkdown(){
         if(latestMarkdown==null || !currentScan()){
             export.setEnabled(false);exportConfigCsv.setEnabled(false);
@@ -1649,23 +1690,19 @@ public final class HardwareAnalysisTab extends JPanel {
         String name=selected.getName();
         if(!name.toLowerCase(java.util.Locale.ROOT).endsWith(".md"))
             selected=new File(selected.getParentFile(),name+".md");
-        if(selected.isFile() && JOptionPane.showConfirmDialog(this,
-                "Replace existing file?\n"+selected.getAbsolutePath(),
-                "Confirm export",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)
-            return;
-        // The file picker and replace confirmation are modal and can outlive
-        // the Ghidra Program/MCU revision. Never export yesterday's report.
-        if(!currentScan() || latestMarkdown==null){
-            export.setEnabled(false);
-            status.setText("Program changed before Markdown export; no stale evidence saved.");
-            return;
-        }
         try{
-            Files.writeString(selected.toPath(),latestMarkdown,StandardCharsets.UTF_8);
+            boolean saved=publishTextExport(this,selected,()->latestMarkdown,
+                this::currentScan,"Replace existing file?","Confirm export");
+            if(!saved)return;
             status.setText("Markdown saved; import manually in GhidrAssist > RAG > Add Documents.");
         }catch(Exception ex){
-            JOptionPane.showMessageDialog(this,"Cannot save evidence:\n"+ex.getMessage(),
-                "Export error",JOptionPane.ERROR_MESSAGE);
+            if(!currentScan()){
+                export.setEnabled(false);
+                status.setText("Program changed before Markdown export; no stale evidence saved.");
+            }else{
+                JOptionPane.showMessageDialog(this,"Cannot save evidence:\n"+ex.getMessage(),
+                    "Export error",JOptionPane.ERROR_MESSAGE);
+            }
         }
     }
     /** Local CSV for evidence only; not compatible with Apply proposal schema. */
@@ -1683,27 +1720,20 @@ public final class HardwareAnalysisTab extends JPanel {
         File dest=chooser.getSelectedFile();
         if(!dest.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".csv"))
             dest=new File(dest.getParentFile(),dest.getName()+".csv");
-        if(!currentScan()){
-            exportConfigCsv.setEnabled(false);
-            status.setText("Program changed while choosing path; stale evidence not saved.");
-            return;
-        }
-        if(dest.isFile() && JOptionPane.showConfirmDialog(this,
-                "Replace existing evidence CSV?\n"+dest.getAbsolutePath(),
-                "Confirm export",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)
-            return;
-        if(!currentScan()){
-            exportConfigCsv.setEnabled(false);
-            status.setText("Program changed before CSV export; no stale file saved.");
-            return;
-        }
         try{
-            Files.writeString(dest.toPath(),latestConfigCsv,StandardCharsets.UTF_8);
+            boolean saved=publishTextExport(this,dest,()->latestConfigCsv,
+                this::currentScan,"Replace existing evidence CSV?","Confirm export");
+            if(!saved)return;
             status.setText("Static CFG evidence saved locally. No Ghidra changes.");
         }catch(Exception ex){
-            JOptionPane.showMessageDialog(this,
-                "Cannot save evidence CSV:\n"+ex.getMessage(),
-                "Export error",JOptionPane.ERROR_MESSAGE);
+            if(!currentScan()){
+                exportConfigCsv.setEnabled(false);
+                status.setText("Program changed before CSV export; no stale file saved.");
+            }else{
+                JOptionPane.showMessageDialog(this,
+                    "Cannot save evidence CSV:\n"+ex.getMessage(),
+                    "Export error",JOptionPane.ERROR_MESSAGE);
+            }
         }
     }
 
@@ -1721,16 +1751,20 @@ public final class HardwareAnalysisTab extends JPanel {
         File dest=chooser.getSelectedFile();
         if(!dest.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".csv"))
             dest=new File(dest.getParentFile(),dest.getName()+".csv");
-        if(dest.isFile() && JOptionPane.showConfirmDialog(this,
-                "Replace existing CSV file?\n"+dest.getAbsolutePath(),
-                "Confirm review-only export",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)
-            return;
         try{
-            Files.writeString(dest.toPath(),latestNameCsv,StandardCharsets.UTF_8);
+            boolean saved=publishTextExport(this,dest,()->latestNameCsv,
+                this::currentScan,"Replace existing CSV file?",
+                "Confirm review-only export");
+            if(!saved)return;
             status.setText("Saved CSV naming review only. No Ghidra symbols changed.");
         }catch(Exception ex){
-            JOptionPane.showMessageDialog(this,"Cannot save CSV:\n"+ex.getMessage(),
-                "Export error",JOptionPane.ERROR_MESSAGE);
+            if(!currentScan()){
+                namePreview.setEnabled(false);
+                status.setText("Program changed before naming-review export; no stale CSV saved.");
+            }else{
+                JOptionPane.showMessageDialog(this,"Cannot save CSV:\n"+ex.getMessage(),
+                    "Export error",JOptionPane.ERROR_MESSAGE);
+            }
         }
     }
     /**
@@ -1761,21 +1795,20 @@ public final class HardwareAnalysisTab extends JPanel {
         if(dest==null)return;
         if(!dest.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".csv"))
             dest=new File(dest.getParentFile(),dest.getName()+".csv");
-        if(dest.isFile() && JOptionPane.showConfirmDialog(this,
-                "Replace existing audit CSV?\\n"+dest.getAbsolutePath(),
-                "Confirm read-only export",JOptionPane.YES_NO_OPTION)
-                    !=JOptionPane.YES_OPTION)return;
         try {
-            // Modal chooser and overwrite confirmation may allow a Program
-            // switch or Undo/Redo. Render both inventories only if the
-            // captured owner and revision still match before AND after CSV.
-            String csv=source.csv(plugin::getCurrentProgram);
-            Files.writeString(dest.toPath(),csv,StandardCharsets.UTF_8);
+            // The permit is captured before overwrite confirmation. The
+            // revision-bound audit supplier is rendered only after all modal
+            // dialogs and rechecks the exact active Program before and after CSV.
+            boolean saved=publishTextExport(this,dest,
+                ()->source.csv(plugin::getCurrentProgram),
+                ()->plugin.getCurrentProgram()==program,
+                "Replace existing audit CSV?","Confirm read-only export");
+            if(!saved)return;
             status.setText("Exported "+source.snapshot().functions().rows().size()+
                 " function and "+source.snapshot().variables().rows().size()+
                 " pointer rename receipt(s), read-only. Actor UNKNOWN.");
         }catch(Exception invalid){
-            status.setText("Rename audit export refused: stale or invalid evidence.");
+            status.setText("Rename audit export refused: stale, unsafe or invalid evidence.");
             ghidra.util.Msg.error(this,"GA-13 audit export refused",invalid);
         }
     }
@@ -2292,26 +2325,22 @@ public final class HardwareAnalysisTab extends JPanel {
             chooser.setSelectedFile(new File("ghidrassist-hardware-review-provenance.csv"));
             if(chooser.showSaveDialog(dialog)!=JFileChooser.APPROVE_OPTION)return;
             File destination=chooser.getSelectedFile();
-            if(destination.exists() && JOptionPane.showConfirmDialog(dialog,
-                    "Overwrite existing file: "+destination.getName()+"?",
-                    "Confirm CSV overwrite",JOptionPane.YES_NO_OPTION)!=
-                    JOptionPane.YES_OPTION)return;
-            // JFileChooser and overwrite confirmation run nested Swing event
-            // loops. Re-check the *full* version token after both dialogs.
-            if(!currentScan()){
-                status.setText("Stale Review revision: provenance CSV not written.");
-                return;
-            }
             try{
-                Files.writeString(destination.toPath(),csv,StandardCharsets.UTF_8);
+                boolean saved=publishTextExport(dialog,destination,()->csv,
+                    this::currentScan,"Overwrite existing file: "+
+                        destination.getName()+"?","Confirm CSV overwrite");
+                if(!saved)return;
                 JOptionPane.showMessageDialog(dialog,
                     snapshot.size()+" proposal rows exported locally.\n"+
                     "SourceType does not identify the human/script/AI author.",
                     "Review provenance exported",JOptionPane.INFORMATION_MESSAGE);
             }catch(Exception problem){
-                JOptionPane.showMessageDialog(dialog,
-                    "Could not export review CSV: "+problem.getMessage(),
-                    "Export error",JOptionPane.ERROR_MESSAGE);
+                if(!currentScan())
+                    status.setText("Stale Review revision: provenance CSV not written.");
+                else
+                    JOptionPane.showMessageDialog(dialog,
+                        "Could not export review CSV: "+problem.getMessage(),
+                        "Export error",JOptionPane.ERROR_MESSAGE);
             }
         });
         apply.addActionListener(e->{
