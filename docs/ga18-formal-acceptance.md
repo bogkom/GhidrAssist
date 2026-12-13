@@ -91,13 +91,15 @@ able to replace that random temp pathname after final publication could
 therefore cause cleanup to delete a foreign replacement.
 
 Cleanup is now identity-bound. After successful hard-link publication, the
-temporary pathname is removed only when `Files.isSameFile(temp, final)` still
-proves that it names the exact published receipt inode. If publication fails
-before the hard link exists, cleanup falls back to the captured regular-file
-identity/metadata and leaves a changed pathname untouched. A deterministic
-Java21 race regression replaces the temp pathname after the final receipt is
-visible and proves that the final receipt remains exact while the foreign
-replacement survives cleanup.
+temporary pathname is removed only when it still matches the **captured
+original temp identity** and `Files.isSameFile(temp, final)` also proves that
+both names still refer to the published receipt inode. This prevents a local
+process from replacing both pathnames with one foreign inode merely to satisfy
+`isSameFile`. If publication fails before the hard link exists, cleanup falls
+back to the captured regular-file identity/metadata and leaves a changed
+pathname untouched. Deterministic Java21 race regressions replace only the temp
+pathname and independently replace both temp/final names with one foreign
+inode; in both cases foreign replacements survive cleanup.
 
 This is a local filesystem cleanup-safety fence only. It does not authenticate
 the readiness JSON, grant Automation API access, change the Bearer token
