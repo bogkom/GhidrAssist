@@ -7986,3 +7986,43 @@ detection rather than a MAC. No disk checkpoint authenticates another local
 writer, revives hidden model/session state, authorizes Review/Apply, proves
 firmware execution or establishes active SIMCR/MM, VBR/ISR or physical CS
 state.
+
+## POST-ACCEPTANCE CHECKPOINT — GA-07/08/13 safe local text publication (2026-12-13)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint hardens local export
+publication for read-only evidence/review artifacts; it does not widen
+analysis, Review/Apply, actor-authentication or hardware-state claims.
+
+- [PR #642](https://github.com/bogkom/GhidrAssist/pull/642), exact final HEAD
+  `022d7a3921ae3116963457ee268f5b16974c1a3e`, **50/50 pull-request
+  workflows SUCCESS**, squash-merged as
+  `e43c652b6042df9d98fe17f88f35c883595c7b96`. Five Hardware UI exports
+  (Markdown evidence, CFG/MMIO evidence CSV, review-only naming CSV,
+  combined persisted rename-audit CSV and review-provenance CSV) no longer
+  turn an existence check plus overwrite confirmation into unrestricted
+  `Files.writeString`. New paths are create-no-overwrite. Replacing an
+  existing file requires a single-use permit captured before confirmation
+  and bound to the normalized pathname, stable parent identity and exact
+  regular-file identity/metadata. Wrong paths, permit reuse, replaced or
+  modified files, symlinks/non-regular targets and concurrently appearing
+  destinations fail closed. Review/naming exports recheck the complete
+  analysis revision after modal dialogs and after rendering; the GA-13
+  combined audit retains its existing revision-bound snapshot.
+
+  A dedicated Java21 regression verifies exact UTF-8 publication,
+  create-only refusal, successful authorized replacement, stale/reused/wrong
+  permits, replacement-inode and concurrent-creation races, non-regular/
+  symlink refusal, stale same-inode metadata and temp cleanup. The complete
+  Java25/Ghidra 12.1.4 extension build and the broad real-Ghidra/GUI safety
+  matrix also passed. Three broad workflows initially failed before
+  compilation because Maven Central/JitPack dependencies were unavailable
+  (including repeated HTTP 429); only those jobs were selectively rerun on
+  the unchanged HEAD and then passed.
+
+**Scope/limits:** this is local publication/consent identity, not a signature,
+MAC, authenticated actor journal or append-only audit. Generic Java NIO does
+not expose an atomic compare-file-identity-and-replace primitive, so the
+narrow race after the final identity check and before atomic replacement
+remains outside the guarantee. No exported text becomes Apply input solely
+because it was saved, and no export proves firmware execution, active
+SIMCR/MM, VBR/ISR, physical chip-select wiring or live hardware state.
