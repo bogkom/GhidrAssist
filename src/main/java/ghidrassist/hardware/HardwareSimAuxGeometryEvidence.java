@@ -38,25 +38,87 @@ public final class HardwareSimAuxGeometryEvidence {
     private static final Set<String> NAMES=SPECS.stream()
         .map(Spec::name).collect(java.util.stream.Collectors.toUnmodifiableSet());
 
-    public record Row(String name,int offset,int widthBits,
-            HardwareProfiles.Access access,String sourcePage) {}
+    public static final class Row {
+        private final String name;
+        private final int offset;
+        private final int widthBits;
+        private final HardwareProfiles.Access access;
+        private final String sourcePage;
 
-    public record Report(String device,List<Row> rows) {
-        public Report {
+        private Row(String name,int offset,int widthBits,
+                HardwareProfiles.Access access,String sourcePage) {
+            if(name==null || name.isBlank() || offset<0 ||
+                    (widthBits!=8 && widthBits!=16 && widthBits!=32) ||
+                    access==null || sourcePage==null || sourcePage.isBlank())
+                throw new IllegalArgumentException("Invalid SIM auxiliary geometry row");
+            this.name=name;
+            this.offset=offset;
+            this.widthBits=widthBits;
+            this.access=access;
+            this.sourcePage=sourcePage;
+        }
+
+        public String name(){ return name; }
+        public int offset(){ return offset; }
+        public int widthBits(){ return widthBits; }
+        public HardwareProfiles.Access access(){ return access; }
+        public String sourcePage(){ return sourcePage; }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Row row))return false;
+            return offset==row.offset && widthBits==row.widthBits &&
+                name.equals(row.name) && access==row.access &&
+                sourcePage.equals(row.sourcePage);
+        }
+        @Override public int hashCode() {
+            return java.util.Objects.hash(name,offset,widthBits,access,sourcePage);
+        }
+        @Override public String toString() {
+            return "Row[name="+name+", offset="+offset+
+                ", widthBits="+widthBits+", access="+access+
+                ", sourcePage="+sourcePage+"]";
+        }
+    }
+
+    public static final class Report {
+        private final String device;
+        private final List<Row> rows;
+
+        private Report(String device,List<Row> rows) {
             if(device==null || rows==null)
                 throw new IllegalArgumentException("Missing SIM auxiliary geometry view");
-            rows=List.copyOf(rows);
-            if(!"MC68332".equals(device) && !rows.isEmpty())
+            for(Row row:rows)
+                if(row==null)
+                    throw new IllegalArgumentException("Null SIM auxiliary geometry row");
+            this.device=device;
+            this.rows=List.copyOf(rows);
+            if(!"MC68332".equals(device) && !this.rows.isEmpty())
                 throw new IllegalArgumentException(
                     "Generic/foreign CPU cannot publish MC68332 SIM auxiliary geometry");
-            if("MC68332".equals(device) && rows.size()!=EXPECTED_ROWS)
+            if("MC68332".equals(device) && this.rows.size()!=EXPECTED_ROWS)
                 throw new IllegalArgumentException(
                     "Incomplete SIM auxiliary geometry view");
         }
+
+        public String device(){ return device; }
+        public List<Row> rows(){ return rows; }
         public Row row(String name) {
             if(name==null)return null;
             for(Row row:rows)if(row.name().equals(name))return row;
             return null;
+        }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Report report))return false;
+            return device.equals(report.device) && rows.equals(report.rows);
+        }
+        @Override public int hashCode() {
+            return java.util.Objects.hash(device,rows);
+        }
+        @Override public String toString() {
+            return "Report[device="+device+", rows="+rows+"]";
         }
     }
 
