@@ -8070,3 +8070,42 @@ Selective rerun of an infrastructure-only failure can still be necessary.
 Retry classification remains fail-closed and does not convert an unexecuted
 product test into PASS. No CI policy change implies firmware execution,
 hardware state, Review/Apply authority or Supervisor/manual-GUI acceptance.
+
+## POST-ACCEPTANCE CHECKPOINT — GA-03/11 sealed retained source-bound inventory (2026-12-13)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint hardens in-process
+construction integrity for the retained RESET / indirect-JSR / MOVEC source
+inventory; it does not widen static evidence into runtime execution claims.
+
+- [PR #645](https://github.com/bogkom/GhidrAssist/pull/645), exact final HEAD
+  `718c5fd30491a570e66002ca7baa1b85f2340ed2`, **27/27 pull-request
+  workflows SUCCESS**, squash-merged as
+  `cfdae19917480b63375fc255635338b5c4524a34`. `SourceInventory` is
+  now a public immutable read class rather than a public record. The
+  seven-argument legacy/source-only constructor remains public and always
+  produces `sourceBound=false`; the bound constructor is package-only and is
+  used only after `HardwareResetIndirectVbrSourceBinding.bind` validates
+  RESET replay, identical CALL/MM function universes/direct adjacency and
+  retained indirect caller/target plus MOVEC owner membership. The opaque
+  `SourceBinding` is no longer exposed through a public `binding()` accessor,
+  so external callers cannot take a valid receipt and invoke the record's
+  former public canonical constructor to mint another `sourceBound=true`
+  inventory without passing through the binder. Public read accessors,
+  pagination and legacy record-style equality/hash behavior remain.
+
+  Reflection regression requires exactly one public seven-argument
+  `SourceInventory` constructor, no public `binding()` method and no public
+  `SourceBinding` constructor. The dedicated RESET/indirect-MM/MOVEC source
+  regression, full Java25/Ghidra 12.1.4 extension build, same-Program
+  CALL-context/relocated-VBR evidence and broad real-Ghidra safety matrix all
+  passed on the exact final HEAD. Two unrelated full-build workflows
+  initially exhausted all five bounded direct-Maven-Central HTTP-429 attempts
+  before compilation; only those two jobs were selectively rerun after the
+  original fan-out completed, on the unchanged HEAD, and both then passed
+  `buildExtension`, their actual real-Ghidra integrations and packaging.
+
+**Scope/limits:** this seals public construction of the process-local source
+binding receipt; it is not Program authentication, durable provenance, an
+executed indirect JSR/direct CALL edge, active SIMCR/MM, selected VBR/ISR,
+physical mapping or Review/Apply authority. Existing exact Program revision,
+generation and stage-epoch publication fences remain authoritative.
