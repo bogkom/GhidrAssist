@@ -25,6 +25,31 @@ case "$MOCK_MODE" in
   recover-late) if [[ "$count" -ge 3 ]]; then exit 0; fi ;;
   recover-fifth) if [[ "$count" -ge 4 ]]; then exit 0; fi ;;
   throttle) ;;
+  mass-missing-recover)
+    if [[ "$count" -ge 1 ]]; then exit 0; fi
+    echo "Could not determine the dependencies of task ':buildModuleHelp'."
+    echo "Could not resolve all files for configuration ':runtimeClasspath'."
+    echo "Could not find com.fasterxml.jackson.core:jackson-databind:2.15.0."
+    echo "Could not find io.reactivex.rxjava3:rxjava:3.1.9."
+    echo "Could not find org.apache.lucene:lucene-core:9.11.1."
+    echo "Could not find org.apache.pdfbox:pdfbox:3.0.8."
+    exit 42 ;;
+  mass-missing)
+    echo "Could not determine the dependencies of task ':buildModuleHelp'."
+    echo "Could not resolve all files for configuration ':runtimeClasspath'."
+    echo "Could not find com.fasterxml.jackson.core:jackson-databind:2.15.0."
+    echo "Could not find io.reactivex.rxjava3:rxjava:3.1.9."
+    echo "Could not find org.apache.lucene:lucene-core:9.11.1."
+    echo "Could not find org.apache.pdfbox:pdfbox:3.0.8."
+    exit 43 ;;
+  mass-missing-compile)
+    echo "Could not resolve all files for configuration ':runtimeClasspath'."
+    echo "Could not find com.fasterxml.jackson.core:jackson-databind:2.15.0."
+    echo "Could not find io.reactivex.rxjava3:rxjava:3.1.9."
+    echo "Could not find org.apache.lucene:lucene-core:9.11.1."
+    echo "Could not find org.apache.pdfbox:pdfbox:3.0.8."
+    echo 'Source.java:1: error: cannot find symbol'
+    exit 44 ;;
   compile)
     echo 'Source.java:1: error: cannot find symbol'
     exit 31 ;;
@@ -109,6 +134,8 @@ assert_case recover 0 2 "24"
 assert_case recover-late 0 4 "24 31 68"
 assert_case recover-fifth 0 5 "24 31 68 120"
 assert_case throttle 1 5 "24 31 68 120"
+assert_case mass-missing-recover 0 2 "24"
+assert_case mass-missing 1 5 "24 31 68 120"
 
 # Adjacent workflow-run IDs must not retry in lockstep. With run 1001 the
 # first retry shifts by one second while product/error classification is equal.
@@ -127,6 +154,7 @@ export GITHUB_RUN_ID=1000
 export GITHUB_EVENT_NAME=workflow_dispatch
 
 assert_case compile 1 1 ""
+assert_case mass-missing-compile 1 1 ""
 assert_case missing 1 1 ""
 assert_case mixed 1 1 ""
 assert_case test-mixed 1 1 ""
@@ -190,4 +218,4 @@ if [[ "$(grep -c 'mavenCentral()' build.gradle)" != "1" ]] ||
   exit 1
 fi
 
-echo "GA-17 bounded dependency-429 retry / prepared-wrapper attestation PASS"
+echo "GA-17 bounded dependency-transient retry / prepared-wrapper attestation PASS"
