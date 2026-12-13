@@ -226,14 +226,18 @@ GA-17 now keeps a single dependency resolver: every currently pinned external
 extension dependency is resolved from Maven Central and the unused JitPack
 fallback is removed. Pull-request `buildExtension` runs are deterministically
 spread across 0–180 seconds; adjacent GitHub run IDs advance by 73 modulo 181
-instead of landing a few seconds apart. Retry backoff remains separately
-bounded to five attempts and still activates only for pure dependency HTTP
-429 resolution failures. Compiler/test/configuration failures, genuine
-missing artifacts, 4xx authentication/authorization errors, TLS failures and
-wrapper-policy violations still fail immediately.
+instead of landing a few seconds apart. Retry backoff remains separately bounded to five attempts. It activates for
+pure dependency HTTP 429 resolution failures and for one additional observed
+runner failure mode: a single resolution pass reporting at least four distinct
+known Maven coordinates as missing under the same runtimeClasspath/dependency
+failure, even when the upstream HTTP status is absent. One/few missing
+coordinates remain a genuine configuration/dependency failure and are not
+retried. Compiler/test/configuration failures, 4xx authentication/authorization
+errors, TLS failures and wrapper-policy violations still fail immediately.
 
-The no-network GA-17 self-test freezes both adjacent-run stagger receipts and
-the Maven-Central-only resolver policy, while retaining all mixed-failure
-negative controls. This change reduces CI request bursts only; it does not
+The no-network GA-17 self-test freezes adjacent-run stagger receipts, the
+Maven-Central-only resolver policy, recovery/persistence for the repository-wide
+mass-miss case, and a negative mass-miss+compile case, while retaining all
+existing mixed-failure controls. This change reduces CI request bursts only; it does not
 weaken exact Ghidra 12.1.4 archive pinning, Java25 build requirements or any
 product acceptance gate.
