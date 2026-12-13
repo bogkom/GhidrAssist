@@ -23,6 +23,7 @@ import java.util.HexFormat;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Bounded local-file bridge for portable GA-14 snapshots.
@@ -161,6 +162,7 @@ public final class HardwareFirmwareSnapshotFileIO {
         private final Object parentKey;
         private final FileTime parentCreationTime;
         private final FileIdentity destinationIdentity;
+        private final AtomicBoolean claimed=new AtomicBoolean();
 
         private ReplacementPermit(Path destination,Object parentKey,
                 FileTime parentCreationTime,FileIdentity destinationIdentity) {
@@ -168,6 +170,12 @@ public final class HardwareFirmwareSnapshotFileIO {
             this.parentKey=parentKey;
             this.parentCreationTime=parentCreationTime;
             this.destinationIdentity=destinationIdentity;
+        }
+
+        private void claim() {
+            if(!claimed.compareAndSet(false,true))
+                throw new IllegalArgumentException(
+                    "Snapshot replacement permit has already been consumed");
         }
     }
 
@@ -196,9 +204,15 @@ public final class HardwareFirmwareSnapshotFileIO {
             parentCreationTime,destinationIdentity);
     }
 
+    /**
+     * Publish a new portable snapshot without replacement authority.
+     *
+     * <p>If the destination already exists this method fails closed. Existing
+     * snapshots may be replaced only with a {@link ReplacementPermit} captured
+     * for that exact pathname, parent directory and file identity.</p>
+     */
     public static Loaded save(Path file,
-            HardwareFirmwareComparison.Snapshot snapshot,
-            boolean replaceExisting) throws IOException {
+            HardwareFirmwareComparison.Snapshot snapshot) throws IOException {
         if(file==null || snapshot==null)
             throw new IllegalArgumentException("Missing snapshot export input");
         Path destination=file.toAbsolutePath().normalize();
@@ -214,9 +228,33 @@ public final class HardwareFirmwareSnapshotFileIO {
             throw new IllegalArgumentException(
                 "Snapshot export parent must be a stable non-symlink directory");
         FileIdentity originalDestination=
-            captureExportDestination(destination,replaceExisting);
-        return saveAuthorized(destination,snapshot,replaceExisting,
+            captureExportDestination(destination,false);
+        return saveAuthorized(destination,snapshot,false,
             parentKey,parentCreationTime,originalDestination);
+    }
+
+    /**
+     * Compatibility entry point for callers that previously selected overwrite
+     * authority with a boolean.
+     *
+     * <p>The {@code true} path is intentionally no longer an authorization
+     * mechanism. Callers must capture a {@link ReplacementPermit} before user
+     * confirmation and pass that receipt to the permit overload. The
+     * {@code false} path delegates to create-no-overwrite publication.</p>
+     *
+     * @deprecated use {@link #save(Path, HardwareFirmwareComparison.Snapshot)}
+     *             for new files or {@link #save(Path,
+     *             HardwareFirmwareComparison.Snapshot, ReplacementPermit)}
+     *             for an authorized replacement
+     */
+    @Deprecated
+    public static Loaded save(Path file,
+            HardwareFirmwareComparison.Snapshot snapshot,
+            boolean replaceExisting) throws IOException {
+        if(replaceExisting)
+            throw new IllegalArgumentException(
+                "Snapshot replacement requires an exact ReplacementPermit");
+        return save(file,snapshot);
     }
 
     public static Loaded save(Path file,
@@ -229,6 +267,7 @@ public final class HardwareFirmwareSnapshotFileIO {
         if(!destination.equals(permit.destination))
             throw new IllegalArgumentException(
                 "Snapshot replacement permit belongs to another destination");
+        permit.claim();
         return saveAuthorized(destination,snapshot,true,
             permit.parentKey,permit.parentCreationTime,
             permit.destinationIdentity);

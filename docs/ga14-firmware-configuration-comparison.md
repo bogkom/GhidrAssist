@@ -839,11 +839,22 @@ the save operation.
 
 A target inode swap, target disappearance, parent-directory replacement or
 use of the permit for another path is refused even when the user previously
-clicked YES. A successful replacement makes that permit stale automatically
-because the authorized old inode no longer occupies the path. Initially
-absent paths continue through create-no-overwrite save and never receive a
-synthetic replacement permit.
+clicked YES. Each permit is also atomically single-use inside the process: the
+first matching replacement attempt consumes it before filesystem publication,
+including a failed attempt. This prevents two concurrent callers from racing
+the same pre-dialog consent receipt before either has changed the destination
+inode. Initially absent paths continue through create-no-overwrite save and
+never receive a synthetic replacement permit.
 
 `ReplacementPermit` has no public constructor, path accessor or `toString()`
 surface. This mechanism binds GUI consent to one local filesystem identity;
 it is not an authenticity proof for snapshot content or firmware.
+
+The FileIO boundary now enforces the same rule for every caller, not only the
+Hardware Analysis GUI. New snapshots use the create-only
+`save(Path, Snapshot)` overload. The legacy boolean overload remains only as
+a fail-closed compatibility entry point: `false` delegates to create-only
+publication and `true` is rejected. Replacing an existing snapshot therefore
+requires a permit captured for that exact file and parent identity; a caller
+cannot regain overwrite authority by bypassing the GUI and invoking
+`save(..., true)` directly.

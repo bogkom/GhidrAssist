@@ -1212,7 +1212,7 @@ public final class HardwareAnalysisTab extends JPanel {
         try {
             var receipt=replacementPermit==null?
                 ghidrassist.hardware.HardwareFirmwareSnapshotFileIO.save(
-                    selected.toPath(),snapshot,false):
+                    selected.toPath(),snapshot):
                 ghidrassist.hardware.HardwareFirmwareSnapshotFileIO.save(
                     selected.toPath(),snapshot,replacementPermit);
             status.setText("Portable GA-14 snapshot saved: "+
