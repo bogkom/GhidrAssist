@@ -839,10 +839,12 @@ the save operation.
 
 A target inode swap, target disappearance, parent-directory replacement or
 use of the permit for another path is refused even when the user previously
-clicked YES. A successful replacement makes that permit stale automatically
-because the authorized old inode no longer occupies the path. Initially
-absent paths continue through create-no-overwrite save and never receive a
-synthetic replacement permit.
+clicked YES. Each permit is also atomically single-use inside the process: the
+first matching replacement attempt consumes it before filesystem publication,
+including a failed attempt. This prevents two concurrent callers from racing
+the same pre-dialog consent receipt before either has changed the destination
+inode. Initially absent paths continue through create-no-overwrite save and
+never receive a synthetic replacement permit.
 
 `ReplacementPermit` has no public constructor, path accessor or `toString()`
 surface. This mechanism binds GUI consent to one local filesystem identity;
