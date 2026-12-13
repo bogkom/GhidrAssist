@@ -108,7 +108,8 @@ final class AutomationReadyReceiptPublisher {
         // therefore left untouched.
         if(published && Files.exists(publishedPath,LinkOption.NOFOLLOW_LINKS)) {
             try {
-                if(Files.isSameFile(temporary,publishedPath))
+                if(sameRecordedIdentity(temporary,owned) &&
+                        Files.isSameFile(temporary,publishedPath))
                     Files.delete(temporary);
             } catch(java.nio.file.NoSuchFileException raced) {
                 // A concurrent pathname change means there is no owned temp
