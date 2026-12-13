@@ -1,5 +1,6 @@
 package ghidrassist.agent.react;
 
+import java.lang.reflect.Modifier;
 import java.util.List;
 
 /** Pure Java21 evidence bridge tests; no LLM, Ghidra or external files. */
@@ -18,7 +19,17 @@ public final class AgenticEvidenceRegistrySelfTest {
         }
         yes(denied,detail);
     }
+    private static boolean sealedReceipt(Class<?> type) {
+        return type.getConstructors().length==0 &&
+            java.util.Arrays.stream(type.getDeclaredConstructors())
+                .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers()));
+    }
     public static void main(String[] args) {
+        yes(sealedReceipt(FindingsCache.FindingsPage.class) &&
+                sealedReceipt(FindingsCache.IterationPage.class) &&
+                sealedReceipt(AgenticEvidenceRegistry.EvidencePage.class) &&
+                sealedReceipt(AgenticEvidenceRegistry.HistoryPage.class),
+            "Agentic page receipts must be publicly readable but privately constructed");
         var registry=new AgenticEvidenceRegistry<Object>();
         String programA=new String("synthetic-program");
         String equalButDifferent=new String("synthetic-program");
@@ -29,6 +40,11 @@ public final class AgenticEvidenceRegistrySelfTest {
         denies(()->registry.begin(programA,17L,"a".repeat(64),findings),
             "reused mutable findings cannot replace an active run");
         var first=registry.page(programA,17L,"a".repeat(64),0,1,null,null);
+        var firstCopy=registry.page(programA,17L,"a".repeat(64),0,1,null,null);
+        yes(first.equals(firstCopy) && first.hashCode()==firstCopy.hashCode() &&
+                first.findings().equals(firstCopy.findings()) &&
+                first.findings().hashCode()==firstCopy.findings().hashCode(),
+            "sealed evidence receipts preserve record-style value equality");
         yes(first.state().equals("RUNNING") && !first.complete() &&
             first.findings().hasMore() &&
             first.run().equals(run) &&
@@ -571,6 +587,13 @@ public final class AgenticEvidenceRegistrySelfTest {
             "b".repeat(64),chronologicalCache);
         var firstHistory=registry.historyPage(chronologicalOwner,67L,
             "b".repeat(64),0,1,null,null);
+        var firstHistoryCopy=registry.historyPage(chronologicalOwner,67L,
+            "b".repeat(64),0,1,null,null);
+        yes(firstHistory.equals(firstHistoryCopy) &&
+                firstHistory.hashCode()==firstHistoryCopy.hashCode() &&
+                firstHistory.history().equals(firstHistoryCopy.history()) &&
+                firstHistory.history().hashCode()==firstHistoryCopy.history().hashCode(),
+            "sealed history receipts preserve record-style value equality");
         yes(firstHistory.run().equals(chronologicalRun) &&
             firstHistory.state().equals("RUNNING") &&
             firstHistory.history().retainedCount()==3 &&
