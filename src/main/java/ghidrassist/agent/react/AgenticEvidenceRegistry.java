@@ -5,6 +5,7 @@ import java.lang.ref.ReferenceQueue;
 import java.lang.ref.WeakReference;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
@@ -49,13 +50,75 @@ public final class AgenticEvidenceRegistry<K> {
     }
 
     /** A truthful *page of retained findings*, not proof of full analysis. */
-    public record EvidencePage(String run,long programRevision,String importSha256,
-            String state,boolean complete,FindingsCache.FindingsPage findings,
-            boolean runSourceComplete) {
-        /** Legacy callers have no terminal whole-source attestation. */
-        public EvidencePage(String run,long programRevision,String importSha256,
-                String state,boolean complete,FindingsCache.FindingsPage findings){
-            this(run,programRevision,importSha256,state,false,findings,false);
+    public static final class EvidencePage {
+        private final String run;
+        private final long programRevision;
+        private final String importSha256;
+        private final String state;
+        private final boolean complete;
+        private final FindingsCache.FindingsPage findings;
+        private final boolean runSourceComplete;
+
+        private EvidencePage(String run,long programRevision,String importSha256,
+                String state,boolean complete,FindingsCache.FindingsPage findings,
+                boolean runSourceComplete) {
+            if(run==null || run.isBlank() || programRevision<0 ||
+                    importSha256==null || !validState(state) || findings==null)
+                throw new IllegalArgumentException(
+                    "Invalid Agentic evidence-page receipt");
+            try {
+                UUID.fromString(run);
+            } catch(IllegalArgumentException invalidRun) {
+                throw new IllegalArgumentException(
+                    "Invalid Agentic evidence run identity",invalidRun);
+            }
+            if(runSourceComplete && (!"SUCCESS".equals(state) ||
+                    !importSha256.matches("(?i)[a-f0-9]{64}") ||
+                    findings.retainedCount()==0 ||
+                    findings.sourceIncomplete() || findings.evictedCount()!=0))
+                throw new IllegalArgumentException(
+                    "Contradictory Agentic whole-source receipt");
+            if(complete && (!runSourceComplete || !findings.complete()))
+                throw new IllegalArgumentException(
+                    "Contradictory Agentic complete-page receipt");
+            this.run=run;
+            this.programRevision=programRevision;
+            this.importSha256=importSha256;
+            this.state=state;
+            this.complete=complete;
+            this.findings=findings;
+            this.runSourceComplete=runSourceComplete;
+        }
+
+        public String run() { return run; }
+        public long programRevision() { return programRevision; }
+        public String importSha256() { return importSha256; }
+        public String state() { return state; }
+        public boolean complete() { return complete; }
+        public FindingsCache.FindingsPage findings() { return findings; }
+        public boolean runSourceComplete() { return runSourceComplete; }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof EvidencePage page))return false;
+            return programRevision==page.programRevision &&
+                complete==page.complete &&
+                runSourceComplete==page.runSourceComplete &&
+                run.equals(page.run) &&
+                importSha256.equals(page.importSha256) &&
+                state.equals(page.state) && findings.equals(page.findings);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(run,programRevision,importSha256,state,
+                complete,findings,runSourceComplete);
+        }
+
+        @Override public String toString() {
+            return "EvidencePage[run="+run+", programRevision="+programRevision+
+                ", importSha256="+importSha256+", state="+state+
+                ", complete="+complete+", findings="+findings+
+                ", runSourceComplete="+runSourceComplete+"]";
         }
     }
 
@@ -64,8 +127,66 @@ public final class AgenticEvidenceRegistry<K> {
      * This is a read-only run-local receipt, never model/approval state and
      * never proof of full evidence completeness or authorization to resume.
      */
-    public record HistoryPage(String run,long programRevision,String importSha256,
-            String state,FindingsCache.IterationPage history) {}
+    public static final class HistoryPage {
+        private final String run;
+        private final long programRevision;
+        private final String importSha256;
+        private final String state;
+        private final FindingsCache.IterationPage history;
+
+        private HistoryPage(String run,long programRevision,String importSha256,
+                String state,FindingsCache.IterationPage history) {
+            if(run==null || run.isBlank() || programRevision<0 ||
+                    importSha256==null || !validState(state) || history==null)
+                throw new IllegalArgumentException(
+                    "Invalid Agentic history-page receipt");
+            try {
+                UUID.fromString(run);
+            } catch(IllegalArgumentException invalidRun) {
+                throw new IllegalArgumentException(
+                    "Invalid Agentic history run identity",invalidRun);
+            }
+            this.run=run;
+            this.programRevision=programRevision;
+            this.importSha256=importSha256;
+            this.state=state;
+            this.history=history;
+        }
+
+        public String run() { return run; }
+        public long programRevision() { return programRevision; }
+        public String importSha256() { return importSha256; }
+        public String state() { return state; }
+        public FindingsCache.IterationPage history() { return history; }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof HistoryPage page))return false;
+            return programRevision==page.programRevision &&
+                run.equals(page.run) &&
+                importSha256.equals(page.importSha256) &&
+                state.equals(page.state) && history.equals(page.history);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(run,programRevision,importSha256,state,history);
+        }
+
+        @Override public String toString() {
+            return "HistoryPage[run="+run+", programRevision="+programRevision+
+                ", importSha256="+importSha256+", state="+state+
+                ", history="+history+"]";
+        }
+    }
+
+    private static boolean validState(String state) {
+        if(state==null)return false;
+        return switch(state) {
+            case "RUNNING","SUCCESS","CANCELLED","MAX_ITERATIONS",
+                 "MAX_TOOLS","ERROR" -> true;
+            default -> false;
+        };
+    }
 
     /**
      * WeakHashMap indexes by equals(), which collides across independent
