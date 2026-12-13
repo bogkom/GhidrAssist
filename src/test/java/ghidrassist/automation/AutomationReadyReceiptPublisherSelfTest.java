@@ -41,6 +41,32 @@ public final class AutomationReadyReceiptPublisherSelfTest {
             check(Arrays.equals(receipt,Files.readAllBytes(target)),
                 "collision leaves original bytes unchanged");
 
+            // The final receipt is already visible when cleanup begins. If a
+            // local process replaces the random temp pathname in that window,
+            // cleanup must not delete the foreign replacement.
+            Path racedTarget=root.resolve("raced.ready");
+            byte[] foreign="foreign-temp-replacement".getBytes(
+                StandardCharsets.UTF_8);
+            final Path[] racedTemp={null};
+            AutomationReadyReceiptPublisher.publish(racedTarget,receipt,temp->{
+                racedTemp[0]=temp;
+                try {
+                    Files.delete(temp);
+                    Files.write(temp,foreign,
+                        java.nio.file.StandardOpenOption.CREATE_NEW,
+                        java.nio.file.StandardOpenOption.WRITE);
+                } catch(java.io.IOException failure) {
+                    throw new java.io.UncheckedIOException(failure);
+                }
+            });
+            check(Arrays.equals(receipt,Files.readAllBytes(racedTarget)),
+                "final receipt remains exact after temp-path replacement");
+            check(racedTemp[0]!=null &&
+                    Files.isRegularFile(racedTemp[0],LinkOption.NOFOLLOW_LINKS) &&
+                    Arrays.equals(foreign,Files.readAllBytes(racedTemp[0])),
+                "cleanup never deletes foreign replacement of published temp pathname");
+            Files.delete(racedTemp[0]);
+
             boolean empty=false;
             try {
                 AutomationReadyReceiptPublisher.publish(
