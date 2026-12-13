@@ -48,7 +48,7 @@ public final class RAGSimProtectionTimerCitationViewSelfTest {
     }
     private static Map<Integer,RAGIndexedPdfPageEvidence.Page> pages(){
         var out=new HashMap<Integer,RAGIndexedPdfPageEvidence.Page>();
-        for(int n:List.of(224,225))out.put(n,new RAGIndexedPdfPageEvidence.Page(
+        for(int n:List.of(224,225))out.put(n,evidencePage(
             n,content(n),HardwareBitfieldSourceLedger.MC68332_PUBLIC_PDF_SHA256,
             "/isolated/MC68332UM.pdf","isolated",1));
         return out;
@@ -91,15 +91,15 @@ public final class RAGSimProtectionTimerCitationViewSelfTest {
             "MC68332","MC68332UM.pdf","PICR","PIV",missing),
             "Exact two-folio source is mandatory");
         var other=new HashMap<>(pdf);
-        other.put(225,new RAGIndexedPdfPageEvidence.Page(225,content(225),
+        other.put(225,evidencePage(225,content(225),
             "0".repeat(64),"/isolated/MC68332UM.pdf","isolated",1));
         denied(()->RAGSimProtectionTimerCitationView.render(
             "MC68332","MC68332UM.pdf","PICR","PIV",other),
             "Indexed SHA mismatch between D-10/D-11 refused");
         var forged=new HashMap<>(pdf);
-        forged.put(224,new RAGIndexedPdfPageEvidence.Page(224,content(224),
+        forged.put(224,evidencePage(224,content(224),
             "0".repeat(64),"/isolated/MC68332UM.pdf","isolated",1));
-        forged.put(225,new RAGIndexedPdfPageEvidence.Page(225,content(225),
+        forged.put(225,evidencePage(225,content(225),
             "0".repeat(64),"/isolated/MC68332UM.pdf","isolated",1));
         denied(()->RAGSimProtectionTimerCitationView.render(
             "MC68332","MC68332UM.pdf","SYPCR",null,forged),
