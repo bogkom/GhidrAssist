@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -127,11 +128,87 @@ public class FindingsCache {
     /** Immutable evidence copies, not mutable references to cache Findings. */
     public record FindingView(String fact,String evidence,String toolUsed,
                               int relevance,long timestamp) {}
-    public record FindingsPage(long revision,int offset,int limit,int retainedCount,
-                               long acceptedCount,long evictedCount,
-                               boolean sourceIncomplete,boolean hasMore,
-                               boolean complete,List<FindingView> rows) {
-        public FindingsPage { rows=List.copyOf(rows); }
+
+    /**
+     * Sealed page receipt produced only by this cache. Public callers can
+     * inspect a page but cannot manufacture retained-count/completeness
+     * metadata that did not come from one synchronized cache snapshot.
+     */
+    public static final class FindingsPage {
+        private final long revision;
+        private final int offset;
+        private final int limit;
+        private final int retainedCount;
+        private final long acceptedCount;
+        private final long evictedCount;
+        private final boolean sourceIncomplete;
+        private final boolean hasMore;
+        private final boolean complete;
+        private final List<FindingView> rows;
+
+        private FindingsPage(long revision,int offset,int limit,int retainedCount,
+                long acceptedCount,long evictedCount,boolean sourceIncomplete,
+                boolean hasMore,boolean complete,List<FindingView> rows) {
+            if(revision<0 || offset<0 || limit<1 || limit>MAX_PAGE_SIZE ||
+                    retainedCount<0 || retainedCount>MAX_FINDINGS_LIMIT ||
+                    acceptedCount<retainedCount || evictedCount<0 ||
+                    evictedCount>acceptedCount || rows==null)
+                throw new IllegalArgumentException("Invalid findings page receipt");
+            int start=Math.min(offset,retainedCount);
+            int expectedRows=Math.min(limit,retainedCount-start);
+            boolean expectedMore=start+expectedRows<retainedCount;
+            if(rows.size()!=expectedRows || hasMore!=expectedMore ||
+                    complete && (offset!=0 || hasMore || sourceIncomplete ||
+                        evictedCount!=0))
+                throw new IllegalArgumentException(
+                    "Contradictory findings page receipt");
+            this.revision=revision;
+            this.offset=offset;
+            this.limit=limit;
+            this.retainedCount=retainedCount;
+            this.acceptedCount=acceptedCount;
+            this.evictedCount=evictedCount;
+            this.sourceIncomplete=sourceIncomplete;
+            this.hasMore=hasMore;
+            this.complete=complete;
+            this.rows=List.copyOf(rows);
+        }
+
+        public long revision() { return revision; }
+        public int offset() { return offset; }
+        public int limit() { return limit; }
+        public int retainedCount() { return retainedCount; }
+        public long acceptedCount() { return acceptedCount; }
+        public long evictedCount() { return evictedCount; }
+        public boolean sourceIncomplete() { return sourceIncomplete; }
+        public boolean hasMore() { return hasMore; }
+        public boolean complete() { return complete; }
+        public List<FindingView> rows() { return rows; }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof FindingsPage page))return false;
+            return revision==page.revision && offset==page.offset &&
+                limit==page.limit && retainedCount==page.retainedCount &&
+                acceptedCount==page.acceptedCount &&
+                evictedCount==page.evictedCount &&
+                sourceIncomplete==page.sourceIncomplete &&
+                hasMore==page.hasMore && complete==page.complete &&
+                rows.equals(page.rows);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(revision,offset,limit,retainedCount,
+                acceptedCount,evictedCount,sourceIncomplete,hasMore,complete,rows);
+        }
+
+        @Override public String toString() {
+            return "FindingsPage[revision="+revision+", offset="+offset+
+                ", limit="+limit+", retainedCount="+retainedCount+
+                ", acceptedCount="+acceptedCount+", evictedCount="+evictedCount+
+                ", sourceIncomplete="+sourceIncomplete+", hasMore="+hasMore+
+                ", complete="+complete+", rows="+rows+"]";
+        }
     }
 
     /**
@@ -178,11 +255,94 @@ public class FindingsCache {
      * Content is untrusted model text, never an executed step or authority.
      */
     public record IterationView(long ordinal,String summary) {}
-    public record IterationPage(long revision,int offset,int limit,
-            int retainedCount,long totalAccepted,long omittedPrior,
-            boolean sourceIncomplete,boolean historyIncomplete,
-            boolean hasMore,List<IterationView> rows) {
-        public IterationPage { rows=List.copyOf(rows); }
+
+    /**
+     * Sealed chronological-history receipt. The source revision, absolute
+     * ordinals and omission counters can only be emitted by this cache.
+     */
+    public static final class IterationPage {
+        private final long revision;
+        private final int offset;
+        private final int limit;
+        private final int retainedCount;
+        private final long totalAccepted;
+        private final long omittedPrior;
+        private final boolean sourceIncomplete;
+        private final boolean historyIncomplete;
+        private final boolean hasMore;
+        private final List<IterationView> rows;
+
+        private IterationPage(long revision,int offset,int limit,int retainedCount,
+                long totalAccepted,long omittedPrior,boolean sourceIncomplete,
+                boolean historyIncomplete,boolean hasMore,List<IterationView> rows) {
+            if(revision<0 || offset<0 || limit<1 || limit>MAX_PAGE_SIZE ||
+                    retainedCount<0 || retainedCount>MAX_ITERATION_SUMMARIES ||
+                    totalAccepted<retainedCount || omittedPrior<0 ||
+                    omittedPrior!=totalAccepted-retainedCount || rows==null)
+                throw new IllegalArgumentException("Invalid iteration page receipt");
+            int start=Math.min(offset,retainedCount);
+            int expectedRows=Math.min(limit,retainedCount-start);
+            boolean expectedMore=start+expectedRows<retainedCount;
+            if(rows.size()!=expectedRows || hasMore!=expectedMore ||
+                    omittedPrior>0 && (!historyIncomplete || !sourceIncomplete))
+                throw new IllegalArgumentException(
+                    "Contradictory iteration page receipt");
+            for(int i=0;i<rows.size();i++) {
+                IterationView row=rows.get(i);
+                long expectedOrdinal=omittedPrior+start+i+1L;
+                if(row==null || row.ordinal()!=expectedOrdinal)
+                    throw new IllegalArgumentException(
+                        "Invalid iteration page ordinal");
+            }
+            this.revision=revision;
+            this.offset=offset;
+            this.limit=limit;
+            this.retainedCount=retainedCount;
+            this.totalAccepted=totalAccepted;
+            this.omittedPrior=omittedPrior;
+            this.sourceIncomplete=sourceIncomplete;
+            this.historyIncomplete=historyIncomplete;
+            this.hasMore=hasMore;
+            this.rows=List.copyOf(rows);
+        }
+
+        public long revision() { return revision; }
+        public int offset() { return offset; }
+        public int limit() { return limit; }
+        public int retainedCount() { return retainedCount; }
+        public long totalAccepted() { return totalAccepted; }
+        public long omittedPrior() { return omittedPrior; }
+        public boolean sourceIncomplete() { return sourceIncomplete; }
+        public boolean historyIncomplete() { return historyIncomplete; }
+        public boolean hasMore() { return hasMore; }
+        public List<IterationView> rows() { return rows; }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof IterationPage page))return false;
+            return revision==page.revision && offset==page.offset &&
+                limit==page.limit && retainedCount==page.retainedCount &&
+                totalAccepted==page.totalAccepted &&
+                omittedPrior==page.omittedPrior &&
+                sourceIncomplete==page.sourceIncomplete &&
+                historyIncomplete==page.historyIncomplete &&
+                hasMore==page.hasMore && rows.equals(page.rows);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(revision,offset,limit,retainedCount,
+                totalAccepted,omittedPrior,sourceIncomplete,
+                historyIncomplete,hasMore,rows);
+        }
+
+        @Override public String toString() {
+            return "IterationPage[revision="+revision+", offset="+offset+
+                ", limit="+limit+", retainedCount="+retainedCount+
+                ", totalAccepted="+totalAccepted+", omittedPrior="+omittedPrior+
+                ", sourceIncomplete="+sourceIncomplete+
+                ", historyIncomplete="+historyIncomplete+
+                ", hasMore="+hasMore+", rows="+rows+"]";
+        }
     }
 
     /** Reject stitching iteration history across any findings/source edit. */
