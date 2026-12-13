@@ -7887,3 +7887,35 @@ protect local portable-artifact identity/consent but do not authenticate
 content or firmware. No delta proves execution, accepted writes, active
 SIMCR/MM, VBR/ISR state, chip-select wiring or live hardware behavior.
 
+
+## POST-ACCEPTANCE CHECKPOINT — GA-14 permit-only replacement boundary (2026-12-13)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint closes the remaining public
+portable-snapshot overwrite bypass and hardens one consent receipt against
+same-process concurrent/retry reuse; it does not widen runtime hardware claims
+or Review/Apply authority.
+
+- [PR #639](https://github.com/bogkom/GhidrAssist/pull/639), exact final HEAD
+  `2157e428bdc16ded02b9f16d329f393717cf184c`, **42/42 pull-request
+  workflows SUCCESS**, squash-merged as
+  `f63a70cfb6a459955c8519d0ede720f3fe38ba3f`. Portable FileIO now exposes
+  create-only `save(Path, Snapshot)` for new artifacts; the legacy boolean
+  overload is retained only as fail-closed compatibility and rejects
+  `replaceExisting=true`. Every existing-file replacement therefore requires
+  an exact `ReplacementPermit` bound to the selected pathname, target identity
+  and stable parent identity instead of relying on the Hardware UI to enforce
+  that rule. A matching permit is atomically consumed before publication, so
+  one pre-dialog consent receipt cannot be raced by two same-process callers or
+  retried after a failed matching attempt. Deterministic regressions restore
+  the originally authorized inode after a refused swap and prove that the
+  consumed permit still cannot be reused; existing wrong-path, parent-swap,
+  symlink, rollback and foreign-file preservation fences remain covered.
+  Source-safe GA-14, the full Java25/Ghidra 12.1.4 extension build and the real
+  two-Program Ghidra 12.1.4 comparison all passed on the exact final HEAD.
+
+**Scope/limits:** the single-use claim is an in-process authorization fence, not
+a cross-process filesystem lock or authenticity mechanism. File identity and
+transport SHA-256 still protect local publication/transport integrity only.
+No snapshot, comparison delta or permit proves firmware execution, accepted
+hardware writes, active SIMCR/MM, VBR/ISR state, chip-select wiring or physical
+pin state, and no new path bypasses Review/Apply/Undo authorization.
