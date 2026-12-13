@@ -402,6 +402,11 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
                 "stale permit refusal must preserve both foreign and originally authorized bytes");
             Files.delete(permitTarget);
             Files.move(permitOriginal,permitTarget);
+            rejected(()->HardwareFirmwareSnapshotFileIO.save(
+                    permitTarget,rightSource,stalePermit),
+                "failed replacement attempt must consume its permit");
+            ok(Arrays.equals(permitSeedBytes,Files.readAllBytes(permitTarget)),
+                "consumed permit retry must preserve the restored authorized bytes");
 
             var freshPermit=HardwareFirmwareSnapshotFileIO.prepareReplacement(
                 permitTarget);
