@@ -1,5 +1,8 @@
 package ghidrassist.hardware;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Modifier;
+import java.util.Arrays;
 import java.util.List;
 
 /** Source-only GA-10/16 field/page/edition RAG provenance regression. */
@@ -16,8 +19,36 @@ public final class HardwareBitfieldSourceLedgerSelfTest {
         catch(IllegalArgumentException expected){denied=true;}
         check(denied,message);
     }
+    private static HardwareBitfieldSourceLedger.Report report(String device,
+            String manualUrl,String editionClaim,
+            List<HardwareBitfieldSourceLedger.Entry> entries,int excludedFields) {
+        try {
+            var ctor=HardwareBitfieldSourceLedger.Report.class.getDeclaredConstructor(
+                String.class,String.class,String.class,List.class,int.class);
+            ctor.setAccessible(true);
+            return ctor.newInstance(device,manualUrl,editionClaim,entries,excludedFields);
+        } catch(InvocationTargetException wrapped) {
+            if(wrapped.getCause() instanceof RuntimeException runtime)throw runtime;
+            throw new AssertionError(wrapped.getCause());
+        } catch(ReflectiveOperationException failure) {
+            throw new AssertionError(failure);
+        }
+    }
     public static void main(String[] args) {
+        check(HardwareBitfieldSourceLedger.Report.class.getConstructors().length==0 &&
+                Arrays.stream(
+                    HardwareBitfieldSourceLedger.Report.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived source-ledger Report cannot be publicly constructed");
+        check(HardwareBitfieldSourceLedger.Entry.class.getConstructors().length==1 &&
+                Modifier.isPublic(
+                    HardwareBitfieldSourceLedger.Entry.class.getConstructors()[0]
+                        .getModifiers()),
+            "Raw citation Entry remains public validated input");
         var mc=HardwareBitfieldSourceLedger.inspect(HardwareProfiles.mc68332());
+        var mcAgain=HardwareBitfieldSourceLedger.inspect(HardwareProfiles.mc68332());
+        check(mc.equals(mcAgain) && mc.hashCode()==mcAgain.hashCode(),
+            "Sealed source-ledger reports preserve record-style value equality");
         check(mc.device().equals("MC68332") &&
               mc.manualUrl().equals(HardwareProfiles.MC68332_MANUAL) &&
               mc.editionClaim().contains("Motorola 1995"),
