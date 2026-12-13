@@ -1,6 +1,8 @@
 package ghidrassist.hardware;
 
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 public final class HardwareStartupEvidenceMergeSelfTest {
     private HardwareStartupEvidenceMergeSelfTest(){}
@@ -111,41 +113,31 @@ public final class HardwareStartupEvidenceMergeSelfTest {
                 0x100,0x120,0xfffa00,"SIMCR",direct,false,16,0x40ca,false),
             "reference-only live source cannot carry a literal");
 
-        var oneSource=java.util.Set.of(cfg);
-        rejected(()->new HardwareStartupEvidenceMerge.Row(
-                0x101,0x120,0xfffa00,"SIMCR",oneSource,true,16,0x40ca,
-                HardwareStartupEvidenceMerge.Status.FULL_WORD_LITERAL_CANDIDATE,false),
-            "public row rejects odd CPU32 function entry");
-        rejected(()->new HardwareStartupEvidenceMerge.Row(
-                0x100,0x121,0xfffa00,"SIMCR",oneSource,true,16,0x40ca,
-                HardwareStartupEvidenceMerge.Status.FULL_WORD_LITERAL_CANDIDATE,false),
-            "public row rejects odd CPU32 instruction PC");
-        rejected(()->new HardwareStartupEvidenceMerge.Row(
-                0x120,0x100,0xfffa00,"SIMCR",oneSource,true,16,0x40ca,
-                HardwareStartupEvidenceMerge.Status.FULL_WORD_LITERAL_CANDIDATE,false),
-            "public row rejects PC before function entry");
-        rejected(()->new HardwareStartupEvidenceMerge.Row(
-                0x100,0x120,0xfffa00,"SIMCR",java.util.Set.of(),true,16,0x40ca,
-                HardwareStartupEvidenceMerge.Status.FULL_WORD_LITERAL_CANDIDATE,false),
-            "public row requires at least one retained source kind");
-        rejected(()->new HardwareStartupEvidenceMerge.Row(
-                0x100,0x120,0xfffa00,"SYPCR",oneSource,true,8,0xac,
-                HardwareStartupEvidenceMerge.Status.FULL_WORD_LITERAL_CANDIDATE,false),
-            "public row cannot label a byte literal as full-word evidence");
-        rejected(()->new HardwareStartupEvidenceMerge.Row(
-                0x100,0x120,0xfffa00,"SIMCR",oneSource,false,0,null,
-                HardwareStartupEvidenceMerge.Status.CONFLICTING_EVIDENCE,false),
-            "public conflicting row must retain explicit uncertainty");
-        rejected(()->new HardwareStartupEvidenceMerge.Row(
-                0x100,0x120,0xfffa00,"SIMCR",oneSource,true,16,0x40ca,
-                HardwareStartupEvidenceMerge.Status.UNKNOWN_VALUE_OR_WIDTH,true),
-            "public unknown row cannot retain a supposedly exact literal");
-
-        var validManualRow=new HardwareStartupEvidenceMerge.Row(
-            0x100,0x120,0xfffa00,"SIMCR",oneSource,true,16,0x40ca,
-            HardwareStartupEvidenceMerge.Status.FULL_WORD_LITERAL_CANDIDATE,false);
-        ok(validManualRow.forStartup().word()==0x40ca,
-            "self-consistent public row remains constructible");
+        ok(HardwareStartupEvidenceMerge.Row.class.getConstructors().length==0 &&
+                Arrays.stream(
+                    HardwareStartupEvidenceMerge.Row.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived reconciled Row cannot be publicly constructed");
+        ok(HardwareStartupEvidenceMerge.Report.class.getConstructors().length==0 &&
+                Arrays.stream(
+                    HardwareStartupEvidenceMerge.Report.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived reconciliation Report cannot be publicly constructed");
+        ok(HardwareStartupEvidenceMerge.Observation.class.getConstructors().length==1 &&
+                Modifier.isPublic(
+                    HardwareStartupEvidenceMerge.Observation.class.getConstructors()[0]
+                        .getModifiers()),
+            "Raw Listing/CFG Observation remains public untrusted input");
+        var repeated=HardwareStartupEvidenceMerge.reconcile(examples);
+        ok(r.equals(repeated) && r.hashCode()==repeated.hashCode() &&
+                r.rows().equals(repeated.rows()),
+            "Sealed reconciliation receipts preserve record-style value equality");
+        var validDerivedRow=HardwareStartupEvidenceMerge.reconcile(List.of(
+            new HardwareStartupEvidenceMerge.Observation(
+                0x100,0x120,0xfffa00,"SIMCR",cfg,true,16,0x40ca,false)))
+            .rows().get(0);
+        ok(validDerivedRow.forStartup().word()==0x40ca,
+            "Self-consistent row remains available only through reconciliation");
 
         boolean immutable=false;
         try{r.rows().clear();}catch(UnsupportedOperationException ex){immutable=true;}

@@ -1,5 +1,7 @@
 package ghidrassist.hardware;
 
+import java.lang.reflect.Modifier;
+import java.util.Arrays;
 import java.util.Map;
 
 public final class ChipSelectTableSelfTest {
@@ -7,6 +9,16 @@ public final class ChipSelectTableSelfTest {
         if (!ok) throw new AssertionError(reason);
     }
     public static void main(String[] args) {
+        check(ChipSelectTable.SelectedSnapshot.class.getConstructors().length==0 &&
+                Arrays.stream(
+                    ChipSelectTable.SelectedSnapshot.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived selected snapshot cannot be publicly constructed");
+        check(ChipSelectTable.Snapshot.class.getConstructors().length==1 &&
+                Modifier.isPublic(
+                    ChipSelectTable.Snapshot.class.getConstructors()[0]
+                        .getModifiers()),
+            "Raw CFG Snapshot remains public untrusted input");
         String empty = ChipSelectTable.markdown(Map.of(), true);
         for (int i = -1; i <= 10; i++) {
             String label = i < 0 ? "CSBOOT" : "CS" + i;
@@ -111,6 +123,10 @@ public final class ChipSelectTableSelfTest {
         var one=new ChipSelectTable.Snapshot(0x100L,0xfff000L,mm1);
         var two=new ChipSelectTable.Snapshot(0x200L,0x7ff000L,otherMm);
         var chosen=ChipSelectTable.chooseSource(java.util.List.of(two,one));
+        var chosenAgain=ChipSelectTable.chooseSource(java.util.List.of(two,one));
+        check(chosen.equals(chosenAgain) &&
+                chosen.hashCode()==chosenAgain.hashCode(),
+            "Sealed selected snapshot preserves record-style value equality");
         check(chosen.pc()==0x100L && chosen.simBase()==0xfff000L &&
                 chosen.words().size()==5 && chosen.candidateContexts()==2,
             "a richer SINGLE CFG snapshot is selected, not combined");

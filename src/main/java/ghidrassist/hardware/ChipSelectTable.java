@@ -42,15 +42,45 @@ public final class ChipSelectTable {
             sourceWords=Map.copyOf(sourceWords);
         }
     }
-    public record SelectedSnapshot(long pc,long simBase,
-            Map<String,Integer> words,int candidateContexts) {
-        public SelectedSnapshot {
+    public static final class SelectedSnapshot {
+        private final long pc;
+        private final long simBase;
+        private final Map<String,Integer> words;
+        private final int candidateContexts;
+
+        private SelectedSnapshot(long pc,long simBase,
+                Map<String,Integer> words,int candidateContexts) {
             if(pc<0 || pc>MAX_MCU24 || (pc&1)!=0 ||
                     (simBase!=0x7ff000L && simBase!=0xfff000L) ||
                     words==null || candidateContexts<1 ||
                     candidateContexts>MAX_CONTEXT_SNAPSHOTS)
                 throw new IllegalArgumentException("Invalid selected snapshot");
-            words=Map.copyOf(words);
+            this.pc=pc;
+            this.simBase=simBase;
+            this.words=Map.copyOf(words);
+            this.candidateContexts=candidateContexts;
+        }
+
+        public long pc() { return pc; }
+        public long simBase() { return simBase; }
+        public Map<String,Integer> words() { return words; }
+        public int candidateContexts() { return candidateContexts; }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof SelectedSnapshot selected))return false;
+            return pc==selected.pc && simBase==selected.simBase &&
+                candidateContexts==selected.candidateContexts &&
+                words.equals(selected.words);
+        }
+
+        @Override public int hashCode() {
+            return java.util.Objects.hash(pc,simBase,words,candidateContexts);
+        }
+
+        @Override public String toString() {
+            return "SelectedSnapshot[pc="+pc+", simBase="+simBase+
+                ", words="+words+", candidateContexts="+candidateContexts+"]";
         }
     }
 
