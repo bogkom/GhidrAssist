@@ -15,34 +15,88 @@ public final class HardwareTpuRamGeometryEvidence {
     public static final int EXPECTED_ROWS=3;
     private static final String SOURCE_PAGE="D-16 (PDF page 230)";
 
-    public record Row(String name,int offset,int widthBits,
-            HardwareProfiles.Access access,String sourcePage) {}
+    public static final class Row {
+        private final String name;
+        private final int offset;
+        private final int widthBits;
+        private final HardwareProfiles.Access access;
+        private final String sourcePage;
 
-    public record Report(String device,List<Row> rows) {
-        public Report {
+        private Row(String name,int offset,int widthBits,
+                HardwareProfiles.Access access,String sourcePage) {
+            if(name==null || name.isBlank() || offset<0 ||
+                    (widthBits!=8 && widthBits!=16 && widthBits!=32) ||
+                    access==null || sourcePage==null || sourcePage.isBlank())
+                throw new IllegalArgumentException("Invalid TPURAM geometry row");
+            this.name=name;
+            this.offset=offset;
+            this.widthBits=widthBits;
+            this.access=access;
+            this.sourcePage=sourcePage;
+        }
+
+        public String name(){ return name; }
+        public int offset(){ return offset; }
+        public int widthBits(){ return widthBits; }
+        public HardwareProfiles.Access access(){ return access; }
+        public String sourcePage(){ return sourcePage; }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Row row))return false;
+            return offset==row.offset && widthBits==row.widthBits &&
+                name.equals(row.name) && access==row.access &&
+                sourcePage.equals(row.sourcePage);
+        }
+        @Override public int hashCode() {
+            return java.util.Objects.hash(name,offset,widthBits,access,sourcePage);
+        }
+        @Override public String toString() {
+            return "Row[name="+name+", offset="+offset+
+                ", widthBits="+widthBits+", access="+access+
+                ", sourcePage="+sourcePage+"]";
+        }
+    }
+
+    public static final class Report {
+        private final String device;
+        private final List<Row> rows;
+
+        private Report(String device,List<Row> rows) {
             if(device==null || rows==null)
                 throw new IllegalArgumentException("Missing TPURAM geometry view");
-            rows=List.copyOf(rows);
-            if(!"MC68332".equals(device) && !rows.isEmpty())
+            for(Row row:rows)
+                if(row==null)
+                    throw new IllegalArgumentException("Null TPURAM geometry row");
+            this.device=device;
+            this.rows=List.copyOf(rows);
+            if(!"MC68332".equals(device) && !this.rows.isEmpty())
                 throw new IllegalArgumentException(
                     "Generic/foreign CPU cannot publish MC68332 TPURAM geometry");
-            if("MC68332".equals(device) && rows.size()!=EXPECTED_ROWS)
-                throw new IllegalArgumentException("Incomplete TPURAM geometry view");
+            if("MC68332".equals(device) && this.rows.size()!=EXPECTED_ROWS)
+                throw new IllegalArgumentException(
+                    "Incomplete TPURAM geometry view");
         }
+
+        public String device(){ return device; }
+        public List<Row> rows(){ return rows; }
         public Row row(String name) {
             if(name==null)return null;
             for(Row row:rows)if(row.name().equals(name))return row;
             return null;
         }
-    }
 
-    private record Spec(String name,int offset) {}
-
-    private static List<Spec> specs() {
-        return List.of(
-            new Spec("TRAMMCR",0x0b00),
-            new Spec("TRAMTST",0x0b02),
-            new Spec("TRAMBAR",0x0b04));
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Report report))return false;
+            return device.equals(report.device) && rows.equals(report.rows);
+        }
+        @Override public int hashCode() {
+            return java.util.Objects.hash(device,rows);
+        }
+        @Override public String toString() {
+            return "Report[device="+device+", rows="+rows+"]";
+        }
     }
 
     public static boolean isTpuRamRegisterName(String name) {
