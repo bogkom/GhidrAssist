@@ -1,0 +1,35 @@
+name: GA-07/08/13 safe local text export
+
+on:
+  pull_request:
+    paths:
+      - 'docs/ga08-ga13-formal-acceptance.md'
+      - 'src/main/java/ghidrassist/hardware/HardwareTextExportFileIO.java'
+      - 'src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareTextExportFileIOSelfTest.java'
+      - '.github/workflows/hardware-text-export-safety.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  java21-publication-boundary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile isolated text export FileIO and deterministic race regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/text-export"
+          javac --release 21 -encoding UTF-8 -d "$RUNNER_TEMP/text-export" \
+            src/main/java/ghidrassist/hardware/HardwareTextExportFileIO.java \
+            src/test/java/ghidrassist/hardware/HardwareTextExportFileIOSelfTest.java
+          java -ea -cp "$RUNNER_TEMP/text-export" \
+            ghidrassist.hardware.HardwareTextExportFileIOSelfTest
