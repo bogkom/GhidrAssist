@@ -19,43 +19,88 @@ public final class HardwareTpuGeometryEvidence {
 
     public static final int EXPECTED_ROWS=120;
 
-    public record Row(String name,int offset,int widthBits,
-            HardwareProfiles.Access access,String sourcePage) {}
+    public static final class Row {
+        private final String name;
+        private final int offset;
+        private final int widthBits;
+        private final HardwareProfiles.Access access;
+        private final String sourcePage;
 
-    public record Report(String device,List<Row> rows) {
-        public Report {
+        private Row(String name,int offset,int widthBits,
+                HardwareProfiles.Access access,String sourcePage) {
+            if(name==null || name.isBlank() || offset<0 ||
+                    (widthBits!=8 && widthBits!=16 && widthBits!=32) ||
+                    access==null || sourcePage==null || sourcePage.isBlank())
+                throw new IllegalArgumentException("Invalid TPU geometry row");
+            this.name=name;
+            this.offset=offset;
+            this.widthBits=widthBits;
+            this.access=access;
+            this.sourcePage=sourcePage;
+        }
+
+        public String name(){ return name; }
+        public int offset(){ return offset; }
+        public int widthBits(){ return widthBits; }
+        public HardwareProfiles.Access access(){ return access; }
+        public String sourcePage(){ return sourcePage; }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Row row))return false;
+            return offset==row.offset && widthBits==row.widthBits &&
+                name.equals(row.name) && access==row.access &&
+                sourcePage.equals(row.sourcePage);
+        }
+        @Override public int hashCode() {
+            return java.util.Objects.hash(name,offset,widthBits,access,sourcePage);
+        }
+        @Override public String toString() {
+            return "Row[name="+name+", offset="+offset+
+                ", widthBits="+widthBits+", access="+access+
+                ", sourcePage="+sourcePage+"]";
+        }
+    }
+
+    public static final class Report {
+        private final String device;
+        private final List<Row> rows;
+
+        private Report(String device,List<Row> rows) {
             if(device==null || rows==null)
                 throw new IllegalArgumentException("Missing TPU geometry view");
-            rows=List.copyOf(rows);
-            if(!"MC68332".equals(device) && !rows.isEmpty())
+            for(Row row:rows)
+                if(row==null)
+                    throw new IllegalArgumentException("Null TPU geometry row");
+            this.device=device;
+            this.rows=List.copyOf(rows);
+            if(!"MC68332".equals(device) && !this.rows.isEmpty())
                 throw new IllegalArgumentException(
                     "Generic/foreign CPU cannot publish MC68332 TPU geometry");
-            if("MC68332".equals(device) && rows.size()!=EXPECTED_ROWS)
-                throw new IllegalArgumentException("Incomplete TPU geometry view");
+            if("MC68332".equals(device) && this.rows.size()!=EXPECTED_ROWS)
+                throw new IllegalArgumentException(
+                    "Incomplete TPU geometry view");
         }
+
+        public String device(){ return device; }
+        public List<Row> rows(){ return rows; }
         public Row row(String name) {
             if(name==null)return null;
             for(Row row:rows)if(row.name().equals(name))return row;
             return null;
         }
-    }
 
-    private static List<String> buildNames() {
-        List<String> out=new ArrayList<>();
-        out.addAll(List.of("TPUMCR","TCR","DSCR","DSSR","TICR","CIER",
-            "CFSR0","CFSR1","CFSR2","CFSR3","HSQR0","HSQR1","HSRR0",
-            "HSRR1","CPR0","CPR1","CISR","LR","SGLR","DCNR"));
-        for(int ch=0;ch<16;ch++)
-            for(int p=0;p<(ch<14?6:8);p++)
-                out.add("TPU_CH"+ch+"_P"+p);
-        return List.copyOf(out);
-    }
-
-    private static final List<String> NAMES=buildNames();
-    private static final Set<String> NAME_SET=Set.copyOf(NAMES);
-
-    private static List<String> names() {
-        return NAMES;
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Report report))return false;
+            return device.equals(report.device) && rows.equals(report.rows);
+        }
+        @Override public int hashCode() {
+            return java.util.Objects.hash(device,rows);
+        }
+        @Override public String toString() {
+            return "Report[device="+device+", rows="+rows+"]";
+        }
     }
 
     public static boolean isTpuRegisterName(String name) {
