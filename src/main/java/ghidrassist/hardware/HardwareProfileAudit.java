@@ -21,10 +21,20 @@ public final class HardwareProfileAudit {
             String sourceUrl,String sourcePage) {}
     public record Issue(String register,String category,String detail) {}
 
-    public record Summary(String profileId,boolean concreteDevice,int modules,
-            int registerCount,int paginated,int missingPage,int fieldCount,
-            int fieldPagesMissing,List<Issue> issues) {
-        public Summary {
+    public static final class Summary {
+        private final String profileId;
+        private final boolean concreteDevice;
+        private final int modules;
+        private final int registerCount;
+        private final int paginated;
+        private final int missingPage;
+        private final int fieldCount;
+        private final int fieldPagesMissing;
+        private final List<Issue> issues;
+
+        private Summary(String profileId,boolean concreteDevice,int modules,
+                int registerCount,int paginated,int missingPage,int fieldCount,
+                int fieldPagesMissing,List<Issue> issues) {
             // Public coverage figures must agree with the total metadata
             // inventory. Numeric page labels remain unauthenticated claims.
             if(profileId==null || profileId.isBlank() || modules<0 ||
@@ -35,8 +45,27 @@ public final class HardwareProfileAudit {
                     issues.stream().anyMatch(java.util.Objects::isNull))
                 throw new IllegalArgumentException(
                     "Contradictory profile citation coverage inventory");
-            issues=List.copyOf(issues);
+            this.profileId=profileId;
+            this.concreteDevice=concreteDevice;
+            this.modules=modules;
+            this.registerCount=registerCount;
+            this.paginated=paginated;
+            this.missingPage=missingPage;
+            this.fieldCount=fieldCount;
+            this.fieldPagesMissing=fieldPagesMissing;
+            this.issues=List.copyOf(issues);
         }
+
+        public String profileId(){ return profileId; }
+        public boolean concreteDevice(){ return concreteDevice; }
+        public int modules(){ return modules; }
+        public int registerCount(){ return registerCount; }
+        public int paginated(){ return paginated; }
+        public int missingPage(){ return missingPage; }
+        public int fieldCount(){ return fieldCount; }
+        public int fieldPagesMissing(){ return fieldPagesMissing; }
+        public List<Issue> issues(){ return issues; }
+
         public boolean collisionFree() {
             // Invalid/empty identities and misalignment are structural
             // failures too, even when no second register overlaps.
@@ -44,6 +73,7 @@ public final class HardwareProfileAudit {
             // missing/unverified PDF citations are counted separately.
             return issues.isEmpty();
         }
+
         public String markdown() {
             return "## Profile source-coverage audit (metadata only)\n\n" +
                 "- Profile: "+profileId+"; explicitly device-scoped catalog: "+concreteDevice+
@@ -57,6 +87,35 @@ public final class HardwareProfileAudit {
                 "- These are **source citation metadata**, NOT independent validation "+
                 "of the manual, MCU variant, memory map or runtime state. "+
                 "Unverified/ambiguous pages must not be promoted to guaranteed facts.\n\n";
+        }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Summary summary))return false;
+            return concreteDevice==summary.concreteDevice &&
+                modules==summary.modules &&
+                registerCount==summary.registerCount &&
+                paginated==summary.paginated &&
+                missingPage==summary.missingPage &&
+                fieldCount==summary.fieldCount &&
+                fieldPagesMissing==summary.fieldPagesMissing &&
+                profileId.equals(summary.profileId) &&
+                issues.equals(summary.issues);
+        }
+
+        @Override public int hashCode() {
+            return java.util.Objects.hash(profileId,concreteDevice,modules,
+                registerCount,paginated,missingPage,fieldCount,
+                fieldPagesMissing,issues);
+        }
+
+        @Override public String toString() {
+            return "Summary[profileId="+profileId+
+                ", concreteDevice="+concreteDevice+", modules="+modules+
+                ", registerCount="+registerCount+", paginated="+paginated+
+                ", missingPage="+missingPage+", fieldCount="+fieldCount+
+                ", fieldPagesMissing="+fieldPagesMissing+
+                ", issues="+issues+"]";
         }
     }
 
