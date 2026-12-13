@@ -41,11 +41,11 @@ else {
 //----------------------END "DO NOT MODIFY" SECTION-------------------------------
 
 repositories {
-	// Declare dependency repositories here.  This is not needed if dependencies are manually
-	// dropped into the lib/ directory.
-	// See https://docs.gradle.org/current/userguide/declaring_repositories.html for more info.
+	// All pinned extension dependencies below are published on Maven Central.
+	// Keep one authoritative resolver: a fallback repository can turn a
+	// transient Central throttle into an unrelated authentication failure
+	// (for example JitPack 401), defeating bounded GA-17 retry classification.
 	mavenCentral()
-	maven { url 'https://jitpack.io' }
 }
 
 dependencies {
