@@ -11,6 +11,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Locale;
+import java.util.Objects;
 
 /**
  * GA-06/10/16: explicitly separate indexed PDF checksum metadata,
@@ -25,13 +26,42 @@ public final class RAGSourceProvenance {
         OFFICIAL_MC68332UM_SHA256_AT_INDEX,
         OTHER_INDEXED_PDF, INDEX_DIGEST_UNKNOWN, NOT_PDF
     }
-    public record Assessment(String indexedSha256,Pin pin) {
+    public static final class Assessment {
+        private final String indexedSha256;
+        private final Pin pin;
+
+        private Assessment(String indexedSha256,Pin pin) {
+            if(indexedSha256==null || pin==null)
+                throw new IllegalArgumentException("Invalid RAG source assessment");
+            this.indexedSha256=indexedSha256;
+            this.pin=pin;
+        }
+
+        public String indexedSha256() { return indexedSha256; }
+        public Pin pin() { return pin; }
+
         public String evidence() {
             return " INDEXED_SHA256: "+indexedSha256+
                 " PDF_PIN: "+pin+
                 " PROVENANCE: INDEX_TIME_ONLY_CURRENT_FILE_UNVERIFIED"+
                 " MCU_SELECTION: EXPLICIT_REQUIRED"+
                 " PDF_EDITION_PAGE_CONTENT: NOT_INDEPENDENTLY_VALIDATED";
+        }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Assessment assessment))return false;
+            return indexedSha256.equals(assessment.indexedSha256) &&
+                pin==assessment.pin;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(indexedSha256,pin);
+        }
+
+        @Override public String toString() {
+            return "Assessment[indexedSha256="+indexedSha256+
+                ", pin="+pin+"]";
         }
     }
     private static boolean validSha(String hash) {

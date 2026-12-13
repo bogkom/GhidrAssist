@@ -1,5 +1,6 @@
 package ghidrassist.core;
 
+import java.lang.reflect.Modifier;
 import java.util.List;
 
 /** GA-06/10/16: deterministic exact-page, exact-index-provenance regression. */
@@ -21,7 +22,29 @@ public final class RAGIndexedPdfPageEvidenceSelfTest {
         return new RAGIndexedPdfPageEvidence.Chunk(
             page,chunk,text,sha,path,type,lib);
     }
+    private static RAGIndexedPdfPageEvidence.Page page(int physicalPage,
+            String text,String sha,String path,String lib,int chunks) {
+        if(chunks!=1)
+            throw new IllegalArgumentException(
+                "Test helper only builds one-chunk derived pages");
+        return RAGIndexedPdfPageEvidence.join(physicalPage,List.of(
+            chunk(physicalPage,0,text,sha,path,lib,"pdf")));
+    }
+
     public static void main(String[] args) {
+        ok(RAGIndexedPdfPageEvidence.Page.class.getConstructors().length==0 &&
+                java.util.Arrays.stream(
+                    RAGIndexedPdfPageEvidence.Page.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived indexed PDF Page cannot be publicly constructed");
+        try {
+            var join=RAGIndexedPdfPageEvidence.class.getDeclaredMethod(
+                "join",int.class,List.class);
+            ok(!Modifier.isPublic(join.getModifiers()),
+                "Raw chunk join remains internal to ghidrassist.core");
+        } catch(NoSuchMethodException missing) {
+            throw new AssertionError(missing);
+        }
         var first=chunk(219,1,"SIMCR SHEN", "a".repeat(64), "/manual.pdf","hardware","pdf");
         var second=chunk(219,2,"MM EXOFF","a".repeat(64),"/manual.pdf","hardware","pdf");
         var page=RAGIndexedPdfPageEvidence.join(
@@ -56,37 +79,37 @@ public final class RAGIndexedPdfPageEvidenceSelfTest {
                 "/manual.pdf","pdf",219,false,"a".repeat(64))),
             "Legacy hit without library claim cannot inherit current page");
         var group=java.util.Map.of(
-            219,new RAGIndexedPdfPageEvidence.Page(219,"SIMCR",
+            219,page(219,"SIMCR",
                 "a".repeat(64),"/manual.pdf","hardware",1),
-            220,new RAGIndexedPdfPageEvidence.Page(220,"SYNCR",
+            220,page(220,"SYNCR",
                 "a".repeat(64),"/manual.pdf","hardware",1),
-            221,new RAGIndexedPdfPageEvidence.Page(221,"STEXT",
+            221,page(221,"STEXT",
                 "a".repeat(64),"/manual.pdf","hardware",1));
         RAGIndexedPdfPageEvidence.requireOneIndexedDocument(group);
         checks++;
         var changed=new java.util.HashMap<>(group);
-        changed.put(221,new RAGIndexedPdfPageEvidence.Page(221,"STEXT",
+        changed.put(221,page(221,"STEXT",
             "b".repeat(64),"/manual.pdf","hardware",1));
         refuse(()->RAGIndexedPdfPageEvidence.requireOneIndexedDocument(changed),
             "Different indexed SHA between D-5/D-6/D-7 refused");
-        changed.put(221,new RAGIndexedPdfPageEvidence.Page(221,"STEXT",
+        changed.put(221,page(221,"STEXT",
             "a".repeat(64),"/other.pdf","hardware",1));
         refuse(()->RAGIndexedPdfPageEvidence.requireOneIndexedDocument(changed),
             "Other local path cannot borrow indexed source identity");
-        changed.put(221,new RAGIndexedPdfPageEvidence.Page(221,"STEXT",
+        changed.put(221,page(221,"STEXT",
             "a".repeat(64),"/manual.pdf","other",1));
         refuse(()->RAGIndexedPdfPageEvidence.requireOneIndexedDocument(changed),
             "Cross-library indexed source group refused");
-        changed.put(221,new RAGIndexedPdfPageEvidence.Page(221,"STEXT",
+        changed.put(221,page(221,"STEXT",
             null,"/manual.pdf","hardware",1));
         refuse(()->RAGIndexedPdfPageEvidence.requireOneIndexedDocument(changed),
             "Legacy page missing SHA cannot gain publisher-page evidence");
-        changed.put(221,new RAGIndexedPdfPageEvidence.Page(220,"STEXT",
+        changed.put(221,page(220,"STEXT",
             "a".repeat(64),"/manual.pdf","hardware",1));
         refuse(()->RAGIndexedPdfPageEvidence.requireOneIndexedDocument(changed),
             "Wrong physical folio/key mismatch rejected");
         refuse(()->RAGIndexedPdfPageEvidence.requireOneIndexedDocument(
-            java.util.Map.of(219,new RAGIndexedPdfPageEvidence.Page(
+            java.util.Map.of(219,page(
                 219,"SIMCR","short","/manual.pdf","hardware",1))),
             "Short bogus hash is not real source evidence");
         refuse(()->RAGIndexedPdfPageEvidence.requireOneIndexedDocument(
@@ -143,25 +166,25 @@ public final class RAGIndexedPdfPageEvidenceSelfTest {
         // accepted by Objects.equals(null,null), and a short digest could
         // masquerade as a proof of indexed PDF identity. Neither is enough
         // for a safe RAG document-open selection.
-        var legacyPage=new RAGIndexedPdfPageEvidence.Page(
+        var legacyPage=page(
             219,"old indexed source",null,"/manual.pdf",null,1);
         refuse(()->RAGIndexedPdfPageEvidence.requireSameSource(
             legacyPage,new SearchResult("manual.pdf","excerpt",0.7,1,
                 "/manual.pdf","pdf",219,false,null)),
             "matching missing source fields do not authenticate legacy PDF hit");
-        var shortPage=new RAGIndexedPdfPageEvidence.Page(
+        var shortPage=page(
             219,"old indexed source","abcd","/manual.pdf","hardware",1);
         refuse(()->RAGIndexedPdfPageEvidence.requireSameSource(
             shortPage,new SearchResult("manual.pdf","excerpt",0.7,1,
                 "/manual.pdf","pdf",219,false,"abcd","hardware")),
             "matching short hashes cannot authenticate indexed document");
-        var blankPath=new RAGIndexedPdfPageEvidence.Page(
+        var blankPath=page(
             219,"old indexed source","a".repeat(64),"","hardware",1);
         refuse(()->RAGIndexedPdfPageEvidence.requireSameSource(
             blankPath,new SearchResult("manual.pdf","excerpt",0.7,1,
                 "","pdf",219,false,"a".repeat(64),"hardware")),
             "matching blank paths cannot authenticate selected document");
-        var spoofedPath=new RAGIndexedPdfPageEvidence.Page(
+        var spoofedPath=page(
             219,"source text","a".repeat(64),"/manual\nFAKE.pdf","hardware",1);
         refuse(()->RAGIndexedPdfPageEvidence.requireSameSource(
             spoofedPath,new SearchResult("manual.pdf","excerpt",0.7,1,
@@ -171,13 +194,13 @@ public final class RAGIndexedPdfPageEvidenceSelfTest {
         refuse(()->RAGIndexedPdfPageEvidence.requireOneIndexedDocument(
             java.util.Map.of(219,spoofedPath)),
             "the same provenance safety bound guards page-group citations");
-        var noLibrary=new RAGIndexedPdfPageEvidence.Page(
+        var noLibrary=page(
             219,"source text","a".repeat(64),"/manual.pdf",null,1);
         refuse(()->RAGIndexedPdfPageEvidence.requireSameSource(
             noLibrary,new SearchResult("manual.pdf","excerpt",0.7,1,
                 "/manual.pdf","pdf",219,false,"a".repeat(64))),
             "missing library IDs cannot match as a confirmed source");
-        var longLibrary=new RAGIndexedPdfPageEvidence.Page(
+        var longLibrary=page(
             219,"source text","a".repeat(64),"/manual.pdf","x".repeat(257),1);
         refuse(()->RAGIndexedPdfPageEvidence.requireSameSource(
             longLibrary,new SearchResult("manual.pdf","excerpt",0.7,1,

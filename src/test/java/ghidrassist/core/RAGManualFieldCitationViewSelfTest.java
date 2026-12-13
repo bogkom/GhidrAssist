@@ -8,6 +8,16 @@ import java.util.Map;
 /** Pure caller-facing citation regression independent of Ghidra/RAG files. */
 public final class RAGManualFieldCitationViewSelfTest {
     private RAGManualFieldCitationViewSelfTest(){}
+    private static RAGIndexedPdfPageEvidence.Page evidencePage(
+            int physicalPage,String text,String sha,String sourcePath,
+            String libraryId,int chunks) {
+        if(chunks!=1)
+            throw new IllegalArgumentException(
+                "Citation fixture helper only builds one-chunk pages");
+        return RAGIndexedPdfPageEvidence.join(physicalPage,java.util.List.of(
+            new RAGIndexedPdfPageEvidence.Chunk(physicalPage,0,text,sha,
+                sourcePath,"pdf",libraryId)));
+    }
     private static int checks;
     private static void ok(boolean yes,String why) {
         checks++;if(!yes)throw new AssertionError(why);
@@ -38,7 +48,7 @@ public final class RAGManualFieldCitationViewSelfTest {
     private static Map<Integer,RAGIndexedPdfPageEvidence.Page> pages() {
         var group=new HashMap<Integer,RAGIndexedPdfPageEvidence.Page>();
         for(int n:RAGManualFieldCitationView.PAGES)
-            group.put(n,new RAGIndexedPdfPageEvidence.Page(
+            group.put(n,evidencePage(
                 n,page(n),PIN,"/isolated/manual.pdf","isolated",1));
         return group;
     }
@@ -69,7 +79,7 @@ public final class RAGManualFieldCitationViewSelfTest {
             "MC68332","MC68332UM.pdf","SIMCR","FAKE",group),
             "Unknown bitfield cannot inherit a nearby real excerpt");
         var changedDigest=new HashMap<>(group);
-        changedDigest.put(221,new RAGIndexedPdfPageEvidence.Page(221,
+        changedDigest.put(221,evidencePage(221,
             page(221),"0".repeat(64),"/isolated/manual.pdf","isolated",1));
         denied(()->RAGManualFieldCitationView.render(
             "MC68332","MC68332UM.pdf","SIMCR","MM",changedDigest),
@@ -80,7 +90,7 @@ public final class RAGManualFieldCitationViewSelfTest {
             "MC68332","MC68332UM.pdf","SIMCR","MM",missingFolio),
             "Missing D-7 page refuses full independent source group");
         var changedPin=new HashMap<>(group);
-        changedPin.put(220,new RAGIndexedPdfPageEvidence.Page(
+        changedPin.put(220,evidencePage(
             220,page(220),"a".repeat(64),"/isolated/manual.pdf",
             "isolated",1));
         denied(()->RAGManualFieldCitationView.render(
@@ -90,7 +100,7 @@ public final class RAGManualFieldCitationViewSelfTest {
             "MC68332","fake\nEDITION VERIFIED","SIMCR","MM",group),
             "Untrusted filename cannot inject provenance line into result");
         var forgedHeading=new HashMap<>(group);
-        forgedHeading.put(220,new RAGIndexedPdfPageEvidence.Page(
+        forgedHeading.put(220,evidencePage(
             220,page(220).replace(
                 "MM - Module Mapping","MM - fabricated document"),
             PIN,"/isolated/manual.pdf","isolated",1));

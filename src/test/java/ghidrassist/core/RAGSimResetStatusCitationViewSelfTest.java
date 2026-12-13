@@ -5,6 +5,16 @@ import java.util.Map;
 
 public final class RAGSimResetStatusCitationViewSelfTest {
     private RAGSimResetStatusCitationViewSelfTest(){}
+    private static RAGIndexedPdfPageEvidence.Page evidencePage(
+            int physicalPage,String text,String sha,String sourcePath,
+            String libraryId,int chunks) {
+        if(chunks!=1)
+            throw new IllegalArgumentException(
+                "Citation fixture helper only builds one-chunk pages");
+        return RAGIndexedPdfPageEvidence.join(physicalPage,java.util.List.of(
+            new RAGIndexedPdfPageEvidence.Chunk(physicalPage,0,text,sha,
+                sourcePath,"pdf",libraryId)));
+    }
     private static int checks;
     private static void ok(boolean b,String why){checks++;if(!b)throw new AssertionError(why);}
     private static void denied(Runnable r,String why){
@@ -25,7 +35,7 @@ public final class RAGSimResetStatusCitationViewSelfTest {
             "D.2.5 SIMTRE - System Integration Test Register";
     }
     private static Map<Integer,RAGIndexedPdfPageEvidence.Page> pages(){
-        return Map.of(221,new RAGIndexedPdfPageEvidence.Page(
+        return Map.of(221,evidencePage(
             221,page(),HardwareBitfieldSourceLedger.MC68332_PUBLIC_PDF_SHA256,
             "/isolated/MC68332UM.pdf","isolated",1));
     }
@@ -52,7 +62,7 @@ public final class RAGSimResetStatusCitationViewSelfTest {
         denied(()->RAGSimResetStatusCitationView.render(
             "MC68332","MC68332UM.pdf","invented",pages()),
             "unreviewed RSR field refused");
-        var forged=Map.of(221,new RAGIndexedPdfPageEvidence.Page(
+        var forged=Map.of(221,evidencePage(
             221,page(),"0".repeat(64),"/isolated/MC68332UM.pdf","isolated",1));
         denied(()->RAGSimResetStatusCitationView.render(
             "MC68332","MC68332UM.pdf",null,forged),

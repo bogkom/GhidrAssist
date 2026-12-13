@@ -77,3 +77,33 @@ A network/dependency failure before product/source tests is infrastructure
 failure, not PASS or product FAIL. Only the failed job may be retried on an
 unchanged HEAD. Functional source, provenance, decode or build failures require
 a corrected new exact HEAD.
+
+## 2026-12-13 — seal derived RAG provenance/page evidence
+
+`RAGSourceProvenance.Assessment` and `RAGIndexedPdfPageEvidence.Page` are now
+public immutable read objects with private constructors. `Assessment` can be
+issued only by `RAGSourceProvenance.inspect(...)`. A derived indexed PDF
+`Page` can be produced only inside `ghidrassist.core` from raw indexed
+`Chunk` rows through the existing consistency join used by `RAGEngine`.
+`Chunk` deliberately remains a public untrusted DTO because Lucene/index
+metadata is input evidence, not a verified receipt.
+
+This closes an in-process construction bypass in which external code could
+directly instantiate an `Assessment` claiming
+`OFFICIAL_MC68332UM_SHA256_AT_INDEX`, or a `Page` with arbitrary digest/path/
+library metadata and feed it into same-document citation checks without
+passing through the intended source inspection/join boundary. Public read
+accessors, record-style equality/hash behavior and citation rendering are
+preserved.
+
+Regression tests now require no public constructors for both derived result
+types and require the raw-chunk `join(...)` factory to remain non-public.
+All citation-view fixtures build pages through that same package-local join,
+including malformed/legacy digest, path and library cases.
+
+This is construction integrity only. A page assembled from consistent index
+metadata is still **index-time evidence**, not current-file authentication,
+publisher signature, MCU identification or proof that indexed text matches a
+physical manual page. Current-file opening still requires the separate SHA-256
+recheck in `RAGSourceProvenance.requireCurrentPdf`, and the reviewed
+publisher/folio/excerpt witnesses remain authoritative for GA-10/16 claims.
