@@ -1,5 +1,6 @@
 package ghidrassist.core;
 
+import java.lang.reflect.Modifier;
 import java.util.List;
 
 /** GA-06/10/16: deterministic exact-page, exact-index-provenance regression. */
@@ -21,7 +22,29 @@ public final class RAGIndexedPdfPageEvidenceSelfTest {
         return new RAGIndexedPdfPageEvidence.Chunk(
             page,chunk,text,sha,path,type,lib);
     }
+    private static RAGIndexedPdfPageEvidence.Page page(int physicalPage,
+            String text,String sha,String path,String lib,int chunks) {
+        if(chunks!=1)
+            throw new IllegalArgumentException(
+                "Test helper only builds one-chunk derived pages");
+        return RAGIndexedPdfPageEvidence.join(physicalPage,List.of(
+            chunk(physicalPage,0,text,sha,path,lib,"pdf")));
+    }
+
     public static void main(String[] args) {
+        ok(RAGIndexedPdfPageEvidence.Page.class.getConstructors().length==0 &&
+                java.util.Arrays.stream(
+                    RAGIndexedPdfPageEvidence.Page.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived indexed PDF Page cannot be publicly constructed");
+        try {
+            var join=RAGIndexedPdfPageEvidence.class.getDeclaredMethod(
+                "join",int.class,List.class);
+            ok(!Modifier.isPublic(join.getModifiers()),
+                "Raw chunk join remains internal to ghidrassist.core");
+        } catch(NoSuchMethodException missing) {
+            throw new AssertionError(missing);
+        }
         var first=chunk(219,1,"SIMCR SHEN", "a".repeat(64), "/manual.pdf","hardware","pdf");
         var second=chunk(219,2,"MM EXOFF","a".repeat(64),"/manual.pdf","hardware","pdf");
         var page=RAGIndexedPdfPageEvidence.join(
