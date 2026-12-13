@@ -210,13 +210,13 @@ printf 'retryBackOffMs=1000\n' >> "$props"
 assert_case recover 2 0 ""
 
 # Current extension dependencies are all pinned Maven Central artifacts.
-# Allow only the normal Gradle Central endpoint plus the official repo1
-# alternate hostname; a third-party fallback (notably JitPack) must not
-# reappear and convert a Central throttle into an unrelated auth failure.
-if [[ "$(grep -c 'mavenCentral()' build.gradle)" != "1" ]] ||
-     [[ "$(grep -c "https://repo1.maven.org/maven2" build.gradle)" != "1" ]] ||
-     grep -Eq 'jitpack\.io|maven[[:space:]]*\{[^}]*jitpack' build.gradle; then
-  echo "GA-17 resolver policy: expected official Maven Central endpoints only" >&2
+# The build must use repo1 directly and no earlier/third-party resolver. Match
+# executable Gradle lines only so explanatory comments do not affect the test.
+resolver_lines="$(sed -E 's,//.*$,,' build.gradle)"
+if grep -Eq 'mavenCentral[[:space:]]*\(' <<<"$resolver_lines" ||
+     [[ "$(grep -Ec "url[[:space:]]*=[[:space:]]*uri\('https://repo1\.maven\.org/maven2'\)" <<<"$resolver_lines")" != "1" ]] ||
+     grep -Eq 'jitpack\.io' <<<"$resolver_lines"; then
+  echo "GA-17 resolver policy: expected direct repo1 Maven Central only" >&2
   exit 1
 fi
 
