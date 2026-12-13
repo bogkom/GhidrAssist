@@ -17,9 +17,45 @@ public final class HardwareMmioExplorer {
             String function, String instruction, boolean candidateWrite,
             Integer directWordLiteral) {}
 
-    public record Row(long pc, long address, String register, String function,
-            String instruction, String access, String value, String evidence,
-            String deviceScope) {
+    public static final class Row {
+        private final long pc;
+        private final long address;
+        private final String register;
+        private final String function;
+        private final String instruction;
+        private final String access;
+        private final String value;
+        private final String evidence;
+        private final String deviceScope;
+
+        private Row(long pc,long address,String register,String function,
+                String instruction,String access,String value,String evidence,
+                String deviceScope) {
+            if(pc<0 || address<0 || register==null || function==null ||
+                    instruction==null || access==null || value==null ||
+                    evidence==null || deviceScope==null)
+                throw new IllegalArgumentException("Invalid derived MMIO row");
+            this.pc=pc;
+            this.address=address;
+            this.register=register;
+            this.function=function;
+            this.instruction=instruction;
+            this.access=access;
+            this.value=value;
+            this.evidence=evidence;
+            this.deviceScope=deviceScope;
+        }
+
+        public long pc() { return pc; }
+        public long address() { return address; }
+        public String register() { return register; }
+        public String function() { return function; }
+        public String instruction() { return instruction; }
+        public String access() { return access; }
+        public String value() { return value; }
+        public String evidence() { return evidence; }
+        public String deviceScope() { return deviceScope; }
+
         public String pcHex() { return hex(pc); }
         public String addressHex() { return hex(address); }
         public boolean matches(String query) {
@@ -28,6 +64,31 @@ public final class HardwareMmioExplorer {
             return (pcHex()+" "+addressHex()+" "+register+" "+function+" "+
                 instruction+" "+access+" "+value+" "+evidence+" "+
                 deviceScope).toLowerCase(Locale.ROOT).contains(needle);
+        }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Row row))return false;
+            return pc==row.pc && address==row.address &&
+                java.util.Objects.equals(register,row.register) &&
+                java.util.Objects.equals(function,row.function) &&
+                java.util.Objects.equals(instruction,row.instruction) &&
+                java.util.Objects.equals(access,row.access) &&
+                java.util.Objects.equals(value,row.value) &&
+                java.util.Objects.equals(evidence,row.evidence) &&
+                java.util.Objects.equals(deviceScope,row.deviceScope);
+        }
+
+        @Override public int hashCode() {
+            return java.util.Objects.hash(pc,address,register,function,
+                instruction,access,value,evidence,deviceScope);
+        }
+
+        @Override public String toString() {
+            return "Row[pc="+pc+", address="+address+", register="+register+
+                ", function="+function+", instruction="+instruction+
+                ", access="+access+", value="+value+", evidence="+evidence+
+                ", deviceScope="+deviceScope+"]";
         }
     }
 
@@ -46,8 +107,13 @@ public final class HardwareMmioExplorer {
     }
 
     /** A bounded immutable page; total counts matching sites before paging. */
-    public record Page(int total, int offset, int limit, List<Row> rows) {
-        public Page {
+    public static final class Page {
+        private final int total;
+        private final int offset;
+        private final int limit;
+        private final List<Row> rows;
+
+        private Page(int total,int offset,int limit,List<Row> rows) {
             if (total < 0 || offset < 0 || limit < 1 || limit > 200 ||
                     rows == null ||
                     rows.size() > limit || rows.size() > total)
@@ -55,7 +121,31 @@ public final class HardwareMmioExplorer {
             for (Row row : rows)
                 if (row == null)
                     throw new IllegalArgumentException("Null MMIO page row");
-            rows = List.copyOf(rows);
+            this.total=total;
+            this.offset=offset;
+            this.limit=limit;
+            this.rows=List.copyOf(rows);
+        }
+
+        public int total() { return total; }
+        public int offset() { return offset; }
+        public int limit() { return limit; }
+        public List<Row> rows() { return rows; }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Page page))return false;
+            return total==page.total && offset==page.offset &&
+                limit==page.limit && rows.equals(page.rows);
+        }
+
+        @Override public int hashCode() {
+            return java.util.Objects.hash(total,offset,limit,rows);
+        }
+
+        @Override public String toString() {
+            return "Page[total="+total+", offset="+offset+", limit="+limit+
+                ", rows="+rows+"]";
         }
     }
 
