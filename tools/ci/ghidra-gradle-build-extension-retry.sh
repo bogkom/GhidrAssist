@@ -66,13 +66,13 @@ run_attempt="${GITHUB_RUN_ATTEMPT:-1}"
 [[ "$run_attempt" =~ ^[0-9]+$ ]] || run_attempt=1
 retry_seed=$(( (run_id % 1000003) + (run_attempt % 1000) * 37 ))
 
-# Pull requests can fan out into 40-50+ independent extension builds. One
-# minute was too narrow in practice and still produced Maven Central retry
-# herds. Spread the initial fan-out over a bounded three-minute window.
-# Sequential GitHub run IDs advance by 73 modulo 181, so neighboring workflow
-# runs are deliberately far apart instead of clustering in adjacent seconds.
+# Pull requests can fan out into 40-50+ independent extension builds. A
+# three-minute window still exhausted Maven Central throttling on multiple
+# exact-head jobs, even after five retries. Spread the initial fan-out across
+# a bounded fifteen-minute window. Sequential GitHub run IDs advance by 367
+# modulo 901 so neighboring workflows are deliberately far apart.
 if [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" ]]; then
-  initial_stagger="$(( (retry_seed * 73 + 19) % 181 ))"
+  initial_stagger="$(( (retry_seed * 367 + 29) % 901 ))"
   if ((initial_stagger>0)); then
     echo "GA-17: pull-request Gradle fan-out stagger ${initial_stagger}s" >&2
     sleep "$initial_stagger"
@@ -124,8 +124,8 @@ for attempt in $(seq 1 "$max_attempts"); do
   # Real network backoff only after a confirmed dependency transient. Keep the
   # exponential base, then add a small run-scoped deterministic offset so
   # dozens of sibling workflows do not form a synchronized retry herd.
-  # Four sleeps before the fifth attempt are bounded to 15/30/60/120 + 0..14s.
-  base_delay="$((15 << (attempt-1)))"
+  # Four sleeps before the fifth attempt are bounded to 30/60/120/240 + 0..14s.
+  base_delay="$((30 << (attempt-1)))"
   jitter="$(( (retry_seed + attempt * 7) % 15 ))"
   delay="$((base_delay + jitter))"
   echo "GA-17: dependency-429 cool-down ${delay}s (base=${base_delay}s jitter=${jitter}s)" >&2
