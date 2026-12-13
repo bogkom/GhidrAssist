@@ -130,26 +130,26 @@ assert_case() {
     exit 1
   fi
 }
-assert_case recover 0 2 "24"
-assert_case recover-late 0 4 "24 31 68"
-assert_case recover-fifth 0 5 "24 31 68 120"
-assert_case throttle 1 5 "24 31 68 120"
-assert_case mass-missing-recover 0 2 "24"
-assert_case mass-missing 1 5 "24 31 68 120"
+assert_case recover 0 2 "39"
+assert_case recover-late 0 4 "39 61 128"
+assert_case recover-fifth 0 5 "39 61 128 240"
+assert_case throttle 1 5 "39 61 128 240"
+assert_case mass-missing-recover 0 2 "39"
+assert_case mass-missing 1 5 "39 61 128 240"
 
 # Adjacent workflow-run IDs must not retry in lockstep. With run 1001 the
 # first retry shifts by one second while product/error classification is equal.
 export GITHUB_RUN_ID=1001
-assert_case recover 0 2 "25"
+assert_case recover 0 2 "40"
 export GITHUB_RUN_ID=1000
 
 # Only pull_request fan-out is staggered. The stagger is deterministic,
-# bounded to 0..180 seconds and deliberately separates adjacent run IDs.
+# bounded to 0..900 seconds and deliberately separates adjacent run IDs.
 # It precedes even a non-transient build; no retry sleep is added after failure.
 export GITHUB_EVENT_NAME=pull_request
-assert_case compile 1 1 "62"
+assert_case compile 1 1 "386"
 export GITHUB_RUN_ID=1001
-assert_case compile 1 1 "135"
+assert_case compile 1 1 "753"
 export GITHUB_RUN_ID=1000
 export GITHUB_EVENT_NAME=workflow_dispatch
 
