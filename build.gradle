@@ -42,14 +42,12 @@ else {
 
 repositories {
 	// All pinned extension dependencies below are published on Maven Central.
-	// Use only official Central endpoints: repo.maven.apache.org is Gradle's
-	// normal mavenCentral() endpoint and repo1.maven.org is the alternate
-	// Central CDN hostname. The alternate avoids falling through to an
-	// unrelated third-party resolver/auth policy when one Central endpoint is
-	// throttled. Do not reintroduce JitPack here.
-	mavenCentral()
+	// Use the official repo1.maven.org Central endpoint directly. Gradle treats
+	// HTTP 429 from an earlier repository as a terminal resolution error, so a
+	// second repository is not a reliable throttle fallback. Do not add a
+	// third-party resolver such as JitPack here.
 	maven {
-		name = 'MavenCentralRepo1Fallback'
+		name = 'MavenCentralRepo1'
 		url = uri('https://repo1.maven.org/maven2')
 	}
 }
