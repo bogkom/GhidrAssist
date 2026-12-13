@@ -379,7 +379,7 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             Files.delete(foreignBackupPath);
 
             var permitSeed=HardwareFirmwareSnapshotFileIO.save(
-                permitTarget,leftSource,false);
+                permitTarget,leftSource);
             byte[] permitSeedBytes=Files.readAllBytes(permitTarget);
             var stalePermit=HardwareFirmwareSnapshotFileIO.prepareReplacement(
                 permitTarget);
@@ -417,7 +417,7 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             ok(Arrays.equals(permitReplacedBytes,Files.readAllBytes(permitTarget)),
                 "stale permit reuse must preserve current snapshot bytes");
 
-            HardwareFirmwareSnapshotFileIO.save(permitOther,leftSource,false);
+            HardwareFirmwareSnapshotFileIO.save(permitOther,leftSource);
             var otherBefore=Files.readAllBytes(permitOther);
             rejected(()->HardwareFirmwareSnapshotFileIO.save(
                     permitOther,rightSource,
@@ -431,7 +431,7 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             Files.createDirectory(permitParent);
             Path parentBoundTarget=permitParent.resolve("bound.ghfs");
             HardwareFirmwareSnapshotFileIO.save(
-                parentBoundTarget,leftSource,false);
+                parentBoundTarget,leftSource);
             var parentBoundPermit=
                 HardwareFirmwareSnapshotFileIO.prepareReplacement(
                     parentBoundTarget);
@@ -452,7 +452,7 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             Files.delete(permitParentOld);
 
             var saved=HardwareFirmwareSnapshotFileIO.save(
-                exported,leftSource,false);
+                exported,leftSource);
             byte[] exportedFirst=Files.readAllBytes(exported);
             ok(saved.byteCount()==exportedFirst.length &&
                     saved.transportSha256().equals(sha256(exportedFirst)) &&
@@ -460,13 +460,21 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
                         saved.snapshot().programPath()),
                 "new snapshot export must return receipt for exact canonical bytes");
             rejected(()->HardwareFirmwareSnapshotFileIO.save(
-                    exported,rightSource,false),
+                    exported,rightSource),
                 "existing snapshot cannot be replaced without explicit permission");
             ok(Arrays.equals(exportedFirst,Files.readAllBytes(exported)),
                 "refused no-replace export must preserve existing bytes");
 
+            rejected(()->HardwareFirmwareSnapshotFileIO.save(
+                    exported,rightSource,true),
+                "legacy boolean overwrite authority must fail closed");
+            ok(Arrays.equals(exportedFirst,Files.readAllBytes(exported)),
+                "rejected legacy boolean overwrite must preserve existing bytes");
+
+            var exportPermit=HardwareFirmwareSnapshotFileIO.prepareReplacement(
+                exported);
             var replaced=HardwareFirmwareSnapshotFileIO.save(
-                exported,rightSource,true);
+                exported,rightSource,exportPermit);
             byte[] exportedSecond=Files.readAllBytes(exported);
             ok(!Arrays.equals(exportedFirst,exportedSecond) &&
                     replaced.transportSha256().equals(sha256(exportedSecond)) &&
@@ -475,9 +483,9 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
 
             Files.writeString(exportTarget,"DO_NOT_TOUCH",StandardCharsets.US_ASCII);
             Files.createSymbolicLink(exportSymlink,exportTarget.getFileName());
-            rejected(()->HardwareFirmwareSnapshotFileIO.save(
-                    exportSymlink,leftSource,true),
-                "snapshot export must refuse a symlink destination even with replace permission");
+            rejected(()->HardwareFirmwareSnapshotFileIO.prepareReplacement(
+                    exportSymlink),
+                "replacement permit preparation must refuse a symlink destination");
             ok(Files.readString(exportTarget,StandardCharsets.US_ASCII)
                     .equals("DO_NOT_TOUCH"),
                 "refused symlink export must not modify the symlink target");
@@ -486,7 +494,7 @@ public final class HardwareFirmwareSnapshotFileIOSelfTest {
             Files.createSymbolicLink(exportParentLink,exportRealParent.getFileName());
             rejected(()->HardwareFirmwareSnapshotFileIO.save(
                     exportParentLink.resolve("through-parent-link.ghfs"),
-                    leftSource,false),
+                    leftSource),
                 "snapshot export must refuse a symlink final parent directory");
 
             Files.createDirectory(swapParent);
