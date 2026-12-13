@@ -1,5 +1,6 @@
 package ghidrassist.hardware;
 
+import java.lang.reflect.Modifier;
 import java.util.*;
 public final class HardwareStartupConfigSelfTest {
     private static void ok(boolean result,String why){if(!result)throw new AssertionError(why);}
@@ -7,6 +8,20 @@ public final class HardwareStartupConfigSelfTest {
         return new HardwareStartupConfig.Site(fn,pc,reg,write,word);
     }
     public static void main(String[] args){
+        ok(HardwareStartupConfig.Group.class.getConstructors().length==0 &&
+                Arrays.stream(
+                    HardwareStartupConfig.Group.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived startup Group cannot be publicly constructed");
+        ok(HardwareStartupConfig.Result.class.getConstructors().length==0 &&
+                Arrays.stream(
+                    HardwareStartupConfig.Result.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived startup Result cannot be publicly constructed");
+        ok(HardwareStartupConfig.Site.class.getConstructors().length==2 &&
+                Arrays.stream(HardwareStartupConfig.Site.class.getConstructors())
+                    .allMatch(ctor->Modifier.isPublic(ctor.getModifiers())),
+            "Raw startup Site remains public untrusted input");
         var observations=List.of(
             at(0x2bc0,0x2bca,"SIMCR",true,0x40ca),
             at(0x2bc0,0x2bcc,"SIMCR",true,0x4848),
@@ -15,6 +30,10 @@ public final class HardwareStartupConfigSelfTest {
             at(0x9000,0x9000,"SIMCR",true,0x40ca),
             at(0x9000,0x9002,"CSPAR0",false,null));
         var result=HardwareStartupConfig.analyze(true,true,Set.of(0x2bc0L),true,observations);
+        var repeated=HardwareStartupConfig.analyze(true,true,Set.of(0x2bc0L),true,observations);
+        ok(result.equals(repeated) && result.hashCode()==repeated.hashCode() &&
+                result.groups().equals(repeated.groups()),
+            "Sealed startup receipts preserve record-style value equality");
         ok(result.sites()==6 && result.writes()==5 && result.unknownWrites()==1,
             "read, write and unknown evidence counted separately");
         var sim=result.groups().stream().filter(g->g.function()==0x2bc0 &&

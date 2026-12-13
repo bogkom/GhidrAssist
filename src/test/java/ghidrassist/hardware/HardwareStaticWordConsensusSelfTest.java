@@ -1,5 +1,7 @@
 package ghidrassist.hardware;
 
+import java.lang.reflect.Modifier;
+import java.util.Arrays;
 import java.util.List;
 public final class HardwareStaticWordConsensusSelfTest {
     private HardwareStaticWordConsensusSelfTest(){}
@@ -11,6 +13,16 @@ public final class HardwareStaticWordConsensusSelfTest {
         return new HardwareStaticWordConsensus.Observation(name,write,value);
     }
     public static void main(String[] args){
+        check(HardwareStaticWordConsensus.Result.class.getConstructors().length==0 &&
+                Arrays.stream(
+                    HardwareStaticWordConsensus.Result.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived word-consensus Result cannot be publicly constructed");
+        check(HardwareStaticWordConsensus.Observation.class.getConstructors().length==1 &&
+                Modifier.isPublic(
+                    HardwareStaticWordConsensus.Observation.class.getConstructors()[0]
+                        .getModifiers()),
+            "Raw word-consensus Observation remains public untrusted input");
         var observations=List.of(
             site("SIMCR",true,0x40ca),
             site("SIMCR",true,0x4848), // alternative branch, NOT a last-write-wins value
@@ -21,6 +33,9 @@ public final class HardwareStaticWordConsensusSelfTest {
             site("CSPAR0",false,null),
             site("CSBAR1",true,0xf803));
         var res=HardwareStaticWordConsensus.inspect(observations);
+        var repeated=HardwareStaticWordConsensus.inspect(observations);
+        check(res.equals(repeated) && res.hashCode()==repeated.hashCode(),
+            "Sealed consensus receipts preserve record-style value equality");
         check(res.singleLiteralCandidates().size()==2 &&
             res.singleLiteralCandidates().get("CSBAR0")==0xf803 &&
             res.singleLiteralCandidates().get("CSBAR1")==0xf803,
