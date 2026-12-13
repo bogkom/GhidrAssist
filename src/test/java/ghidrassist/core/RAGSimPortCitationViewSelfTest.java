@@ -5,6 +5,16 @@ import java.util.Map;
 
 public final class RAGSimPortCitationViewSelfTest {
     private RAGSimPortCitationViewSelfTest(){}
+    private static RAGIndexedPdfPageEvidence.Page evidencePage(
+            int physicalPage,String text,String sha,String sourcePath,
+            String libraryId,int chunks) {
+        if(chunks!=1)
+            throw new IllegalArgumentException(
+                "Citation fixture helper only builds one-chunk pages");
+        return RAGIndexedPdfPageEvidence.join(physicalPage,java.util.List.of(
+            new RAGIndexedPdfPageEvidence.Chunk(physicalPage,0,text,sha,
+                sourcePath,"pdf",libraryId)));
+    }
     private static int checks;
     private static void ok(boolean b,String why){checks++;if(!b)throw new AssertionError(why);}
     private static void denied(Runnable r,String why){
