@@ -1,6 +1,7 @@
 package ghidrassist.core;
 
 import ghidrassist.hardware.HardwareBitfieldSourceLedger;
+import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
@@ -25,8 +26,16 @@ public final class RAGSourceProvenanceSelfTest {
             MessageDigest.getInstance("SHA-256").digest(b));
     }
     public static void main(String[] args)throws Exception {
+        ok(RAGSourceProvenance.Assessment.class.getConstructors().length==0 &&
+                java.util.Arrays.stream(
+                    RAGSourceProvenance.Assessment.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived RAG source assessment cannot be publicly constructed");
         var pin=HardwareBitfieldSourceLedger.MC68332_PUBLIC_PDF_SHA256;
         var known=RAGSourceProvenance.inspect("PDF",pin);
+        var knownAgain=RAGSourceProvenance.inspect("PDF",pin);
+        ok(known.equals(knownAgain) && known.hashCode()==knownAgain.hashCode(),
+            "Sealed source assessment preserves record-style value equality");
         ok(known.pin()==RAGSourceProvenance.Pin.OFFICIAL_MC68332UM_SHA256_AT_INDEX &&
             known.evidence().contains("INDEX_TIME_ONLY_CURRENT_FILE_UNVERIFIED") &&
             known.evidence().contains("EXPLICIT_REQUIRED") &&
