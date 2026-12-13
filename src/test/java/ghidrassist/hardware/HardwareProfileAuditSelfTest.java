@@ -142,23 +142,23 @@ public final class HardwareProfileAuditSelfTest {
             reg("SIM","BYTE_A",0xa01,8)));
         ok(cleanByte.isEmpty(),
             "8-bit register at odd address is valid");
-        var badShapeReport=new HardwareProfileAudit.Summary(
+        var badShapeReport=summary(
             "SYNTHETIC",true,1,1,1,0,0,0,singleInvalid);
         ok(!badShapeReport.collisionFree(),
             "INVALID issue alone prevents collision-free claim");
-        var badAlignReport=new HardwareProfileAudit.Summary(
+        var badAlignReport=summary(
             "SYNTHETIC",true,1,1,0,1,0,0,oddWord);
         ok(!badAlignReport.collisionFree() &&
            badAlignReport.markdown().contains("collision-free metadata: false"),
             "alignment failures must be visible in markdown");
         var malformedTotals=new java.util.ArrayList<Runnable>();
-        malformedTotals.add(()->new HardwareProfileAudit.Summary(
+        malformedTotals.add(()->summary(
             "SYNTHETIC",true,1,1,1,1,0,0,List.of()));
-        malformedTotals.add(()->new HardwareProfileAudit.Summary(
+        malformedTotals.add(()->summary(
             "SYNTHETIC",true,1,1,1,0,1,2,List.of()));
-        malformedTotals.add(()->new HardwareProfileAudit.Summary(
+        malformedTotals.add(()->summary(
             "SYNTHETIC",true,1,-1,0,0,0,0,List.of()));
-        malformedTotals.add(()->new HardwareProfileAudit.Summary(
+        malformedTotals.add(()->summary(
             "SYNTHETIC",true,1,1,0,1,0,0,
             java.util.Arrays.asList((HardwareProfileAudit.Issue)null)));
         for(Runnable forged:malformedTotals) {
