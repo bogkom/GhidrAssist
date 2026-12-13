@@ -197,6 +197,9 @@ jobs:
           assert ".prepareReplacement(selected.toPath())" in export_method
           assert "Replace this exact existing snapshot?" in export_method
           assert "selected.toPath(),snapshot,replacementPermit" in export_method
+          assert "selected.toPath(),snapshot):" in export_method
+          assert "selected.toPath(),snapshot,false" not in export_method
+          assert "selected.toPath(),snapshot,true" not in export_method
           assert "selected.toPath(),snapshot,replaceExisting" not in export_method
           assert "LinkOption.NOFOLLOW_LINKS" in export_method
           assert "Files.writeString(" not in export_method
@@ -228,7 +231,10 @@ jobs:
               "StandardCopyOption.ATOMIC_MOVE",
               "StandardCopyOption.REPLACE_EXISTING",
               "FileIdentity originalDestination=",
-              "captureExportDestination(destination,replaceExisting)",
+              "captureExportDestination(destination,false)",
+              "if(replaceExisting)",
+              "Snapshot replacement requires an exact ReplacementPermit",
+              "return save(file,snapshot)",
               "requireSameExportDestination(destination,originalDestination)",
               "createReplacementBackup(",
               "rollbackReplacement(",
@@ -242,6 +248,7 @@ jobs:
               assert token in fileio, token
           for forbidden in ["ghidra.", "Files.write", "startTransaction(", "setName("]:
               assert forbidden not in fileio, forbidden
+          assert "captureExportDestination(destination,replaceExisting)" not in fileio
           assert "does **not** invoke Auto Version Tracking automatically" in doc
           assert "applies markup" in doc
           print("GA-14 structured read-only integration contract: PASS")
