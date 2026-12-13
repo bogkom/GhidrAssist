@@ -847,3 +847,12 @@ synthetic replacement permit.
 `ReplacementPermit` has no public constructor, path accessor or `toString()`
 surface. This mechanism binds GUI consent to one local filesystem identity;
 it is not an authenticity proof for snapshot content or firmware.
+
+The FileIO boundary now enforces the same rule for every caller, not only the
+Hardware Analysis GUI. New snapshots use the create-only
+`save(Path, Snapshot)` overload. The legacy boolean overload remains only as
+a fail-closed compatibility entry point: `false` delegates to create-only
+publication and `true` is rejected. Replacing an existing snapshot therefore
+requires a permit captured for that exact file and parent identity; a caller
+cannot regain overwrite authority by bypassing the GUI and invoking
+`save(..., true)` directly.
