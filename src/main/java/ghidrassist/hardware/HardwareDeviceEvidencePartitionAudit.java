@@ -20,31 +20,87 @@ public final class HardwareDeviceEvidencePartitionAudit {
         GEOMETRY_ONLY
     }
 
-    public record Row(String module,String register,Category category) {
-        public Row {
+    public static final class Row {
+        private final String module;
+        private final String register;
+        private final Category category;
+
+        private Row(String module,String register,Category category) {
             if(module==null || module.isBlank() || register==null ||
                     register.isBlank() || category==null)
                 throw new IllegalArgumentException("Invalid device partition row");
+            this.module=module;
+            this.register=register;
+            this.category=category;
+        }
+
+        public String module(){ return module; }
+        public String register(){ return register; }
+        public Category category(){ return category; }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Row row))return false;
+            return module.equals(row.module) &&
+                register.equals(row.register) && category==row.category;
+        }
+        @Override public int hashCode() {
+            return java.util.Objects.hash(module,register,category);
+        }
+        @Override public String toString() {
+            return "Row[module="+module+", register="+register+
+                ", category="+category+"]";
         }
     }
 
-    public record Report(String device,List<Row> rows,
-            Map<Category,Integer> counts) {
-        public Report {
+    public static final class Report {
+        private final String device;
+        private final List<Row> rows;
+        private final Map<Category,Integer> counts;
+
+        private Report(String device,List<Row> rows,
+                Map<Category,Integer> counts) {
             if(device==null || rows==null || counts==null)
                 throw new IllegalArgumentException("Missing device partition audit");
-            rows=List.copyOf(rows);
-            counts=Map.copyOf(counts);
-            if(!"MC68332".equals(device) && !rows.isEmpty())
+            for(Row row:rows)
+                if(row==null)
+                    throw new IllegalArgumentException("Null device partition row");
+            for(var entry:counts.entrySet())
+                if(entry.getKey()==null || entry.getValue()==null ||
+                        entry.getValue()<0)
+                    throw new IllegalArgumentException(
+                        "Invalid device partition count");
+            this.device=device;
+            this.rows=List.copyOf(rows);
+            this.counts=Map.copyOf(counts);
+            if(!"MC68332".equals(device) && !this.rows.isEmpty())
                 throw new IllegalArgumentException(
                     "Generic/foreign CPU cannot publish MC68332 device partition");
-            int sum=counts.values().stream().mapToInt(Integer::intValue).sum();
-            if(sum!=rows.size())
+            int sum=this.counts.values().stream().mapToInt(Integer::intValue).sum();
+            if(sum!=this.rows.size())
                 throw new IllegalArgumentException(
                     "Contradictory device partition counts");
         }
+
+        public String device(){ return device; }
+        public List<Row> rows(){ return rows; }
+        public Map<Category,Integer> counts(){ return counts; }
         public int count(Category category) {
             return counts.getOrDefault(category,0);
+        }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Report report))return false;
+            return device.equals(report.device) &&
+                rows.equals(report.rows) && counts.equals(report.counts);
+        }
+        @Override public int hashCode() {
+            return java.util.Objects.hash(device,rows,counts);
+        }
+        @Override public String toString() {
+            return "Report[device="+device+", rows="+rows+
+                ", counts="+counts+"]";
         }
     }
 
