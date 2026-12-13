@@ -40,10 +40,21 @@ public final class HardwareStartupEvidenceMerge {
                 throw new IllegalArgumentException("Invalid source observation");
         }
     }
-    public record Row(long function,long pc,long registerAddress,String candidateRegister,
-            Set<Source> sources,boolean possibleWrite,int widthBits,
-            Integer literalWord,Status status,boolean conditionalOrUncertain) {
-        public Row {
+    public static final class Row {
+        private final long function;
+        private final long pc;
+        private final long registerAddress;
+        private final String candidateRegister;
+        private final Set<Source> sources;
+        private final boolean possibleWrite;
+        private final int widthBits;
+        private final Integer literalWord;
+        private final Status status;
+        private final boolean conditionalOrUncertain;
+
+        private Row(long function,long pc,long registerAddress,String candidateRegister,
+                Set<Source> sources,boolean possibleWrite,int widthBits,
+                Integer literalWord,Status status,boolean conditionalOrUncertain) {
             if(function<0 || pc<function || (function&1)!=0 || (pc&1)!=0 ||
                     registerAddress<0 ||
                     candidateRegister==null || candidateRegister.isBlank() ||
@@ -68,8 +79,29 @@ public final class HardwareStartupEvidenceMerge {
             if(!valid)
                 throw new IllegalArgumentException(
                     "Contradictory reconciled source row");
-            sources=Set.copyOf(sources);
+            this.function=function;
+            this.pc=pc;
+            this.registerAddress=registerAddress;
+            this.candidateRegister=candidateRegister;
+            this.sources=Set.copyOf(sources);
+            this.possibleWrite=possibleWrite;
+            this.widthBits=widthBits;
+            this.literalWord=literalWord;
+            this.status=status;
+            this.conditionalOrUncertain=conditionalOrUncertain;
         }
+
+        public long function(){ return function; }
+        public long pc(){ return pc; }
+        public long registerAddress(){ return registerAddress; }
+        public String candidateRegister(){ return candidateRegister; }
+        public Set<Source> sources(){ return sources; }
+        public boolean possibleWrite(){ return possibleWrite; }
+        public int widthBits(){ return widthBits; }
+        public Integer literalWord(){ return literalWord; }
+        public Status status(){ return status; }
+        public boolean conditionalOrUncertain(){ return conditionalOrUncertain; }
+
         public HardwareStartupConfig.Site forStartup() {
             return forStartup(false);
         }
@@ -78,14 +110,71 @@ public final class HardwareStartupEvidenceMerge {
                 possibleWrite,status==Status.FULL_WORD_LITERAL_CANDIDATE?
                     literalWord:null,conditionalOrUncertain||unknownAliasSameFunction);
         }
-    }
-    public record Report(List<Row> rows,int rawSites,int duplicateSources,
-            int unboundAliasStores,int conflicts,int uncertainWrites,
-            Set<Long> functionsWithUnknownAlias) {
-        public Report {
-            rows=List.copyOf(rows);
-            functionsWithUnknownAlias=Set.copyOf(functionsWithUnknownAlias);
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Row row))return false;
+            return function==row.function && pc==row.pc &&
+                registerAddress==row.registerAddress &&
+                possibleWrite==row.possibleWrite && widthBits==row.widthBits &&
+                conditionalOrUncertain==row.conditionalOrUncertain &&
+                java.util.Objects.equals(candidateRegister,row.candidateRegister) &&
+                sources.equals(row.sources) &&
+                java.util.Objects.equals(literalWord,row.literalWord) &&
+                status==row.status;
         }
+        @Override public int hashCode() {
+            return java.util.Objects.hash(function,pc,registerAddress,
+                candidateRegister,sources,possibleWrite,widthBits,literalWord,
+                status,conditionalOrUncertain);
+        }
+        @Override public String toString() {
+            return "Row[function="+function+", pc="+pc+
+                ", registerAddress="+registerAddress+
+                ", candidateRegister="+candidateRegister+
+                ", sources="+sources+", possibleWrite="+possibleWrite+
+                ", widthBits="+widthBits+", literalWord="+literalWord+
+                ", status="+status+", conditionalOrUncertain="+
+                conditionalOrUncertain+"]";
+        }
+    }
+
+    public static final class Report {
+        private final List<Row> rows;
+        private final int rawSites;
+        private final int duplicateSources;
+        private final int unboundAliasStores;
+        private final int conflicts;
+        private final int uncertainWrites;
+        private final Set<Long> functionsWithUnknownAlias;
+
+        private Report(List<Row> rows,int rawSites,int duplicateSources,
+                int unboundAliasStores,int conflicts,int uncertainWrites,
+                Set<Long> functionsWithUnknownAlias) {
+            if(rows==null || functionsWithUnknownAlias==null ||
+                    rawSites<0 || duplicateSources<0 || unboundAliasStores<0 ||
+                    conflicts<0 || uncertainWrites<0)
+                throw new IllegalArgumentException("Invalid reconciled source report");
+            for(Row row:rows)
+                if(row==null)
+                    throw new IllegalArgumentException("Null reconciled source row");
+            this.rows=List.copyOf(rows);
+            this.rawSites=rawSites;
+            this.duplicateSources=duplicateSources;
+            this.unboundAliasStores=unboundAliasStores;
+            this.conflicts=conflicts;
+            this.uncertainWrites=uncertainWrites;
+            this.functionsWithUnknownAlias=Set.copyOf(functionsWithUnknownAlias);
+        }
+
+        public List<Row> rows(){ return rows; }
+        public int rawSites(){ return rawSites; }
+        public int duplicateSources(){ return duplicateSources; }
+        public int unboundAliasStores(){ return unboundAliasStores; }
+        public int conflicts(){ return conflicts; }
+        public int uncertainWrites(){ return uncertainWrites; }
+        public Set<Long> functionsWithUnknownAlias(){ return functionsWithUnknownAlias; }
+
         public String markdown(boolean selectedMc68332){
             StringBuilder out=new StringBuilder(
                 "## Unified startup write evidence (Listing + CFG/P-code)\n\n")
@@ -133,6 +222,30 @@ public final class HardwareStartupEvidenceMerge {
             if(cap<rows.size())out.append("- ").append(rows.size()-cap)
                 .append(" more sites omitted by display cap.\n");
             return out.append("\n").toString();
+        }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Report report))return false;
+            return rawSites==report.rawSites &&
+                duplicateSources==report.duplicateSources &&
+                unboundAliasStores==report.unboundAliasStores &&
+                conflicts==report.conflicts &&
+                uncertainWrites==report.uncertainWrites &&
+                rows.equals(report.rows) &&
+                functionsWithUnknownAlias.equals(report.functionsWithUnknownAlias);
+        }
+        @Override public int hashCode() {
+            return java.util.Objects.hash(rows,rawSites,duplicateSources,
+                unboundAliasStores,conflicts,uncertainWrites,
+                functionsWithUnknownAlias);
+        }
+        @Override public String toString() {
+            return "Report[rows="+rows+", rawSites="+rawSites+
+                ", duplicateSources="+duplicateSources+
+                ", unboundAliasStores="+unboundAliasStores+
+                ", conflicts="+conflicts+", uncertainWrites="+uncertainWrites+
+                ", functionsWithUnknownAlias="+functionsWithUnknownAlias+"]";
         }
     }
     private static String hex(long a){
