@@ -196,9 +196,15 @@ public final class HardwareFirmwareSnapshotFileIO {
             parentCreationTime,destinationIdentity);
     }
 
+    /**
+     * Publish a new portable snapshot without replacement authority.
+     *
+     * <p>If the destination already exists this method fails closed. Existing
+     * snapshots may be replaced only with a {@link ReplacementPermit} captured
+     * for that exact pathname, parent directory and file identity.</p>
+     */
     public static Loaded save(Path file,
-            HardwareFirmwareComparison.Snapshot snapshot,
-            boolean replaceExisting) throws IOException {
+            HardwareFirmwareComparison.Snapshot snapshot) throws IOException {
         if(file==null || snapshot==null)
             throw new IllegalArgumentException("Missing snapshot export input");
         Path destination=file.toAbsolutePath().normalize();
@@ -214,9 +220,33 @@ public final class HardwareFirmwareSnapshotFileIO {
             throw new IllegalArgumentException(
                 "Snapshot export parent must be a stable non-symlink directory");
         FileIdentity originalDestination=
-            captureExportDestination(destination,replaceExisting);
-        return saveAuthorized(destination,snapshot,replaceExisting,
+            captureExportDestination(destination,false);
+        return saveAuthorized(destination,snapshot,false,
             parentKey,parentCreationTime,originalDestination);
+    }
+
+    /**
+     * Compatibility entry point for callers that previously selected overwrite
+     * authority with a boolean.
+     *
+     * <p>The {@code true} path is intentionally no longer an authorization
+     * mechanism. Callers must capture a {@link ReplacementPermit} before user
+     * confirmation and pass that receipt to the permit overload. The
+     * {@code false} path delegates to create-no-overwrite publication.</p>
+     *
+     * @deprecated use {@link #save(Path, HardwareFirmwareComparison.Snapshot)}
+     *             for new files or {@link #save(Path,
+     *             HardwareFirmwareComparison.Snapshot, ReplacementPermit)}
+     *             for an authorized replacement
+     */
+    @Deprecated
+    public static Loaded save(Path file,
+            HardwareFirmwareComparison.Snapshot snapshot,
+            boolean replaceExisting) throws IOException {
+        if(replaceExisting)
+            throw new IllegalArgumentException(
+                "Snapshot replacement requires an exact ReplacementPermit");
+        return save(file,snapshot);
     }
 
     public static Loaded save(Path file,
