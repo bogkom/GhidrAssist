@@ -1,13 +1,30 @@
 package ghidrassist.hardware;
 
+import java.lang.reflect.Modifier;
+import java.util.Arrays;
+
 public final class HardwareDeviceEvidencePartitionAuditSelfTest {
     private static int checks;
     private static void ok(boolean value,String why){
         checks++;if(!value)throw new AssertionError(why);
     }
     public static void main(String[] args) {
+        ok(HardwareDeviceEvidencePartitionAudit.Row.class.getConstructors().length==0 &&
+                Arrays.stream(
+                    HardwareDeviceEvidencePartitionAudit.Row.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived device partition Row cannot be publicly constructed");
+        ok(HardwareDeviceEvidencePartitionAudit.Report.class.getConstructors().length==0 &&
+                Arrays.stream(
+                    HardwareDeviceEvidencePartitionAudit.Report.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived device partition Report cannot be publicly constructed");
         var report=HardwareDeviceEvidencePartitionAudit.inspect(
             HardwareProfiles.mc68332());
+        var repeated=HardwareDeviceEvidencePartitionAudit.inspect(
+            HardwareProfiles.mc68332());
+        ok(report.equals(repeated) && report.hashCode()==repeated.hashCode(),
+            "Sealed device partition receipts preserve record-style value equality");
         ok(report.rows().size()==237,"all 237 modeled MC68332 registers partitioned");
         ok(report.count(HardwareDeviceEvidencePartitionAudit.Category.INITIALIZATION)==38,
             "38 initialization rows including TRAMBAR");
