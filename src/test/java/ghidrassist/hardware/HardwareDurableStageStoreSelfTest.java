@@ -148,6 +148,67 @@ public final class HardwareDurableStageStoreSelfTest {
                 "OTHER",true)).isEmpty(),"language mismatch fails closed");
             Path file=checkpointPath(dir,identity);
             byte[] correct=Files.readAllBytes(file);
+
+            // GA-12 publication identity: permission to refresh an existing
+            // cache slot applies only to the exact regular file observed
+            // before the potentially slow temp write. A same-owner
+            // replacement in that window is foreign and must survive.
+            byte[] foreignReplacement="foreign concurrent checkpoint".getBytes(
+                StandardCharsets.UTF_8);
+            boolean raceRefused=false;
+            try {
+                save(dir,identity,otherStage,()->{
+                    try {
+                        Files.delete(file);
+                        Files.write(file,foreignReplacement,
+                            StandardOpenOption.CREATE_NEW,
+                            StandardOpenOption.WRITE);
+                    } catch(IOException failure) {
+                        throw new RuntimeException(failure);
+                    }
+                });
+            } catch(IOException expected) {
+                raceRefused=true;
+            }
+            ok(raceRefused &&
+                Arrays.equals(Files.readAllBytes(file),foreignReplacement) &&
+                load(dir,identity).isEmpty(),
+                "changed destination identity is never overwritten by durable refresh");
+            try(var entries=Files.list(dir)) {
+                ok(entries.toList().equals(java.util.List.of(file)),
+                    "refused replacement race leaves no durable temp file");
+            }
+            Files.write(file,correct,StandardOpenOption.TRUNCATE_EXISTING);
+            ok(Arrays.equals(load(dir,identity).orElseThrow(),data),
+                "canonical checkpoint can be restored after replacement-race refusal");
+
+            // A missing slot is create-only for the duration of one save.
+            // If another process creates the pathname after preflight, the
+            // durable cache must not use REPLACE_EXISTING to erase it.
+            var appearedKey=new Key(hash("different-project-for-create-race"),
+                original,input,code,"68000:BE:32:CPU32",true);
+            Path appeared=checkpointPath(dir,appearedKey);
+            byte[] appearedBytes="foreign newly-created slot".getBytes(
+                StandardCharsets.UTF_8);
+            raceRefused=false;
+            try {
+                save(dir,appearedKey,data,()->{
+                    try {
+                        Files.write(appeared,appearedBytes,
+                            StandardOpenOption.CREATE_NEW,
+                            StandardOpenOption.WRITE);
+                    } catch(IOException failure) {
+                        throw new RuntimeException(failure);
+                    }
+                });
+            } catch(IOException expected) {
+                raceRefused=true;
+            }
+            ok(raceRefused &&
+                Arrays.equals(Files.readAllBytes(appeared),appearedBytes) &&
+                load(dir,appearedKey).isEmpty(),
+                "concurrent creation of missing checkpoint slot wins without overwrite");
+            Files.delete(appeared);
             // The on-disk boolean is a single canonical byte. Java's
             // readBoolean would otherwise accept 2 as true, even though
             // this is not a frame our writer can emit.
