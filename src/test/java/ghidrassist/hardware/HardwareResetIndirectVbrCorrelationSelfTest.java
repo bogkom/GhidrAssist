@@ -1,5 +1,6 @@
 package ghidrassist.hardware;
 
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -362,10 +363,28 @@ public final class HardwareResetIndirectVbrCorrelationSelfTest {
             List.of(j1),List.of(v1),0x100L,
             Set.of(0x100L,0x300L),true,false,0,0,callGraph,mmGraph),
             "forged RESET membership cannot enter retained source snapshot");
-        reject(()->new HardwareResetIndirectVbrCorrelation.SourceInventory(
-            List.of(j1),List.of(v1),Set.of(0x100L,0x130L),true,false,0,0,
-            bound.binding()),
-            "binding receipt cannot be replayed over altered source rows");
+        var publicInventoryConstructors=
+            HardwareResetIndirectVbrCorrelation.SourceInventory.class
+                .getConstructors();
+        check(publicInventoryConstructors.length==1 &&
+                publicInventoryConstructors[0].getParameterCount()==7,
+            "public callers only retain legacy unbound SourceInventory construction");
+        check(java.util.Arrays.stream(
+                HardwareResetIndirectVbrCorrelation.SourceInventory.class
+                    .getMethods())
+                .noneMatch(method->method.getName().equals("binding") &&
+                    Modifier.isPublic(method.getModifiers())),
+            "opaque source binding receipt is not exposed by public inventory API");
+        check(HardwareResetIndirectVbrCorrelation.SourceBinding.class
+                .getConstructors().length==0,
+            "source binding has no public constructor");
+
+        var legacyBoundShapeCopy=
+            new HardwareResetIndirectVbrCorrelation.SourceInventory(
+                List.of(j1),List.of(v1),Set.of(0x130L),true,false,0,0);
+        check(legacyBoundShape.equals(legacyBoundShapeCopy) &&
+                legacyBoundShape.hashCode()==legacyBoundShapeCopy.hashCode(),
+            "sealed inventory preserves record-style value equality for legacy reads");
 
         var coverageInventory=new HardwareResetIndirectVbrCorrelation.SourceInventory(
             List.of(j1,j2,j3),List.of(v1,v2,v3,v4),
