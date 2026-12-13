@@ -29,13 +29,54 @@ public final class RAGIndexedPdfPageEvidence {
                 throw new IllegalArgumentException("Invalid indexed PDF chunk");
         }
     }
-    public record Page(int physicalPage,String text,String indexedSha256,
-            String sourcePath,String libraryId,int chunks) {
-        public Page {
+    public static final class Page {
+        private final int physicalPage;
+        private final String text;
+        private final String indexedSha256;
+        private final String sourcePath;
+        private final String libraryId;
+        private final int chunks;
+
+        private Page(int physicalPage,String text,String indexedSha256,
+                String sourcePath,String libraryId,int chunks) {
             if(physicalPage<1 || physicalPage>100000 ||
                     text==null || text.length()>MAX_PAGE_CHARACTERS ||
                     chunks<1 || chunks>MAX_CHUNKS)
                 throw new IllegalArgumentException("Invalid indexed PDF page");
+            this.physicalPage=physicalPage;
+            this.text=text;
+            this.indexedSha256=indexedSha256;
+            this.sourcePath=sourcePath;
+            this.libraryId=libraryId;
+            this.chunks=chunks;
+        }
+
+        public int physicalPage() { return physicalPage; }
+        public String text() { return text; }
+        public String indexedSha256() { return indexedSha256; }
+        public String sourcePath() { return sourcePath; }
+        public String libraryId() { return libraryId; }
+        public int chunks() { return chunks; }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Page page))return false;
+            return physicalPage==page.physicalPage && chunks==page.chunks &&
+                Objects.equals(text,page.text) &&
+                Objects.equals(indexedSha256,page.indexedSha256) &&
+                Objects.equals(sourcePath,page.sourcePath) &&
+                Objects.equals(libraryId,page.libraryId);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(physicalPage,text,indexedSha256,
+                sourcePath,libraryId,chunks);
+        }
+
+        @Override public String toString() {
+            return "Page[physicalPage="+physicalPage+", text="+text+
+                ", indexedSha256="+indexedSha256+", sourcePath="+sourcePath+
+                ", libraryId="+libraryId+", chunks="+chunks+"]";
         }
     }
 
@@ -108,7 +149,7 @@ public final class RAGIndexedPdfPageEvidence {
     }
 
     /** Fail closed on any inconsistent document/page identity. */
-    public static Page join(int requestedPage,List<Chunk> chunks) {
+    static Page join(int requestedPage,List<Chunk> chunks) {
         if(requestedPage<1 || requestedPage>100000 || chunks==null ||
                 chunks.isEmpty() || chunks.size()>MAX_CHUNKS)
             throw new IllegalArgumentException("Invalid indexed PDF page selection");
