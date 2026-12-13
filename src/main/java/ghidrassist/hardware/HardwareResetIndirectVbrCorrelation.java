@@ -100,10 +100,16 @@ public final class HardwareResetIndirectVbrCorrelation {
      * This is deliberately NOT serialized by the completed CFG disk cache.
      * Callers must refuse pagination of a restored report without inventory.
      */
-    public record SourceInventory(List<Indirect> indirect,List<Vbr> vbr,
-            Set<Long> resetVisited,boolean resetRecognized,
-            boolean resetIncomplete,int omittedIndirect,int omittedVbr,
-            SourceBinding binding) {
+    public static final class SourceInventory {
+        private final List<Indirect> indirect;
+        private final List<Vbr> vbr;
+        private final Set<Long> resetVisited;
+        private final boolean resetRecognized;
+        private final boolean resetIncomplete;
+        private final int omittedIndirect;
+        private final int omittedVbr;
+        private final SourceBinding binding;
+
         /** Legacy/source-only construction: structurally valid but not source-bound. */
         public SourceInventory(List<Indirect> indirect,List<Vbr> vbr,
                 Set<Long> resetVisited,boolean resetRecognized,
@@ -111,37 +117,90 @@ public final class HardwareResetIndirectVbrCorrelation {
             this(indirect,vbr,resetVisited,resetRecognized,resetIncomplete,
                 omittedIndirect,omittedVbr,null);
         }
-        public SourceInventory {
+
+        /**
+         * Package-only bound construction. Public callers can inspect a
+         * source-bound inventory returned by the production binder but cannot
+         * extract/replay its opaque graph/root validation receipt.
+         */
+        SourceInventory(List<Indirect> indirect,List<Vbr> vbr,
+                Set<Long> resetVisited,boolean resetRecognized,
+                boolean resetIncomplete,int omittedIndirect,int omittedVbr,
+                SourceBinding binding) {
             if(indirect==null || vbr==null || resetVisited==null ||
                     indirect.size()>MAX_INDIRECT_SOURCES ||
                     vbr.size()>MAX_VBR_SOURCES ||
                     resetVisited.size()>MAX_SOURCE_FUNCTIONS ||
                     omittedIndirect<0 || omittedVbr<0)
                 throw new IllegalArgumentException("Unbounded source inventory");
-            indirect=List.copyOf(indirect);
-            vbr=List.copyOf(vbr);
-            resetVisited=Set.copyOf(resetVisited);
+            this.indirect=List.copyOf(indirect);
+            this.vbr=List.copyOf(vbr);
+            this.resetVisited=Set.copyOf(resetVisited);
+            this.resetRecognized=resetRecognized;
+            this.resetIncomplete=resetIncomplete;
+            this.omittedIndirect=omittedIndirect;
+            this.omittedVbr=omittedVbr;
             // Use the same duplicate/source-coordinate checks as pagination.
-            HardwareResetIndirectVbrCorrelation.page(indirect,vbr,
-                resetVisited,resetRecognized,resetIncomplete,
-                omittedIndirect,omittedVbr,0,MAX_DISPLAY);
-            if(binding!=null && !binding.matches(indirect,vbr,resetVisited,
-                    resetRecognized,resetIncomplete,omittedIndirect,omittedVbr))
+            HardwareResetIndirectVbrCorrelation.page(this.indirect,this.vbr,
+                this.resetVisited,this.resetRecognized,this.resetIncomplete,
+                this.omittedIndirect,this.omittedVbr,0,MAX_DISPLAY);
+            if(binding!=null && !binding.matches(this.indirect,this.vbr,
+                    this.resetVisited,this.resetRecognized,this.resetIncomplete,
+                    this.omittedIndirect,this.omittedVbr))
                 throw new IllegalArgumentException(
                     "Source binding does not match retained inventory");
+            this.binding=binding;
         }
+
+        public List<Indirect> indirect() { return indirect; }
+        public List<Vbr> vbr() { return vbr; }
+        public Set<Long> resetVisited() { return resetVisited; }
+        public boolean resetRecognized() { return resetRecognized; }
+        public boolean resetIncomplete() { return resetIncomplete; }
+        public int omittedIndirect() { return omittedIndirect; }
+        public int omittedVbr() { return omittedVbr; }
         public boolean sourceBound() { return binding!=null; }
+
         public Result page(int offset,int limit) {
             return HardwareResetIndirectVbrCorrelation.page(indirect,vbr,
                 resetVisited,resetRecognized,resetIncomplete,
                 omittedIndirect,omittedVbr,offset,limit);
         }
+
         /** Production/Automation page: legacy manually assembled inventory is refused. */
         public Result sourceBoundPage(int offset,int limit) {
             if(!sourceBound())
                 throw new IllegalStateException(
                     "SOURCE_INVENTORY_NOT_SOURCE_BOUND");
             return page(offset,limit);
+        }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof SourceInventory that))return false;
+            return resetRecognized==that.resetRecognized &&
+                resetIncomplete==that.resetIncomplete &&
+                omittedIndirect==that.omittedIndirect &&
+                omittedVbr==that.omittedVbr &&
+                indirect.equals(that.indirect) &&
+                vbr.equals(that.vbr) &&
+                resetVisited.equals(that.resetVisited) &&
+                Objects.equals(binding,that.binding);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(indirect,vbr,resetVisited,resetRecognized,
+                resetIncomplete,omittedIndirect,omittedVbr,binding);
+        }
+
+        @Override public String toString() {
+            return "SourceInventory[indirect="+indirect+", vbr="+vbr+
+                ", resetVisited="+resetVisited+
+                ", resetRecognized="+resetRecognized+
+                ", resetIncomplete="+resetIncomplete+
+                ", omittedIndirect="+omittedIndirect+
+                ", omittedVbr="+omittedVbr+
+                ", sourceBound="+sourceBound()+"]";
         }
     }
 

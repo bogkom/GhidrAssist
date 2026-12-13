@@ -104,3 +104,29 @@ This receipt is process-local source consistency, not authentication or
 execution proof. It is not serialized by the durable CFG checkpoint and does
 not establish actual JSR execution, active MM/VBR/ISR, physical MCU mapping,
 branch feasibility or Apply authority.
+
+## 2026-12-13 — seal retained source-binding construction
+
+The retained RESET / indirect-JSR / MOVEC source inventory remains a public,
+immutable read surface, but the source-bound form can no longer be
+reconstructed through a public record constructor or by extracting its opaque
+`SourceBinding`. Public callers keep the seven-argument legacy/source-only
+constructor; such inventories are structurally validated and always
+`sourceBound=false`. The package-only bound constructor is used only after
+`HardwareResetIndirectVbrSourceBinding.bind` has replayed RESET and reconciled
+the CALL/MM function universes and direct adjacency.
+
+This closes a construction-integrity gap in which a caller could obtain the
+opaque binding from one valid inventory and invoke the record's public
+canonical constructor to mint another `sourceBound=true` object without
+running the binder again. Visible inventory rows could not be changed because
+the receipt already matched them, but the public API still violated the
+stated rule that a bound receipt is issued only by graph/root validation.
+
+The sealed class preserves the existing public read accessors, source-only
+construction, pagination and record-style value equality for legacy
+inventories. Reflection regression requires exactly one public seven-argument
+constructor, no public `binding()` method and no public `SourceBinding`
+constructor. This is process-local receipt construction integrity only: it is
+not Program authentication, durable provenance, executed-JSR evidence,
+active SIMCR/MM or VBR/ISR state, physical mapping or Review/Apply authority.
