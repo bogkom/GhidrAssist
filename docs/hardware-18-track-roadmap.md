@@ -7919,3 +7919,37 @@ transport SHA-256 still protect local publication/transport integrity only.
 No snapshot, comparison delta or permit proves firmware execution, accepted
 hardware writes, active SIMCR/MM, VBR/ISR state, chip-select wiring or physical
 pin state, and no new path bypasses Review/Apply/Undo authorization.
+
+## POST-ACCEPTANCE CHECKPOINT — GA-15 sealed Agentic pagination receipts (2026-12-13)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint hardens construction
+integrity for read-only Agentic evidence/history receipts; it does not widen
+model, tool, resume, Review/Apply or hardware authority.
+
+- [PR #640](https://github.com/bogkom/GhidrAssist/pull/640), exact final HEAD
+  `857b13d4dd2db10a9a6a26a2429caa25a121c40c`, **7/7 required
+  pull-request workflows SUCCESS**, squash-merged as
+  `04497460bf355f540e0fe7f28fbe96cb943cb30f`. Public
+  `FindingsPage`, `IterationPage`, `EvidencePage` and `HistoryPage` remain
+  immutable read surfaces with the same accessor/JSON field names but now
+  have private constructors. Only the synchronized cache/registry paths can
+  issue retained/omitted counts, source revisions, terminal run state and
+  whole-source completeness receipts. Internal construction also rejects
+  contradictory page geometry, impossible history ordinals and visible
+  completeness/state contradictions, while repeated reads preserve
+  record-style value equality/hash behavior. Java21 bounded/cache regressions,
+  real isolated Ghidra Program evidence bridge, real ReAct cancel/Program
+  switch/late-callback E2E, full Java25/Ghidra 12.1.4 extension build and
+  real ReAct -> local Bearer JSON-RPC -> separate CLI/offline checkpoint all
+  passed on the exact final HEAD. The JSON-RPC/CLI workflow first exhausted
+  all five bounded dependency-resolution attempts on Maven Central HTTP 429
+  before compilation; only that failed workflow was selectively rerun on the
+  unchanged HEAD and then passed build plus the actual CodeBrowser/ReAct path.
+
+**Scope/limits:** sealing constructors prevents in-process callers from
+fabricating these cache/registry receipt objects through their public API; it
+does not authenticate model/tool authorship, make terminal SUCCESS proof of
+firmware execution, recover omitted evidence, persist hidden model state,
+authorize session resume or grant Review/Apply authority. Existing local
+Bearer authentication and source/run/revision fences remain the controlling
+Automation API boundary.
