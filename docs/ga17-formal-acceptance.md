@@ -228,9 +228,12 @@ that Gradle treats HTTP 429 from an earlier repository as a terminal resolution
 failure instead of consulting a later repository, so an ordered Central
 "fallback" did not provide the intended protection. The unrelated JitPack
 resolver remains removed, preventing a Central throttle from being converted
-into a JitPack auth 401. Pull-request `buildExtension` runs are deterministically
-spread across 0–180 seconds; adjacent GitHub run IDs advance by 73 modulo 181
-instead of landing a few seconds apart. Retry backoff remains separately bounded to five attempts. It activates for
+into a JitPack auth 401. Pull-request `buildExtension` runs are deterministically spread across
+0–900 seconds; adjacent GitHub run IDs advance by 367 modulo 901 instead of
+landing a few seconds apart. After the first three-minute version still left
+four exact-head jobs exhausting five pure-429 attempts, retry cool-down was
+also widened from 15/30/60/120 to 30/60/120/240 seconds plus bounded
+deterministic jitter. Retry backoff remains separately bounded to five attempts. It activates for
 pure dependency HTTP 429 resolution failures and for one additional observed
 runner failure mode: a single resolution pass reporting at least four distinct
 known Maven coordinates as missing under the same runtimeClasspath/dependency
