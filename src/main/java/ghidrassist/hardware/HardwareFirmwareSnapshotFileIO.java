@@ -23,6 +23,7 @@ import java.util.HexFormat;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Bounded local-file bridge for portable GA-14 snapshots.
@@ -161,6 +162,7 @@ public final class HardwareFirmwareSnapshotFileIO {
         private final Object parentKey;
         private final FileTime parentCreationTime;
         private final FileIdentity destinationIdentity;
+        private final AtomicBoolean claimed=new AtomicBoolean();
 
         private ReplacementPermit(Path destination,Object parentKey,
                 FileTime parentCreationTime,FileIdentity destinationIdentity) {
@@ -168,6 +170,12 @@ public final class HardwareFirmwareSnapshotFileIO {
             this.parentKey=parentKey;
             this.parentCreationTime=parentCreationTime;
             this.destinationIdentity=destinationIdentity;
+        }
+
+        private void claim() {
+            if(!claimed.compareAndSet(false,true))
+                throw new IllegalArgumentException(
+                    "Snapshot replacement permit has already been consumed");
         }
     }
 
@@ -259,6 +267,7 @@ public final class HardwareFirmwareSnapshotFileIO {
         if(!destination.equals(permit.destination))
             throw new IllegalArgumentException(
                 "Snapshot replacement permit belongs to another destination");
+        permit.claim();
         return saveAuthorized(destination,snapshot,true,
             permit.parentKey,permit.parentCreationTime,
             permit.destinationIdentity);
