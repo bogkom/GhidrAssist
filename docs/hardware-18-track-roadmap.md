@@ -8147,3 +8147,39 @@ metadata remains index-time evidence only; opening a local PDF still requires
 witnesses remain separate requirements. No RAG object proves firmware
 execution, MCU selection, active SIMCR/MM/VBR/ISR, physical pin state or
 Review/Apply authority.
+
+## POST-ACCEPTANCE CHECKPOINT — GA-09 sealed derived MMIO explorer receipts (2026-12-13)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint hardens in-process
+construction integrity for the read-only MMIO explorer/API presentation
+receipts; it does not widen runtime, MCU-identification or write authority.
+
+- [PR #647](https://github.com/bogkom/GhidrAssist/pull/647), exact final HEAD
+  `16ae44b4cca5adbf04395e085894577d336b29d1`, **26/26 pull-request
+  workflows SUCCESS**, squash-merged as
+  `69dff2cb2b3ced82b4274ec18e06c322de526f94`. Raw
+  `HardwareMmioExplorer.Observation` remains a public untrusted DTO.
+  Derived `Row` and `Page` objects now have private constructors and can be
+  issued only through `rows(...)` and `page(...)`, which retain the existing
+  access/value/evidence/device-scope assignment, deterministic ordering,
+  filtering, bounded pagination and truthful total semantics. Public read
+  accessors plus record-style equality/hash/toString behavior remain.
+
+  Reflection/equality regressions passed in the dedicated Java21 MMIO
+  explorer workflow. The real isolated Ghidra 12.1.4 CodeBrowser/Xvfb
+  stale-MMIO Listing navigation and external Swing automation path also
+  passed, together with the complete Java25 extension build and broad
+  real-Ghidra safety matrix. Three broad workflows initially exhausted all
+  five direct-Maven-Central HTTP-429 attempts before any product compilation;
+  only those failed workflows were selectively rerun on the unchanged HEAD.
+  The central build and scaled-index workflow passed on the first selective
+  rerun; the strict leaf-return/SIMCR workflow required one additional
+  selective rerun after another pure 429 exhaustion, then passed
+  buildExtension, the actual isolated Ghidra test and packaging.
+
+**Scope/limits:** sealing derived rows/pages prevents external in-process code
+from minting a ready-made `MC68332 USER-SELECTED HYPOTHESIS`, access/value
+classification or pagination-total receipt without the canonical explorer
+logic. Raw observations are still untrusted source data. Neither a Row nor a
+Page proves runtime MMIO access, firmware execution, MCU identity, active
+SIMCR/MM/VBR/ISR, physical hardware state or any Review/Apply authority.
