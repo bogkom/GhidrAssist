@@ -8,6 +8,16 @@ import java.util.Map;
 /** Pure caller-facing citation regression independent of Ghidra/RAG files. */
 public final class RAGManualFieldCitationViewSelfTest {
     private RAGManualFieldCitationViewSelfTest(){}
+    private static RAGIndexedPdfPageEvidence.Page evidencePage(
+            int physicalPage,String text,String sha,String sourcePath,
+            String libraryId,int chunks) {
+        if(chunks!=1)
+            throw new IllegalArgumentException(
+                "Citation fixture helper only builds one-chunk pages");
+        return RAGIndexedPdfPageEvidence.join(physicalPage,java.util.List.of(
+            new RAGIndexedPdfPageEvidence.Chunk(physicalPage,0,text,sha,
+                sourcePath,"pdf",libraryId)));
+    }
     private static int checks;
     private static void ok(boolean yes,String why) {
         checks++;if(!yes)throw new AssertionError(why);
