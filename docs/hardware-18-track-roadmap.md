@@ -8183,3 +8183,37 @@ classification or pagination-total receipt without the canonical explorer
 logic. Raw observations are still untrusted source data. Neither a Row nor a
 Page proves runtime MMIO access, firmware execution, MCU identity, active
 SIMCR/MM/VBR/ISR, physical hardware state or any Review/Apply authority.
+
+## POST-ACCEPTANCE CHECKPOINT — GA-04/07 sealed derived source-evidence receipts (2026-12-13)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint hardens in-process
+construction integrity for chip-select source selection and reconciled
+Listing/CFG startup evidence; it does not widen static evidence into runtime
+or physical-hardware claims.
+
+- [PR #648](https://github.com/bogkom/GhidrAssist/pull/648), exact final HEAD
+  `9aa349a78d5ff54d95d067b6903ebe618d050ede`, **28/28 pull-request
+  workflows SUCCESS**, squash-merged as
+  `88d51be3d87d70e4b375b227ec7a4d8bce13a263`. Raw
+  `ChipSelectTable.Snapshot` remains a public CFG input, while derived
+  `SelectedSnapshot` now has a private constructor and can be issued only by
+  deterministic `chooseSource(...)` after bounded one-context selection.
+  Likewise raw `HardwareStartupEvidenceMerge.Observation` remains public,
+  while reconciled `Row` and `Report` have private constructors and are
+  issued only by `reconcile(...)`, preserving deduplication, conflict/width
+  handling, alias accounting, deterministic ordering and immutable read APIs.
+  Public accessors plus record-style equality/hash/toString behavior remain.
+
+  Reflection/equality regressions replaced tests that previously minted
+  derived rows directly. Dedicated Java21 Conditional Chip Select, Unified
+  startup evidence and three-part Overview workflows passed, together with
+  source-safe GA-14 diff, complete Java25/Ghidra 12.1.4 extension build and
+  the broad real-Ghidra safety matrix. No selective reruns were required on
+  the final exact HEAD.
+
+**Scope/limits:** sealing these derived objects prevents external in-process
+code from bypassing the canonical one-context chip-select chooser or
+Listing/CFG reconciliation when creating ready-made trusted-looking
+presentation evidence. Raw snapshots/observations are still untrusted source
+data. These receipts do not prove execution, active SIMCR/MM, selected
+VBR/ISR, physical chip-select wiring, MCU identity or Review/Apply authority.
