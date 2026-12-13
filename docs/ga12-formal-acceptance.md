@@ -57,3 +57,27 @@ LLM/model session, prove firmware execution or physical hardware state, grant
 Apply authority, or claim manual GUI/Supervisor PASS. Durable reuse remains
 opt-in and source-keyed; a cache miss is always allowed to recompute live
 analysis.
+
+## 2026-12-13 — durable checkpoint destination identity fence
+
+The opt-in GA-12 completed-stage disk cache now binds one publication attempt
+to the exact final-path state observed before the potentially slow temporary
+write. If the slot already exists, refresh is allowed only when the final
+regular file still has the same stable file identity, creation/modification
+metadata and size immediately before the atomic replacement. If the slot was
+absent, a file that appears before publication is never silently overwritten.
+
+This removes the previous broad TOCTOU window in which the second preflight
+accepted any private regular file at the same pathname. Deterministic Java21
+regressions replace an existing slot with a different inode and independently
+create a formerly absent slot between fsync and the final check; both foreign
+files survive and temporary checkpoint files are removed.
+
+The fence is fail-closed when an existing destination filesystem cannot expose
+a stable `BasicFileAttributes.fileKey`. It remains a local cache safety fence,
+not an authenticity mechanism or a cross-process compare-and-swap primitive.
+There is still an unavoidable narrow race after the final identity check and
+before `ATOMIC_MOVE(REPLACE_EXISTING)` on generic Java NIO filesystems. The
+checkpoint checksum remains corruption detection rather than a MAC, and no
+restored report gains model/session, Review/Apply, execution or hardware-state
+authority.
