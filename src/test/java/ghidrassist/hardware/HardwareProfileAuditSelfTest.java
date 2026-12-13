@@ -1,5 +1,8 @@
 package ghidrassist.hardware;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Modifier;
+import java.util.Arrays;
 import java.util.List;
 
 public final class HardwareProfileAuditSelfTest {
@@ -12,8 +15,40 @@ public final class HardwareProfileAuditSelfTest {
         return new HardwareProfileAudit.RegisterSpec(module,name,offset,bits,
             HardwareProfiles.MC68332_MANUAL,"D-4 (PDF page 218)");
     }
+    private static HardwareProfileAudit.Summary summary(String profileId,
+            boolean concreteDevice,int modules,int registerCount,int paginated,
+            int missingPage,int fieldCount,int fieldPagesMissing,
+            List<HardwareProfileAudit.Issue> issues) {
+        try {
+            var ctor=HardwareProfileAudit.Summary.class.getDeclaredConstructor(
+                String.class,boolean.class,int.class,int.class,int.class,int.class,
+                int.class,int.class,List.class);
+            ctor.setAccessible(true);
+            return ctor.newInstance(profileId,concreteDevice,modules,registerCount,
+                paginated,missingPage,fieldCount,fieldPagesMissing,issues);
+        } catch(InvocationTargetException wrapped) {
+            if(wrapped.getCause() instanceof RuntimeException runtime)throw runtime;
+            throw new AssertionError(wrapped.getCause());
+        } catch(ReflectiveOperationException failure) {
+            throw new AssertionError(failure);
+        }
+    }
     public static void main(String[] args) {
+        ok(HardwareProfileAudit.Summary.class.getConstructors().length==0 &&
+                Arrays.stream(
+                    HardwareProfileAudit.Summary.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived profile Summary cannot be publicly constructed");
+        ok(HardwareProfileAudit.RegisterSpec.class.getConstructors().length==1 &&
+                Modifier.isPublic(
+                    HardwareProfileAudit.RegisterSpec.class.getConstructors()[0]
+                        .getModifiers()),
+            "Raw RegisterSpec remains public untrusted audit input");
         var profile=HardwareProfileAudit.inspect(HardwareProfiles.mc68332());
+        var profileAgain=HardwareProfileAudit.inspect(HardwareProfiles.mc68332());
+        ok(profile.equals(profileAgain) &&
+                profile.hashCode()==profileAgain.hashCode(),
+            "Sealed profile summaries preserve record-style value equality");
         ok(profile.concreteDevice() && profile.registerCount()>150 &&
             profile.modules()==4,"MC68332 has nontrivial device-specific catalog");
         ok(profile.registerCount()==237 && profile.paginated()==237 &&
@@ -107,23 +142,23 @@ public final class HardwareProfileAuditSelfTest {
             reg("SIM","BYTE_A",0xa01,8)));
         ok(cleanByte.isEmpty(),
             "8-bit register at odd address is valid");
-        var badShapeReport=new HardwareProfileAudit.Summary(
+        var badShapeReport=summary(
             "SYNTHETIC",true,1,1,1,0,0,0,singleInvalid);
         ok(!badShapeReport.collisionFree(),
             "INVALID issue alone prevents collision-free claim");
-        var badAlignReport=new HardwareProfileAudit.Summary(
+        var badAlignReport=summary(
             "SYNTHETIC",true,1,1,0,1,0,0,oddWord);
         ok(!badAlignReport.collisionFree() &&
            badAlignReport.markdown().contains("collision-free metadata: false"),
             "alignment failures must be visible in markdown");
         var malformedTotals=new java.util.ArrayList<Runnable>();
-        malformedTotals.add(()->new HardwareProfileAudit.Summary(
+        malformedTotals.add(()->summary(
             "SYNTHETIC",true,1,1,1,1,0,0,List.of()));
-        malformedTotals.add(()->new HardwareProfileAudit.Summary(
+        malformedTotals.add(()->summary(
             "SYNTHETIC",true,1,1,1,0,1,2,List.of()));
-        malformedTotals.add(()->new HardwareProfileAudit.Summary(
+        malformedTotals.add(()->summary(
             "SYNTHETIC",true,1,-1,0,0,0,0,List.of()));
-        malformedTotals.add(()->new HardwareProfileAudit.Summary(
+        malformedTotals.add(()->summary(
             "SYNTHETIC",true,1,1,0,1,0,0,
             java.util.Arrays.asList((HardwareProfileAudit.Issue)null)));
         for(Runnable forged:malformedTotals) {
