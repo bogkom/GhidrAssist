@@ -178,7 +178,8 @@ public final class HardwareDurableStageStoreSelfTest {
                 ok(entries.toList().equals(java.util.List.of(file)),
                     "refused replacement race leaves no durable temp file");
             }
-            Files.write(file,correct,StandardOpenOption.TRUNCATE_EXISTING);
+            Files.write(file,correct,StandardOpenOption.WRITE,
+                StandardOpenOption.TRUNCATE_EXISTING);
             ok(Arrays.equals(load(dir,identity).orElseThrow(),data),
                 "canonical checkpoint can be restored after replacement-race refusal");
 
