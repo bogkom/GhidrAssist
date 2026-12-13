@@ -116,12 +116,13 @@ export GITHUB_RUN_ID=1001
 assert_case recover 0 2 "25"
 export GITHUB_RUN_ID=1000
 
-# Only pull_request fan-out is staggered. The stagger is deterministic and
-# precedes even a non-transient build; no retry sleep is added after failure.
+# Only pull_request fan-out is staggered. The stagger is deterministic,
+# bounded to 0..180 seconds and deliberately separates adjacent run IDs.
+# It precedes even a non-transient build; no retry sleep is added after failure.
 export GITHUB_EVENT_NAME=pull_request
-assert_case compile 1 1 "11"
+assert_case compile 1 1 "62"
 export GITHUB_RUN_ID=1001
-assert_case compile 1 1 "28"
+assert_case compile 1 1 "135"
 export GITHUB_RUN_ID=1000
 export GITHUB_EVENT_NAME=workflow_dispatch
 
@@ -179,5 +180,14 @@ assert_case recover 2 0 ""
 restore_props
 printf 'retryBackOffMs=1000\n' >> "$props"
 assert_case recover 2 0 ""
+
+# Current extension dependencies are all pinned Maven Central artifacts.
+# A secondary fallback resolver must not reappear and convert a Central 429
+# into an unrelated authentication failure that defeats retry classification.
+if [[ "$(grep -c 'mavenCentral()' build.gradle)" != "1" ]] ||
+     grep -Eq 'jitpack\.io|maven[[:space:]]*\{[^}]*jitpack' build.gradle; then
+  echo "GA-17 resolver policy: expected Maven Central only" >&2
+  exit 1
+fi
 
 echo "GA-17 bounded dependency-429 retry / prepared-wrapper attestation PASS"
