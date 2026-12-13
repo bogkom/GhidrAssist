@@ -310,3 +310,27 @@ without a false source-loss flag. This is **Markdown presentation**
 hardening, **not** reliable detection of malicious instructions in source
 text, authentication of tool origins, firmware execution, physical MCU
 state, model correctness or Review/Apply approval. GA-15 remains PARTIAL.
+
+## 2026-12-13 — sealed Agentic pagination receipts
+
+`FindingsCache.FindingsPage`, `FindingsCache.IterationPage`,
+`AgenticEvidenceRegistry.EvidencePage`, and
+`AgenticEvidenceRegistry.HistoryPage` remain public immutable read surfaces
+with the same accessor names and JSON field names, but their constructors are
+now private. Only the synchronized cache/registry paths can issue page
+coordinates, retained/omitted counters, run state, whole-source completeness
+and Program/run binding receipts.
+
+This closes a construction-integrity gap in which external in-process code
+could instantiate a record that looked like a terminal `complete=true` Agentic
+receipt without passing through Program identity, run-token, source-revision
+or retained-source checks. The sealed classes preserve record-style value
+equality/hash behavior for repeated reads of the same generation. Internal
+constructors also reject contradictory page geometry, impossible history
+ordinals and visible whole-source/terminal-state contradictions.
+
+The change does not authenticate model/tool authorship, make `SUCCESS` proof of
+firmware execution, recover omitted evidence, resume an LLM session, or grant
+Review/Apply authority. Automation API remains local, Bearer-authenticated and
+read-only; this is construction integrity for receipts already produced by the
+existing evidence fences.
