@@ -25,6 +25,31 @@ case "$MOCK_MODE" in
   recover-late) if [[ "$count" -ge 3 ]]; then exit 0; fi ;;
   recover-fifth) if [[ "$count" -ge 4 ]]; then exit 0; fi ;;
   throttle) ;;
+  mass-missing-recover)
+    if [[ "$count" -ge 1 ]]; then exit 0; fi
+    echo "Could not determine the dependencies of task ':buildModuleHelp'."
+    echo "Could not resolve all files for configuration ':runtimeClasspath'."
+    echo "Could not find com.fasterxml.jackson.core:jackson-databind:2.15.0."
+    echo "Could not find io.reactivex.rxjava3:rxjava:3.1.9."
+    echo "Could not find org.apache.lucene:lucene-core:9.11.1."
+    echo "Could not find org.apache.pdfbox:pdfbox:3.0.8."
+    exit 42 ;;
+  mass-missing)
+    echo "Could not determine the dependencies of task ':buildModuleHelp'."
+    echo "Could not resolve all files for configuration ':runtimeClasspath'."
+    echo "Could not find com.fasterxml.jackson.core:jackson-databind:2.15.0."
+    echo "Could not find io.reactivex.rxjava3:rxjava:3.1.9."
+    echo "Could not find org.apache.lucene:lucene-core:9.11.1."
+    echo "Could not find org.apache.pdfbox:pdfbox:3.0.8."
+    exit 43 ;;
+  mass-missing-compile)
+    echo "Could not resolve all files for configuration ':runtimeClasspath'."
+    echo "Could not find com.fasterxml.jackson.core:jackson-databind:2.15.0."
+    echo "Could not find io.reactivex.rxjava3:rxjava:3.1.9."
+    echo "Could not find org.apache.lucene:lucene-core:9.11.1."
+    echo "Could not find org.apache.pdfbox:pdfbox:3.0.8."
+    echo 'Source.java:1: error: cannot find symbol'
+    exit 44 ;;
   compile)
     echo 'Source.java:1: error: cannot find symbol'
     exit 31 ;;
@@ -105,27 +130,31 @@ assert_case() {
     exit 1
   fi
 }
-assert_case recover 0 2 "24"
-assert_case recover-late 0 4 "24 31 68"
-assert_case recover-fifth 0 5 "24 31 68 120"
-assert_case throttle 1 5 "24 31 68 120"
+assert_case recover 0 2 "39"
+assert_case recover-late 0 4 "39 61 128"
+assert_case recover-fifth 0 5 "39 61 128 240"
+assert_case throttle 1 5 "39 61 128 240"
+assert_case mass-missing-recover 0 2 "39"
+assert_case mass-missing 1 5 "39 61 128 240"
 
 # Adjacent workflow-run IDs must not retry in lockstep. With run 1001 the
 # first retry shifts by one second while product/error classification is equal.
 export GITHUB_RUN_ID=1001
-assert_case recover 0 2 "25"
+assert_case recover 0 2 "40"
 export GITHUB_RUN_ID=1000
 
-# Only pull_request fan-out is staggered. The stagger is deterministic and
-# precedes even a non-transient build; no retry sleep is added after failure.
+# Only pull_request fan-out is staggered. The stagger is deterministic,
+# bounded to 0..900 seconds and deliberately separates adjacent run IDs.
+# It precedes even a non-transient build; no retry sleep is added after failure.
 export GITHUB_EVENT_NAME=pull_request
-assert_case compile 1 1 "11"
+assert_case compile 1 1 "386"
 export GITHUB_RUN_ID=1001
-assert_case compile 1 1 "28"
+assert_case compile 1 1 "753"
 export GITHUB_RUN_ID=1000
 export GITHUB_EVENT_NAME=workflow_dispatch
 
 assert_case compile 1 1 ""
+assert_case mass-missing-compile 1 1 ""
 assert_case missing 1 1 ""
 assert_case mixed 1 1 ""
 assert_case test-mixed 1 1 ""
@@ -180,4 +209,14 @@ restore_props
 printf 'retryBackOffMs=1000\n' >> "$props"
 assert_case recover 2 0 ""
 
-echo "GA-17 bounded dependency-429 retry / prepared-wrapper attestation PASS"
+# Current extension dependencies are all pinned Maven Central artifacts.
+# Match executable Gradle statements only. Do NOT strip // comments with sed:
+# the canonical HTTPS URL itself contains // and would be truncated.
+if grep -Eq '^[[:space:]]*mavenCentral[[:space:]]*\(' build.gradle ||
+     [[ "$(grep -Ec "^[[:space:]]*url[[:space:]]*=[[:space:]]*uri\('https://repo1\.maven\.org/maven2'\)[[:space:]]*$" build.gradle)" != "1" ]] ||
+     grep -Eq "^[[:space:]]*url[[:space:]]*=.*jitpack\.io|^[[:space:]]*maven[[:space:]]*\{[^#]*jitpack\.io" build.gradle; then
+  echo "GA-17 resolver policy: expected direct repo1 Maven Central only" >&2
+  exit 1
+fi
+
+echo "GA-17 bounded dependency-transient retry / prepared-wrapper attestation PASS"

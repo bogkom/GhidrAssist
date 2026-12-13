@@ -41,11 +41,15 @@ else {
 //----------------------END "DO NOT MODIFY" SECTION-------------------------------
 
 repositories {
-	// Declare dependency repositories here.  This is not needed if dependencies are manually
-	// dropped into the lib/ directory.
-	// See https://docs.gradle.org/current/userguide/declaring_repositories.html for more info.
-	mavenCentral()
-	maven { url 'https://jitpack.io' }
+	// All pinned extension dependencies below are published on Maven Central.
+	// Use the official repo1.maven.org Central endpoint directly. Gradle treats
+	// HTTP 429 from an earlier repository as a terminal resolution error, so a
+	// second repository is not a reliable throttle fallback. Do not add a
+	// third-party resolver such as JitPack here.
+	maven {
+		name = 'MavenCentralRepo1'
+		url = uri('https://repo1.maven.org/maven2')
+	}
 }
 
 dependencies {
