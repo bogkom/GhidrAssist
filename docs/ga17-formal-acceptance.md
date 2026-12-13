@@ -211,3 +211,29 @@ Deterministic no-network regressions cover mixed 429+compile, 429+test,
 consume a retry attempt. The existing positive throttle/recovery controls and
 three-attempt cap remain unchanged.
 
+
+### 2026-12-13 — reduce dependency-resolution herd during broad PR fan-out
+
+Recent Hardware UI/store changes legitimately triggered 30–50 independent
+genuine-Ghidra workflows on one pull request. The previous deterministic
+initial stagger covered only 0–60 seconds; multiple Java25 `buildExtension`
+jobs still reached Maven Central together and several exhausted five bounded
+HTTP 429 attempts before any product compilation. One run also showed an
+unrelated JitPack 401 after Maven Central throttling, which made a transient
+dependency event look like a mixed non-transient authentication failure.
+
+GA-17 now keeps a single dependency resolver: every currently pinned external
+extension dependency is resolved from Maven Central and the unused JitPack
+fallback is removed. Pull-request `buildExtension` runs are deterministically
+spread across 0–180 seconds; adjacent GitHub run IDs advance by 73 modulo 181
+instead of landing a few seconds apart. Retry backoff remains separately
+bounded to five attempts and still activates only for pure dependency HTTP
+429 resolution failures. Compiler/test/configuration failures, genuine
+missing artifacts, 4xx authentication/authorization errors, TLS failures and
+wrapper-policy violations still fail immediately.
+
+The no-network GA-17 self-test freezes both adjacent-run stagger receipts and
+the Maven-Central-only resolver policy, while retaining all mixed-failure
+negative controls. This change reduces CI request bursts only; it does not
+weaken exact Ghidra 12.1.4 archive pinning, Java25 build requirements or any
+product acceptance gate.
