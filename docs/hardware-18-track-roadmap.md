@@ -8026,3 +8026,47 @@ narrow race after the final identity check and before atomic replacement
 remains outside the guarantee. No exported text becomes Apply input solely
 because it was saved, and no export proves firmware execution, active
 SIMCR/MM, VBR/ISR, physical chip-select wiring or live hardware state.
+
+## POST-ACCEPTANCE CHECKPOINT — GA-17 bounded dependency fan-out hardening (2026-12-13)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint reduces GitHub Actions
+dependency-resolution herding during broad pull-request fan-out; it does not
+weaken product/test failure semantics, Ghidra pinning or acceptance gates.
+
+- [PR #643](https://github.com/bogkom/GhidrAssist/pull/643), exact final HEAD
+  `93a7dd2684a0b4346c821b260f02e0eeebf135bf`, **44/44 pull-request
+  workflows SUCCESS**, squash-merged as
+  `8e000293c93e5a3810c5eb4c66aaa2eb5e5e65d7`. The shared Java25
+  `buildExtension` helper now deterministically spreads pull-request starts
+  across **0–900 seconds** (adjacent run IDs advance by 367 modulo 901) and
+  uses wider bounded retry cool-down **30/60/120/240 seconds plus
+  deterministic jitter**. Dependency resolution remains bounded to five
+  attempts. The unrelated JitPack resolver is removed; pinned extension
+  dependencies resolve through direct Maven Central `repo1.maven.org`.
+  Besides explicit dependency HTTP 429, the helper recognizes only one
+  additional observed transient class: at least four distinct coordinates
+  simultaneously reported missing under one dependency/runtimeClasspath
+  failure. One/few missing artifacts remain hard failures. Compiler, tests,
+  Gradle configuration, authentication/authorization, TLS and wrapper-policy
+  failures still stop immediately. No-network self-tests freeze successful
+  recovery, fifth-attempt/persistent transient behavior, adjacent-run jitter,
+  15-minute stagger receipts, mass-miss positive/negative controls and the
+  direct-repo1-only resolver policy.
+
+  The first candidates exposed two real CI facts rather than product
+  regressions: a three-minute stagger was still too narrow, and some runners
+  reported many valid Central artifacts as `Could not find` without exposing
+  an HTTP status. The final exact-head matrix initially had two jobs exhaust
+  all five **pure Maven Central HTTP-429** attempts before compilation.
+  Only those two failed workflows were selectively rerun on the unchanged
+  final HEAD; both then passed `buildExtension` and their actual real-Ghidra
+  integrations (relocated VBR candidate analysis and fresh-JVM durable CFG
+  checkpoint). The central full extension build, PluginPackage registration
+  and GA-17 negative controls were already SUCCESS on that same HEAD.
+
+**Scope/limits:** this reduces synchronized load but does not guarantee
+availability or rate-limit behavior of Maven Central/GitHub-hosted runners.
+Selective rerun of an infrastructure-only failure can still be necessary.
+Retry classification remains fail-closed and does not convert an unexecuted
+product test into PASS. No CI policy change implies firmware execution,
+hardware state, Review/Apply authority or Supervisor/manual-GUI acceptance.
