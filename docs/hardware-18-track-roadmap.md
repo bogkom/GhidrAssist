@@ -8217,3 +8217,40 @@ Listing/CFG reconciliation when creating ready-made trusted-looking
 presentation evidence. Raw snapshots/observations are still untrusted source
 data. These receipts do not prove execution, active SIMCR/MM, selected
 VBR/ISR, physical chip-select wiring, MCU identity or Review/Apply authority.
+
+## POST-ACCEPTANCE CHECKPOINT — GA-01/02/03/04 sealed startup and consensus receipts (2026-12-13)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint hardens in-process
+construction integrity for RESET-relative startup alternatives and
+function-local static word consensus; it does not widen static source
+evidence into execution or physical-hardware claims.
+
+- [PR #649](https://github.com/bogkom/GhidrAssist/pull/649), exact final HEAD
+  `908b36acef14f08e4bbf3a37cfffb535d8cb7f6b`, **27/27 pull-request
+  workflows SUCCESS**, squash-merged as
+  `849a72cdc112f395a8ace009ab899caa10b3bc81`. Raw
+  `HardwareStartupConfig.Site` remains a public source DTO, while derived
+  `Group` and `Result` now have private constructors and can be issued only
+  by `analyze(...)`, preserving RESET-scope classification, literal
+  alternatives, unknown-write accounting and SIMCR/MM literal-only semantics.
+  Raw `HardwareStaticWordConsensus.Observation` likewise remains public,
+  while its derived `Result` is issued only by `inspect(...)`, preserving
+  conflict/unknown exclusion and immutable single-literal candidates.
+  Public read accessors plus record-style equality/hash/toString behavior
+  remain.
+
+  Reflection/value-equality regressions passed in the dedicated RESET
+  candidate configuration and conditional word-consensus workflows, together
+  with Chip Select/Overview source tests, the complete Java25/Ghidra 12.1.4
+  extension build and broad real-Ghidra safety matrix. One broad GA-18
+  package-A workflow initially exhausted all five direct-Maven-Central
+  HTTP-429 attempts before any product compilation. Only that workflow was
+  selectively rerun on the unchanged exact HEAD; the rerun then passed
+  buildExtension, the actual isolated Ghidra integration and packaging.
+
+**Scope/limits:** sealing these derived objects prevents external in-process
+code from directly minting trusted-looking RESET alternatives, MM literal
+receipts or accepted static consensus without the canonical analysis paths.
+Raw source DTOs remain untrusted. No result proves firmware execution, first
+accepted SIMCR/MM write, active VBR/ISR, physical chip-select wiring, MCU
+identity or Review/Apply authority.
