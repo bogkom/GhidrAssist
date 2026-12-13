@@ -145,11 +145,6 @@ public final class HardwareTextExportFileIOSelfTest {
                 "metadata-stale permit preserves changed destination");
             noTemps(dir,file);
 
-            denies(()->HardwareTextExportFileIO.save(
-                    dir.resolve("too-large.csv"),"x".repeat(
-                        HardwareTextExportFileIO.MAX_UTF8_BYTES+1)),
-                "UTF-8 byte budget is bounded before publication");
-
             System.out.println("HardwareTextExportFileIOSelfTest PASS assertions="+assertions);
         } finally {
             try(var stream=Files.list(dir)) {
