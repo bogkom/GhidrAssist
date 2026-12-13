@@ -7953,3 +7953,36 @@ firmware execution, recover omitted evidence, persist hidden model state,
 authorize session resume or grant Review/Apply authority. Existing local
 Bearer authentication and source/run/revision fences remain the controlling
 Automation API boundary.
+
+## POST-ACCEPTANCE CHECKPOINT — GA-12 durable destination identity fence (2026-12-13)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint narrows a local-file
+TOCTOU window in the opt-in GA-12 completed-stage cache; it does not widen
+resume, Review/Apply, execution or hardware-state authority.
+
+- [PR #641](https://github.com/bogkom/GhidrAssist/pull/641), exact final HEAD
+  `e9923ad5aec5856e5f1dd6e45dbaf31a3904eead`, **30/30 pull-request
+  workflows SUCCESS**, squash-merged as
+  `de3d5de45986b06e5ef093329c937a7e42742867`. Durable publication now
+  captures the stable identity of an existing checkpoint before the
+  potentially slow fsynced temp write and requires that exact identity,
+  creation/modification metadata and size immediately before the final atomic
+  replacement. If the slot was absent, a file that appears before
+  publication is refused rather than erased by `REPLACE_EXISTING`.
+  Deterministic Java21 races replace an existing slot with a different inode
+  and independently create a formerly absent slot between temp fsync and the
+  final check; both foreign files survive and temp files are removed.
+  Existing shared-writer, symlink, non-regular, corruption, source-key,
+  interrupted-resume, Undo/Redo and fresh-JVM restore fences all remained
+  green, together with the full Java25/Ghidra 12.1.4 extension build and
+  broad real-Ghidra CALL/MMIO/VBR safety regressions.
+
+**Scope/limits:** an existing destination without a stable
+`BasicFileAttributes.fileKey` now fails closed for replacement. Generic Java
+NIO still does not provide an atomic compare-file-identity-and-replace
+primitive, so a narrow race remains after the last identity check and before
+`ATOMIC_MOVE(REPLACE_EXISTING)`. The unkeyed SHA-256 remains corruption
+detection rather than a MAC. No disk checkpoint authenticates another local
+writer, revives hidden model/session state, authorizes Review/Apply, proves
+firmware execution or establishes active SIMCR/MM, VBR/ISR or physical CS
+state.
