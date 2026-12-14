@@ -2,6 +2,7 @@ name: GA-11 real Ghidra 12.1.4 headless synthetic vectors
 on:
   pull_request:
     paths:
+      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
       - 'docs/ga11-formal-acceptance.md'
       - 'tests/ga11_headless/**'
       - '.github/workflows/ga11-real-headless-vectors.yml'
