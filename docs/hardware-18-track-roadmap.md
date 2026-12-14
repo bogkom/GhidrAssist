@@ -8360,3 +8360,47 @@ observed `curl (56) Recv failure: Connection reset by peer`. It does not
 guarantee third-party availability, relax checksum verification, change
 Maven/Gradle dependency retry policy, prove firmware execution or physical
 hardware state, or grant Review/Apply authority.
+
+## POST-ACCEPTANCE CHECKPOINT — GA-06/10/16 sealed geometry/partition reports (2026-12-14)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint hardens in-process
+construction integrity for six MC68332 geometry/partition audit reports; it
+does not promote profile/source geometry into runtime or physical-hardware
+claims.
+
+- [PR #657](https://github.com/bogkom/GhidrAssist/pull/657), exact final HEAD
+  `68ba1236adac79d37050b230bea4d46b542426b7`, **34/34 pull-request
+  workflows SUCCESS**, squash-merged as
+  `f808204aa88cc4761c1f61291da05e314c06d72a`. Derived `Report` objects
+  for SIM evidence partition, whole-device evidence partition, SIM auxiliary
+  geometry, TPURAM geometry, TPU geometry and QSM geometry now have private
+  constructors and are issued by production only through each class's
+  `inspect(...)` path. Public `Row` DTOs and read-only accessors remain,
+  together with immutable row/count inventories and value equality/hash
+  behavior.
+
+  This closes a real construction bypass: the geometry report constructors
+  previously enforced MC68332 completeness primarily by expected row count,
+  allowing external code to wrap arbitrary rows in a trusted-looking complete
+  report without the canonical profile, offset, width, access and source-page
+  checks performed by `inspect(...)`. Partition reports likewise can no
+  longer be minted from arbitrary row/count inventories.
+
+  A new combined Java21 workflow compiles all six views and runs six
+  self-tests. Reflection guards require private report constructors while
+  retaining the previous foreign/incomplete-report negative tests by
+  deliberate reflective construction inside tests. Profile/PDF/RAG source
+  gates, the complete Java25/Ghidra 12.1.4 extension build and the broad
+  real-Ghidra matrix also passed. One final computed-CALL/XREF workflow
+  initially exhausted all five Maven Central HTTP-429 attempts before any
+  product compilation; only that workflow was selectively rerun on the
+  unchanged exact HEAD, then passed buildExtension, the actual isolated
+  Ghidra test, packaging and artifact upload.
+
+**Scope/limits:** sealing these reports prevents external in-process code from
+minting ready-made MC68332 geometry/partition receipts without canonical
+profile inspection. Raw rows remain DTOs, and all reports remain static
+profile/source evidence only. They do not authenticate local PDF bytes or
+edition, prove firmware execution, active SIMCR/MM/VBR/ISR, runtime
+peripheral values, TPU/QSM activity, TPURAM contents, chip-select wiring or
+physical hardware state.
