@@ -6,6 +6,7 @@ on:
       - '.github/workflows/ga09-codebrowser-listing-gui.yml'
       - 'tools/ci/ghidra-gradle-ci-network.sh'
       - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
+      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
       - 'src/main/java/ghidrassist/GhidrAssistPlugin.java'
       - 'src/main/java/ghidrassist/GhidrAssistProvider.java'
       - 'src/main/java/ghidrassist/ui/GhidrAssistUI.java'
@@ -45,19 +46,11 @@ jobs:
           sudo apt-get install -y --no-install-recommends xvfb xauth openbox x11-utils wmctrl imagemagick
       - name: Fail-closed CodeBrowser receipt and GUI-06 bridge protocol regressions
         run: python3 -m unittest discover -s tests/codebrowser_harness -p 'test_*.py' -v
-      - name: Download hash-pinned Ghidra 12.1.4 PUBLIC
+      - name: Fetch SHA-256 pinned Ghidra 12.1.4 PUBLIC via shared helper
         shell: bash
         run: |
           set -euo pipefail
-          curl -fLsS --retry 3 --connect-timeout 20 \
-            -o "$RUNNER_TEMP/ghidra.zip" \
-            "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.1.4_build/ghidra_12.1.4_PUBLIC_20260921.zip"
-          echo "ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db  $RUNNER_TEMP/ghidra.zip" | sha256sum -c -
-          mkdir -p "$RUNNER_TEMP/ghidra"
-          unzip -q "$RUNNER_TEMP/ghidra.zip" -d "$RUNNER_TEMP/ghidra"
-          GHIDRA_DIR="$RUNNER_TEMP/ghidra/ghidra_12.1.4_PUBLIC"
-          test -x "$GHIDRA_DIR/support/gradle/gradlew"
-          echo "GHIDRA_INSTALL_DIR=$GHIDRA_DIR" >> "$GITHUB_ENV"
+          bash tools/ci/fetch-pinned-ghidra-12.1.4.sh
       - name: Compile full GhidrAssist 12.1.4 extension
         shell: bash
         run: |
