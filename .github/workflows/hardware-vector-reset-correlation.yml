@@ -4,6 +4,7 @@ on:
   push:
     branches: [master]
     paths:
+      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
       - 'src/main/java/ghidrassist/hardware/HardwareVectorResetCorrelation.java'
       - 'src/main/java/ghidrassist/hardware/HardwareResetHandlerWitness.java'
       - 'src/main/java/ghidrassist/hardware/HardwareResetEffectSites.java'
@@ -32,6 +33,7 @@ on:
       - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
   pull_request:
     paths:
+      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
       - 'docs/ga01-formal-acceptance.md'
       - 'docs/ga11-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareVectorResetCorrelation.java'
