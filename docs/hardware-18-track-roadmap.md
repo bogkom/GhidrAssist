@@ -8404,3 +8404,37 @@ profile/source evidence only. They do not authenticate local PDF bytes or
 edition, prove firmware execution, active SIMCR/MM/VBR/ISR, runtime
 peripheral values, TPU/QSM activity, TPURAM contents, chip-select wiring or
 physical hardware state.
+
+## POST-ACCEPTANCE CHECKPOINT — GA-17 resilient pinned Ghidra fetch batch 2 (2026-12-14)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint continues CI transport
+hardening for the exact Ghidra 12.1.4 PUBLIC distribution; it does not alter
+product evidence semantics, hardware claims or Review/Apply authority.
+
+- [PR #661](https://github.com/bogkom/GhidrAssist/pull/661), exact final HEAD
+  `2d15247d1d1e3548efb6de0c7b3a1688f597bfba`, **16/16 pull-request
+  workflows SUCCESS**, squash-merged as
+  `0518e909b124aa90834b5e5ee2f8c5cf57c3cac3`. Thirteen additional
+  genuine-Ghidra workflows now use the shared
+  `fetch-pinned-ghidra-12.1.4.sh` helper instead of retaining inline release
+  URL/SHA/unzip logic: GA-02/11 joint Ghidra, GA-02/12 integration, bounded
+  indirect CALL, strict leaf return, GA-09 CodeBrowser Listing GUI, GA-12
+  durable restart, GA-12/15 Agentic, GA-12 isolated project copy, GA-12
+  partial-function resume, GA-12 mid-function restart, GA-13 receipt restart,
+  GA-14 two-Program diff and GA-15/18 cancel-switch E2E.
+
+  The dynamic GA-17 contract now requires the shared fetch helper for this
+  expanded migrated set, forbids retention of the old inline archive pin/root/
+  unzip sequence, and preserves helper-before-network/build ordering. GA-12
+  genuine workflow contract assertions were updated for the migrated source
+  form. All migrated real workflows passed on the unchanged exact HEAD,
+  including GUI/Xvfb CodeBrowser, cross-JVM restart/receipt, Agentic,
+  two-Program diff, Review/Apply/Undo/Redo and CALL/VBR/SIMCR integrations.
+  No selective reruns were required.
+
+**Scope/limits:** the helper still verifies the same official release SHA-256
+and expected layout before exposing `GHIDRA_INSTALL_DIR`. This reduces
+duplicated download logic and transient transport fragility only; it does not
+guarantee GitHub/Maven availability, weaken dependency/build failure
+classification, prove firmware execution or physical hardware state, or grant
+Review/Apply authority.
