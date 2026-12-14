@@ -8438,3 +8438,34 @@ duplicated download logic and transient transport fragility only; it does not
 guarantee GitHub/Maven availability, weaken dependency/build failure
 classification, prove firmware execution or physical hardware state, or grant
 Review/Apply authority.
+
+## POST-ACCEPTANCE CHECKPOINT — GA-17 resilient pinned Ghidra fetch batch 3 (2026-12-14)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint completes the next
+explicitly tracked group of duplicated Ghidra-download workflows; it changes
+CI transport only, not product evidence semantics or hardware/Apply authority.
+
+- [PR #662](https://github.com/bogkom/GhidrAssist/pull/662), exact final HEAD
+  `451b080892e3be1b375d8077541afc3e1527c85d`, **9/9 pull-request
+  workflows SUCCESS**, squash-merged as
+  `6686abd7b3408123b9f7ec1a4fbf2750bb8b49db`. Six additional workflows
+  now use `tools/ci/fetch-pinned-ghidra-12.1.4.sh`: GA-15/18 real ReAct
+  JSON-RPC/CLI E2E, GA-18 Review Copy, isolated GUI regression, GA-13
+  receipt fail-closed, PluginPackage registration and publish-release.
+  Their GUI, receipt, packaging and release-specific logic remains unchanged.
+
+  The dynamic GA-17 contract requires the helper path trigger, exactly one
+  shared fetch invocation before network/build helpers, and forbids the old
+  inline archive URL/digest/root/unzip sequence for this migrated set. In
+  actual CI every migrated workflow reached the SHA-verified shared fetch
+  successfully. Real CodeBrowser/ReAct, isolated GUI PluginTool/policy,
+  Review Copy prepare/apply/undo + paging/checkpoint/tamper denial, receipt
+  codec/build, PluginPackage registration and release build all passed.
+  No selective reruns were required.
+
+**Scope/limits:** the shared helper retains the exact official Ghidra 12.1.4
+PUBLIC URL, reviewed SHA-256 pin, bounded retry-all-errors transfer,
+fail-closed path/layout checks and only publishes `GHIDRA_INSTALL_DIR` after
+verification/extraction. This does not guarantee external service
+availability, weaken Gradle/dependency failure semantics, prove firmware
+execution or physical hardware state, or grant Review/Apply authority.
