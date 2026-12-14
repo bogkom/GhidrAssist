@@ -8287,3 +8287,33 @@ minting ready-made profile coverage/collision receipts with arbitrary totals
 or issue inventories. `Summary` remains metadata-only evidence: it does not
 independently validate PDF bytes, publisher/edition claims, MCU identity,
 runtime memory mapping, register state or physical hardware.
+
+## POST-ACCEPTANCE CHECKPOINT — GA-10/16 sealed bitfield decode receipts (2026-12-14)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint hardens in-process
+construction integrity for source-page-claimed bitfield decode results; it
+does not promote static literals into execution, reset, PDF or hardware proof.
+
+- [PR #652](https://github.com/bogkom/GhidrAssist/pull/652), exact final HEAD
+  `7820079e9a39615108ed686fa49e34688e73e1fe`, **26/26 pull-request
+  workflows SUCCESS**, squash-merged as
+  `60eb21b0fb3977ed336aa83e493875b1319d8ca0`. Derived
+  `HardwareBitfieldDecoder.FieldEvidence` and `Result` now have private
+  constructors and are issued by production only through `decode(...)` / its
+  internal result path. Public read accessors, immutable field lists,
+  `summary()` caveats and record-style equality/hash/toString behavior remain.
+
+  The dedicated Java21 `Hardware sourced bitfield decoder tests` retained all
+  previous adversarial mask/value/page/result-construction checks by invoking
+  private constructors reflectively inside the self-test, and added reflection
+  guards against public construction plus deterministic value-equality checks.
+  The GA-06/10/16 SYPCR/PICR/PITR source-field regression, complete Java25/
+  Ghidra 12.1.4 extension build and broad real-Ghidra matrix all passed on the
+  exact HEAD with no selective reruns.
+
+**Scope/limits:** sealing these derived objects prevents external in-process
+code from minting ready-made `DECODED MC68332` fields/results independently
+of the selected profile/register/complete-literal decode path. The result is
+still static source interpretation only: it does not authenticate local/RAG
+PDF bytes or edition, prove instruction execution/write order, establish
+reset values, active SIMCR/MM/VBR/ISR state or physical pin/hardware state.
