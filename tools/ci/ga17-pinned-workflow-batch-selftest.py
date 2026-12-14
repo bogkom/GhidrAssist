@@ -42,6 +42,14 @@ MIGRATED_FETCH_WORKFLOWS = {
     "ga02-real-callsite-argument-flow.yml",
     "ga02-real-scaled-wrap-twohop-headless.yml",
     "ga02-real-twohop-headless.yml",
+    "ga15-ga18-real-react-jsonrpc-cli-e2e.yml",
+    "ga09-codebrowser-listing-gui.yml",
+    "ga15-ga18-react-cancel-switch-e2e.yml",
+    "ga18-review-copy.yml",
+    "isolated-gui-regression.yml",
+    "ga13-receipt-failclosed.yml",
+    "plugin-package-registration-tests.yml",
+    "ga12-isolated-project-copy.yml",
 }
 
 def extension_build_workflows():
