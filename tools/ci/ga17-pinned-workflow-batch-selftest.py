@@ -42,6 +42,18 @@ MIGRATED_FETCH_WORKFLOWS = {
     "ga02-real-callsite-argument-flow.yml",
     "ga02-real-scaled-wrap-twohop-headless.yml",
     "ga02-real-twohop-headless.yml",
+    "ga02-real-leaf-returns-headless.yml",
+    "ga12-real-function-partial-resume.yml",
+    "ga18-four-mmio-boundaries-headless.yml",
+    "ga18-package-a-headless.yml",
+    "ga18-package-b-headless.yml",
+    "ga18-real-cfg-revision-headless.yml",
+    "ga18-real-hardware-headless.yml",
+    "ga18-real-mmio-source-headless.yml",
+    "ga18-real-source-ambiguity-headless.yml",
+    "ga18-seven-hardware-gates-headless.yml",
+    "ga18-three-register-ambiguities-headless.yml",
+    "ga12-isolated-project-copy.yml",
 }
 
 def extension_build_workflows():
