@@ -13,6 +13,7 @@ on:
       - '.github/workflows/ga12-isolated-project-copy.yml'
       - 'tools/ci/ghidra-gradle-ci-network.sh'
       - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
+      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
       - 'scripts/ga12-genuine-reopen-smoke.sh'
       - 'ghidra_scripts/GA12VerifyRestoredProgram.java'
       - 'ghidra_scripts/GA12AuthorizedAnnotationCycle.java'
@@ -56,19 +57,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - name: Fetch SHA-verified isolated Ghidra 12.1.4 PUBLIC
+      - name: Fetch SHA-verified Ghidra 12.1.4 PUBLIC
         shell: bash
-        run: |
-          set -euo pipefail
-          curl -fLsS --retry 3 --connect-timeout 20 -o "$RUNNER_TEMP/ghidra.zip" \
-            "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.1.4_build/ghidra_12.1.4_PUBLIC_20260921.zip"
-          echo "ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db  $RUNNER_TEMP/ghidra.zip" | sha256sum -c -
-          sha256sum "$RUNNER_TEMP/ghidra.zip" | tee "$RUNNER_TEMP/ghidra.sha256"
-          mkdir -p "$RUNNER_TEMP/ghidra"
-          unzip -q "$RUNNER_TEMP/ghidra.zip" -d "$RUNNER_TEMP/ghidra"
-          GHIDRA_DIR="$RUNNER_TEMP/ghidra/ghidra_12.1.4_PUBLIC"
-          test -x "$GHIDRA_DIR/support/gradle/gradlew"
-          echo "GHIDRA_INSTALL_DIR=$GHIDRA_DIR" >> "$GITHUB_ENV"
+        run: bash tools/ci/fetch-pinned-ghidra-12.1.4.sh
       - name: Build full GhidrAssist extension with Java 25
         shell: bash
         run: |

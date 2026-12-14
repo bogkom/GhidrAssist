@@ -248,3 +248,26 @@ mass-miss case, and a negative mass-miss+compile case, while retaining all
 existing mixed-failure controls. This change reduces CI request bursts only; it does not
 weaken exact Ghidra 12.1.4 archive pinning, Java25 build requirements or any
 product acceptance gate.
+
+### 2026-12-14 — resilient pinned Ghidra fetch batch 2
+
+Thirteen additional genuine-Ghidra extension-build workflows now use the
+shared `tools/ci/fetch-pinned-ghidra-12.1.4.sh` boundary instead of carrying
+their own release URL, SHA-256 pin, `curl`, `unzip` and `GHIDRA_DIR` logic.
+The migrated set spans GA-02 same-Program/joint and indirect/leaf flows,
+GA-09 CodeBrowser GUI, GA-12 durable/restart/partial-resume and agentic
+workflows, GA-13 receipt restart, GA-14 two-program comparison and GA-15/18
+ReAct cancel/program-switch E2E.
+
+Every migrated workflow now triggers on changes to the shared fetch helper
+and invokes it before the shared Gradle network/build retry helpers. The
+dynamic GA-17 source contract has been expanded from the batch-1 set to all
+26 migrated workflows and requires exactly one helper invocation, forbids
+retained inline archive URL/SHA/unzip/root logic, and preserves Java25,
+bounded dependency retry and genuine-Ghidra gate ordering.
+
+This removes another set of ad-hoc download retry policies, including older
+`curl --retry 3` and workflow-specific retry variants, without changing the
+reviewed Ghidra 12.1.4 PUBLIC URL/SHA identity or any product test semantics.
+Transport retry remains bounded and checksum/layout validation remains
+fail-closed in the shared helper.
