@@ -426,7 +426,6 @@ public final class HardwareScopedVariableReceipt {
                 throw new IllegalStateException("STALE_REVISION during variable receipt CSV");
             return rendered;
         }
-    }
 
         @Override public boolean equals(Object other) {
             if(this==other)return true;
