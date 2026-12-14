@@ -83,7 +83,7 @@ class PinnedWorkflowContract(unittest.TestCase):
             "an explicit no-status-marker exception no longer names a build workflow")
         self.assertTrue(
             MIGRATED_FETCH_WORKFLOWS.issubset(found),
-            "shared-fetch migration list must name existing build workflows")
+            "historical shared-fetch migration list must name existing build workflows")
 
     def test_every_extension_build_is_pinned_and_uses_bounded_retry(self):
         for name, body in extension_build_workflows().items():
@@ -93,21 +93,16 @@ class PinnedWorkflowContract(unittest.TestCase):
                 self.assertIn("java-version: '25'", body)
                 self.assertIn(NETWORK_TRIGGER, body)
                 self.assertIn(RETRY_TRIGGER, body)
-                if name in MIGRATED_FETCH_WORKFLOWS:
-                    self.assertEqual(body.count(FETCH), 1, FETCH)
-                    self.assertIn(FETCH_TRIGGER, body)
-                    self.assertNotIn(PIN, body)
-                    self.assertNotIn(ROOT_LINE, body)
-                    self.assertNotIn("ghidra_12.1.4_PUBLIC_20260921.zip", body)
-                    self.assertNotIn("unzip -q \"$RUNNER_TEMP/ghidra.zip\"", body)
-                    self.assertLess(body.index(FETCH), body.index(NETWORK))
-                else:
-                    for line in (PIN, ROOT_LINE):
-                        self.assertEqual(body.count(line), 1, line)
-                    self.assertIn("ghidra_12.1.4_PUBLIC_20260921.zip", body)
-                    self.assertLess(body.index(PIN), body.index("unzip -q"))
-                    self.assertLess(body.index("unzip -q"), body.index(ROOT_LINE))
-                    self.assertLess(body.index(ROOT_LINE), body.index(NETWORK))
+                # No extension-build workflow may retain a second inline
+                # Ghidra download/pin implementation. The shared helper is the
+                # single GA-17 transport boundary for every genuine build.
+                self.assertEqual(body.count(FETCH), 1, FETCH)
+                self.assertIn(FETCH_TRIGGER, body)
+                self.assertNotIn(PIN, body)
+                self.assertNotIn(ROOT_LINE, body)
+                self.assertNotIn("ghidra_12.1.4_PUBLIC_20260921.zip", body)
+                self.assertNotIn("unzip -q \"$RUNNER_TEMP/ghidra.zip\"", body)
+                self.assertLess(body.index(FETCH), body.index(NETWORK))
                 self.assertLess(body.index(NETWORK), body.index(RETRY))
                 normalized = body.replace("\\\n", " ")
                 raw_build = re.search(
