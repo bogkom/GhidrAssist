@@ -8317,3 +8317,46 @@ of the selected profile/register/complete-literal decode path. The result is
 still static source interpretation only: it does not authenticate local/RAG
 PDF bytes or edition, prove instruction execution/write order, establish
 reset values, active SIMCR/MM/VBR/ISR state or physical pin/hardware state.
+
+## POST-ACCEPTANCE CHECKPOINT — GA-17 resilient pinned Ghidra fetch batch 1 (2026-12-14)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint hardens only GitHub
+Actions transport for the exact Ghidra 12.1.4 PUBLIC distribution; it does
+not alter product evidence semantics or any hardware/Apply authority.
+
+- [PR #654](https://github.com/bogkom/GhidrAssist/pull/654), exact final HEAD
+  `db8ed4dd614d33dce5437c5a1335190f515ba2c1`, **14/14 pull-request
+  workflows SUCCESS**, squash-merged as
+  `0f5e6e357e3fc03d16a5cfbf63929afa8de13710`. New
+  `tools/ci/fetch-pinned-ghidra-12.1.4.sh` is GitHub-Actions-only, uses the
+  exact official 12.1.4 PUBLIC release URL and reviewed SHA-256 pin, refuses
+  preexisting/symlinked target paths, downloads to a temporary file with
+  bounded `curl --retry-all-errors`, verifies SHA-256 before extraction,
+  validates the expected Ghidra layout and only then publishes
+  `GHIDRA_INSTALL_DIR`.
+
+  A no-network shell self-test covers successful staged download, exact URL/
+  pin/flags, off-Actions refusal, cleanup and curl-56 failure. The dynamic
+  GA-17 workflow contract now requires the shared helper and forbids retained
+  inline URL/PIN/unzip logic in the migrated set while preserving the previous
+  inline-pin contract for not-yet-migrated build workflows. Thirteen formal/
+  current real-Ghidra workflows were migrated, including the five CPU32
+  headless workflows previously unified for dependency retry, RESET interior,
+  relocated VBR, vector/reset correlation, pointer Review/Apply/Undo/Redo and
+  the central extension integration build. Existing buildExtension dependency
+  retry classification and Gradle/Ghidra pins are unchanged.
+
+  Earlier candidate `b3eede4bb5bcc3eac906a678226145eba19577d0` correctly
+  FAILED because the new Contents-API helper was invoked directly by its
+  self-test despite mode 0644; the self-test was fixed to invoke it through
+  `bash`. Later candidate `0933c6145bf4a6a37c27e886faccf87de7432745`
+  correctly FAILED source-contract tests that still required the release URL/
+  pin inline in `hardware-vector-reset-correlation.yml`; both contract suites
+  were updated to verify pinning in the shared helper and helper-before-build
+  ordering in the workflow. Neither failed candidate is relabeled PASS.
+
+**Scope/limits:** this reduces transient CI download failures such as the
+observed `curl (56) Recv failure: Connection reset by peer`. It does not
+guarantee third-party availability, relax checksum verification, change
+Maven/Gradle dependency retry policy, prove firmware execution or physical
+hardware state, or grant Review/Apply authority.
