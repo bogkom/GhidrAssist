@@ -6,6 +6,8 @@ on:
       - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
       - 'tools/ci/ghidra-gradle-build-extension-retry-selftest.sh'
       - 'tools/ci/ghidra-gradle-ci-network.sh'
+      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
+      - 'tools/ci/fetch-pinned-ghidra-12.1.4-selftest.sh'
       - 'tools/ci/ga17-pinned-workflow-batch-selftest.py'
       - '.github/workflows/*.yml'
   workflow_dispatch:
@@ -17,6 +19,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - name: Verify pinned Ghidra download retry and fail-closed paths
+        shell: bash
+        run: bash tools/ci/fetch-pinned-ghidra-12.1.4-selftest.sh
+
       - name: Verify bounded jittered five-attempt HTTP 429 recovery without masking failures
         shell: bash
         run: bash tools/ci/ghidra-gradle-build-extension-retry-selftest.sh

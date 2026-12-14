@@ -40,16 +40,27 @@ class HeadlessRunnerContract(unittest.TestCase):
     def test_genuine_release_is_pinned_before_unpacking_and_build(self):
         # Source-only safety contract: no network or Ghidra execution.
         workflow = (ROOT / ".github/workflows/hardware-vector-reset-correlation.yml").read_text()
-        self.assertIn("Ghidra_12.1.4_build/ghidra_12.1.4_PUBLIC_20260921.zip", workflow)
-        self.assertIn("ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db", workflow)
-        self.assertIn("sha256sum -c -", workflow)
-        self.assertIn('GHIDRA_DIR="$RUNNER_TEMP/ghidra/ghidra_12.1.4_PUBLIC"', workflow)
-        self.assertIn('bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"', workflow)
-        self.assertIn('bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"', workflow)
-        self.assertLess(workflow.index("sha256sum -c -"),
-                        workflow.index('unzip -q "$RUNNER_TEMP/ghidra.zip"'))
-        self.assertLess(workflow.index('unzip -q "$RUNNER_TEMP/ghidra.zip"'),
-                        workflow.index('bash tools/ci/ghidra-gradle-ci-network.sh'))
+        helper = (ROOT / "tools/ci/fetch-pinned-ghidra-12.1.4.sh").read_text()
+        fetch = "bash tools/ci/fetch-pinned-ghidra-12.1.4.sh"
+        network = 'bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"'
+        retry = 'bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"'
+
+        self.assertEqual(1, workflow.count(fetch))
+        self.assertEqual(2, workflow.count("'tools/ci/fetch-pinned-ghidra-12.1.4.sh'"))
+        self.assertNotIn("Ghidra_12.1.4_build/ghidra_12.1.4_PUBLIC_20260921.zip", workflow)
+        self.assertNotIn("ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db", workflow)
+
+        self.assertIn("Ghidra_12.1.4_build/ghidra_12.1.4_PUBLIC_20260921.zip", helper)
+        self.assertIn("ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db", helper)
+        self.assertIn("sha256sum -c -", helper)
+        self.assertIn("--retry-all-errors", helper)
+        self.assertIn("--retry 5", helper)
+        self.assertIn('root="${root_parent}/ghidra_12.1.4_PUBLIC"', helper)
+
+        self.assertIn(network, workflow)
+        self.assertIn(retry, workflow)
+        self.assertLess(workflow.index(fetch), workflow.index(network))
+        self.assertLess(workflow.index(network), workflow.index(retry))
         self.assertNotIn("GHIDRA_RELEASE_URL", workflow)
 
     def test_rejects_wrong_source_revision(self):
