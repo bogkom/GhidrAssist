@@ -1,5 +1,7 @@
 package ghidrassist.hardware;
 
+import java.lang.reflect.Modifier;
+import java.util.Arrays;
 import java.util.List;
 public final class HardwareCsbarReviewGateSelfTest {
     private HardwareCsbarReviewGateSelfTest(){}
@@ -9,6 +11,21 @@ public final class HardwareCsbarReviewGateSelfTest {
         return new HardwareCsbarReviewGate.Source(fn,reg,addr,write,value);
     }
     public static void main(String[] args){
+        ok(HardwareCsbarReviewGate.Candidate.class.getConstructors().length==0 &&
+                Arrays.stream(
+                    HardwareCsbarReviewGate.Candidate.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived CSBAR Candidate cannot be publicly constructed");
+        ok(HardwareCsbarReviewGate.Result.class.getConstructors().length==0 &&
+                Arrays.stream(
+                    HardwareCsbarReviewGate.Result.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived CSBAR Result cannot be publicly constructed");
+        ok(HardwareCsbarReviewGate.Source.class.getConstructors().length==1 &&
+                Modifier.isPublic(
+                    HardwareCsbarReviewGate.Source.class.getConstructors()[0]
+                        .getModifiers()),
+            "Raw CSBAR Source remains public untrusted input");
         var input=List.of(
             ref("reset","CSBAR0",0xfffa4c,true,0xf803),
             ref("later","CSBAR0",0xfffa4c,true,0xf803),
@@ -22,6 +39,9 @@ public final class HardwareCsbarReviewGateSelfTest {
             ref("register-ref","CSOR0",0xfffa4e,true,0x7c30),
             ref("read-only","CSBAR6",0xfffa64,false,null));
         var result=HardwareCsbarReviewGate.reviewCandidates(input);
+        var repeated=HardwareCsbarReviewGate.reviewCandidates(input);
+        ok(result.equals(repeated) && result.hashCode()==repeated.hashCode(),
+            "Sealed CSBAR gate receipts preserve value equality");
         ok(result.candidates().size()==3 &&
             result.candidates().stream().anyMatch(x->x.register().equals("CSBAR0") &&
                 x.word()==0xf803 && x.independentSiteCount()==2) &&
