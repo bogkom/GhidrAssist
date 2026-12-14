@@ -110,3 +110,34 @@ authentication, an append-only audit journal, or Review/Apply authority.
 Generic Java NIO still cannot provide an atomic compare-file-identity-and-
 replace primitive, so the narrow post-check/pre-atomic-move race remains
 explicitly outside this guarantee.
+
+## 2026-12-14 — seal derived rename-audit receipts
+
+`HardwareFunctionRenameAudit.Observation` and
+`HardwareScopedVariableReceipt.Observation` remain public raw inputs, and the
+persisted rename `Entry` records remain public typed data. The correlated
+function/pointer `Row` and `Snapshot` result objects are no longer publicly
+constructible. They are issued by the canonical `inspect(...)` pipelines
+inside `ghidrassist.hardware`, which decode persisted receipts, correlate
+current live names/storage/SourceType/type identity, recompute audit `State`,
+sort deterministically and validate source/revision metadata.
+
+The combined `HardwareRenameReceiptAudit.Snapshot` has a private constructor
+and is created through package-local `combine(...)`; the Ghidra adapter
+`HardwareRenameReceiptAuditService.capture(program)` uses that path after
+checking the same Program revision and executable digest across the function
+and pointer scans. External code can therefore no longer mint a ready-made
+`CURRENT_APPROVED_NAME`, `TYPE_IDENTITY_CHANGED` or combined audit snapshot by
+passing caller-selected live fields directly to a public derived constructor.
+
+Public read accessors, deterministic CSV output, revision-bound before/after
+render fences and record-style equality/hash/toString behavior are preserved.
+Existing package-level negative tests still exercise malformed/bounded rows
+and contradictory snapshot state, while new reflection guards require that
+all five derived audit types have no public constructors.
+
+This is in-process construction integrity only. Persisted receipt SHA-256
+continues to detect accidental corruption rather than authenticate an actor.
+The audit remains surviving-current-receipt evidence, not an append-only Undo
+history, cryptographic signature, Apply authorization or proof of firmware
+execution / live hardware state.
