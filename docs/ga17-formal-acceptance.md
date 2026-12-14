@@ -293,3 +293,27 @@ official Ghidra 12.1.4 PUBLIC URL and reviewed SHA-256 pin, bounded
 `GHIDRA_INSTALL_DIR` after checksum verification and extraction. Product
 evidence semantics, buildExtension retry classification and release artifact
 contents are unchanged.
+
+### 2026-12-14 — eliminate the legacy inline Ghidra fetch exception
+
+The dynamic GA-17 workflow contract no longer permits a legacy branch where
+new or existing `buildExtension` workflows may carry their own Ghidra URL,
+digest, extraction and root-publication logic. Every discovered extension
+build must use the single shared pinned fetch helper.
+
+The strengthened contract deterministically identified the final eleven
+legacy workflows: GA-12 durable function restart, GA-12 v2 native-JVM source
+restore, and nine GA-18 real/headless package or hardware-boundary suites.
+All eleven are migrated in the same change to
+`fetch-pinned-ghidra-12.1.4.sh`, retain their existing network/build helper
+ordering and product assertions, and add the helper path trigger.
+
+The explicit `MIGRATED_FETCH_WORKFLOWS` set remains only a historical
+inventory. It is no longer an allow-list controlling whether a workflow may
+use the shared helper: future `buildExtension` workflows are shared-fetch by
+default and fail the source contract if they reintroduce inline transport.
+
+This closes duplicated Ghidra transport logic across the discovered extension
+build surface. Exact release identity, SHA-256 verification, Java25 build,
+bounded dependency retry and all genuine-Ghidra product assertions remain
+unchanged.
