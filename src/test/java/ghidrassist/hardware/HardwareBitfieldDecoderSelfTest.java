@@ -1,15 +1,70 @@
 package ghidrassist.hardware;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Modifier;
+import java.util.Arrays;
+import java.util.List;
+
 /** Dependency-free negative and provenance regression for GA-10. */
 public final class HardwareBitfieldDecoderSelfTest {
     private HardwareBitfieldDecoderSelfTest() {}
     private static void check(boolean ok,String message) {
         if (!ok) throw new AssertionError(message);
     }
+    private static HardwareBitfieldDecoder.FieldEvidence forgedFieldEvidence(
+            String name,int mask,int value,String sourcePage,
+            boolean writeOnceAfterReset) {
+        try {
+            var ctor=HardwareBitfieldDecoder.FieldEvidence.class.getDeclaredConstructor(
+                String.class,int.class,int.class,String.class,boolean.class);
+            ctor.setAccessible(true);
+            return ctor.newInstance(name,mask,value,sourcePage,writeOnceAfterReset);
+        } catch(InvocationTargetException wrapped) {
+            if(wrapped.getCause() instanceof IllegalArgumentException bad)
+                throw bad;
+            throw new AssertionError(wrapped.getCause());
+        } catch(ReflectiveOperationException failure) {
+            throw new AssertionError(failure);
+        }
+    }
+
+    private static HardwareBitfieldDecoder.Result forgedResult(
+            HardwareBitfieldDecoder.Status status,String profile,String register,
+            Integer observedWord,int widthBits,
+            List<HardwareBitfieldDecoder.FieldEvidence> fields,
+            long unspecifiedMask) {
+        try {
+            var ctor=HardwareBitfieldDecoder.Result.class.getDeclaredConstructor(
+                HardwareBitfieldDecoder.Status.class,String.class,String.class,
+                Integer.class,int.class,List.class,long.class);
+            ctor.setAccessible(true);
+            return ctor.newInstance(status,profile,register,observedWord,
+                widthBits,fields,unspecifiedMask);
+        } catch(InvocationTargetException wrapped) {
+            if(wrapped.getCause() instanceof IllegalArgumentException bad)
+                throw bad;
+            throw new AssertionError(wrapped.getCause());
+        } catch(ReflectiveOperationException failure) {
+            throw new AssertionError(failure);
+        }
+    }
     public static void main(String[] args) {
+        check(HardwareBitfieldDecoder.FieldEvidence.class.getConstructors().length==0 &&
+                Arrays.stream(
+                    HardwareBitfieldDecoder.FieldEvidence.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived field evidence cannot be publicly constructed");
+        check(HardwareBitfieldDecoder.Result.class.getConstructors().length==0 &&
+                Arrays.stream(
+                    HardwareBitfieldDecoder.Result.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived bitfield decode Result cannot be publicly constructed");
         var mc = HardwareProfiles.mc68332();
         var cpu = HardwareProfiles.cpu32Family();
         var known = HardwareBitfieldDecoder.decode(mc,"simcr",0x40ca,16);
+        var knownAgain = HardwareBitfieldDecoder.decode(mc,"simcr",0x40ca,16);
+        check(known.equals(knownAgain) && known.hashCode()==knownAgain.hashCode(),
+            "Sealed decoder receipts preserve record-style value equality");
         check(known.status()==HardwareBitfieldDecoder.Status.DECODED,
             "MC68332 full-word SIMCR decode");
         check(known.fields().size()==8,"eight page-claimed SIMCR configuration fields");
@@ -282,42 +337,42 @@ public final class HardwareBitfieldDecoderSelfTest {
         // not accept fabricated sourced fields independent of decode().
         {
             var badEvidence=new java.util.ArrayList<Runnable>();
-            badEvidence.add(()->new HardwareBitfieldDecoder.FieldEvidence(
+            badEvidence.add(()->forgedFieldEvidence(
                 "FAKE",0,0,"D-6 (PDF page 220)",false));
-            badEvidence.add(()->new HardwareBitfieldDecoder.FieldEvidence(
+            badEvidence.add(()->forgedFieldEvidence(
                 "FAKE",0x40,2,"D-6 (PDF page 220)",false));
-            badEvidence.add(()->new HardwareBitfieldDecoder.FieldEvidence(
+            badEvidence.add(()->forgedFieldEvidence(
                 "FAKE",0x40,1,"PDF page UNKNOWN",false));
-            badEvidence.add(()->new HardwareBitfieldDecoder.FieldEvidence(
+            badEvidence.add(()->forgedFieldEvidence(
                 "FAKE",0x40,1,"PDF page 220; PDF page 221",false));
-            badEvidence.add(()->new HardwareBitfieldDecoder.FieldEvidence(
+            badEvidence.add(()->forgedFieldEvidence(
                 "FAKE",0x40,1,"PDF pages 220-219",false));
-            badEvidence.add(()->new HardwareBitfieldDecoder.FieldEvidence(
+            badEvidence.add(()->forgedFieldEvidence(
                 "BAD\\nNAME",0x40,1,"D-6 (PDF page 220)",false));
-            var forgedMm=new HardwareBitfieldDecoder.FieldEvidence(
+            var forgedMm=forgedFieldEvidence(
                 "MM",0x40,1,"D-6 (PDF page 220)",true);
-            var forgedSupv=new HardwareBitfieldDecoder.FieldEvidence(
+            var forgedSupv=forgedFieldEvidence(
                 "SUPV",0x80,0,"D-6 (PDF page 220)",false);
-            badEvidence.add(()->new HardwareBitfieldDecoder.Result(
+            badEvidence.add(()->forgedResult(
                 HardwareBitfieldDecoder.Status.DECODED,"MC68332","SIMCR",
                 null,16,java.util.List.of(forgedMm),0xffbf));
-            badEvidence.add(()->new HardwareBitfieldDecoder.Result(
+            badEvidence.add(()->forgedResult(
                 HardwareBitfieldDecoder.Status.DECODED,"MC68332","SIMCR",
                 0x40ca,8,java.util.List.of(forgedMm),0xbf));
-            badEvidence.add(()->new HardwareBitfieldDecoder.Result(
+            badEvidence.add(()->forgedResult(
                 HardwareBitfieldDecoder.Status.DECODED,"MC68332","SIMCR",
                 0x40ca,16,java.util.List.of(forgedMm),0));
-            badEvidence.add(()->new HardwareBitfieldDecoder.Result(
+            badEvidence.add(()->forgedResult(
                 HardwareBitfieldDecoder.Status.DECODED,"MC68332","SIMCR",
                 0x40ca,16,java.util.List.of(forgedSupv),0xff7f));
-            badEvidence.add(()->new HardwareBitfieldDecoder.Result(
+            badEvidence.add(()->forgedResult(
                 HardwareBitfieldDecoder.Status.DECODED,"MC68332","SIMCR",
                 0x40ca,16,java.util.List.of(forgedMm,forgedMm),0xffbf));
-            badEvidence.add(()->new HardwareBitfieldDecoder.Result(
+            badEvidence.add(()->forgedResult(
                 HardwareBitfieldDecoder.Status.NO_SOURCED_FIELDS,
                 "MC68332","SWSR",0x55,8,
                 java.util.List.of(forgedMm),0));
-            badEvidence.add(()->new HardwareBitfieldDecoder.Result(
+            badEvidence.add(()->forgedResult(
                 HardwareBitfieldDecoder.Status.DECODED,"MC68332","SIMCR",
                 0x40ca,16,null,0xffbf));
             for(Runnable forged:badEvidence){
@@ -327,7 +382,7 @@ public final class HardwareBitfieldDecoderSelfTest {
                 check(denied,
                     "forged bitfield value, mask, PDF page or interpreted remainder rejected");
             }
-            var validEvidence=new HardwareBitfieldDecoder.Result(
+            var validEvidence=forgedResult(
                 HardwareBitfieldDecoder.Status.DECODED,"MC68332","SIMCR",
                 0x40ca,16,java.util.List.of(forgedMm),0xffbf);
             check(validEvidence.fields().size()==1 &&
