@@ -1,5 +1,7 @@
 package ghidrassist.hardware;
 
+import java.lang.reflect.Modifier;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -48,6 +50,23 @@ public final class HardwareRenameReceiptAuditSelfTest {
         return n;
     }
     public static void main(String[] args){
+        ok(HardwareRenameReceiptAudit.Snapshot.class.getConstructors().length==0,
+            "Combined rename audit Snapshot has no public constructor");
+        try {
+            var combine=HardwareRenameReceiptAudit.class.getDeclaredMethod(
+                "combine",HardwareFunctionRenameAudit.Snapshot.class,
+                HardwareScopedVariableReceipt.Snapshot.class);
+            ok(!Modifier.isPublic(combine.getModifiers()),
+                "Combined audit factory remains package-local");
+        } catch(NoSuchMethodException missing) {
+            throw new AssertionError(missing);
+        }
+        ok(HardwareFunctionRenameAudit.Row.class.getConstructors().length==0 &&
+                HardwareFunctionRenameAudit.Snapshot.class.getConstructors().length==0,
+            "Function derived audit types have no public constructors");
+        ok(HardwareScopedVariableReceipt.Row.class.getConstructors().length==0 &&
+                HardwareScopedVariableReceipt.Snapshot.class.getConstructors().length==0,
+            "Pointer derived audit types have no public constructors");
         var f=functions(10,SHA,"SIM_INIT");
         var v=variables(10,SHA,"ptr_arg_0","/byte *#length=4");
         // Public Row constructors must enforce the same input budgets
@@ -83,7 +102,12 @@ public final class HardwareRenameReceiptAuditSelfTest {
             "x".repeat(512),true,true,false,vr.liveTypeIdentity(),
             vr.liveFirstUseOffset(),vr.state()).currentStorage().length()==512,
             "exact variable row budget allowed");
-        var both=new HardwareRenameReceiptAudit.Snapshot(f,v);
+        var both=HardwareRenameReceiptAudit.combine(f,v);
+        var bothAgain=HardwareRenameReceiptAudit.combine(
+            functions(10,SHA,"SIM_INIT"),
+            variables(10,SHA,"ptr_arg_0","/byte *#length=4"));
+        ok(both.equals(bothAgain) && both.hashCode()==bothAgain.hashCode(),
+            "Sealed combined audit preserves record-style value equality");
         String csv=both.csv();
         ok(both.receiptCount()==2 && both.programRevision()==10 && SHA.equals(both.importSha256()),
             "one shared revision and both categories");
@@ -98,12 +122,12 @@ public final class HardwareRenameReceiptAuditSelfTest {
             "retain original classification and source details");
         for(String line:csv.lines().toList())ok(columns(line)==26,"fixed 26-column schema");
         ok(csv.equals(both.csv()),"deterministic combined export");
-        refuses(()->new HardwareRenameReceiptAudit.Snapshot(f,variables(11,SHA,
+        refuses(()->HardwareRenameReceiptAudit.combine(f,variables(11,SHA,
             "ptr_arg_0","/byte *#length=4")),"different revisions refused");
-        refuses(()->new HardwareRenameReceiptAudit.Snapshot(f,variables(10,"b".repeat(64),
+        refuses(()->HardwareRenameReceiptAudit.combine(f,variables(10,"b".repeat(64),
             "ptr_arg_0","/byte *#length=4")),"different import hashes refused");
-        refuses(()->new HardwareRenameReceiptAudit.Snapshot(null,v),"missing inventory refused");
-        var divergent=new HardwareRenameReceiptAudit.Snapshot(
+        refuses(()->HardwareRenameReceiptAudit.combine(null,v),"missing inventory refused");
+        var divergent=HardwareRenameReceiptAudit.combine(
             functions(10,SHA,"=1+2,\"renamed\"\nother"),
             variables(10,SHA,"ptr_arg_0","/changed#"+"x".repeat(600)));
         String changed=divergent.csv();
@@ -114,7 +138,7 @@ public final class HardwareRenameReceiptAuditSelfTest {
             changed.contains("2 receipt rows contain truncated cells or normalized source text"),
             "formula quoting, loss counting once per row, changed names/type");
         for(String line:changed.lines().toList())ok(columns(line)==26,"loss marker schema");
-        var empty=new HardwareRenameReceiptAudit.Snapshot(
+        var empty=HardwareRenameReceiptAudit.combine(
             HardwareFunctionRenameAudit.inspect(List.of(),10,SHA),
             HardwareScopedVariableReceipt.inspect(List.of(),10,SHA));
         ok(empty.receiptCount()==0 && empty.csv().lines().count()==2 &&
