@@ -38,6 +38,10 @@ MIGRATED_FETCH_WORKFLOWS = {
     "ga02-real-branch-returns-headless.yml",
     "ga02-real-indexed-twohop-headless.yml",
     "ga02-real-indirect-jsr-headless.yml",
+    "ga02-indirect-call-reset-xref-headless.yml",
+    "ga02-real-callsite-argument-flow.yml",
+    "ga02-real-scaled-wrap-twohop-headless.yml",
+    "ga02-real-twohop-headless.yml",
 }
 
 def extension_build_workflows():
