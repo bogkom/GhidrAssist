@@ -24,12 +24,15 @@ public final class HardwareBitfieldDecoder {
         WIDTH_MISMATCH, VALUE_OUT_OF_RANGE, NO_SOURCED_FIELDS
     }
 
-    public record FieldEvidence(String name, int mask, int value,
-            String sourcePage, boolean writeOnceAfterReset) {
-        public FieldEvidence {
-            // A public record must not turn a forged zero mask into a
-            // "decoded" field (trailingZeros(0) is 32 in Java), or
-            // silently promote an ambiguous PDF page to sourced evidence.
+    public static final class FieldEvidence {
+        private final String name;
+        private final int mask;
+        private final int value;
+        private final String sourcePage;
+        private final boolean writeOnceAfterReset;
+
+        private FieldEvidence(String name,int mask,int value,String sourcePage,
+                boolean writeOnceAfterReset) {
             if(name==null || !name.matches("[A-Za-z][A-Za-z0-9_]{0,63}") ||
                     mask==0 || value<0 ||
                     (Integer.toUnsignedLong(value) &
@@ -38,13 +41,51 @@ public final class HardwareBitfieldDecoder {
                     !hasConcretePdfPageClaim(sourcePage))
                 throw new IllegalArgumentException(
                     "Invalid or unsourced bitfield evidence");
+            this.name=name;
+            this.mask=mask;
+            this.value=value;
+            this.sourcePage=sourcePage;
+            this.writeOnceAfterReset=writeOnceAfterReset;
+        }
+
+        public String name(){ return name; }
+        public int mask(){ return mask; }
+        public int value(){ return value; }
+        public String sourcePage(){ return sourcePage; }
+        public boolean writeOnceAfterReset(){ return writeOnceAfterReset; }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof FieldEvidence field))return false;
+            return mask==field.mask && value==field.value &&
+                writeOnceAfterReset==field.writeOnceAfterReset &&
+                name.equals(field.name) && sourcePage.equals(field.sourcePage);
+        }
+
+        @Override public int hashCode() {
+            return java.util.Objects.hash(name,mask,value,sourcePage,
+                writeOnceAfterReset);
+        }
+
+        @Override public String toString() {
+            return "FieldEvidence[name="+name+", mask="+mask+
+                ", value="+value+", sourcePage="+sourcePage+
+                ", writeOnceAfterReset="+writeOnceAfterReset+"]";
         }
     }
 
-    public record Result(Status status, String profile, String register,
-            Integer observedWord, int widthBits, List<FieldEvidence> fields,
-            long unspecifiedMask) {
-        public Result {
+    public static final class Result {
+        private final Status status;
+        private final String profile;
+        private final String register;
+        private final Integer observedWord;
+        private final int widthBits;
+        private final List<FieldEvidence> fields;
+        private final long unspecifiedMask;
+
+        private Result(Status status,String profile,String register,
+                Integer observedWord,int widthBits,List<FieldEvidence> fields,
+                long unspecifiedMask) {
             if(status==null || profile==null || register==null || fields==null ||
                     fields.stream().anyMatch(java.util.Objects::isNull))
                 throw new IllegalArgumentException("Incomplete bitfield result");
@@ -79,8 +120,22 @@ public final class HardwareBitfieldDecoder {
                 throw new IllegalArgumentException(
                     "Undecoded result cannot publish interpreted fields");
             }
-            fields = List.copyOf(fields);
+            this.status=status;
+            this.profile=profile;
+            this.register=register;
+            this.observedWord=observedWord;
+            this.widthBits=widthBits;
+            this.fields=List.copyOf(fields);
+            this.unspecifiedMask=unspecifiedMask;
         }
+
+        public Status status(){ return status; }
+        public String profile(){ return profile; }
+        public String register(){ return register; }
+        public Integer observedWord(){ return observedWord; }
+        public int widthBits(){ return widthBits; }
+        public List<FieldEvidence> fields(){ return fields; }
+        public long unspecifiedMask(){ return unspecifiedMask; }
 
         /** Safe, bounded, single-line Markdown detail for a *static* code site. */
         public String summary() {
@@ -127,6 +182,29 @@ public final class HardwareBitfieldDecoder {
                 b.append("; static pin-assignment candidate only; no active "+
                     "bus-control, IRQ or MODCLK signal is established");
             return b.toString();
+        }
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Result result))return false;
+            return widthBits==result.widthBits &&
+                unspecifiedMask==result.unspecifiedMask &&
+                status==result.status &&
+                profile.equals(result.profile) &&
+                register.equals(result.register) &&
+                java.util.Objects.equals(observedWord,result.observedWord) &&
+                fields.equals(result.fields);
+        }
+
+        @Override public int hashCode() {
+            return java.util.Objects.hash(status,profile,register,observedWord,
+                widthBits,fields,unspecifiedMask);
+        }
+
+        @Override public String toString() {
+            return "Result[status="+status+", profile="+profile+
+                ", register="+register+", observedWord="+observedWord+
+                ", widthBits="+widthBits+", fields="+fields+
+                ", unspecifiedMask="+unspecifiedMask+"]";
         }
     }
 
