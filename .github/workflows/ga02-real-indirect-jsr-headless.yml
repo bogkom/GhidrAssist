@@ -2,6 +2,7 @@ name: GA-02/03 real CPU32 adjacent indirect JSR source provenance
 on:
   pull_request:
     paths:
+      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
       - 'docs/ga02-ga03-formal-acceptance.md'
       - 'tests/ga11_headless/**'
       - '.github/workflows/ga02-real-indirect-jsr-headless.yml'
