@@ -271,3 +271,25 @@ This removes another set of ad-hoc download retry policies, including older
 reviewed Ghidra 12.1.4 PUBLIC URL/SHA identity or any product test semantics.
 Transport retry remains bounded and checksum/layout validation remains
 fail-closed in the shared helper.
+
+### 2026-12-14 — pinned Ghidra fetch batch 3
+
+Six remaining formal/current extension-build workflows that still duplicated
+the Ghidra 12.1.4 release URL, SHA-256 verification, extraction and
+`GHIDRA_INSTALL_DIR` publication are migrated to the shared
+`tools/ci/fetch-pinned-ghidra-12.1.4.sh` boundary: real ReAct JSON-RPC/CLI
+E2E, Review Copy, isolated GUI regression, GA-13 receipt fail-closed, plugin
+package registration and publish-release.
+
+The dynamic GA-17 source contract now treats these workflows as migrated:
+each must include the helper path trigger, invoke the helper exactly once
+before the network/build helpers, and must not retain the old inline archive
+URL, digest, root assignment or unzip sequence. Their GUI, receipt, packaging
+and release-specific steps are intentionally unchanged.
+
+This remains CI transport hardening only. The shared helper keeps the exact
+official Ghidra 12.1.4 PUBLIC URL and reviewed SHA-256 pin, bounded
+`curl --retry-all-errors`, fail-closed target/layout checks and only publishes
+`GHIDRA_INSTALL_DIR` after checksum verification and extraction. Product
+evidence semantics, buildExtension retry classification and release artifact
+contents are unchanged.

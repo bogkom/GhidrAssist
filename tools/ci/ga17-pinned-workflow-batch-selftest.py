@@ -55,6 +55,12 @@ MIGRATED_FETCH_WORKFLOWS = {
     "ga13-receipt-restart-headless.yml",
     "ga14-real-two-program-ghidra.yml",
     "ga15-ga18-react-cancel-switch-e2e.yml",
+    "ga15-ga18-real-react-jsonrpc-cli-e2e.yml",
+    "ga18-review-copy.yml",
+    "isolated-gui-regression.yml",
+    "ga13-receipt-failclosed.yml",
+    "plugin-package-registration-tests.yml",
+    "publish-ghidra-release.yml",
 }
 
 def extension_build_workflows():
