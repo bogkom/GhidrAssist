@@ -107,3 +107,31 @@ publisher signature, MCU identification or proof that indexed text matches a
 physical manual page. Current-file opening still requires the separate SHA-256
 recheck in `RAGSourceProvenance.requireCurrentPdf`, and the reviewed
 publisher/folio/excerpt witnesses remain authoritative for GA-10/16 claims.
+
+## 2026-12-14 — seal derived geometry and evidence-partition reports
+
+Six MC68332 geometry/partition views now expose public immutable read reports
+with private constructors: SIM evidence partition, whole-device evidence
+partition, SIM auxiliary geometry, TPURAM geometry, TPU geometry and QSM
+geometry. Production can issue these reports only through each class's
+`inspect(...)` path, which already validates the selected profile, canonical
+register set, offsets, widths, access classes and physical PDF-page claims.
+
+Raw `Row` values remain public DTOs for bounded inspection/testing, but a
+caller can no longer wrap arbitrary rows or merely the expected row count in
+a ready-made `MC68332` report. This closes a construction bypass in the four
+geometry reports where the public constructor previously enforced completeness
+by row count without independently recomputing every row's canonical content,
+and similarly prevents hand-built partition row/count receipts.
+
+A dedicated Java21 workflow compiles all six views together with their
+dependencies and runs six self-tests. Reflection guards require no public
+`Report` constructors; the prior foreign/incomplete-report negative tests are
+retained by deliberately invoking private constructors inside self-tests.
+Repeated `inspect(...)` calls must also retain value equality/hash behavior.
+
+This is in-process construction integrity only. Geometry and partition reports
+remain static profile/source evidence: they do not authenticate local PDF
+bytes or edition, prove execution, active SIMCR/MM/VBR/ISR, runtime register
+values, chip-select wiring, TPU/QSM activity, TPURAM contents or physical
+hardware state.
