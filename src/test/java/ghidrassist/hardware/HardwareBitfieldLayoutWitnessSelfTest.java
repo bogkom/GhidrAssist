@@ -1,8 +1,11 @@
 package ghidrassist.hardware;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +22,43 @@ public final class HardwareBitfieldLayoutWitnessSelfTest {
         boolean denied=false;
         try{test.run();}catch(IllegalArgumentException expected){denied=true;}
         check(denied,why);
+    }
+    private static HardwareBitfieldLayoutWitness.Row forgedRow(
+            HardwareBitfieldLayoutWitness.DiagramField diagram,Long profileMask,
+            String claimedDescriptionPages,HardwareBitfieldLayoutWitness.State state) {
+        try {
+            var ctor=HardwareBitfieldLayoutWitness.Row.class.getDeclaredConstructor(
+                HardwareBitfieldLayoutWitness.DiagramField.class,Long.class,
+                String.class,HardwareBitfieldLayoutWitness.State.class);
+            ctor.setAccessible(true);
+            return ctor.newInstance(diagram,profileMask,claimedDescriptionPages,state);
+        } catch(InvocationTargetException wrapped) {
+            if(wrapped.getCause() instanceof IllegalArgumentException bad)
+                throw bad;
+            throw new AssertionError(wrapped.getCause());
+        } catch(ReflectiveOperationException failure) {
+            throw new AssertionError(failure);
+        }
+    }
+
+    private static HardwareBitfieldLayoutWitness.Report forgedReport(
+            String device,String expectedPublisherPdfSha256,
+            List<HardwareBitfieldLayoutWitness.Row> rows,int matches,
+            int mismatches,int missingOrUnverifiable,int unexpectedProfileFields) {
+        try {
+            var ctor=HardwareBitfieldLayoutWitness.Report.class.getDeclaredConstructor(
+                String.class,String.class,List.class,int.class,int.class,
+                int.class,int.class);
+            ctor.setAccessible(true);
+            return ctor.newInstance(device,expectedPublisherPdfSha256,rows,
+                matches,mismatches,missingOrUnverifiable,unexpectedProfileFields);
+        } catch(InvocationTargetException wrapped) {
+            if(wrapped.getCause() instanceof IllegalArgumentException bad)
+                throw bad;
+            throw new AssertionError(wrapped.getCause());
+        } catch(ReflectiveOperationException failure) {
+            throw new AssertionError(failure);
+        }
     }
     private static String diagram219() {
         return "MC68332 USER'S MANUAL D-5\n"+
@@ -41,14 +81,27 @@ public final class HardwareBitfieldLayoutWitnessSelfTest {
             HardwareBitfieldLayoutWitness.Report baseline,
             List<HardwareBitfieldLayoutWitness.Row> rows,
             int matches,int mismatches,int missing) {
-        return new HardwareBitfieldLayoutWitness.Report(
+        return forgedReport(
             baseline.device(),baseline.expectedPublisherPdfSha256(),
             rows,matches,mismatches,missing,baseline.unexpectedProfileFields());
     }
     public static void main(String[] args)throws Exception {
+        check(HardwareBitfieldLayoutWitness.Row.class.getConstructors().length==0 &&
+                Arrays.stream(
+                    HardwareBitfieldLayoutWitness.Row.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived reviewed-layout Row cannot be publicly constructed");
+        check(HardwareBitfieldLayoutWitness.Report.class.getConstructors().length==0 &&
+                Arrays.stream(
+                    HardwareBitfieldLayoutWitness.Report.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived reviewed-layout Report cannot be publicly constructed");
         var text=Map.of(219,diagram219(),220,diagram220());
         var profile=HardwareProfiles.mc68332();
         var report=HardwareBitfieldLayoutWitness.inspect(profile,text);
+        var reportAgain=HardwareBitfieldLayoutWitness.inspect(profile,text);
+        check(report.equals(reportAgain) && report.hashCode()==reportAgain.hashCode(),
+            "Sealed layout witness receipts preserve value equality");
         check(report.allReviewedMasksMatch() &&
                 report.rows().size()==15 && report.matches()==15 &&
                 report.unexpectedProfileFields()==0 &&
@@ -157,26 +210,26 @@ public final class HardwareBitfieldLayoutWitnessSelfTest {
             "SIMCR","INVALID",15,16,219,"D-5"),
             "Diagram bit outside 16-bit register rejected");
         var mm=row(report,"MM");
-        rejected(()->new HardwareBitfieldLayoutWitness.Row(
+        rejected(()->forgedRow(
             mm.diagram(),mm.diagram().mask()^0x0080L,
             mm.claimedDescriptionPages(),
             HardwareBitfieldLayoutWitness.State.CLAIM_MATCHES_REVIEWED_DIAGRAM),
             "Changed mask cannot retain positive diagram agreement");
-        rejected(()->new HardwareBitfieldLayoutWitness.Row(
+        rejected(()->forgedRow(
             mm.diagram(),mm.diagram().mask(),
             mm.claimedDescriptionPages(),
             HardwareBitfieldLayoutWitness.State.MASK_DIFFERS_FROM_DIAGRAM),
             "Correct mask cannot be presented as a mismatch");
-        rejected(()->new HardwareBitfieldLayoutWitness.Row(
+        rejected(()->forgedRow(
             mm.diagram(),null,mm.claimedDescriptionPages(),
             HardwareBitfieldLayoutWitness.State.CLAIM_MATCHES_REVIEWED_DIAGRAM),
             "Absent mask cannot claim matched publisher diagram");
-        rejected(()->new HardwareBitfieldLayoutWitness.Row(
+        rejected(()->forgedRow(
             mm.diagram(),null,mm.claimedDescriptionPages(),
             HardwareBitfieldLayoutWitness.State.FIELD_CLAIM_MISSING),
             "Missing profile claim cannot inherit physical page range");
         var alteredRow=new ArrayList<>(report.rows());
-        alteredRow.set(0,new HardwareBitfieldLayoutWitness.Row(
+        alteredRow.set(0,forgedRow(
             mm.diagram(),mm.profileMask(),mm.claimedDescriptionPages(),mm.state()));
         rejected(()->republish(report,alteredRow,report.matches(),
                 report.mismatches(),report.missingOrUnverifiable()),
@@ -193,14 +246,14 @@ public final class HardwareBitfieldLayoutWitnessSelfTest {
         rejected(()->republish(report,report.rows(),report.matches()-1,
                 report.mismatches()+1,report.missingOrUnverifiable()),
             "Forged positive and mismatch counters rejected");
-        rejected(()->new HardwareBitfieldLayoutWitness.Report(
+        rejected(()->forgedReport(
             report.device(),"0".repeat(64),report.rows(),report.matches(),
             report.mismatches(),report.missingOrUnverifiable(),
             report.unexpectedProfileFields()),
             "Forged publisher digest cannot inherit reviewed diagram results");
         var generic=HardwareBitfieldLayoutWitness.inspect(
             HardwareProfiles.cpu32Family(),text);
-        rejected(()->new HardwareBitfieldLayoutWitness.Report(
+        rejected(()->forgedReport(
             generic.device(),HardwareBitfieldSourceLedger.MC68332_PUBLIC_PDF_SHA256,
             List.of(),0,0,0,0),
             "Generic CPU32 scope cannot borrow MC68332 PDF identity");
