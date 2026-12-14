@@ -65,7 +65,7 @@ run="$tmp/run-success"
 mkdir -p "$run"
 envfile="$run/github-env"
 : > "$envfile"
-PATH="$fake:$PATH" GITHUB_ACTIONS=true RUNNER_TEMP="$run" GITHUB_ENV="$envfile" "$helper"
+PATH="$fake:$PATH" GITHUB_ACTIONS=true RUNNER_TEMP="$run" GITHUB_ENV="$envfile" bash "$helper"
 
 grep -Fxq -- '--retry-all-errors' "$run/curl.args"
 grep -Fxq -- '--retry' "$run/curl.args"
@@ -82,7 +82,7 @@ if find "$run" -maxdepth 1 -name 'ghidra.zip.partial.*' | grep -q .; then
 fi
 
 set +e
-GITHUB_ACTIONS=false RUNNER_TEMP="$tmp/no-actions" GITHUB_ENV="$tmp/no-actions-env" "$helper" >/dev/null 2>&1
+GITHUB_ACTIONS=false RUNNER_TEMP="$tmp/no-actions" GITHUB_ENV="$tmp/no-actions-env" bash "$helper" >/dev/null 2>&1
 rc=$?
 set -e
 [[ "$rc" -eq 2 ]]
@@ -99,7 +99,7 @@ mkdir -p "$failrun"
 failenv="$failrun/github-env"
 : > "$failenv"
 set +e
-PATH="$failfake:$PATH" GITHUB_ACTIONS=true RUNNER_TEMP="$failrun" GITHUB_ENV="$failenv" "$helper" >/dev/null 2>&1
+PATH="$failfake:$PATH" GITHUB_ACTIONS=true RUNNER_TEMP="$failrun" GITHUB_ENV="$failenv" bash "$helper" >/dev/null 2>&1
 rc=$?
 set -e
 [[ "$rc" -eq 56 ]]
