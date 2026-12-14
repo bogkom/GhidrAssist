@@ -1,8 +1,25 @@
 package ghidrassist.hardware;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Modifier;
+import java.util.Arrays;
 import java.util.List;
 
 public final class HardwareTpuGeometryEvidenceSelfTest {
+    private static HardwareTpuGeometryEvidence.Report forgedReport(String device,List<HardwareTpuGeometryEvidence.Row> rows) {
+        try {
+            var ctor=HardwareTpuGeometryEvidence.Report.class.getDeclaredConstructor(String.class,List.class);
+            ctor.setAccessible(true);
+            return ctor.newInstance(device,rows);
+        } catch(InvocationTargetException wrapped) {
+            if(wrapped.getCause() instanceof IllegalArgumentException bad)
+                throw bad;
+            throw new AssertionError(wrapped.getCause());
+        } catch(ReflectiveOperationException failure) {
+            throw new AssertionError(failure);
+        }
+    }
+
     private static int checks;
     private static void ok(boolean value,String why){
         checks++;if(!value)throw new AssertionError(why);
@@ -13,7 +30,14 @@ public final class HardwareTpuGeometryEvidenceSelfTest {
         ok(rejected,why);
     }
     public static void main(String[] args) {
+        ok(HardwareTpuGeometryEvidence.Report.class.getConstructors().length==0 &&
+                Arrays.stream(HardwareTpuGeometryEvidence.Report.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived TpuGeometryEvidence Report cannot be publicly constructed");
         var report=HardwareTpuGeometryEvidence.inspect(HardwareProfiles.mc68332());
+        var repeated=HardwareTpuGeometryEvidence.inspect(HardwareProfiles.mc68332());
+        ok(report.equals(repeated) && report.hashCode()==repeated.hashCode(),
+            "Sealed TpuGeometryEvidence reports preserve value equality");
         ok(report.rows().size()==120,"20 TPU controls plus 100 parameter words");
         var first=report.row("TPUMCR");
         var last=report.row("TPU_CH15_P7");
@@ -40,9 +64,9 @@ public final class HardwareTpuGeometryEvidenceSelfTest {
             HardwareTpuGeometryEvidence.isTpuRegisterName("TPU_CH15_P7") &&
             !HardwareTpuGeometryEvidence.isTpuRegisterName("QSMCR"),
             "canonical TPU register-name gate");
-        rejects(()->new HardwareTpuGeometryEvidence.Report("CPU32",
+        rejects(()->forgedReport("CPU32",
             List.of(first)),"foreign report cannot inherit TPU rows");
-        rejects(()->new HardwareTpuGeometryEvidence.Report("MC68332",
+        rejects(()->forgedReport("MC68332",
             List.of()),"selected MC68332 report must be complete");
         System.out.println("HardwareTpuGeometryEvidenceSelfTest PASS checks="+checks);
     }

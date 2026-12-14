@@ -1,0 +1,74 @@
+name: GA-06/10/16 sealed geometry and partition receipts
+
+on:
+  pull_request:
+    paths:
+      - 'docs/ga10-ga16-formal-acceptance.md'
+      - 'src/main/java/ghidrassist/hardware/HardwareProfiles.java'
+      - 'src/main/java/ghidrassist/hardware/ManualPdfPageClaim.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareReportScope.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareSimEvidencePartitionAudit.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareDeviceEvidencePartitionAudit.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareSimAuxGeometryEvidence.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareTpuRamGeometryEvidence.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareTpuGeometryEvidence.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareQsmGeometryEvidence.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareSimEvidencePartitionAuditSelfTest.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareDeviceEvidencePartitionAuditSelfTest.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareSimAuxGeometryEvidenceSelfTest.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareTpuRamGeometryEvidenceSelfTest.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareTpuGeometryEvidenceSelfTest.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareQsmGeometryEvidenceSelfTest.java'
+      - '.github/workflows/hardware-geometry-partition-receipts.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  java21-receipt-boundary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile geometry and partition receipt boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/ga061016"
+          mkdir -p "$out"
+          javac --release 21 -encoding UTF-8 -d "$out" \
+            src/main/java/ghidrassist/hardware/HardwareProfiles.java \
+            src/main/java/ghidrassist/hardware/ManualPdfPageClaim.java \
+            src/main/java/ghidrassist/hardware/HardwareReportScope.java \
+            src/main/java/ghidrassist/hardware/HardwareSimAuxGeometryEvidence.java \
+            src/main/java/ghidrassist/hardware/HardwareTpuRamGeometryEvidence.java \
+            src/main/java/ghidrassist/hardware/HardwareTpuGeometryEvidence.java \
+            src/main/java/ghidrassist/hardware/HardwareQsmGeometryEvidence.java \
+            src/main/java/ghidrassist/hardware/HardwareSimEvidencePartitionAudit.java \
+            src/main/java/ghidrassist/hardware/HardwareDeviceEvidencePartitionAudit.java \
+            src/test/java/ghidrassist/hardware/HardwareSimAuxGeometryEvidenceSelfTest.java \
+            src/test/java/ghidrassist/hardware/HardwareTpuRamGeometryEvidenceSelfTest.java \
+            src/test/java/ghidrassist/hardware/HardwareTpuGeometryEvidenceSelfTest.java \
+            src/test/java/ghidrassist/hardware/HardwareQsmGeometryEvidenceSelfTest.java \
+            src/test/java/ghidrassist/hardware/HardwareSimEvidencePartitionAuditSelfTest.java \
+            src/test/java/ghidrassist/hardware/HardwareDeviceEvidencePartitionAuditSelfTest.java
+      - name: Run sealed receipt regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp="$RUNNER_TEMP/ga061016"
+          for test in \
+            HardwareSimAuxGeometryEvidenceSelfTest \
+            HardwareTpuRamGeometryEvidenceSelfTest \
+            HardwareTpuGeometryEvidenceSelfTest \
+            HardwareQsmGeometryEvidenceSelfTest \
+            HardwareSimEvidencePartitionAuditSelfTest \
+            HardwareDeviceEvidencePartitionAuditSelfTest
+          do
+            java -ea -cp "$cp" "ghidrassist.hardware.$test"
+          done

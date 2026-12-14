@@ -1,8 +1,25 @@
 package ghidrassist.hardware;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Modifier;
+import java.util.Arrays;
 import java.util.List;
 
 public final class HardwareTpuRamGeometryEvidenceSelfTest {
+    private static HardwareTpuRamGeometryEvidence.Report forgedReport(String device,List<HardwareTpuRamGeometryEvidence.Row> rows) {
+        try {
+            var ctor=HardwareTpuRamGeometryEvidence.Report.class.getDeclaredConstructor(String.class,List.class);
+            ctor.setAccessible(true);
+            return ctor.newInstance(device,rows);
+        } catch(InvocationTargetException wrapped) {
+            if(wrapped.getCause() instanceof IllegalArgumentException bad)
+                throw bad;
+            throw new AssertionError(wrapped.getCause());
+        } catch(ReflectiveOperationException failure) {
+            throw new AssertionError(failure);
+        }
+    }
+
     private static int checks;
     private static void ok(boolean value,String why){
         checks++;if(!value)throw new AssertionError(why);
@@ -13,7 +30,14 @@ public final class HardwareTpuRamGeometryEvidenceSelfTest {
         ok(rejected,why);
     }
     public static void main(String[] args) {
+        ok(HardwareTpuRamGeometryEvidence.Report.class.getConstructors().length==0 &&
+                Arrays.stream(HardwareTpuRamGeometryEvidence.Report.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived TpuRamGeometryEvidence Report cannot be publicly constructed");
         var report=HardwareTpuRamGeometryEvidence.inspect(HardwareProfiles.mc68332());
+        var repeated=HardwareTpuRamGeometryEvidence.inspect(HardwareProfiles.mc68332());
+        ok(report.equals(repeated) && report.hashCode()==repeated.hashCode(),
+            "Sealed TpuRamGeometryEvidence reports preserve value equality");
         ok(report.rows().size()==3,"three TPURAM control rows");
         for(String name:List.of("TRAMMCR","TRAMTST","TRAMBAR")) {
             var row=report.row(name);
@@ -34,10 +58,10 @@ public final class HardwareTpuRamGeometryEvidenceSelfTest {
             HardwareTpuRamGeometryEvidence.isTpuRamRegisterName("TRAMBAR") &&
             !HardwareTpuRamGeometryEvidence.isTpuRamRegisterName("TPUMCR"),
             "canonical TPURAM name gate");
-        rejects(()->new HardwareTpuRamGeometryEvidence.Report(
+        rejects(()->forgedReport(
             "CPU32",List.of(report.row("TRAMMCR"))),
             "foreign report cannot inherit TPURAM rows");
-        rejects(()->new HardwareTpuRamGeometryEvidence.Report(
+        rejects(()->forgedReport(
             "MC68332",List.of()),"selected MC68332 view must be complete");
         System.out.println("HardwareTpuRamGeometryEvidenceSelfTest PASS checks="+checks);
     }

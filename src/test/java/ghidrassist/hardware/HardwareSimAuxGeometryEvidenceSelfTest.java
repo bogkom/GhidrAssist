@@ -1,8 +1,25 @@
 package ghidrassist.hardware;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Modifier;
+import java.util.Arrays;
 import java.util.List;
 
 public final class HardwareSimAuxGeometryEvidenceSelfTest {
+    private static HardwareSimAuxGeometryEvidence.Report forgedReport(String device,List<HardwareSimAuxGeometryEvidence.Row> rows) {
+        try {
+            var ctor=HardwareSimAuxGeometryEvidence.Report.class.getDeclaredConstructor(String.class,List.class);
+            ctor.setAccessible(true);
+            return ctor.newInstance(device,rows);
+        } catch(InvocationTargetException wrapped) {
+            if(wrapped.getCause() instanceof IllegalArgumentException bad)
+                throw bad;
+            throw new AssertionError(wrapped.getCause());
+        } catch(ReflectiveOperationException failure) {
+            throw new AssertionError(failure);
+        }
+    }
+
     private static int checks;
     private static void ok(boolean value,String why){
         checks++;if(!value)throw new AssertionError(why);
@@ -13,7 +30,14 @@ public final class HardwareSimAuxGeometryEvidenceSelfTest {
         ok(rejected,why);
     }
     public static void main(String[] args) {
+        ok(HardwareSimAuxGeometryEvidence.Report.class.getConstructors().length==0 &&
+                Arrays.stream(HardwareSimAuxGeometryEvidence.Report.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived SimAuxGeometryEvidence Report cannot be publicly constructed");
         var report=HardwareSimAuxGeometryEvidence.inspect(HardwareProfiles.mc68332());
+        var repeated=HardwareSimAuxGeometryEvidence.inspect(HardwareProfiles.mc68332());
+        ok(report.equals(repeated) && report.hashCode()==repeated.hashCode(),
+            "Sealed SimAuxGeometryEvidence reports preserve value equality");
         ok(report.rows().size()==HardwareSimAuxGeometryEvidence.EXPECTED_ROWS,
             "all nine D-2 auxiliary SIM rows retained");
         ok(report.row("SIMTR").offset()==0xa02 &&
@@ -37,10 +61,10 @@ public final class HardwareSimAuxGeometryEvidenceSelfTest {
             !HardwareSimAuxGeometryEvidence.isSimAuxRegisterName("SIMCR") &&
             !HardwareSimAuxGeometryEvidence.isSimAuxRegisterName("CSPAR0"),
             "auxiliary SIM name gate remains narrow");
-        rejects(()->new HardwareSimAuxGeometryEvidence.Report("CPU32",
+        rejects(()->forgedReport("CPU32",
             List.of(report.row("SIMTR"))),
             "foreign report cannot inherit MC68332 auxiliary rows");
-        rejects(()->new HardwareSimAuxGeometryEvidence.Report("MC68332",
+        rejects(()->forgedReport("MC68332",
             List.of()),"selected MC68332 report must be complete");
         System.out.println("HardwareSimAuxGeometryEvidenceSelfTest PASS checks="+checks);
     }

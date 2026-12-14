@@ -18,21 +18,38 @@ public final class HardwareTpuRamGeometryEvidence {
     public record Row(String name,int offset,int widthBits,
             HardwareProfiles.Access access,String sourcePage) {}
 
-    public record Report(String device,List<Row> rows) {
-        public Report {
+    public static final class Report {
+        private final String device;
+        private final List<Row> rows;
+
+        private Report(String device,List<Row> rows) {
             if(device==null || rows==null)
                 throw new IllegalArgumentException("Missing TPURAM geometry view");
-            rows=List.copyOf(rows);
-            if(!"MC68332".equals(device) && !rows.isEmpty())
+            this.device=device;
+            this.rows=List.copyOf(rows);
+            if(!"MC68332".equals(device) && !this.rows.isEmpty())
                 throw new IllegalArgumentException(
                     "Generic/foreign CPU cannot publish MC68332 TPURAM geometry");
-            if("MC68332".equals(device) && rows.size()!=EXPECTED_ROWS)
+            if("MC68332".equals(device) && this.rows.size()!=EXPECTED_ROWS)
                 throw new IllegalArgumentException("Incomplete TPURAM geometry view");
         }
+        public String device(){ return device; }
+        public List<Row> rows(){ return rows; }
         public Row row(String name) {
             if(name==null)return null;
             for(Row row:rows)if(row.name().equals(name))return row;
             return null;
+        }
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Report report))return false;
+            return device.equals(report.device) && rows.equals(report.rows);
+        }
+        @Override public int hashCode() {
+            return java.util.Objects.hash(device,rows);
+        }
+        @Override public String toString() {
+            return "Report[device="+device+", rows="+rows+"]";
         }
     }
 

@@ -28,23 +28,43 @@ public final class HardwareDeviceEvidencePartitionAudit {
         }
     }
 
-    public record Report(String device,List<Row> rows,
-            Map<Category,Integer> counts) {
-        public Report {
+    public static final class Report {
+        private final String device;
+        private final List<Row> rows;
+        private final Map<Category,Integer> counts;
+
+        private Report(String device,List<Row> rows,
+                Map<Category,Integer> counts) {
             if(device==null || rows==null || counts==null)
                 throw new IllegalArgumentException("Missing device partition audit");
-            rows=List.copyOf(rows);
-            counts=Map.copyOf(counts);
-            if(!"MC68332".equals(device) && !rows.isEmpty())
+            this.rows=List.copyOf(rows);
+            this.counts=Map.copyOf(counts);
+            this.device=device;
+            if(!"MC68332".equals(device) && !this.rows.isEmpty())
                 throw new IllegalArgumentException(
                     "Generic/foreign CPU cannot publish MC68332 device partition");
-            int sum=counts.values().stream().mapToInt(Integer::intValue).sum();
-            if(sum!=rows.size())
+            int sum=this.counts.values().stream().mapToInt(Integer::intValue).sum();
+            if(sum!=this.rows.size())
                 throw new IllegalArgumentException(
                     "Contradictory device partition counts");
         }
+        public String device(){ return device; }
+        public List<Row> rows(){ return rows; }
+        public Map<Category,Integer> counts(){ return counts; }
         public int count(Category category) {
             return counts.getOrDefault(category,0);
+        }
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Report report))return false;
+            return device.equals(report.device) && rows.equals(report.rows) &&
+                counts.equals(report.counts);
+        }
+        @Override public int hashCode() {
+            return java.util.Objects.hash(device,rows,counts);
+        }
+        @Override public String toString() {
+            return "Report[device="+device+", rows="+rows+", counts="+counts+"]";
         }
     }
 
