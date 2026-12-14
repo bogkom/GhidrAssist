@@ -61,6 +61,17 @@ MIGRATED_FETCH_WORKFLOWS = {
     "ga13-receipt-failclosed.yml",
     "plugin-package-registration-tests.yml",
     "publish-ghidra-release.yml",
+    "ga12-durable-function-restart.yml",
+    "ga12-v2-native-jvm-source-restore.yml",
+    "ga18-four-mmio-boundaries-headless.yml",
+    "ga18-package-a-headless.yml",
+    "ga18-package-b-headless.yml",
+    "ga18-real-cfg-revision-headless.yml",
+    "ga18-real-hardware-headless.yml",
+    "ga18-real-mmio-source-headless.yml",
+    "ga18-real-source-ambiguity-headless.yml",
+    "ga18-seven-hardware-gates-headless.yml",
+    "ga18-three-register-ambiguities-headless.yml",
 }
 
 def extension_build_workflows():
