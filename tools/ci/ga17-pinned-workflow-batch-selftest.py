@@ -42,6 +42,19 @@ MIGRATED_FETCH_WORKFLOWS = {
     "ga02-real-callsite-argument-flow.yml",
     "ga02-real-scaled-wrap-twohop-headless.yml",
     "ga02-real-twohop-headless.yml",
+    "ga02-ga11-real-joint-ghidra.yml",
+    "ga02-ga12-real-ghidra-integration.yml",
+    "ga02-real-indirect-bounded-headless.yml",
+    "ga02-real-leaf-returns-headless.yml",
+    "ga09-codebrowser-listing-gui.yml",
+    "ga12-durable-real-ghidra-restart.yml",
+    "ga12-ga15-agentic-real-ghidra.yml",
+    "ga12-isolated-project-copy.yml",
+    "ga12-real-function-partial-resume.yml",
+    "ga12-real-midfunction-restart.yml",
+    "ga13-receipt-restart-headless.yml",
+    "ga14-real-two-program-ghidra.yml",
+    "ga15-ga18-react-cancel-switch-e2e.yml",
 }
 
 def extension_build_workflows():
