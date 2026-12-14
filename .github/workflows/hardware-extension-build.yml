@@ -10,6 +10,7 @@ on:
       - codex/agentic-policy-and-evidence-fixes
       - work/ga08-atomic-apply-preflight-20261119
     paths:
+      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
       - 'src/main/java/ghidrassist/hardware/**'
       - 'scripts/test-ga08-atomic-apply-contract.py'
       - 'tools/ghidra_scripts/**'
@@ -36,6 +37,7 @@ on:
       - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
   pull_request:
     paths:
+      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
       - 'src/main/java/ghidrassist/core/StrictJson.java'
       - 'docs/ga18-formal-acceptance.md'
       - 'docs/ga15-formal-acceptance.md'
