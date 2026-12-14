@@ -1,8 +1,11 @@
 package ghidrassist.hardware;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -20,6 +23,44 @@ public final class HardwareBitfieldPageWitnessSelfTest {
         try{task.run();}catch(IllegalArgumentException expected){refused=true;}
         check(refused,label);
     }
+    private static HardwareBitfieldPageWitness.Row forgedRow(
+            String register,String field,int mask,int firstPage,int lastPage,
+            HardwareBitfieldPageWitness.State state,List<Integer> matchedPages) {
+        try {
+            var ctor=HardwareBitfieldPageWitness.Row.class.getDeclaredConstructor(
+                String.class,String.class,int.class,int.class,int.class,
+                HardwareBitfieldPageWitness.State.class,List.class);
+            ctor.setAccessible(true);
+            return ctor.newInstance(register,field,mask,firstPage,lastPage,
+                state,matchedPages);
+        } catch(InvocationTargetException wrapped) {
+            if(wrapped.getCause() instanceof IllegalArgumentException bad)
+                throw bad;
+            throw new AssertionError(wrapped.getCause());
+        } catch(ReflectiveOperationException failure) {
+            throw new AssertionError(failure);
+        }
+    }
+
+    private static HardwareBitfieldPageWitness.Result forgedResult(
+            String profile,String manualUrl,String editionClaim,
+            String publisherPdfSha256,int sourceEntries,int matched,
+            int missing,int ambiguous,List<HardwareBitfieldPageWitness.Row> rows) {
+        try {
+            var ctor=HardwareBitfieldPageWitness.Result.class.getDeclaredConstructor(
+                String.class,String.class,String.class,String.class,int.class,
+                int.class,int.class,int.class,List.class);
+            ctor.setAccessible(true);
+            return ctor.newInstance(profile,manualUrl,editionClaim,
+                publisherPdfSha256,sourceEntries,matched,missing,ambiguous,rows);
+        } catch(InvocationTargetException wrapped) {
+            if(wrapped.getCause() instanceof IllegalArgumentException bad)
+                throw bad;
+            throw new AssertionError(wrapped.getCause());
+        } catch(ReflectiveOperationException failure) {
+            throw new AssertionError(failure);
+        }
+    }
     private static HardwareBitfieldPageWitness.Row find(
             HardwareBitfieldPageWitness.Result result,String field) {
         return result.rows().stream().filter(r->r.field().equals(field))
@@ -29,18 +70,31 @@ public final class HardwareBitfieldPageWitnessSelfTest {
             HardwareBitfieldPageWitness.Result reference,
             List<HardwareBitfieldPageWitness.Row> rows,
             int matched,int missing,int ambiguous) {
-        return new HardwareBitfieldPageWitness.Result(
+        return forgedResult(
             reference.profile(),reference.manualUrl(),
             reference.editionClaim(),reference.publisherPdfSha256(),
             reference.sourceEntries(),matched,missing,ambiguous,rows);
     }
     public static void main(String[] args)throws Exception {
+        check(HardwareBitfieldPageWitness.Row.class.getConstructors().length==0 &&
+                Arrays.stream(
+                    HardwareBitfieldPageWitness.Row.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived physical-page Row cannot be publicly constructed");
+        check(HardwareBitfieldPageWitness.Result.class.getConstructors().length==0 &&
+                Arrays.stream(
+                    HardwareBitfieldPageWitness.Result.class.getDeclaredConstructors())
+                    .allMatch(ctor->Modifier.isPrivate(ctor.getModifiers())),
+            "Derived physical-page Result cannot be publicly constructed");
         var device=HardwareProfiles.mc68332();
         var text=new TreeMap<Integer,String>();
         text.put(219,"Appendix D-5 SIMCR EXOFF FRZSW FRZBM SLVEN SHEN");
         text.put(220,"D-6 SIMCR SUPV IARB MM SYNCR EDIV");
         text.put(221,"D-7 SYNCR RSTEN STSIM STEXT");
         var audit=HardwareBitfieldPageWitness.inspect(device,text);
+        var auditAgain=HardwareBitfieldPageWitness.inspect(device,text);
+        check(audit.equals(auditAgain) && audit.hashCode()==auditAgain.hashCode(),
+            "Sealed physical-page witness receipts preserve value equality");
         check(audit.profile().equals("MC68332") &&
                 audit.manualUrl().equals(HardwareProfiles.MC68332_MANUAL) &&
                 audit.sourceEntries()==15 &&
@@ -115,34 +169,34 @@ public final class HardwareBitfieldPageWitnessSelfTest {
         }
         check(immutable,"Page witness rows immutable");
 
-        // A public Row/Result is an untrusted source presentation boundary;
+        // Private derived Row/Result objects remain validation-tested reflectively;
         // a caller cannot fabricate the selected publisher pin, 15 reviewed
         // identities, exact counters or a matching physical-folio list.
         check(republish(audit,audit.rows(),audit.matched(),audit.missing(),
                 audit.ambiguous()).equals(audit),
             "Canonical physical page report reopens without dropped witnesses");
         var shen=find(audit,"SHEN");
-        denied(()->new HardwareBitfieldPageWitness.Row(
+        denied(()->forgedRow(
             "SIMCR","SHEN",shen.mask(),219,219,
             HardwareBitfieldPageWitness.State.NAME_ON_CLAIMED_PAGE,List.of()),
             "Positive name token without a matching folio fails closed");
-        denied(()->new HardwareBitfieldPageWitness.Row(
+        denied(()->forgedRow(
             "SIMCR","SHEN",shen.mask(),219,219,
             HardwareBitfieldPageWitness.State.PAGE_TEXT_MISSING,List.of(219)),
             "Missing physical page cannot carry positive source pages");
-        denied(()->new HardwareBitfieldPageWitness.Row(
+        denied(()->forgedRow(
             "SIMCR","SHEN",shen.mask(),219,219,
             HardwareBitfieldPageWitness.State.NAME_ON_CLAIMED_PAGE,List.of(220)),
             "Claimed source folio outside exact range denied");
-        denied(()->new HardwareBitfieldPageWitness.Row(
+        denied(()->forgedRow(
             "SIMCR","SHEN",shen.mask(),219,220,
             HardwareBitfieldPageWitness.State.NAME_ON_CLAIMED_PAGE,List.of(220,219)),
             "Unordered physical page witnesses cannot certify a field");
-        denied(()->new HardwareBitfieldPageWitness.Row(
+        denied(()->forgedRow(
             "SIMCR","SHEN",shen.mask(),219,220,
             HardwareBitfieldPageWitness.State.NAME_ON_CLAIMED_PAGE,List.of(219,219)),
             "Duplicate physical page witnesses cannot certify a field");
-        denied(()->new HardwareBitfieldPageWitness.Row(
+        denied(()->forgedRow(
             "SIMCR","SHEN",shen.mask(),219,219,
             HardwareBitfieldPageWitness.State.SHORT_NAME_AMBIGUOUS,List.of()),
             "Long discriminative field cannot be relabeled ambiguous");
@@ -158,7 +212,7 @@ public final class HardwareBitfieldPageWitnessSelfTest {
                 audit.matched(),audit.missing(),audit.ambiguous()),
             "Reordered reviewed field rows rejected");
         var altered=new ArrayList<>(audit.rows());
-        altered.set(0,new HardwareBitfieldPageWitness.Row(
+        altered.set(0,forgedRow(
             altered.get(0).register(),altered.get(0).field(),
             altered.get(0).mask()^0x100,altered.get(0).firstPage(),
             altered.get(0).lastPage(),altered.get(0).state(),
@@ -166,14 +220,14 @@ public final class HardwareBitfieldPageWitnessSelfTest {
         denied(()->republish(audit,altered,
                 audit.matched(),audit.missing(),audit.ambiguous()),
             "Forged bit-mask field source cannot inherit publisher identity");
-        denied(()->new HardwareBitfieldPageWitness.Result(
+        denied(()->forgedResult(
             audit.profile(),audit.manualUrl(),audit.editionClaim(),
             "0".repeat(64),audit.sourceEntries(),audit.matched(),
             audit.missing(),audit.ambiguous(),audit.rows()),
             "Publisher digest claim must be the fixed reviewed pin");
         var generic=HardwareBitfieldPageWitness.inspect(
             HardwareProfiles.cpu32Family(),text);
-        denied(()->new HardwareBitfieldPageWitness.Result(
+        denied(()->forgedResult(
             generic.profile(),HardwareProfiles.MC68332_MANUAL,
             generic.editionClaim(),generic.publisherPdfSha256(),
             0,0,0,0,List.of()),
