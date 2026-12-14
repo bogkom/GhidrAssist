@@ -1,5 +1,6 @@
 package ghidrassist.hardware;
 
+import java.lang.reflect.Modifier;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -21,6 +22,14 @@ public final class HardwareScopedVariableReceiptSelfTest {
         ok(refused,label);
     }
     public static void main(String[] args) {
+        ok(HardwareScopedVariableReceipt.Row.class.getConstructors().length==0 &&
+                HardwareScopedVariableReceipt.Snapshot.class.getConstructors().length==0,
+            "Derived pointer audit Row/Snapshot have no public constructors");
+        ok(HardwareScopedVariableReceipt.Observation.class.getConstructors().length>=2 &&
+                java.util.Arrays.stream(
+                    HardwareScopedVariableReceipt.Observation.class.getConstructors())
+                    .allMatch(ctor->Modifier.isPublic(ctor.getModifiers())),
+            "Raw pointer audit Observation remains public input");
         var kind=HardwareScopedVariableReview.Kind.PARAMETER;
         var original=new HardwareScopedVariableReceipt.Entry(0x5a0L,kind,0,
             "stack:00000008:4","param_1","ga_arg_ptr_candidate_0",3,
@@ -46,6 +55,9 @@ public final class HardwareScopedVariableReceiptSelfTest {
                 local.afterName(),local.storage(),true,true,false,
                 local.dataTypeIdentity(),local.firstUseOffset()));
         var audit=HardwareScopedVariableReceipt.inspect(rows,5,"a".repeat(64));
+        var auditAgain=HardwareScopedVariableReceipt.inspect(rows,5,"a".repeat(64));
+        ok(audit.equals(auditAgain) && audit.hashCode()==auditAgain.hashCode(),
+            "Sealed pointer audit receipts preserve record-style value equality");
         ok(audit.count(HardwareScopedVariableReceipt.State.CURRENT_APPROVED_NAME)==2 &&
                 audit.csv().lines().count()==3 &&
                 audit.csv().contains("actor UNKNOWN"),
