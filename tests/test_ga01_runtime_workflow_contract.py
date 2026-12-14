@@ -3,7 +3,9 @@ import pathlib
 import re
 import unittest
 
-WORKFLOW = pathlib.Path(__file__).resolve().parents[1] / ".github/workflows/hardware-vector-reset-correlation.yml"
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+WORKFLOW = ROOT / ".github/workflows/hardware-vector-reset-correlation.yml"
+FETCH_HELPER = ROOT / "tools/ci/fetch-pinned-ghidra-12.1.4.sh"
 
 class WorkflowContract(unittest.TestCase):
     def test_inline_python_is_syntactically_complete(self):
@@ -27,16 +29,28 @@ class WorkflowContract(unittest.TestCase):
 
     def test_pinned_release_and_dependency_retry_are_fail_closed(self):
         workflow = WORKFLOW.read_text()
-        self.assertIn("ghidra_12.1.4_PUBLIC_20260921.zip", workflow)
-        self.assertIn("ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db  $RUNNER_TEMP/ghidra.zip", workflow)
-        self.assertIn("sha256sum -c -", workflow)
-        self.assertIn('GHIDRA_DIR="$RUNNER_TEMP/ghidra/ghidra_12.1.4_PUBLIC"', workflow)
-        self.assertIn('bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"', workflow)
-        self.assertIn('bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"', workflow)
-        self.assertLess(workflow.index("sha256sum -c -"),
-                        workflow.index("ghidra-gradle-ci-network.sh \"$GHIDRA_INSTALL_DIR\""))
-        self.assertLess(workflow.index("ghidra-gradle-ci-network.sh \"$GHIDRA_INSTALL_DIR\""),
-                        workflow.index("ghidra-gradle-build-extension-retry.sh \"$GHIDRA_INSTALL_DIR\""))
+        helper = FETCH_HELPER.read_text()
+
+        fetch = "bash tools/ci/fetch-pinned-ghidra-12.1.4.sh"
+        network = 'bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"'
+        retry = 'bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"'
+        self.assertEqual(workflow.count(fetch), 1)
+        self.assertEqual(workflow.count("'tools/ci/fetch-pinned-ghidra-12.1.4.sh'"), 2)
+        self.assertNotIn("ghidra_12.1.4_PUBLIC_20260921.zip", workflow)
+        self.assertNotIn("ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db", workflow)
+
+        self.assertIn("ghidra_12.1.4_PUBLIC_20260921.zip", helper)
+        self.assertIn("ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db", helper)
+        self.assertIn("sha256sum -c -", helper)
+        self.assertIn("--retry-all-errors", helper)
+        self.assertIn("--retry 5", helper)
+        self.assertIn('root="${root_parent}/ghidra_12.1.4_PUBLIC"', helper)
+        self.assertIn("GHIDRA_INSTALL_DIR=%s", helper)
+
+        self.assertIn(network, workflow)
+        self.assertIn(retry, workflow)
+        self.assertLess(workflow.index(fetch), workflow.index(network))
+        self.assertLess(workflow.index(network), workflow.index(retry))
         self.assertNotIn('"$GHIDRA_INSTALL_DIR/support/gradle/gradlew" --no-daemon buildExtension', workflow)
         self.assertEqual(workflow.count("'tools/ci/ghidra-gradle-build-extension-retry.sh'"), 2)
 
