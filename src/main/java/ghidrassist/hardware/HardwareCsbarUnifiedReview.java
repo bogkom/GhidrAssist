@@ -12,11 +12,36 @@ import java.util.Locale;
 public final class HardwareCsbarUnifiedReview {
     private HardwareCsbarUnifiedReview() {}
 
-    public record Review(List<HardwareCsbarReviewGate.Candidate> candidates,
-                         int matchedSites, int uncertainSites,
-                         int unresolvedAliasWrites, boolean deviceSelected,
-                         boolean cfgSourceComplete) {
-        public Review { candidates=List.copyOf(candidates); }
+    public static final class Review {
+        private final List<HardwareCsbarReviewGate.Candidate> candidates;
+        private final int matchedSites;
+        private final int uncertainSites;
+        private final int unresolvedAliasWrites;
+        private final boolean deviceSelected;
+        private final boolean cfgSourceComplete;
+
+        private Review(List<HardwareCsbarReviewGate.Candidate> candidates,
+                int matchedSites,int uncertainSites,int unresolvedAliasWrites,
+                boolean deviceSelected,boolean cfgSourceComplete) {
+            if(candidates==null ||
+                    candidates.stream().anyMatch(java.util.Objects::isNull) ||
+                    matchedSites<0 || uncertainSites<0 ||
+                    unresolvedAliasWrites<0 || uncertainSites>matchedSites)
+                throw new IllegalArgumentException("Invalid unified CSBAR review");
+            this.candidates=List.copyOf(candidates);
+            this.matchedSites=matchedSites;
+            this.uncertainSites=uncertainSites;
+            this.unresolvedAliasWrites=unresolvedAliasWrites;
+            this.deviceSelected=deviceSelected;
+            this.cfgSourceComplete=cfgSourceComplete;
+        }
+        public List<HardwareCsbarReviewGate.Candidate> candidates(){ return candidates; }
+        public int matchedSites(){ return matchedSites; }
+        public int uncertainSites(){ return uncertainSites; }
+        public int unresolvedAliasWrites(){ return unresolvedAliasWrites; }
+        public boolean deviceSelected(){ return deviceSelected; }
+        public boolean cfgSourceComplete(){ return cfgSourceComplete; }
+
         public String summary() {
             return "Conditional CSBAR source proposals: "+candidates.size()+
                 "; matched source sites: "+matchedSites+
@@ -26,6 +51,29 @@ public final class HardwareCsbarUnifiedReview {
                 "; complete bounded CFG evidence: "+cfgSourceComplete+
                 ". All candidates are read-only until manual Review/Apply; "+
                 "MM latch and actual chip-select assertion UNKNOWN.";
+        }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Review review))return false;
+            return matchedSites==review.matchedSites &&
+                uncertainSites==review.uncertainSites &&
+                unresolvedAliasWrites==review.unresolvedAliasWrites &&
+                deviceSelected==review.deviceSelected &&
+                cfgSourceComplete==review.cfgSourceComplete &&
+                candidates.equals(review.candidates);
+        }
+        @Override public int hashCode() {
+            return java.util.Objects.hash(candidates,matchedSites,uncertainSites,
+                unresolvedAliasWrites,deviceSelected,cfgSourceComplete);
+        }
+        @Override public String toString() {
+            return "Review[candidates="+candidates+
+                ", matchedSites="+matchedSites+
+                ", uncertainSites="+uncertainSites+
+                ", unresolvedAliasWrites="+unresolvedAliasWrites+
+                ", deviceSelected="+deviceSelected+
+                ", cfgSourceComplete="+cfgSourceComplete+"]";
         }
     }
 
