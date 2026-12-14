@@ -248,3 +248,35 @@ mass-miss case, and a negative mass-miss+compile case, while retaining all
 existing mixed-failure controls. This change reduces CI request bursts only; it does not
 weaken exact Ghidra 12.1.4 archive pinning, Java25 build requirements or any
 product acceptance gate.
+
+### 2026-12-14 — resilient pinned Ghidra fetch batch 2
+
+The shared SHA-pinned Ghidra 12.1.4 fetch boundary now covers eight additional
+formal/current extension-build workflows that still carried inline URL/PIN/
+unzip logic after batch 1:
+
+- GA-15/18 real ReAct JSON-RPC/CLI E2E
+- GA-09 CodeBrowser Listing GUI
+- GA-15/18 React cancel/switch E2E
+- GA-18 review-copy GUI
+- isolated GUI regression
+- GA-13 receipt fail-closed
+- plugin package registration
+- GA-12 isolated project copy
+
+Each workflow now calls `tools/ci/fetch-pinned-ghidra-12.1.4.sh` exactly once
+before the shared network/build retry helpers, has no retained inline release
+URL, SHA pin, unzip or installation-root publication, and is triggered by
+changes to the shared fetch helper. The GA-12 workflow still emits its
+`ghidra.sha256` artifact by hashing the helper-produced, already verified
+`$RUNNER_TEMP/ghidra.zip`.
+
+`ga17-pinned-workflow-batch-selftest.py` now treats all eight workflows as
+migrated and therefore requires the helper call/order, helper path trigger,
+absence of inline release identity logic, Java 25, bounded dependency retry
+and all pre-existing genuine-Ghidra status/negative-control requirements.
+
+This migration only centralizes transport and checksum enforcement. It does
+not relax the reviewed Ghidra SHA-256 pin, change extension build semantics,
+weaken GUI/Agentic/receipt assertions, or alter any firmware/hardware
+evidence or Review/Apply authority.
