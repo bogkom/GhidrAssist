@@ -29,11 +29,68 @@ public final class HardwareCsbarReviewGate {
                 throw new IllegalArgumentException("Invalid CSBAR source");
         }
     }
-    public record Candidate(String register,int word,String origin,
-                            int independentSiteCount) {}
-    public record Result(List<Candidate> candidates,int excludedWrongWindow,
-                         int conflictedRegisters,int unknownWriteRegisters) {
-        public Result {candidates=List.copyOf(candidates);}
+    public static final class Candidate {
+        private final String register;
+        private final int word;
+        private final String origin;
+        private final int independentSiteCount;
+
+        private Candidate(String register,int word,String origin,
+                int independentSiteCount) {
+            if(register==null || expectedAddress(register)==null ||
+                    word<0 || word>0xffff || origin==null ||
+                    independentSiteCount<1)
+                throw new IllegalArgumentException("Invalid CSBAR candidate");
+            this.register=register;
+            this.word=word;
+            this.origin=origin;
+            this.independentSiteCount=independentSiteCount;
+        }
+        public String register(){ return register; }
+        public int word(){ return word; }
+        public String origin(){ return origin; }
+        public int independentSiteCount(){ return independentSiteCount; }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Candidate candidate))return false;
+            return word==candidate.word &&
+                independentSiteCount==candidate.independentSiteCount &&
+                register.equals(candidate.register) &&
+                origin.equals(candidate.origin);
+        }
+        @Override public int hashCode() {
+            return java.util.Objects.hash(register,word,origin,independentSiteCount);
+        }
+        @Override public String toString() {
+            return "Candidate[register="+register+", word="+word+
+                ", origin="+origin+", independentSiteCount="+
+                independentSiteCount+"]";
+        }
+    }
+
+    public static final class Result {
+        private final List<Candidate> candidates;
+        private final int excludedWrongWindow;
+        private final int conflictedRegisters;
+        private final int unknownWriteRegisters;
+
+        private Result(List<Candidate> candidates,int excludedWrongWindow,
+                int conflictedRegisters,int unknownWriteRegisters) {
+            if(candidates==null || candidates.stream().anyMatch(java.util.Objects::isNull) ||
+                    excludedWrongWindow<0 || conflictedRegisters<0 ||
+                    unknownWriteRegisters<0)
+                throw new IllegalArgumentException("Invalid CSBAR review result");
+            this.candidates=List.copyOf(candidates);
+            this.excludedWrongWindow=excludedWrongWindow;
+            this.conflictedRegisters=conflictedRegisters;
+            this.unknownWriteRegisters=unknownWriteRegisters;
+        }
+        public List<Candidate> candidates(){ return candidates; }
+        public int excludedWrongWindow(){ return excludedWrongWindow; }
+        public int conflictedRegisters(){ return conflictedRegisters; }
+        public int unknownWriteRegisters(){ return unknownWriteRegisters; }
+
         public String explanation(){
             return "Review/Apply CSBAR candidates="+candidates.size()+
                 "; rejected non-MM1/non-CSBAR references="+excludedWrongWindow+
@@ -41,6 +98,25 @@ public final class HardwareCsbarReviewGate {
                 "; missing full-word values="+unknownWriteRegisters+
                 "; all candidates require manual review and do NOT establish "+
                 "active MM map or external chip selection";
+        }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Result result))return false;
+            return excludedWrongWindow==result.excludedWrongWindow &&
+                conflictedRegisters==result.conflictedRegisters &&
+                unknownWriteRegisters==result.unknownWriteRegisters &&
+                candidates.equals(result.candidates);
+        }
+        @Override public int hashCode() {
+            return java.util.Objects.hash(candidates,excludedWrongWindow,
+                conflictedRegisters,unknownWriteRegisters);
+        }
+        @Override public String toString() {
+            return "Result[candidates="+candidates+
+                ", excludedWrongWindow="+excludedWrongWindow+
+                ", conflictedRegisters="+conflictedRegisters+
+                ", unknownWriteRegisters="+unknownWriteRegisters+"]";
         }
     }
     private static Long expectedAddress(String name){
