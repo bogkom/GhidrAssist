@@ -3,6 +3,7 @@ name: GA-01/11 real Ghidra RESET interior entry refusal
 on:
   pull_request:
     paths:
+      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
       - 'docs/ga01-formal-acceptance.md'
       - 'src/main/java/ghidrassist/hardware/HardwareResetFlow.java'
       - 'src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java'
@@ -13,6 +14,7 @@ on:
       - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
   push:
     paths:
+      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
       - 'src/main/java/ghidrassist/hardware/HardwareResetFlow.java'
       - 'src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java'
       - 'src/test/java/ghidrassist/hardware/HardwareResetFlowSelfTest.java'
