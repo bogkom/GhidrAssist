@@ -8254,3 +8254,36 @@ receipts or accepted static consensus without the canonical analysis paths.
 Raw source DTOs remain untrusted. No result proves firmware execution, first
 accepted SIMCR/MM write, active VBR/ISR, physical chip-select wiring, MCU
 identity or Review/Apply authority.
+
+## POST-ACCEPTANCE CHECKPOINT — GA-05/06 sealed profile-audit summary (2026-12-14)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint hardens in-process
+construction integrity for profile source-coverage audit results; it does not
+promote metadata coverage into documentation, MCU or hardware authentication.
+
+- [PR #651](https://github.com/bogkom/GhidrAssist/pull/651), exact final HEAD
+  `0d2e3f93a379a24d729e1de9429d86a56105d85b`, **25/25 pull-request
+  workflows SUCCESS**, squash-merged as
+  `b02db87fd813abedcc83cab389cb1d5bc64b7f07`. Raw
+  `HardwareProfileAudit.RegisterSpec` remains public for bounded synthetic
+  audits and `Issue` remains a structural finding DTO. Derived `Summary` now
+  has a private constructor and is issued by production only through
+  `inspect(...)`, preserving coverage-total consistency, immutable issue
+  inventory, `collisionFree()`, Markdown caveats, accessors and record-style
+  equality/hash/toString behavior.
+
+  The dedicated Java21 `Hardware profile source coverage audit` passed with
+  reflection guards for the private constructor and retained negative tests
+  for contradictory coverage totals / malformed issue inventories. The
+  complete Java25/Ghidra 12.1.4 extension build and broad real-Ghidra matrix
+  also passed. Three initial broad workflow failures were infrastructure-only
+  before product compilation: one GitHub-hosted Ghidra ZIP download reset and
+  two bounded repository-wide Maven dependency misses. Only those failed
+  workflow runs were selectively rerun on the unchanged exact HEAD; all three
+  then passed buildExtension, their actual isolated Ghidra tests and packaging.
+
+**Scope/limits:** sealing `Summary` prevents external in-process code from
+minting ready-made profile coverage/collision receipts with arbitrary totals
+or issue inventories. `Summary` remains metadata-only evidence: it does not
+independently validate PDF bytes, publisher/edition claims, MCU identity,
+runtime memory mapping, register state or physical hardware.
