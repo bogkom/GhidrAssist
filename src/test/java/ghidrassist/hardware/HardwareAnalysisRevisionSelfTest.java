@@ -28,9 +28,11 @@ public final class HardwareAnalysisRevisionSelfTest {
         check(!original.same(null),"missing checkpoint is invalid");
 
         var binding=original.binding();
-        check(binding.same(HardwareAnalysisRevision.capture(prog,42,
+        check(binding.same(original),
+            "non-owning evidence binding accepts only the exact Analyze token");
+        check(!binding.same(HardwareAnalysisRevision.capture(prog,42,
             "68000:BE:32:CPU32","original-sha",true)),
-            "non-owning evidence binding accepts equivalent exact revision");
+            "non-owning evidence binding rejects reconstructed equivalent token");
         check(!binding.same(HardwareAnalysisRevision.capture(clone,42,
             "68000:BE:32:CPU32","original-sha",true)),
             "non-owning evidence binding rejects another Program identity");
