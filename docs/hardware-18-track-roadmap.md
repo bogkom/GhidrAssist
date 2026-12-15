@@ -8643,3 +8643,99 @@ fail-closed path/layout checks and only publishes `GHIDRA_INSTALL_DIR` after
 verification/extraction. This does not guarantee external service
 availability, weaken Gradle/dependency failure semantics, prove firmware
 execution or physical hardware state, or grant Review/Apply authority.
+
+
+## POST-ACCEPTANCE CHECKPOINT — GA-17 shared exact-head build topology and archive cache (2026-12-15)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint records the completed
+post-acceptance CI consolidation from PR #671 through PR #679. It changes
+build transport, routing and cache ownership only; it does not widen product,
+firmware, hardware, GUI or Review/Apply claims.
+
+- [PR #671](https://github.com/bogkom/GhidrAssist/pull/671), exact final HEAD
+  `a0d7a238c2270dc5a31dda5e90c50bad2efdf856`, **35/35 shared jobs
+  SUCCESS**, squash-merged as
+  `ad55765c96b2ac4f9cb4e08fca3cc6fb6457e4ce`. Four GA-12 restart/
+  persistence suites plus the broad Hardware integration workflow became
+  reusable consumers of one exact-head Java25/Ghidra 12.1.4 extension ZIP.
+  The shared caller owns pull-request concurrency; direct/manual fallbacks
+  remain local and isolated.
+
+- [PR #673](https://github.com/bogkom/GhidrAssist/pull/673), HEAD
+  `a0b65422ae6dc7378e6515085c54f0974db93f0a`, **38/38 SUCCESS**,
+  merged as `5d0f39253b5963adba08db4e97b164527b8b8c17`. The shared artifact
+  was extended to the ReAct cancel/switch CodeBrowser E2E, ReAct
+  JSON-RPC/CLI E2E and GA-12/15 read-only Program Agentic bridge without
+  changing cancellation, Program-identity, checkpoint or evidence-completeness
+  assertions.
+
+- [PR #674](https://github.com/bogkom/GhidrAssist/pull/674), HEAD
+  `2a201005adfd8a4d866a02f4fac63ddc8e283949`, **30/30 SUCCESS**,
+  merged as `aefb490af0118c4affa6d09ecd71fe22780e3f73`. GA-01 RESET
+  exact-entry/interior refusal and GA-12 isolated project reopen now use the
+  same SHA-256-attested PR artifact while preserving standalone push/manual
+  builds and the corruption/tamper/persistence gates.
+
+- [PR #675](https://github.com/bogkom/GhidrAssist/pull/675), HEAD
+  `9536a87d0c1525e8ed55c4c2647728bdbe7e1b1b`, **44/44 SUCCESS**,
+  merged as `3f42fe07b3a5ac4eff3a77b0437d682aaca0657c`. Vector/RESET
+  correlation reuses the shared ZIP while retaining installed-member
+  attestation, runtime decoder CodeSource provenance and master/manual local
+  fallback.
+
+- [PR #676](https://github.com/bogkom/GhidrAssist/pull/676), HEAD
+  `4bf3011be2656ff8d198e9e8f6537df1cabffea8`, **48/48 SUCCESS**,
+  merged as `99dab21501dc2827c37a59425892223aee012147`. GA-09
+  CodeBrowser Listing, isolated Swing GUI policy and GA-18 Review Copy suites
+  became shared-artifact consumers; Xvfb/Swing assertions, GUI-06 BLOCKED
+  semantics and Review/Apply/Undo boundaries remain unchanged.
+
+- [PR #677](https://github.com/bogkom/GhidrAssist/pull/677), HEAD
+  `abad3754c2e6e79df5d1878418d11c67c589cda1`, **52/52 SUCCESS**,
+  merged as `1d1065ed3ab4c139aa39590eaa05aab6b37e2d4c`. GA-13 receipt
+  packaging and PluginPackage registration/discovery reuse the shared
+  artifact. Release-candidate PR validation is a native read-only shared job;
+  actual `publish-ghidra-release.yml` stays manual-only on master with
+  `contents: write`, immutable version/tag checks and `gh release create`
+  outside the reusable workflow graph.
+
+- [PR #678](https://github.com/bogkom/GhidrAssist/pull/678), HEAD
+  `8549390a119f908876c07757b19b37f6abff4a90`, **52/52 SUCCESS**,
+  merged as `d901b56f8915bdefaab92328c68a8f076700ea00`. The dynamic
+  GA-17 contract now fails closed repository-wide unless
+  `shared-ghidra-headless.yml` is the only extension-build workflow with a
+  pull-request trigger; every other extension-build workflow must be a
+  reusable exact-artifact consumer, except the dispatch-only manual release
+  workflow.
+
+- [PR #679](https://github.com/bogkom/GhidrAssist/pull/679), exact final HEAD
+  `cf22af451e7dac3daad7f3fe355f23c2bfe80f8b`, source contract
+  **SUCCESS** and shared run #30 **52/52 SUCCESS** after one selective rerun
+  on the unchanged HEAD, squash-merged as
+  `af34e2498876f780511dfd557a0b384f9c9be844`. All reusable
+  extension-build consumers now restore the repository-owned official Ghidra
+  archive cache before the pinned fetch helper. The shared build is the sole
+  cache producer; consumers are restore-only, still re-verify the fixed
+  archive SHA-256 and retain the bounded official-network fallback. The first
+  run attempt was 51/52 because a GitHub runner received HTTP 403 from
+  `packages.microsoft.com` during X11 package setup, before product
+  execution. Only that failed ReAct JSON-RPC/CLI job was rerun; attempt 2
+  passed X11 setup, cache restore, pinned fetch, shared ZIP digest
+  verification, actual CodeBrowser/ReAct E2E and offline checkpoint
+  persistence.
+
+After #679 merged, all three automatically triggered standalone master lanes
+also passed on merge SHA `af34e2498876f780511dfd557a0b384f9c9be844`:
+Hardware integration run #2325 **SUCCESS**, vector/RESET run #396 **2/2
+SUCCESS**, and RESET-interior run #461 **2/2 SUCCESS**. Their shared-artifact
+download/verification steps were skipped and their local Java25
+`buildExtension` fallbacks executed, confirming that PR deduplication did not
+remove independent push-mode build evidence.
+
+**Scope/limits:** the shared ZIP and archive cache reduce duplicate builds,
+downloads and Maven/GitHub transport pressure. They do not relax SHA-256
+verification, exact-head binding, Java/Ghidra pins, isolated Program/project
+boundaries, fail-closed hardware evidence semantics, GUI/Supervisor acceptance
+distinctions or Review/Apply/Undo authorization. Cache presence is transport
+evidence only and does not prove firmware execution, MCU identity, active
+SIMCR/MM/VBR/ISR or physical hardware state.
