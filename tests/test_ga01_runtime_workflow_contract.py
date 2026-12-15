@@ -6,6 +6,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github/workflows/hardware-vector-reset-correlation.yml"
 FETCH_HELPER = ROOT / "tools/ci/fetch-pinned-ghidra-12.1.4.sh"
+SHARED = ROOT / ".github/workflows/shared-ghidra-headless.yml"
 
 class WorkflowContract(unittest.TestCase):
     def test_inline_python_is_syntactically_complete(self):
@@ -30,12 +31,18 @@ class WorkflowContract(unittest.TestCase):
     def test_pinned_release_and_dependency_retry_are_fail_closed(self):
         workflow = WORKFLOW.read_text()
         helper = FETCH_HELPER.read_text()
+        shared = SHARED.read_text()
 
         fetch = "bash tools/ci/fetch-pinned-ghidra-12.1.4.sh"
         network = 'bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"'
         retry = 'bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"'
         self.assertEqual(workflow.count(fetch), 1)
-        self.assertEqual(workflow.count("'tools/ci/fetch-pinned-ghidra-12.1.4.sh'"), 2)
+        self.assertEqual(workflow.count("'tools/ci/fetch-pinned-ghidra-12.1.4.sh'"), 1)
+        self.assertIn("  workflow_call:", workflow)
+        self.assertIn("  push:", workflow)
+        self.assertNotIn("  pull_request:", workflow)
+        self.assertIn("'hardware-vector-reset-correlation': [", shared)
+        self.assertIn("uses: ./.github/workflows/hardware-vector-reset-correlation.yml", shared)
         self.assertNotIn("ghidra_12.1.4_PUBLIC_20260921.zip", workflow)
         self.assertNotIn("ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db", workflow)
 
@@ -52,7 +59,9 @@ class WorkflowContract(unittest.TestCase):
         self.assertLess(workflow.index(fetch), workflow.index(network))
         self.assertLess(workflow.index(network), workflow.index(retry))
         self.assertNotIn('"$GHIDRA_INSTALL_DIR/support/gradle/gradlew" --no-daemon buildExtension', workflow)
-        self.assertEqual(workflow.count("'tools/ci/ghidra-gradle-build-extension-retry.sh'"), 2)
+        self.assertEqual(workflow.count("'tools/ci/ghidra-gradle-build-extension-retry.sh'"), 1)
+        self.assertIn("actions/download-artifact@v4", workflow)
+        self.assertIn('[[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]', workflow)
 
     def test_runtime_witness_parses_ghidra_log_padding_without_accepting_duplicates(self):
         workflow = WORKFLOW.read_text()

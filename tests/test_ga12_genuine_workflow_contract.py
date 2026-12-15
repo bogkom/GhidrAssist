@@ -18,11 +18,19 @@ class GenuineWorkflowContract(unittest.TestCase):
 
     def test_pinned_ghidra_distribution_and_bounded_dependency_recovery(self):
         workflow = (ROOT / ".github/workflows/ga12-isolated-project-copy.yml").read_text()
+        shared = (ROOT / ".github/workflows/shared-ghidra-headless.yml").read_text()
         fetch = "bash tools/ci/fetch-pinned-ghidra-12.1.4.sh"
         network = 'bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"'
         retry = 'bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"'
         self.assertEqual(workflow.count(fetch), 1)
-        self.assertIn("- 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'", workflow)
+        self.assertIn("- 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'", shared)
+        self.assertIn("'ga12-isolated-project-copy': [", shared)
+        self.assertIn("uses: ./.github/workflows/ga12-isolated-project-copy.yml", shared)
+        self.assertIn("  workflow_call:", workflow)
+        self.assertIn("  push:", workflow)
+        self.assertNotIn("  pull_request:", workflow)
+        self.assertIn("actions/download-artifact@v4", workflow)
+        self.assertIn('[[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]', workflow)
         self.assertIn(network, workflow)
         self.assertIn(retry, workflow)
         self.assertLess(workflow.index(fetch), workflow.index(network))
@@ -31,7 +39,7 @@ class GenuineWorkflowContract(unittest.TestCase):
         self.assertNotIn("ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db", workflow)
         self.assertNotIn('GHIDRA_DIR="$RUNNER_TEMP/ghidra/ghidra_12.1.4_PUBLIC"', workflow)
         self.assertNotIn('"$GHIDRA_INSTALL_DIR/support/gradle/gradlew" --no-daemon buildExtension', workflow)
-        self.assertEqual(workflow.count("'tools/ci/ghidra-gradle-build-extension-retry.sh'"), 1)
+        self.assertEqual(workflow.count("'tools/ci/ghidra-gradle-build-extension-retry.sh'"), 0)
 
     def test_persisted_database_annotation_is_seeded_then_verified(self):
         script = (ROOT / "scripts/ga12-genuine-reopen-smoke.sh").read_text()

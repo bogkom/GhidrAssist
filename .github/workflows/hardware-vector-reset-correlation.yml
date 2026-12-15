@@ -1,6 +1,14 @@
 name: GA-01/02/03/11 static vector/RESET correlation regressions
 
 on:
+  workflow_call:
+    inputs:
+      artifact:
+        required: true
+        type: string
+      digest:
+        required: true
+        type: string
   push:
     branches: [master]
     paths:
@@ -31,41 +39,8 @@ on:
       - '.github/workflows/hardware-vector-reset-correlation.yml'
       - 'tools/ci/ghidra-gradle-ci-network.sh'
       - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
-  pull_request:
-    paths:
-      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
-      - 'docs/ga01-formal-acceptance.md'
-      - 'docs/ga11-formal-acceptance.md'
-      - 'src/main/java/ghidrassist/hardware/HardwareVectorResetCorrelation.java'
-      - 'src/main/java/ghidrassist/hardware/HardwareResetHandlerWitness.java'
-      - 'src/main/java/ghidrassist/hardware/HardwareResetEffectSites.java'
-      - 'src/main/java/ghidrassist/hardware/HardwareDecodedEffectSites.java'
-      - 'src/main/java/ghidrassist/hardware/HardwareGhidraEffectSiteDecoder.java'
-      - 'src/main/java/ghidrassist/hardware/HardwareMovecDirectionEvidence.java'
-      - 'src/main/java/ghidrassist/hardware/HardwareResetFlow.java'
-      - 'src/main/java/ghidrassist/hardware/HardwareCallEffects.java'
-      - 'src/test/java/ghidrassist/hardware/HardwareVectorResetCorrelationSelfTest.java'
-      - 'src/test/java/ghidrassist/hardware/HardwareResetHandlerWitnessSelfTest.java'
-      - 'src/test/java/ghidrassist/hardware/HardwareResetEffectSitesSelfTest.java'
-      - 'src/test/java/ghidrassist/hardware/HardwareDecodedEffectSitesSelfTest.java'
-      - 'src/test/java/ghidrassist/hardware/HardwareMovecDirectionEvidenceSelfTest.java'
-      - 'src/test/java/ghidrassist/hardware/HardwareCallEffectsSelfTest.java'
-      - 'ghidra_scripts/GA18PrepareDecodedEffectSites.java'
-      - 'ghidra_scripts/GA18VerifyDecodedEffectSites.java'
-      - 'docs/ga01-decoded-sites-cpu32-fixture.md'
-      - 'scripts/create-ga01-cpu32-decoder-fixture.py'
-      - 'scripts/run-ga01-cpu32-headless.py'
-      - 'scripts/verify-ga12-cpu32-checkpoint.py'
-      - 'tests/test_ga12_cpu32_checkpoint_verifier.py'
-      - 'tests/test_ga01_cpu32_headless_runner.py'
-      - 'tests/test_ga01_runtime_workflow_contract.py'
-      - '.github/workflows/hardware-vector-reset-correlation.yml'
-      - 'tools/ci/ghidra-gradle-ci-network.sh'
-      - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
+  workflow_dispatch:
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   static-correlation:
     runs-on: ubuntu-latest
@@ -155,21 +130,46 @@ jobs:
           set -euo pipefail
           bash tools/ci/fetch-pinned-ghidra-12.1.4.sh
           sha256sum "$RUNNER_TEMP/ghidra.zip" | tee "$RUNNER_TEMP/ghidra-release.sha256"
-      - name: Build and install extension from exact checkout
+      - uses: actions/download-artifact@v4
+        if: inputs.artifact != ''
+        with:
+          name: ${{ inputs.artifact }}
+          path: dist
+      - name: Verify shared extension before vector/RESET correlation
+        if: inputs.artifact != ''
+        env:
+          EXPECTED: ${{ inputs.digest }}
         shell: bash
         run: |
           set -euo pipefail
-          # Only SHA-verified isolated official Ghidra and unchanged buildExtension.
+          shopt -s nullglob
+          packages=(dist/ghidra_12.1.4_PUBLIC_*_GhidrAssist.zip)
+          test "${#packages[@]}" -eq 1
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          test "$(sha256sum "${packages[0]}" | cut -d' ' -f1)" = "$EXPECTED"
+          unzip -tq "${packages[0]}"
+          echo "EXTENSION_ZIP=$PWD/${packages[0]}" >> "$GITHUB_ENV"
+      - name: Build extension from exact checkout for standalone/push execution
+        if: inputs.artifact == ''
+        shell: bash
+        run: |
+          set -euo pipefail
           bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"
           bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"
           mapfile -t zips < <(find dist -maxdepth 1 -name '*.zip' -type f)
           test "${#zips[@]}" -eq 1
-          sha256sum "${zips[0]}" | tee "$RUNNER_TEMP/extension.sha256"
+          echo "EXTENSION_ZIP=$PWD/${zips[0]}" >> "$GITHUB_ENV"
+      - name: Install exact extension and prove installed-byte provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "$EXTENSION_ZIP"
+          sha256sum "$EXTENSION_ZIP" | tee "$RUNNER_TEMP/extension.sha256"
           mkdir -p "$GHIDRA_INSTALL_DIR/Ghidra/Extensions/Ghidra"
-          unzip -q "${zips[0]}" -d "$GHIDRA_INSTALL_DIR/Ghidra/Extensions/Ghidra"
+          unzip -q "$EXTENSION_ZIP" -d "$GHIDRA_INSTALL_DIR/Ghidra/Extensions/Ghidra"
           # Bind the installed extension bytes to the exact built ZIP. Merely
           # running buildExtension does not prove what the headless process loads.
-          EXTENSION_ZIP="${zips[0]}" python3 - <<'PY'
+          EXTENSION_ZIP="$EXTENSION_ZIP" python3 - <<'PY'
           import hashlib, os, pathlib, zipfile
           archive = pathlib.Path(os.environ['EXTENSION_ZIP'])
           target = pathlib.Path(os.environ['GHIDRA_INSTALL_DIR']) / 'Ghidra/Extensions/Ghidra'

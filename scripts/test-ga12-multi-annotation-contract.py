@@ -81,8 +81,11 @@ assert smoke.index("cycle_run apply") < smoke.index("cycle_run verify-applied") 
 # The CI acceptance must actually execute this contract and require each genuine
 # negative-path witness, not merely the final positive reopen marker.
 workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ga12-isolated-project-copy.yml").read_text()
+shared = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "shared-ghidra-headless.yml").read_text()
 assert "python3 scripts/test-ga12-multi-annotation-contract.py" in workflow
-assert "'scripts/test-ga12-multi-annotation-contract.py'" in workflow
+assert "'scripts/test-ga12-multi-annotation-contract.py'" in shared
+assert "'ga12-isolated-project-copy': [" in shared
+assert "uses: ./.github/workflows/ga12-isolated-project-copy.yml" in shared
 for marker in (
     "GA12_UNAUTHORIZED_RESTORE_REJECTED",
     "GA12_REJECTED_RESEED_NONMUTATION_PASS",
@@ -105,7 +108,8 @@ assert workflow.count("      - name: Build full GhidrAssist extension with Java 
 assert workflow.count("      - name: Genuine synthetic CPU32 import snapshot corruption rejection restore and reopen") == 1
 assert workflow.count("      - name: Upload synthetic Ghidra execution evidence") == 1
 assert workflow.count("bash scripts/ga12-genuine-reopen-smoke.sh | tee") == 1
-assert workflow.count("ga12-extension.sha256") == 2
+assert workflow.count('tee "$RUNNER_TEMP/ga12-extension.sha256"') == 2
+assert workflow.count("${{ runner.temp }}/ga12-extension.sha256") == 1
 assert 'echo GA12_FULL_JAVA25_EXTENSION_BUILD_PASS' in workflow
 assert 'unzip -Z1 "${zips[0]}" | grep -Eq' in workflow
 assert "grep -Eq" in workflow

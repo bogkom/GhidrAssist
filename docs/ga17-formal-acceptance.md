@@ -446,3 +446,30 @@ individual Xvfb/CodeBrowser, JSON-RPC/CLI, cancellation, delayed-callback,
 Program-identity and source-completeness assertions remain isolated and
 unchanged; no model/OAuth use, firmware execution claim or Review/Apply
 authority is introduced.
+
+
+### 2026-12-15 — shared exact-head build batch 6: RESET/vector and isolated-reopen consumers
+
+Three priority GA-01/11/12 workflows now reuse the pull-request exact-head
+extension artifact while preserving independent push evidence: GA-01 RESET
+interior-entry refusal, static vector/RESET correlation with genuine CPU32
+execution, and GA-12 isolated project snapshot/reopen.
+
+The called workflows retain their existing push branches/path filters and gain
+manual fallback where absent. Push/manual execution still performs the pinned
+Ghidra 12.1.4 PUBLIC Java25 bounded local build. Pull requests are owned by the
+shared caller, which carries each former PR path surface and passes one
+SHA-256-attested ZIP. Java21 source jobs remain inside their original workflows.
+
+The vector/RESET lane keeps its stronger provenance boundary: after verifying
+the caller digest, it installs that exact ZIP into the isolated Ghidra tree and
+compares every installed member byte-for-byte against the archive before the
+CPU32 headless witness runs. GA-12 keeps JAR-content validation and records the
+extension SHA-256 on both shared-artifact and standalone-build paths. Existing
+workflow source contracts now verify shared PR routing instead of incorrectly
+requiring duplicate pull-request triggers in the called workflows.
+
+This is CI build deduplication only. It does not weaken RESET exact-entry
+policy, vector/ISR/MMIO evidence, project snapshot authorization, corruption
+rejection, Review/Apply safety or the distinction between synthetic Ghidra
+execution evidence and physical firmware/runtime behavior.

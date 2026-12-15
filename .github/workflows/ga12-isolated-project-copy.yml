@@ -1,26 +1,20 @@
 name: GA12 isolated project copy source tests
 on:
+  workflow_call:
+    inputs:
+      artifact:
+        required: true
+        type: string
+      digest:
+        required: true
+        type: string
   push:
     branches:
       - 'work/ga12-isolated-project-snapshot-*'
       - 'work/ga12-persisted-analysis-witness-*'
       - 'work/ga12-label-tamper-calibration-*'
-  pull_request:
-    paths:
-      - 'scripts/ga12-isolated-project-copy.py'
-      - 'tests/test_ga12_isolated_project_copy.py'
-      - 'tests/test_ga12_genuine_workflow_contract.py'
-      - '.github/workflows/ga12-isolated-project-copy.yml'
-      - 'tools/ci/ghidra-gradle-ci-network.sh'
-      - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
-      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
-      - 'scripts/ga12-genuine-reopen-smoke.sh'
-      - 'ghidra_scripts/GA12VerifyRestoredProgram.java'
-      - 'ghidra_scripts/GA12AuthorizedAnnotationCycle.java'
-      - 'scripts/test-ga12-multi-annotation-contract.py'
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  workflow_dispatch:
+
 jobs:
   source-regressions:
     runs-on: ubuntu-latest
@@ -63,7 +57,30 @@ jobs:
       - name: Fetch SHA-verified Ghidra 12.1.4 PUBLIC
         shell: bash
         run: bash tools/ci/fetch-pinned-ghidra-12.1.4.sh
+      - uses: actions/download-artifact@v4
+        if: inputs.artifact != ''
+        with:
+          name: ${{ inputs.artifact }}
+          path: dist
+      - name: Verify shared extension before GA-12 isolated reopen
+        if: inputs.artifact != ''
+        env:
+          EXPECTED: ${{ inputs.digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(dist/ghidra_12.1.4_PUBLIC_*_GhidrAssist.zip)
+          test "${#packages[@]}" -eq 1
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          test "$(sha256sum "${packages[0]}" | cut -d' ' -f1)" = "$EXPECTED"
+          unzip -tq "${packages[0]}"
+          unzip -Z1 "${packages[0]}" | grep -Eq '\\.jar$'
+          sha256sum "${packages[0]}" | tee "$RUNNER_TEMP/ga12-extension.sha256"
+          echo GA12_FULL_JAVA25_EXTENSION_BUILD_PASS
+          echo "EXTENSION=$PWD/${packages[0]}" >> "$GITHUB_ENV"
       - name: Build full GhidrAssist extension with Java 25
+        if: inputs.artifact == ''
         shell: bash
         run: |
           set -euo pipefail
