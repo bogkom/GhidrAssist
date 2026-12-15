@@ -93,6 +93,7 @@ jobs:
           from pathlib import Path
           factory=Path("src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFactory.java").read_text()
           inventory=Path("src/main/java/ghidrassist/hardware/HardwareInventoryService.java").read_text()
+          revision=Path("src/main/java/ghidrassist/hardware/HardwareAnalysisRevision.java").read_text()
           flow=Path("src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java").read_text()
           comparator=Path("src/main/java/ghidrassist/hardware/HardwareFirmwareComparison.java").read_text()
           startup_merge=Path("src/main/java/ghidrassist/hardware/HardwareStartupEvidenceMerge.java").read_text()
@@ -132,6 +133,14 @@ jobs:
           ]:
               assert token in inventory, token
           assert inventory.count("revision.matches(program,program.getModificationNumber()") >= 2
+          for token in [
+              "WeakReference<HardwareAnalysisRevision> revision",
+              "this.revision=new WeakReference<>(revision)",
+              "revision.get()==candidate",
+          ]:
+              assert token in revision, token
+          assert "WeakReference<Object> identity" not in revision
+          assert "candidate.matches(program,modificationNumber" not in revision
           assert "configurationEvidenceCsv" not in factory
           assert "sourceWidthMatchesCanonicalRegister" in comparator
           assert "(function&1)!=0 || (pc&1)!=0" in cs_source
