@@ -128,8 +128,10 @@ jobs:
               "boolean sourceRevisionSame(HardwareAnalysisRevision candidate)",
               "return analysisRevision.same(candidate)",
               "return new Report(revision,",
+              "mixed-revision inventory escape",
           ]:
               assert token in inventory, token
+          assert inventory.count("revision.matches(program,program.getModificationNumber()") >= 2
           assert "configurationEvidenceCsv" not in factory
           assert "sourceWidthMatchesCanonicalRegister" in comparator
           assert "(function&1)!=0 || (pc&1)!=0" in cs_source
