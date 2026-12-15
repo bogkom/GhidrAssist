@@ -92,6 +92,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           factory=Path("src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFactory.java").read_text()
+          inventory=Path("src/main/java/ghidrassist/hardware/HardwareInventoryService.java").read_text()
           flow=Path("src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java").read_text()
           comparator=Path("src/main/java/ghidrassist/hardware/HardwareFirmwareComparison.java").read_text()
           startup_merge=Path("src/main/java/ghidrassist/hardware/HardwareStartupEvidenceMerge.java").read_text()
@@ -116,6 +117,19 @@ jobs:
           ]
           for token in required_factory:
               assert token in factory, token
+          for token in [
+              "report.sourceRevisionSame(revision)",
+              "Inventory report does not match requested analysis revision",
+          ]:
+              assert token in factory, token
+          for token in [
+              "private final HardwareAnalysisRevision analysisRevision",
+              "this.analysisRevision=analysisRevision",
+              "boolean sourceRevisionSame(HardwareAnalysisRevision candidate)",
+              "return analysisRevision.same(candidate)",
+              "return new Report(revision,",
+          ]:
+              assert token in inventory, token
           assert "configurationEvidenceCsv" not in factory
           assert "sourceWidthMatchesCanonicalRegister" in comparator
           assert "(function&1)!=0 || (pc&1)!=0" in cs_source
