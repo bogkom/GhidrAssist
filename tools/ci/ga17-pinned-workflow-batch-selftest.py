@@ -249,9 +249,10 @@ class PinnedWorkflowContract(unittest.TestCase):
     def test_reusable_consumers_restore_shared_pinned_ghidra_archive(self):
         found=extension_build_workflows()
         shared=found[SHARED]
-        self.assertEqual(shared.count(ARCHIVE_CACHE_PATH), 1)
-        self.assertEqual(shared.count(ARCHIVE_CACHE_KEY), 1)
+        self.assertEqual(shared.count("actions/cache/restore@v4"), 1)
         self.assertEqual(shared.count("actions/cache/save@v4"), 1)
+        self.assertEqual(shared.count(ARCHIVE_CACHE_PATH), 2)
+        self.assertEqual(shared.count(ARCHIVE_CACHE_KEY), 2)
         self.assertLess(shared.index(ARCHIVE_CACHE_PATH), shared.index(FETCH))
 
         for name, body in found.items():
