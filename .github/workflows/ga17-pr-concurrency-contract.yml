@@ -37,7 +37,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -94,7 +94,7 @@ jobs:
           expression = "$" + "{{"
           expected_group = (
               "group: " + expression + " github.workflow }}-" +
-              expression + " github.event.pull_request.number || github.ref }}"
+              expression + " github.event.pull_request.number || github.run_id }}"
           )
           expected_cancel = (
               "cancel-in-progress: " + expression +
