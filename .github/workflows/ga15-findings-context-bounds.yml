@@ -8,11 +8,15 @@ on:
       - 'src/main/java/ghidrassist/agent/react/BoundedAgenticStream.java'
       - 'src/main/java/ghidrassist/agent/react/AgenticTextBounds.java'
       - 'src/main/java/ghidrassist/agent/react/AgenticReviewDraft.java'
+      - 'src/main/java/ghidrassist/agent/react/ReActResult.java'
       - 'src/main/java/ghidrassist/agent/react/ReActPrompts.java'
       - 'src/main/java/ghidrassist/agent/react/ReActOrchestrator.java'
       - 'src/test/java/ghidrassist/agent/react/BoundedAgenticStreamSelfTest.java'
       - 'src/test/java/ghidrassist/agent/react/FindingsCacheBudgetSelfTest.java'
       - 'src/test/java/ghidrassist/agent/react/AgenticTextBoundsSelfTest.java'
+      - 'src/test/java/ghidrassist/agent/react/ReActResultSelfTest.java'
+      - 'tests/compile_stubs/com/google/gson/Gson.java'
+      - 'tests/compile_stubs/com/google/gson/GsonBuilder.java'
       - '.github/workflows/ga15-findings-context-bounds.yml'
   push:
     paths:
@@ -20,11 +24,15 @@ on:
       - 'src/main/java/ghidrassist/agent/react/BoundedAgenticStream.java'
       - 'src/main/java/ghidrassist/agent/react/AgenticTextBounds.java'
       - 'src/main/java/ghidrassist/agent/react/AgenticReviewDraft.java'
+      - 'src/main/java/ghidrassist/agent/react/ReActResult.java'
       - 'src/main/java/ghidrassist/agent/react/ReActPrompts.java'
       - 'src/main/java/ghidrassist/agent/react/ReActOrchestrator.java'
       - 'src/test/java/ghidrassist/agent/react/BoundedAgenticStreamSelfTest.java'
       - 'src/test/java/ghidrassist/agent/react/FindingsCacheBudgetSelfTest.java'
       - 'src/test/java/ghidrassist/agent/react/AgenticTextBoundsSelfTest.java'
+      - 'src/test/java/ghidrassist/agent/react/ReActResultSelfTest.java'
+      - 'tests/compile_stubs/com/google/gson/Gson.java'
+      - 'tests/compile_stubs/com/google/gson/GsonBuilder.java'
       - '.github/workflows/ga15-findings-context-bounds.yml'
   workflow_dispatch:
 jobs:
@@ -47,13 +55,19 @@ jobs:
             src/main/java/ghidrassist/agent/react/FindingsCache.java \
             src/main/java/ghidrassist/agent/react/BoundedAgenticStream.java \
             src/main/java/ghidrassist/agent/react/AgenticTextBounds.java \
+            tests/compile_stubs/com/google/gson/Gson.java \
+            tests/compile_stubs/com/google/gson/GsonBuilder.java \
+            src/main/java/ghidrassist/agent/react/ReActResult.java \
             src/main/java/ghidrassist/agent/react/ReActPrompts.java \
             src/test/java/ghidrassist/agent/react/BoundedAgenticStreamSelfTest.java \
             src/test/java/ghidrassist/agent/react/FindingsCacheBudgetSelfTest.java \
-            src/test/java/ghidrassist/agent/react/AgenticTextBoundsSelfTest.java
+            src/test/java/ghidrassist/agent/react/AgenticTextBoundsSelfTest.java \
+            src/test/java/ghidrassist/agent/react/ReActResultSelfTest.java
       - name: Refuse malformed or truncated UTF-16 Agentic stream evidence
         run: java -cp "$RUNNER_TEMP/ga15" ghidrassist.agent.react.BoundedAgenticStreamSelfTest
       - name: Reject unbounded output, invalid views and stale numbering
         run: java -cp "$RUNNER_TEMP/ga15" ghidrassist.agent.react.FindingsCacheBudgetSelfTest
       - name: Preserve UTF-16 boundaries in Agentic prompts and review excerpts
         run: java -cp "$RUNNER_TEMP/ga15" ghidrassist.agent.react.AgenticTextBoundsSelfTest
+      - name: Require atomic terminal evidence snapshot in ReAct results
+        run: java -cp "$RUNNER_TEMP/ga15" ghidrassist.agent.react.ReActResultSelfTest

@@ -31,6 +31,7 @@ public class ReActResult {
     private final String answer;
     private final List<String> findings;
     private final List<String> iterationSummaries;
+    private final boolean sourceComplete;
 
     // Metrics
     private final int iterationCount;
@@ -46,6 +47,7 @@ public class ReActResult {
         this.answer = builder.answer;
         this.findings = new ArrayList<>(builder.findings);
         this.iterationSummaries = new ArrayList<>(builder.iterationSummaries);
+        this.sourceComplete = builder.sourceComplete;
         this.iterationCount = builder.iterationCount;
         this.toolCallCount = builder.toolCallCount;
         this.duration = builder.duration;
@@ -64,7 +66,14 @@ public class ReActResult {
         sb.append("**Status**: ").append(formatStatus()).append("\n");
         sb.append("**Iterations**: ").append(iterationCount).append("\n");
         sb.append("**Tool Calls**: ").append(toolCallCount).append("\n");
-        sb.append("**Duration**: ").append(formatDuration()).append("\n\n");
+        sb.append("**Duration**: ").append(formatDuration()).append("\n");
+        sb.append("**Evidence Source**: ")
+            .append(sourceComplete ? "COMPLETE" : "INCOMPLETE / NOT CERTIFIED")
+            .append("\n\n");
+        if (!sourceComplete) {
+            sb.append("> Evidence completeness was not certified by one atomic ")
+                .append("terminal findings snapshot. Treat this result as partial.\n\n");
+        }
 
         // Error message if applicable
         if (status == Status.ERROR && errorMessage != null) {
@@ -95,8 +104,8 @@ public class ReActResult {
      */
     public String toSummary() {
         return String.format(
-            "ReActResult[status=%s, iterations=%d, tools=%d, duration=%s]",
-            status, iterationCount, toolCallCount, formatDuration()
+            "ReActResult[status=%s, sourceComplete=%s, iterations=%d, tools=%d, duration=%s]",
+            status, sourceComplete, iterationCount, toolCallCount, formatDuration()
         );
     }
 
@@ -130,6 +139,7 @@ public class ReActResult {
     public String getAnswer() { return answer; }
     public List<String> getFindings() { return new ArrayList<>(findings); }
     public List<String> getIterationSummaries() { return new ArrayList<>(iterationSummaries); }
+    public boolean isSourceComplete() { return sourceComplete; }
     public int getIterationCount() { return iterationCount; }
     public int getToolCallCount() { return toolCallCount; }
     public Duration getDuration() { return duration; }
@@ -155,6 +165,7 @@ public class ReActResult {
         private String answer = "";
         private List<String> findings = new ArrayList<>();
         private List<String> iterationSummaries = new ArrayList<>();
+        private boolean sourceComplete = false;
         private int iterationCount = 0;
         private int toolCallCount = 0;
         private Duration duration = Duration.ZERO;
@@ -173,11 +184,26 @@ public class ReActResult {
 
         public Builder findings(List<String> findings) {
             this.findings = new ArrayList<>(findings);
+            this.sourceComplete = false;
             return this;
         }
 
         public Builder iterationSummaries(List<String> summaries) {
             this.iterationSummaries = new ArrayList<>(summaries);
+            this.sourceComplete = false;
+            return this;
+        }
+
+        /**
+         * Package-owned terminal handoff. Public Builder callers can create
+         * display results, but cannot certify evidence completeness.
+         */
+        Builder sourceSnapshot(FindingsCache.TerminalSnapshot snapshot) {
+            if(snapshot==null)
+                throw new IllegalArgumentException("Terminal source snapshot is required");
+            this.findings=new ArrayList<>(snapshot.findings());
+            this.iterationSummaries=new ArrayList<>(snapshot.iterationSummaries());
+            this.sourceComplete=snapshot.sourceComplete();
             return this;
         }
 
