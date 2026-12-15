@@ -36,7 +36,9 @@ class WorkflowContract(unittest.TestCase):
         network = 'bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"'
         retry = 'bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"'
         self.assertEqual(workflow.count(fetch), 1)
-        self.assertEqual(workflow.count("'tools/ci/fetch-pinned-ghidra-12.1.4.sh'"), 1)
+        # The helper path also appears in the pinned-archive cache key.
+        # Count the actual push-path trigger entry, not every quoted occurrence.
+        self.assertEqual(workflow.count("- 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'"), 1)
         self.assertNotIn("  pull_request:", workflow)
         self.assertNotIn("\nconcurrency:\n", workflow)
         self.assertIn("  workflow_call:", workflow)
