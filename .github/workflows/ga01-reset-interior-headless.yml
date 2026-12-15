@@ -1,17 +1,14 @@
 name: GA-01/11 real Ghidra RESET interior entry refusal
 
 on:
-  pull_request:
-    paths:
-      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
-      - 'docs/ga01-formal-acceptance.md'
-      - 'src/main/java/ghidrassist/hardware/HardwareResetFlow.java'
-      - 'src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java'
-      - 'src/test/java/ghidrassist/hardware/HardwareResetFlowSelfTest.java'
-      - 'tests/ga11_headless/**'
-      - '.github/workflows/ga01-reset-interior-headless.yml'
-      - 'tools/ci/ghidra-gradle-ci-network.sh'
-      - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
+  workflow_call:
+    inputs:
+      artifact:
+        required: true
+        type: string
+      digest:
+        required: true
+        type: string
   push:
     paths:
       - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
@@ -25,9 +22,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   source-reset-gate:
     runs-on: ubuntu-latest
@@ -64,7 +58,27 @@ jobs:
         run: |
           set -euo pipefail
           bash tools/ci/fetch-pinned-ghidra-12.1.4.sh
+      - uses: actions/download-artifact@v4
+        if: inputs.artifact != ''
+        with:
+          name: ${{ inputs.artifact }}
+          path: dist
+      - name: Verify shared extension before GA-01 RESET interior refusal
+        if: inputs.artifact != ''
+        env:
+          EXPECTED: ${{ inputs.digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          zips=(dist/ghidra_12.1.4_PUBLIC_*_GhidrAssist.zip)
+          test "${#zips[@]}" -eq 1
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          test "$(sha256sum "${zips[0]}" | cut -d' ' -f1)" = "$EXPECTED"
+          unzip -tq "${zips[0]}"
+          echo "EXTENSION=$PWD/${zips[0]}" >> "$GITHUB_ENV"
       - name: Full extension build and validated ZIP
+        if: inputs.artifact == ''
         shell: bash
         run: |
           set -euo pipefail

@@ -51,6 +51,10 @@ SHARED_BUILD_BATCH_5 = {
     "ga15-ga18-real-react-jsonrpc-cli-e2e.yml",
     "ga12-ga15-agentic-real-ghidra.yml",
 }
+SHARED_BUILD_BATCH_6 = {
+    "ga01-reset-interior-headless.yml",
+    "ga12-isolated-project-copy.yml",
+}
 
 MIGRATED_FETCH_WORKFLOWS = {
     "ga05-ga08-real-ghidra-pointer-approval.yml",
@@ -122,7 +126,7 @@ class PinnedWorkflowContract(unittest.TestCase):
 
     def test_shared_build_batches_route_exact_artifact_consumers(self):
         shared=(WORKFLOW_DIR / SHARED).read_text(encoding="utf-8")
-        for name in sorted(SHARED_BUILD_BATCH_2 | SHARED_BUILD_BATCH_3 | SHARED_BUILD_BATCH_4 | SHARED_BUILD_BATCH_5):
+        for name in sorted(SHARED_BUILD_BATCH_2 | SHARED_BUILD_BATCH_3 | SHARED_BUILD_BATCH_4 | SHARED_BUILD_BATCH_5 | SHARED_BUILD_BATCH_6):
             with self.subTest(workflow=name):
                 body=(WORKFLOW_DIR / name).read_text(encoding="utf-8")
                 route=name.removesuffix(".yml")
@@ -147,6 +151,19 @@ class PinnedWorkflowContract(unittest.TestCase):
                 self.assertNotIn("  pull_request:", body)
                 self.assertNotIn("\nconcurrency:\n", body)
                 self.assertIn("actions/download-artifact@v4", body)
+                self.assertIn("if: inputs.artifact == ''", body)
+
+    def test_shared_reset_reopen_batch_preserves_non_pr_fallback(self):
+        for name in sorted(SHARED_BUILD_BATCH_6):
+            with self.subTest(workflow=name):
+                body=(WORKFLOW_DIR / name).read_text(encoding="utf-8")
+                self.assertIn("  workflow_call:", body)
+                self.assertIn("  workflow_dispatch:", body)
+                self.assertIn("  push:", body)
+                self.assertNotIn("  pull_request:", body)
+                self.assertNotIn("\nconcurrency:\n", body)
+                self.assertIn("actions/download-artifact@v4", body)
+                self.assertIn("if: inputs.artifact != ''", body)
                 self.assertIn("if: inputs.artifact == ''", body)
 
     def test_shared_build_infrastructure_changes_force_full_matrix(self):

@@ -446,3 +446,31 @@ individual Xvfb/CodeBrowser, JSON-RPC/CLI, cancellation, delayed-callback,
 Program-identity and source-completeness assertions remain isolated and
 unchanged; no model/OAuth use, firmware execution claim or Review/Apply
 authority is introduced.
+
+
+### 2026-12-15 — shared exact-head build batch 6: RESET interior and isolated reopen
+
+Two remaining high-cost real-Ghidra workflows now reuse the exact SHA-256-
+attested extension artifact produced by `shared-ghidra-headless.yml` on pull
+requests: GA-01/11 RESET exact-entry/interior-entry refusal and the GA-12
+isolated project copy/reopen persistence suite.
+
+Both workflows retain their non-PR execution modes. GA-01 keeps its existing
+push path and manual `workflow_dispatch`; GA-12 keeps the historical
+work-branch push triggers and gains an explicit manual fallback. Those direct
+runs still fetch pinned Ghidra 12.1.4 PUBLIC and build locally with Java 25
+through the bounded network/retry helpers. When called from the shared PR
+orchestrator, each consumer independently fetches the pinned Ghidra runtime,
+downloads exactly one extension ZIP, validates the caller-provided 64-hex
+SHA-256 and ZIP/JAR integrity, then runs the unchanged isolated assertions.
+
+The shared route table carries the former pull-request path surfaces for the
+RESET flow and GA-12 project-copy/reopen scripts. Pull-request concurrency is
+owned only by the shared caller, avoiding caller/called cancellation collisions.
+The deterministic GA-17 source contract freezes routing, digest verification,
+push/manual preservation and the local-build fallback.
+
+This is CI build deduplication only. It does not weaken exact RESET entry
+classification, synthetic CPU32 isolation, GA-12 corruption/tamper rejection,
+authorized annotation persistence, Review/Apply boundaries, or convert static
+evidence into firmware-execution or physical-hardware proof.

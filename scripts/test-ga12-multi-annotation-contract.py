@@ -80,9 +80,14 @@ assert smoke.index("GA12_UNAUTHORIZED_APPLY_NONMUTATION_PASS") < smoke.index("cy
 assert smoke.index("cycle_run apply") < smoke.index("cycle_run verify-applied") < smoke.index("cycle_run rollback")
 # The CI acceptance must actually execute this contract and require each genuine
 # negative-path witness, not merely the final positive reopen marker.
-workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ga12-isolated-project-copy.yml").read_text()
+workflow_root = Path(__file__).resolve().parents[1] / ".github" / "workflows"
+workflow = (workflow_root / "ga12-isolated-project-copy.yml").read_text()
+shared_workflow = (workflow_root / "shared-ghidra-headless.yml").read_text()
 assert "python3 scripts/test-ga12-multi-annotation-contract.py" in workflow
-assert "'scripts/test-ga12-multi-annotation-contract.py'" in workflow
+# The reusable GA-12 workflow executes the contract; its former PR path filter
+# now belongs to the shared exact-head caller and must remain routed there.
+assert "'scripts/test-ga12-multi-annotation-contract.py'" in shared_workflow
+assert "'ga12-isolated-project-copy': [" in shared_workflow
 for marker in (
     "GA12_UNAUTHORIZED_RESTORE_REJECTED",
     "GA12_REJECTED_RESEED_NONMUTATION_PASS",
@@ -105,11 +110,22 @@ assert workflow.count("      - name: Build full GhidrAssist extension with Java 
 assert workflow.count("      - name: Genuine synthetic CPU32 import snapshot corruption rejection restore and reopen") == 1
 assert workflow.count("      - name: Upload synthetic Ghidra execution evidence") == 1
 assert workflow.count("bash scripts/ga12-genuine-reopen-smoke.sh | tee") == 1
-assert workflow.count("ga12-extension.sha256") == 2
+# The digest receipt now has two mutually exclusive producers (shared artifact
+# verification or standalone local build) plus one upload reference. Freeze
+# both branches explicitly so artifact reuse cannot remove the standalone
+# fallback, and the fallback cannot bypass shared SHA-256 attestation.
+assert workflow.count("ga12-extension.sha256") == 3
+shared_verify = workflow.split("      - name: Verify shared extension before GA-12 isolated reopen", 1)[1].split("      - name: Build full GhidrAssist extension with Java 25", 1)[0]
+build_step = workflow.split("      - name: Build full GhidrAssist extension with Java 25", 1)[1].split("      - name: Genuine synthetic", 1)[0]
+upload_step = workflow.split("      - name: Upload synthetic Ghidra execution evidence", 1)[1]
+assert "if: inputs.artifact != ''" in shared_verify
+assert "if: inputs.artifact == ''" in build_step
+for producer in (shared_verify, build_step):
+    assert 'sha256sum "${zips[0]}" | tee "$RUNNER_TEMP/ga12-extension.sha256"' in producer
+assert "${{ runner.temp }}/ga12-extension.sha256" in upload_step
 assert 'echo GA12_FULL_JAVA25_EXTENSION_BUILD_PASS' in workflow
 assert 'unzip -Z1 "${zips[0]}" | grep -Eq' in workflow
 assert "grep -Eq" in workflow
-build_step = workflow.split("      - name: Build full GhidrAssist extension with Java 25", 1)[1].split("      - name: Genuine synthetic", 1)[0]
 assert build_step.count("        shell: bash") == 1
 assert build_step.count("        run: |") == 1
 assert "unzip -Z1" in build_step
