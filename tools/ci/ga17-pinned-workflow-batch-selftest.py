@@ -63,6 +63,11 @@ SHARED_BUILD_BATCH_8 = {
     "isolated-gui-regression.yml",
     "ga18-review-copy.yml",
 }
+SHARED_BUILD_BATCH_9 = {
+    "ga13-receipt-failclosed.yml",
+    "plugin-package-registration-tests.yml",
+    "publish-ghidra-release.yml",
+}
 
 MIGRATED_FETCH_WORKFLOWS = {
     "ga05-ga08-real-ghidra-pointer-approval.yml",
@@ -134,7 +139,7 @@ class PinnedWorkflowContract(unittest.TestCase):
 
     def test_shared_build_batches_route_exact_artifact_consumers(self):
         shared=(WORKFLOW_DIR / SHARED).read_text(encoding="utf-8")
-        for name in sorted(SHARED_BUILD_BATCH_2 | SHARED_BUILD_BATCH_3 | SHARED_BUILD_BATCH_4 | SHARED_BUILD_BATCH_5 | SHARED_BUILD_BATCH_6 | SHARED_BUILD_BATCH_7 | SHARED_BUILD_BATCH_8):
+        for name in sorted(SHARED_BUILD_BATCH_2 | SHARED_BUILD_BATCH_3 | SHARED_BUILD_BATCH_4 | SHARED_BUILD_BATCH_5 | SHARED_BUILD_BATCH_6 | SHARED_BUILD_BATCH_7 | SHARED_BUILD_BATCH_8 | SHARED_BUILD_BATCH_9):
             with self.subTest(workflow=name):
                 body=(WORKFLOW_DIR / name).read_text(encoding="utf-8")
                 route=name.removesuffix(".yml")
@@ -194,6 +199,29 @@ class PinnedWorkflowContract(unittest.TestCase):
         self.assertNotIn(
             "  push:",
             (WORKFLOW_DIR / "ga18-review-copy.yml").read_text(encoding="utf-8"))
+
+    def test_shared_packaging_release_batch_preserves_authority_boundaries(self):
+        for name in sorted(SHARED_BUILD_BATCH_9):
+            with self.subTest(workflow=name):
+                body=(WORKFLOW_DIR / name).read_text(encoding="utf-8")
+                self.assertIn("  workflow_call:", body)
+                self.assertIn("  workflow_dispatch:", body)
+                self.assertNotIn("  pull_request:", body)
+                self.assertNotIn("\nconcurrency:\n", body)
+                self.assertIn("actions/download-artifact@v4", body)
+                self.assertIn("if: inputs.artifact != ''", body)
+                self.assertIn("if: inputs.artifact == ''", body)
+        plugin=(WORKFLOW_DIR / "plugin-package-registration-tests.yml").read_text(encoding="utf-8")
+        receipt=(WORKFLOW_DIR / "ga13-receipt-failclosed.yml").read_text(encoding="utf-8")
+        release=(WORKFLOW_DIR / "publish-ghidra-release.yml").read_text(encoding="utf-8")
+        self.assertIn("  push:", plugin)
+        self.assertNotIn("  push:", receipt)
+        self.assertNotIn("  push:", release)
+        self.assertIn("if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'", release)
+        self.assertIn("contents: write", release)
+        self.assertIn("gh release create", release)
+        self.assertIn("Validate manual release request", release)
+        self.assertIn("Release already exists; versions are immutable by policy", release)
 
     def test_shared_build_infrastructure_changes_force_full_matrix(self):
         shared=(WORKFLOW_DIR / SHARED).read_text(encoding="utf-8")

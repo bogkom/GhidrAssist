@@ -527,3 +527,33 @@ This is CI build deduplication only. It does not weaken Xvfb/Swing assertions,
 CodeBrowser Listing/stale-program guards, Review/Apply/Undo boundaries,
 GUI-06 BLOCKED semantics, controlled-model policy tests or any distinction
 between synthetic CI evidence and manual/Supervisor GUI acceptance.
+
+
+### 2026-12-15 — shared exact-head build batch 9: receipt, package registration and release validation
+
+The final three discovered pull-request workflows that still built a private
+Java25 extension now consume the single SHA-256-attested artifact from
+`shared-ghidra-headless.yml`: GA-13 fail-closed rename receipt packaging,
+PluginPackage registration/discovery, and release-candidate compile validation.
+
+Each reusable consumer independently fetches the pinned Ghidra 12.1.4 PUBLIC
+runtime, requires exactly one shared extension ZIP, validates the caller-provided
+64-hex SHA-256 and ZIP integrity, and then runs its unchanged codec, package
+discovery or release-candidate checks. Direct `workflow_dispatch` remains a
+standalone local-build fallback. PluginPackage also retains its existing master
+push path and local build.
+
+Release authority is intentionally unchanged. The shared artifact is accepted
+only by the reusable compile job on pull requests. The `publish` job remains
+guarded by `github.event_name == 'workflow_dispatch'` and
+`github.ref == 'refs/heads/master'`, retains `contents: write`, immutable
+version/tag checks, checksum verification, prerelease/stable validation and the
+existing `gh release create` step. A pull request or reusable caller cannot
+publish a GitHub Release.
+
+The shared route table carries the former pull-request path surfaces for all
+three workflows, and the GA-17 source contract freezes exact-artifact digest
+verification, standalone fallbacks, PluginPackage master push behavior and the
+manual-master-only publication boundary. This is CI build deduplication only;
+it does not weaken GA-13 receipt integrity, package discovery assertions or
+release authorization.

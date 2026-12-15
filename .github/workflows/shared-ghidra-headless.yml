@@ -153,6 +153,14 @@ on:
       - 'tests/automation/**'
       - 'tools/tests/test_report_set_checkpoint.py'
       - '.github/workflows/ga18-review-copy.yml'
+      - 'docs/ga08-ga13-formal-acceptance.md'
+      - 'tests/ga13_receipt_failclosed/**'
+      - 'src/main/java/ghidrassist/hardware/HardwareFunctionRenameReceipt.java'
+      - '.github/workflows/ga13-receipt-failclosed.yml'
+      - 'src/test/java/ghidrassist/GhidrAssistPluginPackageSelfTest.java'
+      - 'src/test/java/ghidrassist/GhidrAssistPluginPackageDiscoveryMain.java'
+      - '.github/workflows/plugin-package-registration-tests.yml'
+      - '.github/workflows/publish-ghidra-release.yml'
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -220,6 +228,9 @@ jobs:
               'ga09-codebrowser-listing-gui': ['tests/codebrowser_harness/**', '.github/workflows/ga09-codebrowser-listing-gui.yml', 'tools/ci/ghidra-gradle-ci-network.sh', 'tools/ci/ghidra-gradle-build-extension-retry.sh', 'tools/ci/fetch-pinned-ghidra-12.1.4.sh', 'src/main/java/ghidrassist/GhidrAssistPlugin.java', 'src/main/java/ghidrassist/GhidrAssistProvider.java', 'src/main/java/ghidrassist/ui/GhidrAssistUI.java', 'src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java', 'src/main/java/ghidrassist/hardware/HardwareInventoryService.java', 'src/main/java/ghidrassist/hardware/HardwareMmioExplorer.java', 'src/main/java/ghidrassist/GhidrAssistPluginPackage.java', 'src/main/java/ghidrassist/automation/AutomationEntryXrefs.java', 'src/main/java/ghidrassist/automation/AutomationFunctionXrefs.java', 'src/main/java/ghidrassist/automation/AutomationFunctionMmioRefs.java', 'src/main/java/ghidrassist/automation/AutomationAnalysisBundle.java', 'src/main/java/ghidrassist/automation/AutomationServer.java', 'src/main/java/ghidrassist/automation/AutomationJsonRequest.java', 'src/main/java/ghidrassist/automation/AutomationRpcPagination.java', 'src/main/java/ghidrassist/automation/AutomationFunctionLocation.java', 'src/main/java/ghidrassist/automation/AutomationDecompiler.java', 'tools/ghidrassist-agent', 'tests/automation/test_api_completion_surface.py', 'extension.properties', 'docs/ga09-codebrowser-synthetic-gui-regression.md'],
               'isolated-gui-regression': ['tests/gui_harness/**', '.github/workflows/isolated-gui-regression.yml', 'tools/ci/ghidra-gradle-ci-network.sh', 'tools/ci/fetch-pinned-ghidra-12.1.4.sh', 'tools/ci/ghidra-gradle-build-extension-retry.sh'],
               'ga18-review-copy': ['docs/ga18-formal-acceptance.md', 'src/main/java/ghidrassist/core/StrictJson.java', 'src/main/java/ghidrassist/automation/**', 'src/main/java/ghidrassist/agent/react/AgenticJsonInput.java', 'src/main/java/ghidrassist/agent/react/AgenticReviewDraft.java', 'src/main/java/ghidrassist/agent/react/AgenticReviewProgramBinding.java', 'src/main/java/ghidrassist/ui/**', 'tools/ghidrassist-agent*', 'tests/codebrowser_harness/**', 'tests/automation/**', 'tools/tests/test_report_set_checkpoint.py', '.github/workflows/ga18-review-copy.yml', 'tools/ci/ghidra-gradle-ci-network.sh', 'tools/ci/fetch-pinned-ghidra-12.1.4.sh', 'tools/ci/ghidra-gradle-build-extension-retry.sh'],
+              'ga13-receipt-failclosed': ['docs/ga08-ga13-formal-acceptance.md', 'tests/ga13_receipt_failclosed/**', 'src/main/java/ghidrassist/hardware/HardwareFunctionRenameReceipt.java', '.github/workflows/ga13-receipt-failclosed.yml', 'tools/ci/ghidra-gradle-ci-network.sh', 'tools/ci/fetch-pinned-ghidra-12.1.4.sh', 'tools/ci/ghidra-gradle-build-extension-retry.sh'],
+              'plugin-package-registration-tests': ['src/main/java/ghidrassist/GhidrAssistPluginPackage.java', 'src/main/java/ghidrassist/GhidrAssistPlugin.java', 'src/test/java/ghidrassist/GhidrAssistPluginPackageSelfTest.java', 'src/test/java/ghidrassist/GhidrAssistPluginPackageDiscoveryMain.java', '.github/workflows/plugin-package-registration-tests.yml', 'tools/ci/ghidra-gradle-ci-network.sh', 'tools/ci/fetch-pinned-ghidra-12.1.4.sh', 'tools/ci/ghidra-gradle-build-extension-retry.sh'],
+              'publish-ghidra-release': ['.github/workflows/publish-ghidra-release.yml', 'tools/ci/ghidra-gradle-ci-network.sh', 'tools/ci/fetch-pinned-ghidra-12.1.4.sh', 'tools/ci/ghidra-gradle-build-extension-retry.sh'],
           }
           selected = 'all'
           global_fanout = {
@@ -363,6 +374,27 @@ jobs:
     if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga18-review-copy')
     needs: build
     uses: ./.github/workflows/ga18-review-copy.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga13-receipt-failclosed:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga13-receipt-failclosed')
+    needs: build
+    uses: ./.github/workflows/ga13-receipt-failclosed.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  plugin-package-registration-tests:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'plugin-package-registration-tests')
+    needs: build
+    uses: ./.github/workflows/plugin-package-registration-tests.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  publish-ghidra-release:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'publish-ghidra-release')
+    needs: build
+    uses: ./.github/workflows/publish-ghidra-release.yml
     with:
       artifact: ${{ needs.build.outputs.artifact }}
       digest: ${{ needs.build.outputs.digest }}
