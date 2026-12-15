@@ -1,5 +1,6 @@
 package ghidrassist.hardware;
 
+import java.lang.ref.WeakReference;
 import java.util.Objects;
 
 /**
@@ -59,6 +60,36 @@ public final class HardwareAnalysisRevision {
     public String language() { return language; }
     public String sourceSha256() { return sourceSha256; }
     public boolean mc68332Selected() { return mc68332Selected; }
+
+    /**
+     * Non-owning receipt for evidence objects that need to remain tied to the
+     * exact in-memory Program/revision without keeping a closed Program alive.
+     * Package-private: only trusted hardware evidence adapters may mint/use it.
+     */
+    static final class Binding {
+        private final WeakReference<Object> identity;
+        private final long modificationNumber;
+        private final String language;
+        private final String sourceSha256;
+        private final boolean mc68332Selected;
+
+        private Binding(HardwareAnalysisRevision revision) {
+            identity=new WeakReference<>(revision.identity);
+            modificationNumber=revision.modificationNumber;
+            language=revision.language;
+            sourceSha256=revision.sourceSha256;
+            mc68332Selected=revision.mc68332Selected;
+        }
+
+        boolean same(HardwareAnalysisRevision candidate) {
+            Object program=identity.get();
+            return program!=null && candidate!=null &&
+                candidate.matches(program,modificationNumber,language,
+                    sourceSha256,mc68332Selected);
+        }
+    }
+
+    Binding binding() { return new Binding(this); }
 
     /**
      * Strict same-in-memory-program and same analysis input revision.
