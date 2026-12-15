@@ -857,6 +857,15 @@ public final class HardwareInventoryService {
             flowStage.report().cfgReviewComplete);
         md.append("\n\n## Review / Apply source-safety gate\n\n- ")
             .append(guardedCsbar.summary()).append("\n");
+        // Listing/XREF and reconciliation continue after the completed CFG
+        // stage. A concurrent Program edit in that interval must not let a
+        // mixed-revision inventory escape merely because the CFG checkpoint
+        // itself was revision-safe.
+        monitor.checkCancelled();
+        if(!revision.matches(program,program.getModificationNumber(),
+                program.getLanguageID().toString(),program.getExecutableSHA256(),
+                concreteDevice))
+            throw new CancelledException();
         return new Report(revision,program.getName(),program.getLanguageID().toString(),choice,sites,
             overview,md.toString(),csv,
             HardwareConfigurationEvidenceCsv.withUnifiedSources(
