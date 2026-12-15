@@ -17,6 +17,10 @@ on:
       - 'tests/ga11_headless/Ga11VectorHeadlessMain.java'
       - 'tests/ga11_headless/run.py'
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 jobs:
