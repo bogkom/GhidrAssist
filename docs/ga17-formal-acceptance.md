@@ -317,3 +317,34 @@ This closes duplicated Ghidra transport logic across the discovered extension
 build surface. Exact release identity, SHA-256 verification, Java25 build,
 bounded dependency retry and all genuine-Ghidra product assertions remain
 unchanged.
+
+
+### 2026-12-15 — cancel superseded expensive pull-request revisions
+
+A broad Hardware change can legitimately trigger dozens of independent
+real-Ghidra, GUI and extension-build workflows. Before this hardening, every
+new commit to the same pull request left the older workflow runs queued or
+running, even though only the newest pull-request HEAD can be integrated. One
+GA-14 hardening series produced several superseded 48–53-workflow waves and
+blocked exact-head validation behind more than two hundred obsolete runs.
+
+The first GA-17 concurrency batch applies one uniform workflow-level policy to
+30 expensive pull-request workflows. Runs for the **same workflow and same pull
+request number** share a concurrency group; a newer pull-request revision
+cancels the older pending/running run for that workflow. The workflow name is
+part of the group, so one test suite cannot cancel another suite in the same
+pull request.
+
+Non-pull-request executions are intentionally not coalesced. The fallback group
+uses the unique GitHub `run_id`, and `cancel-in-progress` is true only when
+`github.event_name == 'pull_request'`. Therefore manual `workflow_dispatch`
+and retained push workflows keep independent runs; master/release evidence is
+not discarded merely because another invocation starts.
+
+A deterministic source contract checks the exact group/cancellation expression,
+requires the expected pull-request trigger, distinguishes PR-only workflows from
+push-preserving workflows, and rejects accidental reintroduction of a shared
+non-PR fallback. This is CI resource/isolation hardening only: it does not mark
+cancelled superseded SHA results as PASS, weaken exact-head acceptance, retry
+product failures, change Ghidra 12.1.4/Java25 pins, or alter firmware/hardware
+claims.
