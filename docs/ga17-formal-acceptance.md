@@ -474,3 +474,30 @@ This is CI build deduplication only. It does not weaken exact RESET entry
 classification, synthetic CPU32 isolation, GA-12 corruption/tamper rejection,
 authorized annotation persistence, Review/Apply boundaries, or convert static
 evidence into firmware-execution or physical-hardware proof.
+
+
+### 2026-12-15 — shared exact-head build batch 7: vector/RESET runtime provenance
+
+The GA-01/02/03/11 vector/RESET correlation workflow now reuses the shared
+SHA-256-attested Java25 extension artifact on pull requests while preserving its
+Java21 static-correlation job, master push path and direct manual fallback.
+
+The genuine CPU32 lane still fetches the pinned Ghidra 12.1.4 PUBLIC runtime.
+For a shared invocation it downloads exactly one extension ZIP, validates the
+caller-provided digest and ZIP integrity, installs that selected ZIP into the
+isolated Ghidra tree and re-attests every installed member against the archive
+before executing the existing STORE/MOVEC, structured-result and runtime
+CodeSource-origin checks. Push/manual runs keep the prior bounded local
+`buildExtension` fallback and pass through the same common install/provenance
+step.
+
+Pull-request trigger ownership moves to `shared-ghidra-headless.yml`; its
+route carries the former workflow path surface, including the CPU32 fixture,
+runner, checkpoint verifier, decoder scripts and source contracts. The
+workflow-specific contract now verifies this caller-owned routing instead of
+requiring duplicate PR trigger entries, and the GA-17 dynamic contract freezes
+shared digest verification plus the non-PR fallback.
+
+This is CI build deduplication only. It does not weaken RESET/vector
+classification, runtime decoder-origin attestation, static-vs-executed evidence
+boundaries, VBR/MM interpretation rules, or any Review/Apply authority.
