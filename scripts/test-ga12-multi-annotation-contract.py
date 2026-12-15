@@ -113,6 +113,9 @@ assert workflow.count("${{ runner.temp }}/ga12-extension.sha256") == 1
 assert 'echo GA12_FULL_JAVA25_EXTENSION_BUILD_PASS' in workflow
 assert 'unzip -Z1 "${zips[0]}" | grep -Eq' in workflow
 assert "grep -Eq" in workflow
+shared_step = workflow.split("      - name: Verify shared extension before GA-12 isolated reopen", 1)[1].split("      - name: Build full GhidrAssist extension with Java 25", 1)[0]
+assert "grep -Eq " + chr(39) + chr(92) + ".jar$" + chr(39) in shared_step, "shared ZIP JAR matcher must use one regex escape"
+assert "grep -Eq " + chr(39) + chr(92) * 2 + ".jar$" + chr(39) not in shared_step, "shared ZIP JAR matcher must not double-escape"
 build_step = workflow.split("      - name: Build full GhidrAssist extension with Java 25", 1)[1].split("      - name: Genuine synthetic", 1)[0]
 assert build_step.count("        shell: bash") == 1
 assert build_step.count("        run: |") == 1
