@@ -391,13 +391,40 @@ jobs:
     with:
       artifact: ${{ needs.build.outputs.artifact }}
       digest: ${{ needs.build.outputs.digest }}
-  publish-ghidra-release:
+  publish-ghidra-release-validation:
     if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'publish-ghidra-release')
     needs: build
-    uses: ./.github/workflows/publish-ghidra-release.yml
-    with:
-      artifact: ${{ needs.build.outputs.artifact }}
-      digest: ${{ needs.build.outputs.digest }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+          path: dist
+      - name: Validate release candidate from shared exact-head build
+        env:
+          EXPECTED: ${{ needs.build.outputs.digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(dist/ghidra_12.1.4_PUBLIC_*_GhidrAssist.zip)
+          test "${#packages[@]}" -eq 1
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          test "$(sha256sum "${packages[0]}" | cut -d' ' -f1)" = "$EXPECTED"
+          unzip -tq "${packages[0]}"
+          (cd dist && sha256sum "$(basename "${packages[0]}")" > SHA256SUMS.txt)
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GhidrAssist-release-candidate-${{ github.run_id }}
+          path: |
+            dist/ghidra_12.1.4_PUBLIC_*_GhidrAssist.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
   ga02-ga11-real-joint-ghidra:
     if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga02-ga11-real-joint-ghidra')
     needs: build

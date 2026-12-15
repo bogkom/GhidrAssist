@@ -531,29 +531,36 @@ between synthetic CI evidence and manual/Supervisor GUI acceptance.
 
 ### 2026-12-15 — shared exact-head build batch 9: receipt, package registration and release validation
 
-The final three discovered pull-request workflows that still built a private
-Java25 extension now consume the single SHA-256-attested artifact from
-`shared-ghidra-headless.yml`: GA-13 fail-closed rename receipt packaging,
-PluginPackage registration/discovery, and release-candidate compile validation.
+The final three pull-request build paths that still duplicated Java25
+`buildExtension` are deduplicated without granting release authority to the
+shared workflow.
 
-Each reusable consumer independently fetches the pinned Ghidra 12.1.4 PUBLIC
-runtime, requires exactly one shared extension ZIP, validates the caller-provided
-64-hex SHA-256 and ZIP integrity, and then runs its unchanged codec, package
-discovery or release-candidate checks. Direct `workflow_dispatch` remains a
-standalone local-build fallback. PluginPackage also retains its existing master
-push path and local build.
+GA-13 fail-closed rename receipt packaging and PluginPackage
+registration/discovery are reusable consumers of the single SHA-256-attested
+extension artifact from `shared-ghidra-headless.yml`. Each independently
+fetches the pinned Ghidra 12.1.4 PUBLIC runtime, requires exactly one shared
+extension ZIP, validates the caller-provided 64-hex SHA-256 and ZIP integrity,
+and then runs its unchanged codec or package-discovery assertions. Direct
+`workflow_dispatch` remains a local-build fallback; PluginPackage also retains
+its existing master push path.
 
-Release authority is intentionally unchanged. The shared artifact is accepted
-only by the reusable compile job on pull requests. The `publish` job remains
-guarded by `github.event_name == 'workflow_dispatch'` and
-`github.ref == 'refs/heads/master'`, retains `contents: write`, immutable
-version/tag checks, checksum verification, prerelease/stable validation and the
-existing `gh release create` step. A pull request or reusable caller cannot
-publish a GitHub Release.
+The release workflow is intentionally **not** reusable. Its former pull-request
+compile check is represented by a read-only native job in the shared caller:
+the shared Java25/Ghidra build supplies the exact ZIP, the job verifies the
+digest and ZIP, generates and re-checks `SHA256SUMS.txt`, and uploads the
+release-candidate validation artifact. It has only `contents: read` and no
+release command.
 
-The shared route table carries the former pull-request path surfaces for all
-three workflows, and the GA-17 source contract freezes exact-artifact digest
-verification, standalone fallbacks, PluginPackage master push behavior and the
-manual-master-only publication boundary. This is CI build deduplication only;
-it does not weaken GA-13 receipt integrity, package discovery assertions or
-release authorization.
+Actual publication remains solely in `publish-ghidra-release.yml`, which is
+manual-only through `workflow_dispatch`. Its `publish` job remains guarded
+by master branch identity, retains `contents: write`, version/stage and
+immutable tag/release checks, checksum verification and the existing
+`gh release create` step. A pull request or reusable caller therefore cannot
+acquire publication authority.
+
+The shared route table carries all three former pull-request surfaces, and the
+GA-17 source contract freezes exact-artifact verification, GA-13/PluginPackage
+fallbacks, PluginPackage master push behavior, read-only release validation and
+manual-master-only publication. This is CI deduplication only and does not
+weaken GA-13 receipt integrity, package discovery assertions or release
+authorization.
