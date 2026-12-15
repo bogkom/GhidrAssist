@@ -7,8 +7,11 @@ import java.util.List;
  * Adapter from one completed, current Hardware Analyze result to the detached
  * pure-Java GA-14 comparison model.
  *
- * <p>The caller is responsible for checking that the supplied revision still
- * matches the active Ghidra Program. The returned snapshot deliberately keeps
+ * <p>The supplied revision must be the exact process-local revision already
+ * bound into the completed HardwareInventoryService.Report. This prevents a
+ * stale report from being relabeled with another Program/revision before it is
+ * detached. The caller must still check that revision against the active
+ * Ghidra Program immediately before publication. The returned snapshot keeps
  * no Program object and grants no Apply authority.</p>
  */
 public final class HardwareFirmwareSnapshotFactory {
@@ -19,6 +22,9 @@ public final class HardwareFirmwareSnapshotFactory {
             HardwareInventoryService.Report report) {
         if(revision==null || report==null)
             throw new IllegalArgumentException("Missing analysis snapshot");
+        if(!report.sourceRevisionSame(revision))
+            throw new IllegalArgumentException(
+                "Inventory report does not match requested analysis revision");
         if(!revision.mc68332Selected())
             throw new IllegalArgumentException(
                 "Firmware comparison requires explicit MC68332 analysis");
