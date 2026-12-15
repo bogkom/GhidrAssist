@@ -1,26 +1,19 @@
 name: GA12 isolated project copy source tests
 on:
+  workflow_call:
+    inputs:
+      artifact:
+        required: true
+        type: string
+      digest:
+        required: true
+        type: string
+  workflow_dispatch:
   push:
     branches:
       - 'work/ga12-isolated-project-snapshot-*'
       - 'work/ga12-persisted-analysis-witness-*'
       - 'work/ga12-label-tamper-calibration-*'
-  pull_request:
-    paths:
-      - 'scripts/ga12-isolated-project-copy.py'
-      - 'tests/test_ga12_isolated_project_copy.py'
-      - 'tests/test_ga12_genuine_workflow_contract.py'
-      - '.github/workflows/ga12-isolated-project-copy.yml'
-      - 'tools/ci/ghidra-gradle-ci-network.sh'
-      - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
-      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
-      - 'scripts/ga12-genuine-reopen-smoke.sh'
-      - 'ghidra_scripts/GA12VerifyRestoredProgram.java'
-      - 'ghidra_scripts/GA12AuthorizedAnnotationCycle.java'
-      - 'scripts/test-ga12-multi-annotation-contract.py'
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   source-regressions:
     runs-on: ubuntu-latest
@@ -63,7 +56,61 @@ jobs:
       - name: Fetch SHA-verified Ghidra 12.1.4 PUBLIC
         shell: bash
         run: bash tools/ci/fetch-pinned-ghidra-12.1.4.sh
+      - uses: actions/download-artifact@v4
+        if: inputs.artifact != ''
+        with:
+          name: ${{ inputs.artifact }}
+          path: dist
+      - name: Verify shared extension before GA-12 isolated reopen
+        if: inputs.artifact != ''
+        env:
+          EXPECTED: ${{ inputs.digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          zips=(dist/ghidra_12.1.4_PUBLIC_*_GhidrAssist.zip)
+          test "${#zips[@]}" -eq 1
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          test "$(sha256sum "${zips[0]}" | cut -d' ' -f1)" = "$EXPECTED"
+          unzip -Z1 "${zips[0]}" | grep -Eq '\.jar
+        run: |
+          set -euo pipefail
+          test "$(javac -version 2>&1 | awk '{print $2}' | cut -d. -f1)" = 25
+          # Only SHA-verified isolated official Ghidra and unchanged buildExtension.
+          bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"
+          bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"
+          mapfile -t zips < <(find dist -maxdepth 1 -type f -name '*.zip')
+          test "${#zips[@]}" -eq 1
+          unzip -Z1 "${zips[0]}" | grep -Eq '\.jar$'
+          sha256sum "${zips[0]}" | tee "$RUNNER_TEMP/ga12-extension.sha256"
+          echo GA12_FULL_JAVA25_EXTENSION_BUILD_PASS
+      - name: Genuine synthetic CPU32 import snapshot corruption rejection restore and reopen
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/ga12-genuine-reopen-smoke.sh | tee "$RUNNER_TEMP/ga12-reopen.log"
+          grep -Fxq 'GA12_CORRUPT_RESTORE_REJECTED' "$RUNNER_TEMP/ga12-reopen.log"
+          grep -Fxq 'GA12_GENUINE_REOPEN_PASS' "$RUNNER_TEMP/ga12-reopen.log"
+          for marker in GA12_UNAUTHORIZED_RESTORE_REJECTED GA12_REJECTED_RESEED_NONMUTATION_PASS GA12_TAMPER_DETECTION_PASS GA12_TAMPER_ISOLATION_PASS GA12_LABEL_TAMPER_DETECTION_PASS GA12_LABEL_TAMPER_ISOLATION_PASS GA12_UNAUTHORIZED_APPLY_NONMUTATION_PASS GA12_UNRELATED_ANALYSIS_REJECTION_NONMUTATION_PASS GA12_AUTHORIZED_PERSISTED_CYCLE_PASS GA12_DUPLICATE_APPLY_NONMUTATION_PASS GA12_DUPLICATE_ROLLBACK_NONMUTATION_PASS; do
+            grep -Fxq "$marker" "$RUNNER_TEMP/ga12-reopen.log"
+          done
+          sha256sum "$RUNNER_TEMP/ga12-reopen.log" > "$RUNNER_TEMP/ga12-reopen.sha256"
+      - name: Upload synthetic Ghidra execution evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ga12-genuine-reopen-evidence
+          path: |
+            ${{ runner.temp }}/ga12-reopen.log
+            ${{ runner.temp }}/ga12-reopen.sha256
+            ${{ runner.temp }}/ghidra.sha256
+            ${{ runner.temp }}/ga12-extension.sha256
+          if-no-files-found: warn
+
+          sha256sum "${zips[0]}" | tee "$RUNNER_TEMP/ga12-extension.sha256"
       - name: Build full GhidrAssist extension with Java 25
+        if: inputs.artifact == ''
         shell: bash
         run: |
           set -euo pipefail

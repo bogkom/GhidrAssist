@@ -103,6 +103,15 @@ on:
       - 'tests/ga11_headless/Ga11VectorHeadlessMain.java'
       - 'tests/ga11_headless/run.py'
       - '.github/workflows/ga12-ga15-agentic-real-ghidra.yml'
+      - '.github/workflows/ga01-reset-interior-headless.yml'
+      - 'scripts/ga12-isolated-project-copy.py'
+      - 'tests/test_ga12_isolated_project_copy.py'
+      - 'tests/test_ga12_genuine_workflow_contract.py'
+      - '.github/workflows/ga12-isolated-project-copy.yml'
+      - 'scripts/ga12-genuine-reopen-smoke.sh'
+      - 'ghidra_scripts/GA12VerifyRestoredProgram.java'
+      - 'ghidra_scripts/GA12AuthorizedAnnotationCycle.java'
+      - 'scripts/test-ga12-multi-annotation-contract.py'
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -164,6 +173,8 @@ jobs:
               'ga15-ga18-react-cancel-switch-e2e': ['docs/ga18-formal-acceptance.md', 'docs/ga15-formal-acceptance.md', 'src/main/java/ghidrassist/agent/react/**', 'src/main/java/ghidrassist/GhidrAssistPlugin.java', 'tests/codebrowser_harness/**', '.github/workflows/ga15-ga18-react-cancel-switch-e2e.yml', 'tools/ci/ghidra-gradle-ci-network.sh', 'tools/ci/ghidra-gradle-build-extension-retry.sh', 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'],
               'ga15-ga18-real-react-jsonrpc-cli-e2e': ['docs/ga18-formal-acceptance.md', 'docs/ga15-formal-acceptance.md', 'src/main/java/ghidrassist/agent/react/ReActOrchestrator.java', 'src/main/java/ghidrassist/agent/react/AgenticEvidenceRegistry.java', 'src/main/java/ghidrassist/core/StrictJson.java', 'src/main/java/ghidrassist/automation/AutomationServer.java', 'src/main/java/ghidrassist/automation/AutomationJsonRequest.java', 'src/main/java/ghidrassist/automation/AutomationRpcPagination.java', 'src/main/java/ghidrassist/automation/AutomationFunctionLocation.java', 'src/main/java/ghidrassist/automation/AutomationDecompiler.java', 'src/main/java/ghidrassist/automation/AutomationCallPaths.java', 'src/main/java/ghidrassist/automation/AutomationAnalysisBundle.java', 'src/main/java/ghidrassist/automation/AutomationFunctionMmioRefs.java', 'src/main/java/ghidrassist/automation/AutomationAgenticBinding.java', 'src/main/java/ghidrassist/agent/react/AgenticReviewProgramBinding.java', 'src/main/java/ghidrassist/agent/react/FindingsCache.java', 'tests/codebrowser_harness/**', 'tools/ghidrassist-agent', 'src/main/java/ghidrassist/agent/react/AgenticReviewDraft.java', 'src/main/java/ghidrassist/core/TabController.java', 'src/main/java/ghidrassist/ui/tabs/QueryTab.java', 'src/main/java/ghidrassist/ui/common/TaskToolPolicyPanel.java', '.github/workflows/ga15-ga18-real-react-jsonrpc-cli-e2e.yml', 'tools/ci/ghidra-gradle-ci-network.sh', 'tools/ci/fetch-pinned-ghidra-12.1.4.sh', 'tools/ci/ghidra-gradle-build-extension-retry.sh'],
               'ga12-ga15-agentic-real-ghidra': ['docs/ga15-formal-acceptance.md', 'src/main/java/ghidrassist/agent/react/AgenticEvidenceRegistry.java', 'src/main/java/ghidrassist/agent/react/FindingsCache.java', 'src/main/java/ghidrassist/agent/react/ReActOrchestrator.java', 'src/main/java/ghidrassist/agent/react/AgenticJsonInput.java', 'src/main/java/ghidrassist/agent/react/AgenticReviewDraft.java', 'src/main/java/ghidrassist/agent/react/AgenticReviewProgramBinding.java', 'src/main/java/ghidrassist/core/StrictJson.java', 'src/main/java/ghidrassist/automation/AutomationServer.java', 'tests/ga11_headless/Ga11VectorHeadlessMain.java', 'tests/ga11_headless/run.py', '.github/workflows/ga12-ga15-agentic-real-ghidra.yml', 'tools/ci/ghidra-gradle-ci-network.sh', 'tools/ci/ghidra-gradle-build-extension-retry.sh', 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'],
+              'ga01-reset-interior-headless': ['docs/ga01-formal-acceptance.md', 'src/main/java/ghidrassist/hardware/HardwareResetFlow.java', 'src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java', 'src/test/java/ghidrassist/hardware/HardwareResetFlowSelfTest.java', 'tests/ga11_headless/**', '.github/workflows/ga01-reset-interior-headless.yml', 'tools/ci/ghidra-gradle-ci-network.sh', 'tools/ci/ghidra-gradle-build-extension-retry.sh', 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'],
+              'ga12-isolated-project-copy': ['scripts/ga12-isolated-project-copy.py', 'tests/test_ga12_isolated_project_copy.py', 'tests/test_ga12_genuine_workflow_contract.py', '.github/workflows/ga12-isolated-project-copy.yml', 'scripts/ga12-genuine-reopen-smoke.sh', 'ghidra_scripts/GA12VerifyRestoredProgram.java', 'ghidra_scripts/GA12AuthorizedAnnotationCycle.java', 'scripts/test-ga12-multi-annotation-contract.py', 'tools/ci/ghidra-gradle-ci-network.sh', 'tools/ci/ghidra-gradle-build-extension-retry.sh', 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'],
           }
           selected = 'all'
           global_fanout = {
@@ -265,6 +276,20 @@ jobs:
     if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga12-ga15-agentic-real-ghidra')
     needs: build
     uses: ./.github/workflows/ga12-ga15-agentic-real-ghidra.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga01-reset-interior-headless:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga01-reset-interior-headless')
+    needs: build
+    uses: ./.github/workflows/ga01-reset-interior-headless.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga12-isolated-project-copy:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga12-isolated-project-copy')
+    needs: build
+    uses: ./.github/workflows/ga12-isolated-project-copy.yml
     with:
       artifact: ${{ needs.build.outputs.artifact }}
       digest: ${{ needs.build.outputs.digest }}
