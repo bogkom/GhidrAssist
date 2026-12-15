@@ -182,11 +182,12 @@ public final class HardwareInventoryService {
     public Report scan(Program program,boolean concreteDevice,TaskMonitor monitor,
             HardwareAnalysisRevision revision) throws CancelledException {
         if(program==null)throw new IllegalArgumentException("A loaded Ghidra program is required");
-        if(revision==null || !revision.matches(program,program.getModificationNumber(),
+        if(revision==null)
+            throw new IllegalArgumentException("Missing analysis revision");
+        if(!revision.matches(program,program.getModificationNumber(),
                 program.getLanguageID().toString(),program.getExecutableSHA256(),
                 concreteDevice))
-            throw new IllegalArgumentException(
-                "Analysis revision does not match current Ghidra Program");
+            throw new CancelledException();
         if(monitor==null)monitor=TaskMonitor.DUMMY;
         monitor.checkCancelled();
         // A complete CFG stage is saved BEFORE the reference-inventory stage.
