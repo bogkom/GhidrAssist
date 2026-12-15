@@ -23,6 +23,14 @@ on:
       - '.github/workflows/ga02-real-leaf-returns-headless.yml'
       - '.github/workflows/ga02-real-scaled-wrap-twohop-headless.yml'
       - '.github/workflows/ga05-ga08-real-ghidra-pointer-approval.yml'
+      - '.github/workflows/ga02-real-callsite-argument-flow.yml'
+      - '.github/workflows/ga02-real-twohop-headless.yml'
+      - '.github/workflows/ga02-real-indirect-jsr-headless.yml'
+      - '.github/workflows/ga11-real-headless-vectors.yml'
+      - '.github/workflows/ga11-real-relocated-vbr-headless.yml'
+      - '.github/workflows/ga12-real-function-partial-resume.yml'
+      - '.github/workflows/ga12-durable-real-ghidra-restart.yml'
+      - '.github/workflows/ga13-receipt-restart-headless.yml'
       - '.github/workflows/ga17-pr-concurrency-contract.yml'
   workflow_dispatch:
 
@@ -67,6 +75,14 @@ jobs:
               "ga02-real-leaf-returns-headless.yml",
               "ga02-real-scaled-wrap-twohop-headless.yml",
               "ga05-ga08-real-ghidra-pointer-approval.yml",
+              "ga02-real-callsite-argument-flow.yml",
+              "ga02-real-twohop-headless.yml",
+              "ga02-real-indirect-jsr-headless.yml",
+              "ga11-real-headless-vectors.yml",
+              "ga11-real-relocated-vbr-headless.yml",
+              "ga12-real-function-partial-resume.yml",
+              "ga12-durable-real-ghidra-restart.yml",
+              "ga13-receipt-restart-headless.yml",
           ]
           expression = "$" + "{{"
           expected_group = (
