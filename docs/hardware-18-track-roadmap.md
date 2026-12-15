@@ -53,7 +53,11 @@ it does not add runtime MCU certainty or write authority.
 - [PR #666](https://github.com/bogkom/GhidrAssist/pull/666), exact final HEAD
   `a075f948052c6f1e3b860e05b15e940fbee8691d`, **32/32 pull-request
   workflows SUCCESS**, squash-merged as
-  `670144fccbefe7de2fcdb7d937f801f7fd20b962`.
+  `670144fccbefe7de2fcdb7d937f801f7fd20b962`. The merged master SHA
+  completed **16/16 push workflows SUCCESS**; one GA-01/11 actual-Ghidra job
+  initially exhausted the bounded Maven Central HTTP-429 retries before product
+  compilation, and only that job was selectively rerun on the unchanged master
+  SHA before the 16/16 result.
 - `HardwareInventoryService.Report` now carries a non-owning weak capability
   bound to the exact `HardwareAnalysisRevision` object supplied to
   `scan(..., revision)`. A newly reconstructed token is rejected even when it
