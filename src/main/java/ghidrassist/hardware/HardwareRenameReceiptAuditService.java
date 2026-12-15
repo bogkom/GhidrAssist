@@ -36,7 +36,7 @@ public final class HardwareRenameReceiptAuditService {
         if(!before.same(revision(program)))
             throw new IllegalStateException("STALE_REVISION during function receipt scan");
         var variables=HardwareScopedVariableService.audit(program);
-        var combined=new HardwareRenameReceiptAudit.Snapshot(functions,variables);
+        var combined=HardwareRenameReceiptAudit.combine(functions,variables);
         if(!before.same(revision(program)) ||
                 before.modificationNumber()!=combined.programRevision() ||
                 !Objects.equals(before.sourceSha256(),combined.importSha256()))

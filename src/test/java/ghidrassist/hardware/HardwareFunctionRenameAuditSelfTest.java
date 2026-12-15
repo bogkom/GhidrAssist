@@ -1,6 +1,8 @@
 package ghidrassist.hardware;
 
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -40,6 +42,14 @@ public final class HardwareFunctionRenameAuditSelfTest {
             observation.currentName(),observation.sourceType());
     }
     public static void main(String[] args){
+        check(HardwareFunctionRenameAudit.Row.class.getConstructors().length==0 &&
+                HardwareFunctionRenameAudit.Snapshot.class.getConstructors().length==0,
+            "Derived function audit Row/Snapshot have no public constructors");
+        check(HardwareFunctionRenameAudit.Observation.class.getConstructors().length==1 &&
+                Modifier.isPublic(
+                    HardwareFunctionRenameAudit.Observation.class.getConstructors()[0]
+                        .getModifiers()),
+            "Raw function audit Observation remains public input");
         var original=row(0x640,
             "HW_MC68332_CONFIGURE_CHIP_SELECTS_CANDIDATE_00000640",
             "USER_DEFINED");
@@ -48,6 +58,10 @@ public final class HardwareFunctionRenameAuditSelfTest {
             "USER_DEFINED");
         var audit=HardwareFunctionRenameAudit.inspect(
             List.of(original,older),43L,"a".repeat(64));
+        var auditAgain=HardwareFunctionRenameAudit.inspect(
+            List.of(original,older),43L,"a".repeat(64));
+        check(audit.equals(auditAgain) && audit.hashCode()==auditAgain.hashCode(),
+            "Sealed function audit receipts preserve record-style value equality");
         check(audit.rows().size()==2 &&
             audit.rows().get(0).receipt().entry()==0x5a0 &&
             audit.rows().get(1).receipt().entry()==0x640,

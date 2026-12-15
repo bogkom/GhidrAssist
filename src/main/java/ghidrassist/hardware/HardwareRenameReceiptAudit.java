@@ -24,14 +24,25 @@ public final class HardwareRenameReceiptAudit {
     private static final int COLUMNS=26;
     private static final int MAX_CSV_CHARS=64_000_000;
 
-    public record Snapshot(HardwareFunctionRenameAudit.Snapshot functions,
-            HardwareScopedVariableReceipt.Snapshot variables) {
-        public Snapshot {
+    public static final class Snapshot {
+        private final HardwareFunctionRenameAudit.Snapshot functions;
+        private final HardwareScopedVariableReceipt.Snapshot variables;
+
+        private Snapshot(HardwareFunctionRenameAudit.Snapshot functions,
+                HardwareScopedVariableReceipt.Snapshot variables) {
             if(functions==null || variables==null ||
                     functions.programRevision()!=variables.revision() ||
-                    !Objects.equals(functions.programSourceSha256(),variables.sourceSha256()))
-                throw new IllegalArgumentException("Mixed or missing rename audit revisions");
+                    !Objects.equals(functions.programSourceSha256(),
+                        variables.sourceSha256()))
+                throw new IllegalArgumentException(
+                    "Mixed or missing rename audit revisions");
+            this.functions=functions;
+            this.variables=variables;
         }
+
+        public HardwareFunctionRenameAudit.Snapshot functions(){ return functions; }
+        public HardwareScopedVariableReceipt.Snapshot variables(){ return variables; }
+
         public long programRevision(){return functions.programRevision();}
         public String importSha256(){return functions.programSourceSha256();}
         public int receiptCount(){return functions.rows().size()+variables.rows().size();}
@@ -113,6 +124,26 @@ public final class HardwareRenameReceiptAudit {
                 throw new IllegalStateException("STALE_REVISION during combined rename audit");
             return rendered;
         }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Snapshot snapshot))return false;
+            return functions.equals(snapshot.functions) &&
+                variables.equals(snapshot.variables);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(functions,variables);
+        }
+
+        @Override public String toString() {
+            return "Snapshot[functions="+functions+", variables="+variables+"]";
+        }
+    }
+
+    static Snapshot combine(HardwareFunctionRenameAudit.Snapshot functions,
+            HardwareScopedVariableReceipt.Snapshot variables) {
+        return new Snapshot(functions,variables);
     }
 
     private static String value(String text){return text==null?"UNKNOWN":text;}

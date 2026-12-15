@@ -38,15 +38,47 @@ public final class HardwareFunctionRenameAudit {
         }
     }
 
-    public record Row(HardwareFunctionRenameReceipt.Entry receipt,
-                      String currentName,String sourceType,State state) {
-        public Row {
+    public static final class Row {
+        private final HardwareFunctionRenameReceipt.Entry receipt;
+        private final String currentName;
+        private final String sourceType;
+        private final State state;
+
+        Row(HardwareFunctionRenameReceipt.Entry receipt,String currentName,
+                String sourceType,State state) {
             if(receipt==null || sourceType==null || state==null ||
                     (currentName!=null && currentName.length()>512) ||
                     sourceType.length()>64)
                 throw new IllegalArgumentException("Incomplete rename audit row");
+            this.receipt=receipt;
+            this.currentName=currentName;
+            this.sourceType=sourceType;
+            this.state=state;
         }
+
+        public HardwareFunctionRenameReceipt.Entry receipt(){ return receipt; }
+        public String currentName(){ return currentName; }
+        public String sourceType(){ return sourceType; }
+        public State state(){ return state; }
         public String origin() { return receipt.operationOrigin(); }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Row row))return false;
+            return java.util.Objects.equals(receipt,row.receipt) &&
+                java.util.Objects.equals(currentName,row.currentName) &&
+                java.util.Objects.equals(sourceType,row.sourceType) &&
+                state==row.state;
+        }
+
+        @Override public int hashCode() {
+            return java.util.Objects.hash(receipt,currentName,sourceType,state);
+        }
+
+        @Override public String toString() {
+            return "Row[receipt="+receipt+", currentName="+currentName+
+                ", sourceType="+sourceType+", state="+state+"]";
+        }
     }
 
     /** Recompute a saved operation state from the exact current symbol
@@ -69,9 +101,12 @@ public final class HardwareFunctionRenameAudit {
         return State.CURRENT_APPROVED_NAME;
     }
 
-    public record Snapshot(List<Row> rows,long programRevision,
-                           String programSourceSha256) {
-        public Snapshot {
+    public static final class Snapshot {
+        private final List<Row> rows;
+        private final long programRevision;
+        private final String programSourceSha256;
+
+        Snapshot(List<Row> rows,long programRevision,String programSourceSha256) {
             if(rows==null || rows.size()>MAX_ROWS || programRevision<0 ||
                     programSourceSha256==null || programSourceSha256.length()>128)
                 throw new IllegalArgumentException("Invalid audit snapshot");
@@ -84,8 +119,15 @@ public final class HardwareFunctionRenameAudit {
                         "Forged, unordered or contradictory rename audit state");
                 prior=row.receipt().entry();
             }
-            rows=List.copyOf(rows);
+            this.rows=List.copyOf(rows);
+            this.programRevision=programRevision;
+            this.programSourceSha256=programSourceSha256;
         }
+
+        public List<Row> rows(){ return rows; }
+        public long programRevision(){ return programRevision; }
+        public String programSourceSha256(){ return programSourceSha256; }
+
         /** CSV is an evidence export, never instructions for Apply. */
         public String csv() {
             StringBuilder b=new StringBuilder(
@@ -163,6 +205,25 @@ public final class HardwareFunctionRenameAudit {
 
         public long count(State state) {
             return rows.stream().filter(r->r.state()==state).count();
+        }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Snapshot snapshot))return false;
+            return programRevision==snapshot.programRevision &&
+                rows.equals(snapshot.rows) &&
+                java.util.Objects.equals(programSourceSha256,
+                    snapshot.programSourceSha256);
+        }
+
+        @Override public int hashCode() {
+            return java.util.Objects.hash(rows,programRevision,
+                programSourceSha256);
+        }
+
+        @Override public String toString() {
+            return "Snapshot[rows="+rows+", programRevision="+programRevision+
+                ", programSourceSha256="+programSourceSha256+"]";
         }
     }
 

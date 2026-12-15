@@ -209,17 +209,27 @@ public final class HardwareScopedVariableReceipt {
                 throw new IllegalArgumentException("Invalid variable audit observation");
         }
     }
-    public record Row(Entry receipt,String currentName,
-                      String currentStorage,boolean pointerType,
-                      boolean userDefined,boolean autoParameter,
-                      String liveTypeIdentity,int liveFirstUseOffset,State state) {
-        public Row(Entry receipt,String currentName,String currentStorage,
+    public static final class Row {
+        private final Entry receipt;
+        private final String currentName;
+        private final String currentStorage;
+        private final boolean pointerType;
+        private final boolean userDefined;
+        private final boolean autoParameter;
+        private final String liveTypeIdentity;
+        private final int liveFirstUseOffset;
+        private final State state;
+
+        Row(Entry receipt,String currentName,String currentStorage,
                 boolean pointerType,boolean userDefined,boolean autoParameter,
                 State state) {
             this(receipt,currentName,currentStorage,pointerType,userDefined,
                 autoParameter,UNKNOWN_TYPE,Integer.MIN_VALUE,state);
         }
-        public Row {
+
+        Row(Entry receipt,String currentName,String currentStorage,
+                boolean pointerType,boolean userDefined,boolean autoParameter,
+                String liveTypeIdentity,int liveFirstUseOffset,State state) {
             if(receipt==null || state==null ||
                     (currentName!=null && currentName.length()>512) ||
                     (currentStorage!=null && currentStorage.length()>512) ||
@@ -228,6 +238,54 @@ public final class HardwareScopedVariableReceipt {
                     (currentStorage!=null && malformedUtf16(currentStorage)) ||
                     (liveTypeIdentity!=null && malformedUtf16(liveTypeIdentity)))
                 throw new IllegalArgumentException("Malformed variable audit row");
+            this.receipt=receipt;
+            this.currentName=currentName;
+            this.currentStorage=currentStorage;
+            this.pointerType=pointerType;
+            this.userDefined=userDefined;
+            this.autoParameter=autoParameter;
+            this.liveTypeIdentity=liveTypeIdentity;
+            this.liveFirstUseOffset=liveFirstUseOffset;
+            this.state=state;
+        }
+
+        public Entry receipt(){ return receipt; }
+        public String currentName(){ return currentName; }
+        public String currentStorage(){ return currentStorage; }
+        public boolean pointerType(){ return pointerType; }
+        public boolean userDefined(){ return userDefined; }
+        public boolean autoParameter(){ return autoParameter; }
+        public String liveTypeIdentity(){ return liveTypeIdentity; }
+        public int liveFirstUseOffset(){ return liveFirstUseOffset; }
+        public State state(){ return state; }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Row row))return false;
+            return pointerType==row.pointerType &&
+                userDefined==row.userDefined &&
+                autoParameter==row.autoParameter &&
+                liveFirstUseOffset==row.liveFirstUseOffset &&
+                java.util.Objects.equals(receipt,row.receipt) &&
+                java.util.Objects.equals(currentName,row.currentName) &&
+                java.util.Objects.equals(currentStorage,row.currentStorage) &&
+                java.util.Objects.equals(liveTypeIdentity,row.liveTypeIdentity) &&
+                state==row.state;
+        }
+
+        @Override public int hashCode() {
+            return java.util.Objects.hash(receipt,currentName,currentStorage,
+                pointerType,userDefined,autoParameter,liveTypeIdentity,
+                liveFirstUseOffset,state);
+        }
+
+        @Override public String toString() {
+            return "Row[receipt="+receipt+", currentName="+currentName+
+                ", currentStorage="+currentStorage+", pointerType="+pointerType+
+                ", userDefined="+userDefined+", autoParameter="+autoParameter+
+                ", liveTypeIdentity="+liveTypeIdentity+
+                ", liveFirstUseOffset="+liveFirstUseOffset+
+                ", state="+state+"]";
         }
     }
     /**
@@ -268,8 +326,12 @@ public final class HardwareScopedVariableReceipt {
         Comparator.comparingLong((Row row)->row.receipt().function())
             .thenComparing(row->row.receipt().kind())
             .thenComparingInt(row->row.receipt().ordinal());
-    public record Snapshot(List<Row> rows,long revision,String sourceSha256) {
-        public Snapshot {
+    public static final class Snapshot {
+        private final List<Row> rows;
+        private final long revision;
+        private final String sourceSha256;
+
+        Snapshot(List<Row> rows,long revision,String sourceSha256) {
             if(rows==null || rows.size()>MAX_ROWS || revision<0 ||
                     sourceSha256==null || sourceSha256.length()>128 ||
                     malformedUtf16(sourceSha256))
@@ -285,8 +347,15 @@ public final class HardwareScopedVariableReceipt {
                         "Forged, reordered or contradictory variable receipt audit");
                 prior=row;
             }
-            rows=List.copyOf(rows);
+            this.rows=List.copyOf(rows);
+            this.revision=revision;
+            this.sourceSha256=sourceSha256;
         }
+
+        public List<Row> rows(){ return rows; }
+        public long revision(){ return revision; }
+        public String sourceSha256(){ return sourceSha256; }
+
         public long count(State state){
             return rows.stream().filter(r->r.state()==state).count();
         }
@@ -357,7 +426,25 @@ public final class HardwareScopedVariableReceipt {
                 throw new IllegalStateException("STALE_REVISION during variable receipt CSV");
             return rendered;
         }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Snapshot snapshot))return false;
+            return revision==snapshot.revision &&
+                rows.equals(snapshot.rows) &&
+                java.util.Objects.equals(sourceSha256,snapshot.sourceSha256);
+        }
+
+        @Override public int hashCode() {
+            return java.util.Objects.hash(rows,revision,sourceSha256);
+        }
+
+        @Override public String toString() {
+            return "Snapshot[rows="+rows+", revision="+revision+
+                ", sourceSha256="+sourceSha256+"]";
+        }
     }
+
     /** Pure policy: a current name is never trusted without exact storage,
      * pointer type, source type, matching import checksum and the receipt. */
     public static Snapshot inspect(List<Observation> observations,long revision,
