@@ -15,16 +15,6 @@ on:
         options:
           - prerelease
           - stable
-  pull_request:
-    paths:
-      - '.github/workflows/publish-ghidra-release.yml'
-      - 'tools/ci/ghidra-gradle-ci-network.sh'
-      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
-      - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   compile:
     runs-on: ubuntu-latest

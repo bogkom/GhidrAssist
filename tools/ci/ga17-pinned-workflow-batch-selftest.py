@@ -63,6 +63,11 @@ SHARED_BUILD_BATCH_8 = {
     "isolated-gui-regression.yml",
     "ga18-review-copy.yml",
 }
+SHARED_BUILD_BATCH_9 = {
+    "ga13-receipt-failclosed.yml",
+    "plugin-package-registration-tests.yml",
+}
+MANUAL_RELEASE_WORKFLOW = "publish-ghidra-release.yml"
 
 MIGRATED_FETCH_WORKFLOWS = {
     "ga05-ga08-real-ghidra-pointer-approval.yml",
@@ -134,7 +139,7 @@ class PinnedWorkflowContract(unittest.TestCase):
 
     def test_shared_build_batches_route_exact_artifact_consumers(self):
         shared=(WORKFLOW_DIR / SHARED).read_text(encoding="utf-8")
-        for name in sorted(SHARED_BUILD_BATCH_2 | SHARED_BUILD_BATCH_3 | SHARED_BUILD_BATCH_4 | SHARED_BUILD_BATCH_5 | SHARED_BUILD_BATCH_6 | SHARED_BUILD_BATCH_7 | SHARED_BUILD_BATCH_8):
+        for name in sorted(SHARED_BUILD_BATCH_2 | SHARED_BUILD_BATCH_3 | SHARED_BUILD_BATCH_4 | SHARED_BUILD_BATCH_5 | SHARED_BUILD_BATCH_6 | SHARED_BUILD_BATCH_7 | SHARED_BUILD_BATCH_8 | SHARED_BUILD_BATCH_9):
             with self.subTest(workflow=name):
                 body=(WORKFLOW_DIR / name).read_text(encoding="utf-8")
                 route=name.removesuffix(".yml")
@@ -195,6 +200,50 @@ class PinnedWorkflowContract(unittest.TestCase):
             "  push:",
             (WORKFLOW_DIR / "ga18-review-copy.yml").read_text(encoding="utf-8"))
 
+    def test_shared_packaging_release_batch_preserves_authority_boundaries(self):
+        for name in sorted(SHARED_BUILD_BATCH_9):
+            with self.subTest(workflow=name):
+                body=(WORKFLOW_DIR / name).read_text(encoding="utf-8")
+                self.assertIn("  workflow_call:", body)
+                self.assertIn("  workflow_dispatch:", body)
+                self.assertNotIn("  pull_request:", body)
+                self.assertNotIn("\nconcurrency:\n", body)
+                self.assertIn("actions/download-artifact@v4", body)
+                self.assertIn("if: inputs.artifact != ''", body)
+                self.assertIn("if: inputs.artifact == ''", body)
+        plugin=(WORKFLOW_DIR / "plugin-package-registration-tests.yml").read_text(encoding="utf-8")
+        receipt=(WORKFLOW_DIR / "ga13-receipt-failclosed.yml").read_text(encoding="utf-8")
+        release=(WORKFLOW_DIR / MANUAL_RELEASE_WORKFLOW).read_text(encoding="utf-8")
+        shared=(WORKFLOW_DIR / SHARED).read_text(encoding="utf-8")
+        self.assertIn("  push:", plugin)
+        self.assertNotIn("  push:", receipt)
+
+        # Publication stays outside the reusable workflow graph. PR validation
+        # is a read-only native job in the shared caller; the release workflow
+        # itself remains manual-only and cannot be invoked by workflow_call.
+        self.assertIn("  workflow_dispatch:", release)
+        self.assertNotIn("  workflow_call:", release)
+        self.assertNotIn("  pull_request:", release)
+        self.assertNotIn("  push:", release)
+        self.assertIn("if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'", release)
+        self.assertIn("contents: write", release)
+        self.assertIn("gh release create", release)
+        self.assertIn("Validate manual release request", release)
+        self.assertIn("Release already exists; versions are immutable by policy", release)
+
+        self.assertIn("publish-ghidra-release-validation:", shared)
+        self.assertIn("'publish-ghidra-release': [", shared)
+        self.assertIn("- '.github/workflows/publish-ghidra-release.yml'", shared)
+        self.assertIn("Validate release candidate from shared exact-head build", shared)
+        self.assertIn("GhidrAssist-release-candidate-", shared)
+        self.assertIn("sha256sum -c SHA256SUMS.txt", shared)
+        self.assertIn('[[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]', shared)
+        release_job=shared[shared.index("  publish-ghidra-release-validation:"):
+                           shared.index("  ga02-ga11-real-joint-ghidra:")]
+        self.assertIn("contents: read", release_job)
+        self.assertNotIn("contents: write", release_job)
+        self.assertNotIn("gh release create", release_job)
+
     def test_shared_build_infrastructure_changes_force_full_matrix(self):
         shared=(WORKFLOW_DIR / SHARED).read_text(encoding="utf-8")
         for token in (
@@ -249,13 +298,19 @@ class PinnedWorkflowContract(unittest.TestCase):
                     self.assertIn("actions/download-artifact@v4", body)
                     self.assertIn("if: inputs.artifact == ''", body)
                     self.assertIn(' = "$EXPECTED"', body)
-                self.assertIn(NETWORK_TRIGGER, triggers)
-                self.assertIn(RETRY_TRIGGER, triggers)
+                if name != MANUAL_RELEASE_WORKFLOW:
+                    self.assertIn(NETWORK_TRIGGER, triggers)
+                    self.assertIn(RETRY_TRIGGER, triggers)
+                else:
+                    self.assertIn("  workflow_dispatch:", body)
+                    self.assertNotIn("  pull_request:", body)
+                    self.assertNotIn("  workflow_call:", body)
                 # No extension-build workflow may retain a second inline
                 # Ghidra download/pin implementation. The shared helper is the
                 # single GA-17 transport boundary for every genuine build.
                 self.assertEqual(body.count(FETCH), 1, FETCH)
-                self.assertIn(FETCH_TRIGGER, triggers)
+                if name != MANUAL_RELEASE_WORKFLOW:
+                    self.assertIn(FETCH_TRIGGER, triggers)
                 self.assertNotIn(PIN, body)
                 self.assertNotIn(ROOT_LINE, body)
                 self.assertNotIn("ghidra_12.1.4_PUBLIC_20260921.zip", body)
