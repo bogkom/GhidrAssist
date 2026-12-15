@@ -108,13 +108,21 @@ unchanged.
 
 A detached comparison snapshot must describe the exact Analyze result that
 produced its source evidence. `HardwareInventoryService.Report` now retains a
-non-owning process-local revision receipt derived from the
-`HardwareAnalysisRevision` used for that scan, and
-`HardwareFirmwareSnapshotFactory.capture(...)` requires the caller-supplied
-revision to be the same Program object, modification number, language, original
-import SHA metadata and explicit MC68332-selection state. The receipt uses a
-weak Program identity so retaining a report cannot itself keep a closed Ghidra
-Program/project alive.
+non-owning process-local capability receipt derived from the exact
+`HardwareAnalysisRevision` object supplied to that scan, and
+`HardwareFirmwareSnapshotFactory.capture(...)` requires that same revision
+object again. A newly reconstructed token is rejected even when it names the
+same Program object, modification number, language, original import SHA metadata
+and explicit MC68332-selection state. The receipt is a weak reference to the
+revision token, so retaining a report cannot itself keep that revision (and its
+Program identity) alive.
+
+Callers that need a detachable GA-14 snapshot therefore capture one revision
+token before Analyze, pass it through
+`HardwareInventoryService.scan(..., revision)`, retain that token while the
+report is in use, and pass the same object to the snapshot factory. The
+convenience `scan(...)` overload remains valid for report-only callers, but its
+internally created token is intentionally not reconstructible afterward.
 
 This closes a relabeling gap in which a stale report could otherwise be paired
 with revision metadata captured from another Program or another modification of
