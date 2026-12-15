@@ -1,0 +1,300 @@
+name: Shared Ghidra headless regressions
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/ga02-ga11-real-joint-ghidra.yml'
+      - '.github/workflows/ga02-ga12-real-ghidra-integration.yml'
+      - '.github/workflows/ga02-indirect-call-reset-xref-headless.yml'
+      - '.github/workflows/ga02-real-branch-returns-headless.yml'
+      - '.github/workflows/ga02-real-callsite-argument-flow.yml'
+      - '.github/workflows/ga02-real-indexed-twohop-headless.yml'
+      - '.github/workflows/ga02-real-indirect-bounded-headless.yml'
+      - '.github/workflows/ga02-real-indirect-jsr-headless.yml'
+      - '.github/workflows/ga02-real-leaf-returns-headless.yml'
+      - '.github/workflows/ga02-real-scaled-wrap-twohop-headless.yml'
+      - '.github/workflows/ga02-real-twohop-headless.yml'
+      - '.github/workflows/ga11-real-relocated-vbr-headless.yml'
+      - '.github/workflows/ga12-real-function-partial-resume.yml'
+      - '.github/workflows/ga18-four-mmio-boundaries-headless.yml'
+      - '.github/workflows/ga18-package-a-headless.yml'
+      - '.github/workflows/ga18-package-b-headless.yml'
+      - '.github/workflows/ga18-real-cfg-revision-headless.yml'
+      - '.github/workflows/ga18-real-hardware-headless.yml'
+      - '.github/workflows/ga18-real-mmio-source-headless.yml'
+      - '.github/workflows/ga18-real-source-ambiguity-headless.yml'
+      - '.github/workflows/ga18-seven-hardware-gates-headless.yml'
+      - '.github/workflows/ga18-three-register-ambiguities-headless.yml'
+      - '.github/workflows/shared-ghidra-headless.yml'
+      - 'docs/ga02-ga03-formal-acceptance.md'
+      - 'docs/ga11-formal-acceptance.md'
+      - 'docs/ga12-formal-acceptance.md'
+      - 'src/main/java/ghidrassist/automation/AutomationCallPaths.java'
+      - 'src/main/java/ghidrassist/hardware/**'
+      - 'tests/ga11_headless/**'
+      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
+      - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
+      - 'tools/ci/ghidra-gradle-ci-network.sh'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      suites: ${{ steps.select.outputs.suites }}
+      artifact: ${{ steps.identity.outputs.artifact }}
+      digest: ${{ steps.identity.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: select
+        name: Preserve individual path filters, defaulting to every suite
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        shell: python
+        run: |
+          import json, os, subprocess
+          routes = {
+              'ga02-ga11-real-joint-ghidra': ['.github/workflows/ga02-ga11-real-joint-ghidra.yml'],
+              'ga02-ga12-real-ghidra-integration': ['.github/workflows/ga02-ga12-real-ghidra-integration.yml'],
+              'ga02-indirect-call-reset-xref-headless': ['.github/workflows/ga02-indirect-call-reset-xref-headless.yml', 'src/main/java/ghidrassist/automation/AutomationCallPaths.java'],
+              'ga02-real-branch-returns-headless': ['docs/ga02-ga03-formal-acceptance.md', '.github/workflows/ga02-real-branch-returns-headless.yml'],
+              'ga02-real-callsite-argument-flow': ['.github/workflows/ga02-real-callsite-argument-flow.yml'],
+              'ga02-real-indexed-twohop-headless': ['docs/ga02-ga03-formal-acceptance.md', '.github/workflows/ga02-real-indexed-twohop-headless.yml'],
+              'ga02-real-indirect-bounded-headless': ['.github/workflows/ga02-real-indirect-bounded-headless.yml', 'src/main/java/ghidrassist/automation/AutomationCallPaths.java'],
+              'ga02-real-indirect-jsr-headless': ['docs/ga02-ga03-formal-acceptance.md', '.github/workflows/ga02-real-indirect-jsr-headless.yml', 'src/main/java/ghidrassist/automation/AutomationCallPaths.java'],
+              'ga02-real-leaf-returns-headless': ['.github/workflows/ga02-real-leaf-returns-headless.yml'],
+              'ga02-real-scaled-wrap-twohop-headless': ['.github/workflows/ga02-real-scaled-wrap-twohop-headless.yml'],
+              'ga02-real-twohop-headless': ['.github/workflows/ga02-real-twohop-headless.yml'],
+              'ga11-real-relocated-vbr-headless': ['docs/ga11-formal-acceptance.md', '.github/workflows/ga11-real-relocated-vbr-headless.yml'],
+              'ga12-real-function-partial-resume': ['docs/ga12-formal-acceptance.md', '.github/workflows/ga12-real-function-partial-resume.yml'],
+              'ga18-four-mmio-boundaries-headless': ['.github/workflows/ga18-four-mmio-boundaries-headless.yml'],
+              'ga18-package-a-headless': ['.github/workflows/ga18-package-a-headless.yml'],
+              'ga18-package-b-headless': ['.github/workflows/ga18-package-b-headless.yml'],
+              'ga18-real-cfg-revision-headless': ['.github/workflows/ga18-real-cfg-revision-headless.yml'],
+              'ga18-real-hardware-headless': ['.github/workflows/ga18-real-hardware-headless.yml'],
+              'ga18-real-mmio-source-headless': ['.github/workflows/ga18-real-mmio-source-headless.yml'],
+              'ga18-real-source-ambiguity-headless': ['.github/workflows/ga18-real-source-ambiguity-headless.yml'],
+              'ga18-seven-hardware-gates-headless': ['.github/workflows/ga18-seven-hardware-gates-headless.yml'],
+              'ga18-three-register-ambiguities-headless': ['.github/workflows/ga18-three-register-ambiguities-headless.yml'],
+          }
+          selected = 'all'
+          base, head = os.environ['BASE'], os.environ['HEAD']
+          if base and head:
+              diff = subprocess.run(['git', 'diff', '--name-only', '--no-renames', '-z',
+                                     base + '...' + head, '--'], stdout=subprocess.PIPE)
+              changed = set(os.fsdecode(diff.stdout).strip('\0').split('\0'))
+              # Only narrow the run if every changed path has a known, limited scope.
+              if diff.returncode == 0 and changed <= set().union(*routes.values()):
+                  selected = json.dumps([k for k, paths in routes.items() if changed.intersection(paths)])
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              print('suites=' + selected, file=out)
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+          cache-dependency-path: '**/*.gradle*'
+      - uses: actions/cache/restore@v4
+        id: archive
+        with:
+          path: ${{ runner.temp }}/pinned-ghidra.zip
+          key: ghidra-linux-${{ hashFiles('tools/ci/fetch-pinned-ghidra-12.1.4.sh') }}
+      - name: Fetch SHA-verified Ghidra 12.1.4 PUBLIC
+        shell: bash
+        env:
+          SAVE_PINNED_ARCHIVE: 'true'
+        run: bash tools/ci/fetch-pinned-ghidra-12.1.4.sh
+      - name: Save verified archive for isolated jobs
+        if: steps.archive.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/pinned-ghidra.zip
+          key: ghidra-linux-${{ hashFiles('tools/ci/fetch-pinned-ghidra-12.1.4.sh') }}
+      - name: Build full GhidrAssist extension
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"
+          bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"
+          shopt -s nullglob
+          zips=(dist/ghidra_12.1.4_PUBLIC_*_GhidrAssist.zip)
+          test "${#zips[@]}" -eq 1
+          unzip -tq "${zips[0]}"
+          echo "EXTENSION=$PWD/${zips[0]}" >> "$GITHUB_ENV"
+          sha256sum "${zips[0]}"
+      - id: identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "digest=$(sha256sum "$EXTENSION" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "artifact=extension-$GITHUB_SHA-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.identity.outputs.artifact }}
+          path: ${{ env.EXTENSION }}
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+  ga02-ga11-real-joint-ghidra:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga02-ga11-real-joint-ghidra')
+    needs: build
+    uses: ./.github/workflows/ga02-ga11-real-joint-ghidra.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga02-ga12-real-ghidra-integration:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga02-ga12-real-ghidra-integration')
+    needs: build
+    uses: ./.github/workflows/ga02-ga12-real-ghidra-integration.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga02-indirect-call-reset-xref-headless:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga02-indirect-call-reset-xref-headless')
+    needs: build
+    uses: ./.github/workflows/ga02-indirect-call-reset-xref-headless.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga02-real-branch-returns-headless:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga02-real-branch-returns-headless')
+    needs: build
+    uses: ./.github/workflows/ga02-real-branch-returns-headless.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga02-real-callsite-argument-flow:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga02-real-callsite-argument-flow')
+    needs: build
+    uses: ./.github/workflows/ga02-real-callsite-argument-flow.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga02-real-indexed-twohop-headless:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga02-real-indexed-twohop-headless')
+    needs: build
+    uses: ./.github/workflows/ga02-real-indexed-twohop-headless.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga02-real-indirect-bounded-headless:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga02-real-indirect-bounded-headless')
+    needs: build
+    uses: ./.github/workflows/ga02-real-indirect-bounded-headless.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga02-real-indirect-jsr-headless:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga02-real-indirect-jsr-headless')
+    needs: build
+    uses: ./.github/workflows/ga02-real-indirect-jsr-headless.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga02-real-leaf-returns-headless:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga02-real-leaf-returns-headless')
+    needs: build
+    uses: ./.github/workflows/ga02-real-leaf-returns-headless.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga02-real-scaled-wrap-twohop-headless:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga02-real-scaled-wrap-twohop-headless')
+    needs: build
+    uses: ./.github/workflows/ga02-real-scaled-wrap-twohop-headless.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga02-real-twohop-headless:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga02-real-twohop-headless')
+    needs: build
+    uses: ./.github/workflows/ga02-real-twohop-headless.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga11-real-relocated-vbr-headless:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga11-real-relocated-vbr-headless')
+    needs: build
+    uses: ./.github/workflows/ga11-real-relocated-vbr-headless.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga12-real-function-partial-resume:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga12-real-function-partial-resume')
+    needs: build
+    uses: ./.github/workflows/ga12-real-function-partial-resume.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga18-four-mmio-boundaries-headless:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga18-four-mmio-boundaries-headless')
+    needs: build
+    uses: ./.github/workflows/ga18-four-mmio-boundaries-headless.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga18-package-a-headless:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga18-package-a-headless')
+    needs: build
+    uses: ./.github/workflows/ga18-package-a-headless.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga18-package-b-headless:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga18-package-b-headless')
+    needs: build
+    uses: ./.github/workflows/ga18-package-b-headless.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga18-real-cfg-revision-headless:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga18-real-cfg-revision-headless')
+    needs: build
+    uses: ./.github/workflows/ga18-real-cfg-revision-headless.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga18-real-hardware-headless:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga18-real-hardware-headless')
+    needs: build
+    uses: ./.github/workflows/ga18-real-hardware-headless.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga18-real-mmio-source-headless:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga18-real-mmio-source-headless')
+    needs: build
+    uses: ./.github/workflows/ga18-real-mmio-source-headless.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga18-real-source-ambiguity-headless:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga18-real-source-ambiguity-headless')
+    needs: build
+    uses: ./.github/workflows/ga18-real-source-ambiguity-headless.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga18-seven-hardware-gates-headless:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga18-seven-hardware-gates-headless')
+    needs: build
+    uses: ./.github/workflows/ga18-seven-hardware-gates-headless.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga18-three-register-ambiguities-headless:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga18-three-register-ambiguities-headless')
+    needs: build
+    uses: ./.github/workflows/ga18-three-register-ambiguities-headless.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}

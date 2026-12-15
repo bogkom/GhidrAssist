@@ -34,16 +34,25 @@ fi
 cleanup() { rm -f -- "$partial"; }
 trap cleanup EXIT
 
-curl -fLsS \
-  --retry 5 \
-  --retry-all-errors \
-  --retry-delay 2 \
-  --connect-timeout 20 \
-  --max-time 300 \
-  -o "$partial" "$url"
+# Only archive bytes are shared. Always verify the private copy before extraction.
+cached="${RUNNER_TEMP%/}/pinned-ghidra.zip"
+if [[ -f "$cached" && ! -L "$cached" ]]; then
+  cp -- "$cached" "$partial"
+else
+  curl -fLsS \
+    --retry 5 \
+    --retry-all-errors \
+    --retry-delay 2 \
+    --connect-timeout 20 \
+    --max-time 300 \
+    -o "$partial" "$url"
 
+fi
 printf '%s  %s\n' "$sha" "$partial" | sha256sum -c -
 mv -f -- "$partial" "$zip"
+if [[ "${SAVE_PINNED_ARCHIVE:-}" == true && ! -e "$cached" && ! -L "$cached" ]]; then
+  cp -- "$zip" "$cached"
+fi
 mkdir -p -- "$root_parent"
 unzip -q "$zip" -d "$root_parent"
 

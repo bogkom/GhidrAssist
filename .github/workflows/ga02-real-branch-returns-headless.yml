@@ -1,14 +1,13 @@
 name: GA-02/03 real Ghidra branch-convergent register-return proof
 on:
-  pull_request:
-    paths:
-      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
-      - 'docs/ga02-ga03-formal-acceptance.md'
-      - 'tests/ga11_headless/**'
-      - '.github/workflows/ga02-real-branch-returns-headless.yml'
-      - 'tools/ci/ghidra-gradle-ci-network.sh'
-      - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
-      - 'src/main/java/ghidrassist/hardware/**'
+  workflow_call:
+    inputs:
+      artifact:
+        required: true
+        type: string
+      digest:
+        required: true
+        type: string
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,12 +21,37 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+      - uses: actions/cache/restore@v4
+        id: archive
+        with:
+          path: ${{ runner.temp }}/pinned-ghidra.zip
+          key: ghidra-linux-${{ hashFiles('tools/ci/fetch-pinned-ghidra-12.1.4.sh') }}
       - name: Fetch SHA-verified Ghidra 12.1.4 PUBLIC
         shell: bash
         run: |
           set -euo pipefail
           bash tools/ci/fetch-pinned-ghidra-12.1.4.sh
+      - uses: actions/download-artifact@v4
+        if: inputs.artifact != ''
+        with:
+          name: ${{ inputs.artifact }}
+          path: dist
+      - name: Verify the shared build before running this suite
+        if: inputs.artifact != ''
+        env:
+          EXPECTED: ${{ inputs.digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          zips=(dist/ghidra_12.1.4_PUBLIC_*_GhidrAssist.zip)
+          test "${#zips[@]}" -eq 1
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          test "$(sha256sum "${zips[0]}" | cut -d' ' -f1)" = "$EXPECTED"
+          unzip -tq "${zips[0]}"
+          echo "EXTENSION=$PWD/${zips[0]}" >> "$GITHUB_ENV"
       - name: Build full GhidrAssist extension
+        if: inputs.artifact == ''
         shell: bash
         run: |
           set -euo pipefail

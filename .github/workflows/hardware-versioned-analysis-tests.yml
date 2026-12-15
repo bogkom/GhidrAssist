@@ -2,6 +2,7 @@ name: Hardware versioned analysis revision tests
 
 on:
   push:
+    branches: [master]
     paths:
       - 'src/main/java/ghidrassist/hardware/HardwareAnalysisRevision.java'
       - 'src/main/java/ghidrassist/hardware/HardwareFunctionRenameRevisionGate.java'
@@ -23,6 +24,9 @@ on:
       - '.github/workflows/hardware-versioned-analysis-tests.yml'
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   revision:
     runs-on: ubuntu-latest
