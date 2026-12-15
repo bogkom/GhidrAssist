@@ -9,6 +9,7 @@ on:
       - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
       - 'tools/ci/fetch-pinned-ghidra-12.1.4-selftest.sh'
       - 'tools/ci/ga17-pinned-workflow-batch-selftest.py'
+      - 'tools/ci/ga17-action-runtime-selftest.py'
       - '.github/workflows/*.yml'
   workflow_dispatch:
 permissions:
@@ -18,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Verify pinned Ghidra download retry and fail-closed paths
         shell: bash
         run: bash tools/ci/fetch-pinned-ghidra-12.1.4-selftest.sh
@@ -29,3 +30,6 @@ jobs:
 
       - name: Check migrated workflows preserve pinned build and genuine gates
         run: python3 tools/ci/ga17-pinned-workflow-batch-selftest.py
+
+      - name: Check official action runtimes stay on current Node 24 generations
+        run: python3 tools/ci/ga17-action-runtime-selftest.py
