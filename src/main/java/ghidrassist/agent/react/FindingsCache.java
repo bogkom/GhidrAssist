@@ -125,6 +125,43 @@ public class FindingsCache {
             evictedFindings==0 && unattributedFindings==0;
     }
 
+    /**
+     * One immutable terminal-source generation for ReActResult. The private
+     * constructor prevents callers from attaching a fabricated completeness
+     * flag to independently copied findings and iteration history.
+     */
+    static final class TerminalSnapshot {
+        private final long revision;
+        private final boolean sourceComplete;
+        private final List<String> findings;
+        private final List<String> iterationSummaries;
+
+        private TerminalSnapshot(long revision,boolean sourceComplete,
+                List<String> findings,List<String> iterationSummaries) {
+            if(revision<0 || findings==null || iterationSummaries==null)
+                throw new IllegalArgumentException("Invalid terminal source snapshot");
+            this.revision=revision;
+            this.sourceComplete=sourceComplete;
+            this.findings=List.copyOf(findings);
+            this.iterationSummaries=List.copyOf(iterationSummaries);
+        }
+
+        long revision() { return revision; }
+        boolean sourceComplete() { return sourceComplete; }
+        List<String> findings() { return findings; }
+        List<String> iterationSummaries() { return iterationSummaries; }
+    }
+
+    /**
+     * Capture result findings, model history and completeness under one cache
+     * monitor. ReActResult must not combine copies observed across revisions.
+     */
+    synchronized TerminalSnapshot terminalSnapshot() {
+        return new TerminalSnapshot(findingsRevision,retainedSourceComplete(),
+            findings.stream().map(Finding::getFact).toList(),
+            new ArrayList<>(iterationSummaries));
+    }
+
     /** Immutable evidence copies, not mutable references to cache Findings. */
     public record FindingView(String fact,String evidence,String toolUsed,
                               int relevance,long timestamp) {}

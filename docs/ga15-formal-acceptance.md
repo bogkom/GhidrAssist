@@ -19,6 +19,10 @@ GA-15 roadmap criterion:
    explicit limits. Truncation, filtering, malformed input, missing attribution
    and relevance-budget eviction remain explicit source/evidence loss. Terminal
    SUCCESS must never launder an incomplete source into a complete result.
+   A displayed ReAct result may claim a complete evidence source only from one
+   cache-owned atomic snapshot containing findings, iteration history and the
+   completeness flag from the same monotone revision. The public result builder
+   remains incomplete by default and cannot mint that certification.
 
 2. **Pagination cannot stitch different analysis generations.**
    Findings and iteration-history pages are bound to one monotone evidence
