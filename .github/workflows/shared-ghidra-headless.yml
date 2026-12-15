@@ -112,6 +112,30 @@ on:
       - 'ghidra_scripts/GA12VerifyRestoredProgram.java'
       - 'ghidra_scripts/GA12AuthorizedAnnotationCycle.java'
       - 'scripts/test-ga12-multi-annotation-contract.py'
+      - 'src/main/java/ghidrassist/hardware/HardwareVectorResetCorrelation.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareResetHandlerWitness.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareResetEffectSites.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareDecodedEffectSites.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareGhidraEffectSiteDecoder.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareMovecDirectionEvidence.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareResetFlow.java'
+      - 'src/main/java/ghidrassist/hardware/HardwareCallEffects.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareVectorResetCorrelationSelfTest.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareResetHandlerWitnessSelfTest.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareResetEffectSitesSelfTest.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareDecodedEffectSitesSelfTest.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareMovecDirectionEvidenceSelfTest.java'
+      - 'src/test/java/ghidrassist/hardware/HardwareCallEffectsSelfTest.java'
+      - 'ghidra_scripts/GA18PrepareDecodedEffectSites.java'
+      - 'ghidra_scripts/GA18VerifyDecodedEffectSites.java'
+      - 'docs/ga01-decoded-sites-cpu32-fixture.md'
+      - 'scripts/create-ga01-cpu32-decoder-fixture.py'
+      - 'scripts/run-ga01-cpu32-headless.py'
+      - 'scripts/verify-ga12-cpu32-checkpoint.py'
+      - 'tests/test_ga12_cpu32_checkpoint_verifier.py'
+      - 'tests/test_ga01_cpu32_headless_runner.py'
+      - 'tests/test_ga01_runtime_workflow_contract.py'
+      - '.github/workflows/hardware-vector-reset-correlation.yml'
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -175,6 +199,7 @@ jobs:
               'ga12-ga15-agentic-real-ghidra': ['docs/ga15-formal-acceptance.md', 'src/main/java/ghidrassist/agent/react/AgenticEvidenceRegistry.java', 'src/main/java/ghidrassist/agent/react/FindingsCache.java', 'src/main/java/ghidrassist/agent/react/ReActOrchestrator.java', 'src/main/java/ghidrassist/agent/react/AgenticJsonInput.java', 'src/main/java/ghidrassist/agent/react/AgenticReviewDraft.java', 'src/main/java/ghidrassist/agent/react/AgenticReviewProgramBinding.java', 'src/main/java/ghidrassist/core/StrictJson.java', 'src/main/java/ghidrassist/automation/AutomationServer.java', 'tests/ga11_headless/Ga11VectorHeadlessMain.java', 'tests/ga11_headless/run.py', '.github/workflows/ga12-ga15-agentic-real-ghidra.yml', 'tools/ci/ghidra-gradle-ci-network.sh', 'tools/ci/ghidra-gradle-build-extension-retry.sh', 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'],
               'ga01-reset-interior-headless': ['docs/ga01-formal-acceptance.md', 'src/main/java/ghidrassist/hardware/HardwareResetFlow.java', 'src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java', 'src/test/java/ghidrassist/hardware/HardwareResetFlowSelfTest.java', 'tests/ga11_headless/**', '.github/workflows/ga01-reset-interior-headless.yml', 'tools/ci/ghidra-gradle-ci-network.sh', 'tools/ci/ghidra-gradle-build-extension-retry.sh', 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'],
               'ga12-isolated-project-copy': ['scripts/ga12-isolated-project-copy.py', 'tests/test_ga12_isolated_project_copy.py', 'tests/test_ga12_genuine_workflow_contract.py', '.github/workflows/ga12-isolated-project-copy.yml', 'scripts/ga12-genuine-reopen-smoke.sh', 'ghidra_scripts/GA12VerifyRestoredProgram.java', 'ghidra_scripts/GA12AuthorizedAnnotationCycle.java', 'scripts/test-ga12-multi-annotation-contract.py', 'tools/ci/ghidra-gradle-ci-network.sh', 'tools/ci/ghidra-gradle-build-extension-retry.sh', 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'],
+              'hardware-vector-reset-correlation': ['tools/ci/fetch-pinned-ghidra-12.1.4.sh', 'docs/ga01-formal-acceptance.md', 'docs/ga11-formal-acceptance.md', 'src/main/java/ghidrassist/hardware/HardwareVectorResetCorrelation.java', 'src/main/java/ghidrassist/hardware/HardwareResetHandlerWitness.java', 'src/main/java/ghidrassist/hardware/HardwareResetEffectSites.java', 'src/main/java/ghidrassist/hardware/HardwareDecodedEffectSites.java', 'src/main/java/ghidrassist/hardware/HardwareGhidraEffectSiteDecoder.java', 'src/main/java/ghidrassist/hardware/HardwareMovecDirectionEvidence.java', 'src/main/java/ghidrassist/hardware/HardwareResetFlow.java', 'src/main/java/ghidrassist/hardware/HardwareCallEffects.java', 'src/test/java/ghidrassist/hardware/HardwareVectorResetCorrelationSelfTest.java', 'src/test/java/ghidrassist/hardware/HardwareResetHandlerWitnessSelfTest.java', 'src/test/java/ghidrassist/hardware/HardwareResetEffectSitesSelfTest.java', 'src/test/java/ghidrassist/hardware/HardwareDecodedEffectSitesSelfTest.java', 'src/test/java/ghidrassist/hardware/HardwareMovecDirectionEvidenceSelfTest.java', 'src/test/java/ghidrassist/hardware/HardwareCallEffectsSelfTest.java', 'ghidra_scripts/GA18PrepareDecodedEffectSites.java', 'ghidra_scripts/GA18VerifyDecodedEffectSites.java', 'docs/ga01-decoded-sites-cpu32-fixture.md', 'scripts/create-ga01-cpu32-decoder-fixture.py', 'scripts/run-ga01-cpu32-headless.py', 'scripts/verify-ga12-cpu32-checkpoint.py', 'tests/test_ga12_cpu32_checkpoint_verifier.py', 'tests/test_ga01_cpu32_headless_runner.py', 'tests/test_ga01_runtime_workflow_contract.py', '.github/workflows/hardware-vector-reset-correlation.yml', 'tools/ci/ghidra-gradle-ci-network.sh', 'tools/ci/ghidra-gradle-build-extension-retry.sh'],
           }
           selected = 'all'
           global_fanout = {
@@ -290,6 +315,13 @@ jobs:
     if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga12-isolated-project-copy')
     needs: build
     uses: ./.github/workflows/ga12-isolated-project-copy.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  hardware-vector-reset-correlation:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'hardware-vector-reset-correlation')
+    needs: build
+    uses: ./.github/workflows/hardware-vector-reset-correlation.yml
     with:
       artifact: ${{ needs.build.outputs.artifact }}
       digest: ${{ needs.build.outputs.digest }}

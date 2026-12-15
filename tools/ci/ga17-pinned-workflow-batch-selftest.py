@@ -55,6 +55,9 @@ SHARED_BUILD_BATCH_6 = {
     "ga01-reset-interior-headless.yml",
     "ga12-isolated-project-copy.yml",
 }
+SHARED_BUILD_BATCH_7 = {
+    "hardware-vector-reset-correlation.yml",
+}
 
 MIGRATED_FETCH_WORKFLOWS = {
     "ga05-ga08-real-ghidra-pointer-approval.yml",
@@ -126,7 +129,7 @@ class PinnedWorkflowContract(unittest.TestCase):
 
     def test_shared_build_batches_route_exact_artifact_consumers(self):
         shared=(WORKFLOW_DIR / SHARED).read_text(encoding="utf-8")
-        for name in sorted(SHARED_BUILD_BATCH_2 | SHARED_BUILD_BATCH_3 | SHARED_BUILD_BATCH_4 | SHARED_BUILD_BATCH_5 | SHARED_BUILD_BATCH_6):
+        for name in sorted(SHARED_BUILD_BATCH_2 | SHARED_BUILD_BATCH_3 | SHARED_BUILD_BATCH_4 | SHARED_BUILD_BATCH_5 | SHARED_BUILD_BATCH_6 | SHARED_BUILD_BATCH_7):
             with self.subTest(workflow=name):
                 body=(WORKFLOW_DIR / name).read_text(encoding="utf-8")
                 route=name.removesuffix(".yml")
@@ -154,7 +157,7 @@ class PinnedWorkflowContract(unittest.TestCase):
                 self.assertIn("if: inputs.artifact == ''", body)
 
     def test_shared_reset_reopen_batch_preserves_non_pr_fallback(self):
-        for name in sorted(SHARED_BUILD_BATCH_6):
+        for name in sorted(SHARED_BUILD_BATCH_6 | SHARED_BUILD_BATCH_7):
             with self.subTest(workflow=name):
                 body=(WORKFLOW_DIR / name).read_text(encoding="utf-8")
                 self.assertIn("  workflow_call:", body)
