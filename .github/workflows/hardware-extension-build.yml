@@ -51,13 +51,13 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
       - name: GA-08 Java 21 source regression environment
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -68,7 +68,7 @@ jobs:
           java -version 2>&1 | grep -F 'version "21.'
           python3 scripts/test-ga08-atomic-apply-contract.py
       - name: Restore Java 25 for Ghidra 12.1.4 build
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'

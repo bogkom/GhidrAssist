@@ -175,7 +175,7 @@ jobs:
       artifact: ${{ steps.identity.outputs.artifact }}
       digest: ${{ steps.identity.outputs.digest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -259,7 +259,7 @@ jobs:
                   ])
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
               print('suites=' + selected, file=out)
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
