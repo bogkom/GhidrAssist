@@ -26,14 +26,14 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb xauth openbox
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/pinned-ghidra.zip
           key: ghidra-linux-${{ hashFiles('tools/ci/fetch-pinned-ghidra-12.1.4.sh') }}
       - name: Fetch SHA-verified Ghidra 12.1.4 PUBLIC
         shell: bash
         run: bash tools/ci/fetch-pinned-ghidra-12.1.4.sh
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: inputs.artifact != ''
         with:
           name: ${{ inputs.artifact }}
@@ -324,7 +324,7 @@ jobs:
           done
       - name: Publish synthetic receipts only, no session token
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ga15-real-react-jsonrpc-cli-${{ github.run_id }}
           path: ${{ runner.temp }}/ga15-real-react-e2e/

@@ -21,7 +21,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         id: archive
         with:
           path: ${{ runner.temp }}/pinned-ghidra.zip
@@ -29,7 +29,7 @@ jobs:
       - name: Fetch SHA-verified Ghidra 12.1.4 PUBLIC
         shell: bash
         run: bash tools/ci/fetch-pinned-ghidra-12.1.4.sh
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: inputs.artifact != ''
         with:
           name: ${{ inputs.artifact }}
@@ -99,7 +99,7 @@ jobs:
           done
       - name: Upload host-verifiable extension, harness and genuine Ghidra results
         if: success()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: GhidrAssist-Ghidra-12.1.4-GA02-Leaf-Headless-${{ github.run_id }}
           path: ${{ runner.temp }}/ga18-bundle/

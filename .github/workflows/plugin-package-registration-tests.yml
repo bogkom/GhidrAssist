@@ -33,14 +33,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/pinned-ghidra.zip
           key: ghidra-linux-${{ hashFiles('tools/ci/fetch-pinned-ghidra-12.1.4.sh') }}
       - name: Fetch SHA-verified Ghidra 12.1.4 PUBLIC
         shell: bash
         run: bash tools/ci/fetch-pinned-ghidra-12.1.4.sh
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: inputs.artifact != ''
         with:
           name: ${{ inputs.artifact }}
@@ -126,7 +126,7 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/unpacked/GhidrAssist/lib"
           sha256sum GhidrAssist.jar > "$RUNNER_TEMP/plugin-package-SHA256SUMS.txt"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: GhidrAssist-PluginPackage-12.1.4-${{ github.run_id }}
           path: ${{ runner.temp }}/plugin-package-SHA256SUMS.txt

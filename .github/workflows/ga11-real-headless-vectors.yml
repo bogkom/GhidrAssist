@@ -21,7 +21,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         id: archive
         with:
           path: ${{ runner.temp }}/pinned-ghidra.zip
@@ -31,7 +31,7 @@ jobs:
         run: |
           set -euo pipefail
           bash tools/ci/fetch-pinned-ghidra-12.1.4.sh
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: inputs.artifact != ''
         with:
           name: ${{ inputs.artifact }}
@@ -85,7 +85,7 @@ jobs:
           done
       - name: Upload isolated regression evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: GA11-Real-Ghidra-Headless-${{ github.run_id }}
           path: |

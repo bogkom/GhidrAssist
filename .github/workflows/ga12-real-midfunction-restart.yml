@@ -22,14 +22,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/pinned-ghidra.zip
           key: ghidra-linux-${{ hashFiles('tools/ci/fetch-pinned-ghidra-12.1.4.sh') }}
       - name: Fetch SHA-verified Ghidra 12.1.4 PUBLIC
         shell: bash
         run: bash tools/ci/fetch-pinned-ghidra-12.1.4.sh
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: inputs.artifact != ''
         with:
           name: ${{ inputs.artifact }}
@@ -81,7 +81,7 @@ jobs:
           done
       - name: Preserve deterministic summary only (no Program or raw BIN)
         if: success()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: GhidrAssist-GA12-Midfunction-Real-Ghidra
           path: ${{ runner.temp }}/ga12-restart/summary.json
