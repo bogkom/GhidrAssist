@@ -45,6 +45,13 @@ write authority.
   Derived decoded STORE/MOVEC site inventories can no longer be minted as
   complete outside the bounded `HardwareDecodedEffectSites.collect(...)`
   path before RESET correlation.
+- [PR #665](https://github.com/bogkom/GhidrAssist/pull/665), exact HEAD
+  `fa1a974b0aa7ec43ac953c75a81bc0d63d5c59f7`, **32/32 SUCCESS**,
+  squash-merged as `934a9ca53c2af7c9f061e41626709a7000fd33c1`.
+  The canonical GA-10/16 bitfield source-ledger report is private-construction
+  and can only be issued by the built-in profile/source inspection path; raw
+  validated citation rows remain public inputs. The sealed-ledger, RAG/PDF
+  integrity and official MC68332 PDF/folio gates all passed on the exact HEAD.
 
 Several initial exact-head genuine-Ghidra jobs above were blocked before product
 execution by Maven Central/repo1 HTTP 429 dependency throttling. Only failed
