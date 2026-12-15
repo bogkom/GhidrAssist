@@ -416,3 +416,33 @@ in the shared caller's pull-request trigger plus the
 This is build deduplication and CI-throttle hardening only. It does not skip the
 full integration assertions, weaken exact-head identity, share Ghidra Program
 state between jobs, or treat a failed/cancelled SHA as accepted evidence.
+
+
+### 2026-12-15 — shared exact-head build batch 5: Agentic real-Ghidra consumers
+
+Three remaining high-cost Agentic/Automation acceptance workflows now reuse the
+single SHA-256-attested extension artifact produced by
+`shared-ghidra-headless.yml` on pull requests: the GA-15/18 ReAct
+cancel/Program-switch delayed-callback CodeBrowser E2E, the GA-15/18 real
+ReAct JSON-RPC/CLI CodeBrowser E2E, and the GA-12/15 read-only Program evidence
+bridge.
+
+Each workflow is reusable through `workflow_call`, retains direct
+`workflow_dispatch`, independently fetches the pinned Ghidra 12.1.4 PUBLIC
+runtime, verifies exactly one downloaded extension ZIP against the
+caller-provided SHA-256 and keeps its prior bounded local Java25 build fallback
+when invoked standalone. Pull-request concurrency is owned only by the shared
+caller, preventing caller/called cancellation collisions.
+
+The shared route table carries each workflow's former pull-request path surface,
+including CodeBrowser harness and Agentic/Automation inputs. Changes to the
+shared workflow or any of the three common Ghidra fetch/network/build helpers
+now deliberately force the full shared matrix instead of being narrowed by an
+incidental route match. This preserves the historical expectation that shared
+CI infrastructure changes exercise every reusable real-Ghidra consumer.
+
+This is CI build deduplication and trigger-integrity hardening only. The
+individual Xvfb/CodeBrowser, JSON-RPC/CLI, cancellation, delayed-callback,
+Program-identity and source-completeness assertions remain isolated and
+unchanged; no model/OAuth use, firmware execution claim or Review/Apply
+authority is introduced.

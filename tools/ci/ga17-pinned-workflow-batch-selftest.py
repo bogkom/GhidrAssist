@@ -46,6 +46,11 @@ SHARED_BUILD_BATCH_3 = {
 SHARED_BUILD_BATCH_4 = {
     "hardware-extension-build.yml",
 }
+SHARED_BUILD_BATCH_5 = {
+    "ga15-ga18-react-cancel-switch-e2e.yml",
+    "ga15-ga18-real-react-jsonrpc-cli-e2e.yml",
+    "ga12-ga15-agentic-real-ghidra.yml",
+}
 
 MIGRATED_FETCH_WORKFLOWS = {
     "ga05-ga08-real-ghidra-pointer-approval.yml",
@@ -117,7 +122,7 @@ class PinnedWorkflowContract(unittest.TestCase):
 
     def test_shared_build_batches_route_exact_artifact_consumers(self):
         shared=(WORKFLOW_DIR / SHARED).read_text(encoding="utf-8")
-        for name in sorted(SHARED_BUILD_BATCH_2 | SHARED_BUILD_BATCH_3 | SHARED_BUILD_BATCH_4):
+        for name in sorted(SHARED_BUILD_BATCH_2 | SHARED_BUILD_BATCH_3 | SHARED_BUILD_BATCH_4 | SHARED_BUILD_BATCH_5):
             with self.subTest(workflow=name):
                 body=(WORKFLOW_DIR / name).read_text(encoding="utf-8")
                 route=name.removesuffix(".yml")
@@ -132,6 +137,28 @@ class PinnedWorkflowContract(unittest.TestCase):
                 self.assertIn("uses: ./.github/workflows/" + name, shared)
                 self.assertIn("'" + route + "'", shared)
                 self.assertIn("- '.github/workflows/" + name + "'", shared)
+
+    def test_shared_agentic_batch_has_caller_owned_pr_concurrency(self):
+        for name in sorted(SHARED_BUILD_BATCH_5):
+            with self.subTest(workflow=name):
+                body=(WORKFLOW_DIR / name).read_text(encoding="utf-8")
+                self.assertIn("  workflow_call:", body)
+                self.assertIn("  workflow_dispatch:", body)
+                self.assertNotIn("  pull_request:", body)
+                self.assertNotIn("\nconcurrency:\n", body)
+                self.assertIn("actions/download-artifact@v4", body)
+                self.assertIn("if: inputs.artifact == ''", body)
+
+    def test_shared_build_infrastructure_changes_force_full_matrix(self):
+        shared=(WORKFLOW_DIR / SHARED).read_text(encoding="utf-8")
+        for token in (
+                "global_fanout = {",
+                "'.github/workflows/shared-ghidra-headless.yml'",
+                "'tools/ci/fetch-pinned-ghidra-12.1.4.sh'",
+                "'tools/ci/ghidra-gradle-ci-network.sh'",
+                "'tools/ci/ghidra-gradle-build-extension-retry.sh'",
+                "not changed.intersection(global_fanout)"):
+            self.assertIn(token, shared)
 
     def test_shared_hardware_integration_preserves_push_and_manual_fallback(self):
         body=(WORKFLOW_DIR / "hardware-extension-build.yml").read_text(encoding="utf-8")

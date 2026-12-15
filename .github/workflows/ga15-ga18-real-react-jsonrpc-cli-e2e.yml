@@ -1,40 +1,17 @@
 name: GA-15/18 real ReAct Ghidra tool through JSON-RPC and CLI
 
 on:
-  pull_request:
-    paths:
-      - 'docs/ga18-formal-acceptance.md'
-      - 'docs/ga15-formal-acceptance.md'
-      - 'src/main/java/ghidrassist/agent/react/ReActOrchestrator.java'
-      - 'src/main/java/ghidrassist/agent/react/AgenticEvidenceRegistry.java'
-      - 'src/main/java/ghidrassist/core/StrictJson.java'
-      - 'src/main/java/ghidrassist/automation/AutomationServer.java'
-      - 'src/main/java/ghidrassist/automation/AutomationJsonRequest.java'
-      - 'src/main/java/ghidrassist/automation/AutomationRpcPagination.java'
-      - 'src/main/java/ghidrassist/automation/AutomationFunctionLocation.java'
-      - 'src/main/java/ghidrassist/automation/AutomationDecompiler.java'
-      - 'src/main/java/ghidrassist/automation/AutomationCallPaths.java'
-      - 'src/main/java/ghidrassist/automation/AutomationAnalysisBundle.java'
-      - 'src/main/java/ghidrassist/automation/AutomationFunctionMmioRefs.java'
-      - 'src/main/java/ghidrassist/automation/AutomationAgenticBinding.java'
-      - 'src/main/java/ghidrassist/agent/react/AgenticReviewProgramBinding.java'
-      - 'src/main/java/ghidrassist/agent/react/FindingsCache.java'
-      - 'tests/codebrowser_harness/**'
-      - 'tools/ghidrassist-agent'
-      - 'src/main/java/ghidrassist/agent/react/AgenticReviewDraft.java'
-      - 'src/main/java/ghidrassist/core/TabController.java'
-      - 'src/main/java/ghidrassist/ui/tabs/QueryTab.java'
-      - 'src/main/java/ghidrassist/ui/common/TaskToolPolicyPanel.java'
-      - '.github/workflows/ga15-ga18-real-react-jsonrpc-cli-e2e.yml'
-      - 'tools/ci/ghidra-gradle-ci-network.sh'
-      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
-      - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
+  workflow_call:
+    inputs:
+      artifact:
+        required: true
+        type: string
+      digest:
+        required: true
+        type: string
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   actual-codebrowser-api-cli:
     runs-on: ubuntu-latest
@@ -52,7 +29,27 @@ jobs:
       - name: Fetch SHA-verified Ghidra 12.1.4 PUBLIC
         shell: bash
         run: bash tools/ci/fetch-pinned-ghidra-12.1.4.sh
+      - uses: actions/download-artifact@v4
+        if: inputs.artifact != ''
+        with:
+          name: ${{ inputs.artifact }}
+          path: dist
+      - name: Verify shared extension before ReAct JSON-RPC/CLI E2E
+        if: inputs.artifact != ''
+        env:
+          EXPECTED: ${{ inputs.digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(dist/ghidra_12.1.4_PUBLIC_*_GhidrAssist.zip)
+          test "${#packages[@]}" -eq 1
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          test "$(sha256sum "${packages[0]}" | cut -d' ' -f1)" = "$EXPECTED"
+          unzip -tq "${packages[0]}"
+          echo "EXTENSION=$PWD/${packages[0]}" >> "$GITHUB_ENV"
       - name: Build installable GhidrAssist extension on Java 25
+        if: inputs.artifact == ''
         shell: bash
         run: |
           set -euo pipefail
