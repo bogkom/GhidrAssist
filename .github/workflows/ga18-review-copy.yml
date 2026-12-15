@@ -1,28 +1,16 @@
 name: GA-18 isolated review-copy Automation API regression
 
 on:
-  pull_request:
-    paths:
-      - 'docs/ga18-formal-acceptance.md'
-      - 'src/main/java/ghidrassist/core/StrictJson.java'
-      - 'src/main/java/ghidrassist/automation/**'
-      - 'src/main/java/ghidrassist/agent/react/AgenticJsonInput.java'
-      - 'src/main/java/ghidrassist/agent/react/AgenticReviewDraft.java'
-      - 'src/main/java/ghidrassist/agent/react/AgenticReviewProgramBinding.java'
-      - 'src/main/java/ghidrassist/ui/**'
-      - 'tools/ghidrassist-agent*'
-      - 'tests/codebrowser_harness/**'
-      - 'tests/automation/**'
-      - 'tools/tests/test_report_set_checkpoint.py'
-      - '.github/workflows/ga18-review-copy.yml'
-      - 'tools/ci/ghidra-gradle-ci-network.sh'
-      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
-      - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
+  workflow_call:
+    inputs:
+      artifact:
+        required: true
+        type: string
+      digest:
+        required: true
+        type: string
   workflow_dispatch:
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   review-copy:
     runs-on: ubuntu-latest
@@ -44,15 +32,37 @@ jobs:
       - name: Fetch SHA-verified Ghidra 12.1.4 PUBLIC
         shell: bash
         run: bash tools/ci/fetch-pinned-ghidra-12.1.4.sh
+      - uses: actions/download-artifact@v4
+        if: inputs.artifact != ''
+        with:
+          name: ${{ inputs.artifact }}
+          path: dist
+      - name: Verify shared extension before Review Copy
+        if: inputs.artifact != ''
+        env:
+          EXPECTED: ${{ inputs.digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(dist/ghidra_12.1.4_PUBLIC_*_GhidrAssist.zip)
+          test "${#packages[@]}" -eq 1
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          test "$(sha256sum "${packages[0]}" | cut -d' ' -f1)" = "$EXPECTED"
+          unzip -tq "${packages[0]}"
+          echo "EXTENSION=$PWD/${packages[0]}" >> "$GITHUB_ENV"
       - name: Build exact GhidrAssist extension
+        if: inputs.artifact == ''
         shell: bash
         run: |
           set -euo pipefail
           bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"
           bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"
-          EXTENSION="$(find dist -maxdepth 1 -name 'ghidra_12.1.4_PUBLIC_*_GhidrAssist.zip' -type f -print -quit)"
-          test -s "$EXTENSION"
-          echo "EXTENSION=$EXTENSION" >> "$GITHUB_ENV"
+          shopt -s nullglob
+          packages=(dist/ghidra_12.1.4_PUBLIC_*_GhidrAssist.zip)
+          test "${#packages[@]}" -eq 1
+          unzip -tq "${packages[0]}"
+          echo "EXTENSION=$PWD/${packages[0]}" >> "$GITHUB_ENV"
       - name: Real Ghidra CodeBrowser isolated review-copy prepare/apply/undo
         shell: bash
         run: |

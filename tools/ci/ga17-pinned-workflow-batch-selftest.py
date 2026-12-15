@@ -58,6 +58,11 @@ SHARED_BUILD_BATCH_6 = {
 SHARED_BUILD_BATCH_7 = {
     "hardware-vector-reset-correlation.yml",
 }
+SHARED_BUILD_BATCH_8 = {
+    "ga09-codebrowser-listing-gui.yml",
+    "isolated-gui-regression.yml",
+    "ga18-review-copy.yml",
+}
 
 MIGRATED_FETCH_WORKFLOWS = {
     "ga05-ga08-real-ghidra-pointer-approval.yml",
@@ -129,7 +134,7 @@ class PinnedWorkflowContract(unittest.TestCase):
 
     def test_shared_build_batches_route_exact_artifact_consumers(self):
         shared=(WORKFLOW_DIR / SHARED).read_text(encoding="utf-8")
-        for name in sorted(SHARED_BUILD_BATCH_2 | SHARED_BUILD_BATCH_3 | SHARED_BUILD_BATCH_4 | SHARED_BUILD_BATCH_5 | SHARED_BUILD_BATCH_6 | SHARED_BUILD_BATCH_7):
+        for name in sorted(SHARED_BUILD_BATCH_2 | SHARED_BUILD_BATCH_3 | SHARED_BUILD_BATCH_4 | SHARED_BUILD_BATCH_5 | SHARED_BUILD_BATCH_6 | SHARED_BUILD_BATCH_7 | SHARED_BUILD_BATCH_8):
             with self.subTest(workflow=name):
                 body=(WORKFLOW_DIR / name).read_text(encoding="utf-8")
                 route=name.removesuffix(".yml")
@@ -168,6 +173,27 @@ class PinnedWorkflowContract(unittest.TestCase):
                 self.assertIn("actions/download-artifact@v4", body)
                 self.assertIn("if: inputs.artifact != ''", body)
                 self.assertIn("if: inputs.artifact == ''", body)
+
+    def test_shared_gui_batch_has_caller_owned_pr_concurrency(self):
+        for name in sorted(SHARED_BUILD_BATCH_8):
+            with self.subTest(workflow=name):
+                body=(WORKFLOW_DIR / name).read_text(encoding="utf-8")
+                self.assertIn("  workflow_call:", body)
+                self.assertIn("  workflow_dispatch:", body)
+                self.assertNotIn("  pull_request:", body)
+                self.assertNotIn("\nconcurrency:\n", body)
+                self.assertIn("actions/download-artifact@v4", body)
+                self.assertIn("if: inputs.artifact != ''", body)
+                self.assertIn("if: inputs.artifact == ''", body)
+        self.assertIn(
+            "  push:",
+            (WORKFLOW_DIR / "isolated-gui-regression.yml").read_text(encoding="utf-8"))
+        self.assertNotIn(
+            "  push:",
+            (WORKFLOW_DIR / "ga09-codebrowser-listing-gui.yml").read_text(encoding="utf-8"))
+        self.assertNotIn(
+            "  push:",
+            (WORKFLOW_DIR / "ga18-review-copy.yml").read_text(encoding="utf-8"))
 
     def test_shared_build_infrastructure_changes_force_full_matrix(self):
         shared=(WORKFLOW_DIR / SHARED).read_text(encoding="utf-8")
