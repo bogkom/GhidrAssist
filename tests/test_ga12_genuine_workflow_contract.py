@@ -14,7 +14,7 @@ class GenuineWorkflowContract(unittest.TestCase):
         self.assertIn("bash scripts/ga12-genuine-reopen-smoke.sh", workflow)
         self.assertIn("GA12_GENUINE_REOPEN_PASS", workflow)
         self.assertIn("GA12_CORRUPT_RESTORE_REJECTED", workflow)
-        self.assertIn("actions/upload-artifact@v4", workflow)
+        self.assertIn("actions/upload-artifact@v7", workflow)
 
     def test_pinned_ghidra_distribution_and_bounded_dependency_recovery(self):
         workflow = (ROOT / ".github/workflows/ga12-isolated-project-copy.yml").read_text()

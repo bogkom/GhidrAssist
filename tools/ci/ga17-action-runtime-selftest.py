@@ -13,14 +13,24 @@ EXPECTED_TAGS = {
     "actions/checkout": "v7",
     "actions/setup-java": "v6",
     "actions/setup-python": "v7",
+    "actions/cache": "v6",
+    "actions/cache/restore": "v6",
+    "actions/cache/save": "v6",
+    "actions/upload-artifact": "v7",
+    "actions/download-artifact": "v8",
 }
 EXPECTED_COUNTS = {
     "actions/checkout": 130,
     "actions/setup-java": 126,
     "actions/setup-python": 7,
+    "actions/cache": 0,
+    "actions/cache/restore": 43,
+    "actions/cache/save": 1,
+    "actions/upload-artifact": 45,
+    "actions/download-artifact": 44,
 }
 USES_RE = re.compile(
-    r"\buses:\s*(actions/(?:checkout|setup-java|setup-python))@([^\s#]+)"
+    r"\buses:\s*(actions/(?:checkout|setup-java|setup-python|cache(?:/(?:restore|save))?|upload-artifact|download-artifact))@([^\s#]+)"
 )
 
 
