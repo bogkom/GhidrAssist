@@ -1,5 +1,7 @@
 package ghidrassist.hardware;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Modifier;
 import java.util.List;
 
 public final class HardwareDecodedEffectSitesSelfTest {
@@ -10,16 +12,43 @@ public final class HardwareDecodedEffectSitesSelfTest {
         try {action.run();throw new AssertionError("Expected rejection");}
         catch(IllegalArgumentException | IllegalStateException expected) {}
     }
+    private static HardwareDecodedEffectSites.Result forgedResult(
+            List<HardwareResetEffectSites.Site> sites,boolean incomplete,
+            int omitted,int inspected,boolean sourceIncomplete) {
+        try {
+            var ctor=HardwareDecodedEffectSites.Result.class.getDeclaredConstructor(
+                List.class,boolean.class,int.class,int.class,boolean.class);
+            ctor.setAccessible(true);
+            return ctor.newInstance(sites,incomplete,omitted,inspected,
+                sourceIncomplete);
+        } catch(InvocationTargetException wrapped) {
+            if(wrapped.getCause() instanceof IllegalArgumentException bad)
+                throw bad;
+            throw new AssertionError(wrapped.getCause());
+        } catch(ReflectiveOperationException failure) {
+            throw new AssertionError(failure);
+        }
+    }
     private static HardwareCallEffects.FunctionNode n(long entry,boolean store,boolean vbr,Long... calls) {
         return new HardwareCallEffects.FunctionNode(entry,store,vbr,false,List.of(calls));
     }
     public static void main(String[] args) {
+        check(HardwareDecodedEffectSites.Result.class.getConstructors().length==0,
+            "Derived decoded-site Result has no public constructor");
+        check(HardwareDecodedEffectSites.Decoded.class.getConstructors().length==1 &&
+                Modifier.isPublic(
+                    HardwareDecodedEffectSites.Decoded.class.getConstructors()[0]
+                        .getModifiers()),
+            "Raw decoded instruction observation remains public input");
         var decoded=List.of(
             new HardwareDecodedEffectSites.Decoded(0x160,0x166,false,true),
             new HardwareDecodedEffectSites.Decoded(0x100,0x100,false,false),
             new HardwareDecodedEffectSites.Decoded(0x130,0x134,true,false),
             new HardwareDecodedEffectSites.Decoded(0x130,0x138,true,true));
         var result=HardwareDecodedEffectSites.collect(decoded,false);
+        var resultAgain=HardwareDecodedEffectSites.collect(decoded,false);
+        check(result.equals(resultAgain) && result.hashCode()==resultAgain.hashCode(),
+            "Sealed decoded inventories preserve record-style value equality");
         check(result.sites().size()==4 && result.inspected()==4 &&
                 !result.incomplete() && result.omitted()==0,"typed extraction");
         check(result.sites().get(0).instructionPc()==0x134 &&
@@ -110,10 +139,10 @@ public final class HardwareDecodedEffectSitesSelfTest {
         reject(()->unknownSource.correlateRetained(witness,graph));
         reject(()->HardwareDecodedEffectSites.collect(decoded,true,2)
                 .correlateRetained(witness,graph));
-        reject(()->new HardwareDecodedEffectSites.Result(small.sites(),true,2,4)
+        reject(()->forgedResult(small.sites(),true,2,4,true)
                 .correlateRetained(witness,graph));
-        reject(()->new HardwareDecodedEffectSites.Result(small.sites(),false,2,4,false));
-        reject(()->new HardwareDecodedEffectSites.Result(small.sites(),true,2,1,false));
+        reject(()->forgedResult(small.sites(),false,2,4,false));
+        reject(()->forgedResult(small.sites(),true,2,1,false));
         reject(()->HardwareDecodedEffectSites.collect(decoded,false,0));
         reject(()->HardwareDecodedEffectSites.collect(decoded,false,
             HardwareResetEffectSites.MAX_SITES+1));
@@ -145,7 +174,7 @@ public final class HardwareDecodedEffectSitesSelfTest {
         check(retainedDisconnected.rows().get(0).status()==HardwareResetEffectSites.Status.UNKNOWN_FRONTIER &&
             retainedDisconnected.omittedSites()==1,
             "cap prevents negative conclusion outside retained root sources");
-        reject(()->new HardwareDecodedEffectSites.Result(List.of(
+        reject(()->forgedResult(List.of(
             new HardwareResetEffectSites.Site(0x100,0x160,HardwareResetEffectSites.Kind.MEMORY_STORE),
             new HardwareResetEffectSites.Site(0x130,0x160,HardwareResetEffectSites.Kind.MOVEC_VBR)),
             false,0,2,false));
