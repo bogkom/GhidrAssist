@@ -67,25 +67,21 @@ public final class HardwareAnalysisRevision {
      * Package-private: only trusted hardware evidence adapters may mint/use it.
      */
     static final class Binding {
-        private final WeakReference<Object> identity;
-        private final long modificationNumber;
-        private final String language;
-        private final String sourceSha256;
-        private final boolean mc68332Selected;
+        /*
+         * Weak capability identity: the report must not keep the revision (and
+         * therefore its Program identity) alive, but a caller also must not be
+         * able to reconstruct an equivalent revision from public metadata and
+         * relabel stale evidence. Only the exact revision object supplied to
+         * the Analyze scan may detach its report into a GA-14 snapshot.
+         */
+        private final WeakReference<HardwareAnalysisRevision> revision;
 
         private Binding(HardwareAnalysisRevision revision) {
-            identity=new WeakReference<>(revision.identity);
-            modificationNumber=revision.modificationNumber;
-            language=revision.language;
-            sourceSha256=revision.sourceSha256;
-            mc68332Selected=revision.mc68332Selected;
+            this.revision=new WeakReference<>(revision);
         }
 
         boolean same(HardwareAnalysisRevision candidate) {
-            Object program=identity.get();
-            return program!=null && candidate!=null &&
-                candidate.matches(program,modificationNumber,language,
-                    sourceSha256,mc68332Selected);
+            return candidate!=null && revision.get()==candidate;
         }
     }
 
