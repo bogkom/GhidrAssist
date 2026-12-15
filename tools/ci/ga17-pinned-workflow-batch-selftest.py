@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Dynamic source contract for every genuine-Ghidra extension-build workflow."""
 from pathlib import Path
+import fnmatch
 import re
 import unittest
 
@@ -35,6 +36,15 @@ SHARED_BUILD_BATCH_2 = {
     "ga11-real-headless-vectors.yml",
     "ga05-ga08-real-ghidra-pointer-approval.yml",
     "ga13-receipt-restart-headless.yml",
+}
+SHARED_BUILD_BATCH_3 = {
+    "ga12-durable-real-ghidra-restart.yml",
+    "ga12-real-midfunction-restart.yml",
+    "ga12-durable-function-restart.yml",
+    "ga12-v2-native-jvm-source-restore.yml",
+}
+SHARED_BUILD_BATCH_4 = {
+    "hardware-extension-build.yml",
 }
 
 MIGRATED_FETCH_WORKFLOWS = {
@@ -105,9 +115,9 @@ class PinnedWorkflowContract(unittest.TestCase):
             MIGRATED_FETCH_WORKFLOWS.issubset(found),
             "historical shared-fetch migration list must name existing build workflows")
 
-    def test_shared_build_batch_2_routes_exact_artifact_consumers(self):
+    def test_shared_build_batches_route_exact_artifact_consumers(self):
         shared=(WORKFLOW_DIR / SHARED).read_text(encoding="utf-8")
-        for name in sorted(SHARED_BUILD_BATCH_2):
+        for name in sorted(SHARED_BUILD_BATCH_2 | SHARED_BUILD_BATCH_3 | SHARED_BUILD_BATCH_4):
             with self.subTest(workflow=name):
                 body=(WORKFLOW_DIR / name).read_text(encoding="utf-8")
                 route=name.removesuffix(".yml")
@@ -122,6 +132,36 @@ class PinnedWorkflowContract(unittest.TestCase):
                 self.assertIn("uses: ./.github/workflows/" + name, shared)
                 self.assertIn("'" + route + "'", shared)
                 self.assertIn("- '.github/workflows/" + name + "'", shared)
+
+    def test_shared_hardware_integration_preserves_push_and_manual_fallback(self):
+        body=(WORKFLOW_DIR / "hardware-extension-build.yml").read_text(encoding="utf-8")
+        self.assertIn("  workflow_call:", body)
+        self.assertIn("  workflow_dispatch:", body)
+        self.assertIn("  push:", body)
+        self.assertNotIn("  pull_request:", body)
+        self.assertNotIn("\nconcurrency:\n", body)
+        self.assertIn("actions/download-artifact@v4", body)
+        self.assertIn("if: inputs.artifact == ''", body)
+        self.assertIn(' = "$EXPECTED"', body)
+
+    def test_shared_router_matches_ga12_glob_paths_without_full_fallback(self):
+        shared=(WORKFLOW_DIR / SHARED).read_text(encoding="utf-8")
+        for token in (
+                "import fnmatch, json, os, subprocess",
+                "def matches(path, patterns):",
+                "fnmatch.fnmatchcase(path, pattern)",
+                "matches(path, known_patterns) for path in changed"):
+            self.assertIn(token, shared)
+        examples = (
+            ("tests/ga12_durable/nested/fixture.bin", "tests/ga12_durable/**"),
+            ("tests/ga12_midfunction/case.json", "tests/ga12_midfunction/**"),
+            ("tests/ga12_function_durable/run.py", "tests/ga12_function_durable/**"),
+        )
+        for path, pattern in examples:
+            with self.subTest(path=path, pattern=pattern):
+                self.assertTrue(fnmatch.fnmatchcase(path, pattern))
+        self.assertFalse(fnmatch.fnmatchcase(
+            "tests/ga11_headless/run.py", "tests/ga12_midfunction/**"))
 
     def test_every_extension_build_is_pinned_and_uses_bounded_retry(self):
         for name, body in extension_build_workflows().items():

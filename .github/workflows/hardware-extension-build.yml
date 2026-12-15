@@ -1,6 +1,14 @@
 name: Hardware Analysis extension integration build
 
 on:
+  workflow_call:
+    inputs:
+      artifact:
+        required: true
+        type: string
+      digest:
+        required: true
+        type: string
   workflow_dispatch:
   push:
     branches:
@@ -35,47 +43,7 @@ on:
       - 'tools/ghidrassist-agent'
       - 'tools/ci/ghidra-gradle-ci-network.sh'
       - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
-  pull_request:
-    paths:
-      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
-      - 'src/main/java/ghidrassist/core/StrictJson.java'
-      - 'docs/ga18-formal-acceptance.md'
-      - 'docs/ga15-formal-acceptance.md'
-      - 'docs/ga08-ga13-formal-acceptance.md'
-      - 'docs/ga02-ga03-formal-acceptance.md'
-      - 'docs/ga01-formal-acceptance.md'
-      - 'docs/ga11-formal-acceptance.md'
-      - 'docs/ga06-formal-acceptance.md'
-      - 'docs/ga17-formal-acceptance.md'
-      - 'docs/ga12-formal-acceptance.md'
-      - 'docs/ga04-formal-acceptance.md'
-      - 'docs/ga10-ga16-formal-acceptance.md'
-      - 'docs/ga05-formal-acceptance.md'
-      - 'scripts/test-ga08-atomic-apply-contract.py'
-      - 'tools/ghidra_scripts/**'
-      - 'tools/generate-synthetic-*.py'
-      - 'src/main/java/ghidrassist/hardware/**'
-      - 'src/main/java/ghidrassist/automation/**'
-      - 'src/main/java/ghidrassist/agent/**'
-      - 'src/main/java/ghidrassist/tools/**'
-      - 'src/main/java/ghidrassist/ui/**'
-      - 'src/main/java/ghidrassist/core/RAGPdfExtractor.java'
-      - 'src/main/java/ghidrassist/core/RAGEngine.java'
-      - 'src/main/java/ghidrassist/core/RAG*.java'
-      - 'src/test/java/ghidrassist/core/RAG*.java'
-      - 'src/main/java/ghidrassist/core/RAGExcerptSelector.java'
-      - 'src/main/java/ghidrassist/core/QueryProcessor.java'
-      - 'src/main/java/ghidrassist/core/TabController.java'
-      - 'src/main/resources/rag_cpu32_downloader.py'
-      - 'src/main/java/ghidrassist/services/QueryService.java'
-      - 'src/main/java/ghidrassist/apiprovider/OpenAIOAuthProvider.java'
-      - '.github/workflows/hardware-extension-build.yml'
-      - 'tools/ghidrassist-agent'
-      - 'tools/ci/ghidra-gradle-ci-network.sh'
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -112,7 +80,26 @@ jobs:
         run: |
           set -euo pipefail
           bash tools/ci/fetch-pinned-ghidra-12.1.4.sh
+      - uses: actions/download-artifact@v4
+        if: inputs.artifact != ''
+        with:
+          name: ${{ inputs.artifact }}
+          path: dist
+      - name: Verify the shared exact-head extension before integration
+        if: inputs.artifact != ''
+        env:
+          EXPECTED: ${{ inputs.digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(dist/ghidra_12.1.4_PUBLIC_*_GhidrAssist.zip)
+          test "${#packages[@]}" -eq 1
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          test "$(sha256sum "${packages[0]}" | cut -d' ' -f1)" = "$EXPECTED"
+          unzip -tq "${packages[0]}"
       - name: Build complete GhidrAssist extension
+        if: inputs.artifact == ''
         shell: bash
         run: |
           set -euo pipefail

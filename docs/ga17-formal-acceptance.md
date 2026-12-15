@@ -347,3 +347,72 @@ This is CI deduplication only. A shared artifact does not let one suite certify
 another suite's assertions, does not weaken exact-head SHA identity, Ghidra
 12.1.4 pinning or Java 25 compilation, and does not change any product,
 firmware, runtime-hardware or Review/Apply semantics.
+
+
+### 2026-12-15 — shared exact-head build batch 3: GA-12 restart/persistence cluster
+
+Four GA-12 real-Ghidra restart workflows now consume the same SHA-256-attested
+extension artifact produced by `shared-ghidra-headless.yml`: durable CFG reopen
+with explicit clear, interrupted fixed-point/mid-function restore, interrupted
+function restore, and the V2 JSR/MOVEC source checkpoint across fresh JVMs.
+
+Each reusable workflow retains `workflow_dispatch` as a standalone fallback.
+A direct/manual invocation still fetches pinned Ghidra 12.1.4 PUBLIC and builds
+the extension locally through the bounded network/retry helpers. On pull
+requests, the shared caller builds once, passes the artifact name and SHA-256,
+and every GA-12 consumer verifies exactly one installable extension ZIP against
+that digest before starting its isolated multi-JVM test. The durable-real
+workflow's two Java 21 identity/fingerprint jobs remain part of the reusable
+workflow and are not bypassed by artifact reuse.
+
+The shared path router preserves the previous GA-12 trigger surfaces, including
+the durable/mid-function/function test trees and V2 Review-binding scripts.
+Unlike the earlier exact-path-only selector, it now evaluates route entries with
+Python `fnmatchcase`, so a changed file below `tests/ga12_*/*` selects the
+matching GA-12 suites instead of conservatively expanding to the whole shared
+matrix. Unknown changed paths still fail safe to the full shared set. The
+dynamic GA-17 source contract requires all four workflows to expose
+`workflow_call`, remove their independent pull-request trigger, retain manual
+fallback, verify the supplied digest, and be reachable from the shared caller.
+
+This is CI build deduplication only. It does not merge Ghidra projects between
+tests, weaken fresh-JVM/reopen assertions, reuse Program state, relax exact-head
+artifact identity, or turn static checkpoint evidence into runtime firmware or
+hardware proof.
+
+
+### 2026-12-15 — shared exact-head build batch 4: full Hardware integration consumer
+
+The broad `Hardware Analysis extension integration build` now consumes the same
+SHA-256-attested extension artifact as the shared real-Ghidra suites on pull
+requests. This removes the last second full `buildExtension` that previously
+ran in parallel with `shared-ghidra-headless.yml` for broad Hardware changes
+and repeatedly exhausted the bounded Maven Central HTTP-429 policy even after
+the shared build had already succeeded.
+
+The integration workflow keeps its existing Java 21 GA-08 source regression,
+all disposable real-Ghidra Apply/rollback/persistence tests, CFG/JSR/MOVEC and
+register-flow regressions, package structure checks and artifact publication.
+Only the PR build step is replaced by download + exact SHA-256 verification of
+the shared ZIP. Direct `workflow_dispatch` and the existing selected
+`push` branches retain the original pinned-Ghidra, Java25 bounded local-build
+fallback, so master/push evidence is not coupled to a PR artifact.
+Pull-request concurrency is owned by the shared caller only; the reusable
+called workflow intentionally has no top-level `concurrency` group, avoiding
+caller/called cancellation collisions while preserving the shared caller's
+superseded-PR cancellation policy.
+
+The shared path router now contains the prior Hardware integration PR trigger
+surface and invokes the reusable workflow only when those paths match (or when
+an unknown changed path intentionally forces the fail-safe full shared matrix).
+The GA-17 source contract requires `workflow_call`, digest verification,
+push/manual preservation, removal of the duplicate PR trigger and the local
+fallback for non-PR execution. The existing GA-08 atomic-Apply source contract
+is updated without weakening trigger coverage: executable Ghidra scripts and
+synthetic generators must remain in the called workflow's push paths and also
+in the shared caller's pull-request trigger plus the
+`hardware-extension-build` route.
+
+This is build deduplication and CI-throttle hardening only. It does not skip the
+full integration assertions, weaken exact-head identity, share Ghidra Program
+state between jobs, or treat a failed/cancelled SHA as accepted evidence.

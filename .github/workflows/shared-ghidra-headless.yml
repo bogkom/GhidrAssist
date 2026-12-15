@@ -20,6 +20,10 @@ on:
       - '.github/workflows/ga05-ga08-real-ghidra-pointer-approval.yml'
       - '.github/workflows/ga13-receipt-restart-headless.yml'
       - '.github/workflows/ga12-real-function-partial-resume.yml'
+      - '.github/workflows/ga12-durable-real-ghidra-restart.yml'
+      - '.github/workflows/ga12-real-midfunction-restart.yml'
+      - '.github/workflows/ga12-durable-function-restart.yml'
+      - '.github/workflows/ga12-v2-native-jvm-source-restore.yml'
       - '.github/workflows/ga18-four-mmio-boundaries-headless.yml'
       - '.github/workflows/ga18-package-a-headless.yml'
       - '.github/workflows/ga18-package-b-headless.yml'
@@ -38,8 +42,42 @@ on:
       - 'docs/ga05-formal-acceptance.md'
       - 'src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java'
       - 'src/main/java/ghidrassist/automation/AutomationCallPaths.java'
+      - 'src/main/java/ghidrassist/agent/react/AgenticReviewProgramBinding.java'
+      - 'src/main/java/ghidrassist/agent/react/AgenticReviewDraft.java'
       - 'src/main/java/ghidrassist/hardware/**'
       - 'tests/ga11_headless/**'
+      - 'tests/ga12_durable/**'
+      - 'tests/ga12_midfunction/**'
+      - 'tests/ga12_function_durable/**'
+      - 'tools/ghidra_scripts/GA12BootstrapDurableSourceV2.java'
+      - 'tools/generate-synthetic-reset-indirect-vbr.py'
+      - '.github/workflows/hardware-extension-build.yml'
+      - 'docs/ga18-formal-acceptance.md'
+      - 'docs/ga15-formal-acceptance.md'
+      - 'docs/ga01-formal-acceptance.md'
+      - 'docs/ga06-formal-acceptance.md'
+      - 'docs/ga04-formal-acceptance.md'
+      - 'docs/ga10-ga16-formal-acceptance.md'
+      - 'scripts/test-ga08-atomic-apply-contract.py'
+      - 'tools/ghidra_scripts/**'
+      - 'tools/generate-synthetic-*.py'
+      - 'src/main/java/ghidrassist/automation/**'
+      - 'src/main/java/ghidrassist/agent/**'
+      - 'src/main/java/ghidrassist/tools/**'
+      - 'src/main/java/ghidrassist/ui/**'
+      - 'src/main/java/ghidrassist/core/StrictJson.java'
+      - 'src/main/java/ghidrassist/core/RAGPdfExtractor.java'
+      - 'src/main/java/ghidrassist/core/RAGEngine.java'
+      - 'src/main/java/ghidrassist/core/RAG*.java'
+      - 'src/test/java/ghidrassist/core/RAG*.java'
+      - 'src/main/java/ghidrassist/core/RAGExcerptSelector.java'
+      - 'src/main/java/ghidrassist/core/QueryProcessor.java'
+      - 'src/main/java/ghidrassist/core/TabController.java'
+      - 'src/main/resources/rag_cpu32_downloader.py'
+      - 'src/main/java/ghidrassist/services/QueryService.java'
+      - 'src/main/java/ghidrassist/apiprovider/OpenAIOAuthProvider.java'
+      - 'src/test/java/ghidrassist/hardware/**'
+      - 'tools/ghidrassist-agent'
       - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
       - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
       - 'tools/ci/ghidra-gradle-ci-network.sh'
@@ -68,8 +106,9 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         shell: python
         run: |
-          import json, os, subprocess
+          import fnmatch, json, os, subprocess
           routes = {
+              'hardware-extension-build': ['.github/workflows/hardware-extension-build.yml', 'docs/ga18-formal-acceptance.md', 'docs/ga15-formal-acceptance.md', 'docs/ga08-ga13-formal-acceptance.md', 'docs/ga02-ga03-formal-acceptance.md', 'docs/ga01-formal-acceptance.md', 'docs/ga11-formal-acceptance.md', 'docs/ga06-formal-acceptance.md', 'docs/ga17-formal-acceptance.md', 'docs/ga12-formal-acceptance.md', 'docs/ga04-formal-acceptance.md', 'docs/ga10-ga16-formal-acceptance.md', 'docs/ga05-formal-acceptance.md', 'scripts/test-ga08-atomic-apply-contract.py', 'tools/ghidra_scripts/**', 'tools/generate-synthetic-*.py', 'src/main/java/ghidrassist/hardware/**', 'src/main/java/ghidrassist/automation/**', 'src/main/java/ghidrassist/agent/**', 'src/main/java/ghidrassist/tools/**', 'src/main/java/ghidrassist/ui/**', 'src/main/java/ghidrassist/core/StrictJson.java', 'src/main/java/ghidrassist/core/RAGPdfExtractor.java', 'src/main/java/ghidrassist/core/RAGEngine.java', 'src/main/java/ghidrassist/core/RAG*.java', 'src/test/java/ghidrassist/core/RAG*.java', 'src/main/java/ghidrassist/core/RAGExcerptSelector.java', 'src/main/java/ghidrassist/core/QueryProcessor.java', 'src/main/java/ghidrassist/core/TabController.java', 'src/main/resources/rag_cpu32_downloader.py', 'src/main/java/ghidrassist/services/QueryService.java', 'src/main/java/ghidrassist/apiprovider/OpenAIOAuthProvider.java', 'src/test/java/ghidrassist/hardware/**', 'tools/ghidrassist-agent', 'tools/ci/ghidra-gradle-ci-network.sh', 'tools/ci/ghidra-gradle-build-extension-retry.sh'],
               'ga02-ga11-real-joint-ghidra': ['.github/workflows/ga02-ga11-real-joint-ghidra.yml'],
               'ga02-ga12-real-ghidra-integration': ['.github/workflows/ga02-ga12-real-ghidra-integration.yml'],
               'ga02-indirect-call-reset-xref-headless': ['.github/workflows/ga02-indirect-call-reset-xref-headless.yml', 'src/main/java/ghidrassist/automation/AutomationCallPaths.java'],
@@ -87,6 +126,10 @@ jobs:
               'ga05-ga08-real-ghidra-pointer-approval': ['docs/ga08-ga13-formal-acceptance.md', 'docs/ga17-formal-acceptance.md', 'docs/ga05-formal-acceptance.md', '.github/workflows/ga05-ga08-real-ghidra-pointer-approval.yml'],
               'ga13-receipt-restart-headless': ['docs/ga08-ga13-formal-acceptance.md', '.github/workflows/ga13-receipt-restart-headless.yml'],
               'ga12-real-function-partial-resume': ['docs/ga12-formal-acceptance.md', '.github/workflows/ga12-real-function-partial-resume.yml'],
+              'ga12-durable-real-ghidra-restart': ['docs/ga12-formal-acceptance.md', 'src/main/java/ghidrassist/hardware/HardwareDurableStageStore.java', 'src/main/java/ghidrassist/hardware/HardwareDurableCfgReport.java', 'src/main/java/ghidrassist/hardware/HardwareGhidraInputFingerprint.java', 'src/main/java/ghidrassist/hardware/HardwareInputFingerprintFields.java', 'src/test/java/ghidrassist/hardware/HardwareInputFingerprintFieldsSelfTest.java', 'src/main/java/ghidrassist/hardware/HardwareFlowStageCache.java', 'src/main/java/ghidrassist/hardware/HardwareStageEpochs.java', 'src/main/java/ghidrassist/hardware/HardwareWeakIdentityMap.java', 'src/test/java/ghidrassist/hardware/HardwareWeakIdentityMapSelfTest.java', 'src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java', 'src/main/java/ghidrassist/hardware/HardwareDataflow.java', 'src/main/java/ghidrassist/hardware/HardwareFunctionStageCache.java', 'src/main/java/ghidrassist/hardware/HardwareVerifiedLeafReturn.java', 'src/main/java/ghidrassist/hardware/HardwareVerifiedBranchReturn.java', 'src/main/java/ghidrassist/hardware/HardwareRegisterOperand.java', 'tests/ga12_durable/**', '.github/workflows/ga12-durable-real-ghidra-restart.yml'],
+              'ga12-real-midfunction-restart': ['src/main/java/ghidrassist/hardware/HardwareDurableStageStore.java', 'src/main/java/ghidrassist/hardware/HardwareDurableCfgReport.java', 'src/main/java/ghidrassist/hardware/HardwareGhidraInputFingerprint.java', 'src/main/java/ghidrassist/hardware/HardwareFlowStageCache.java', 'src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java', 'src/main/java/ghidrassist/hardware/HardwareDataflow.java', 'src/main/java/ghidrassist/hardware/HardwareFunctionStageCache.java', 'src/main/java/ghidrassist/hardware/HardwareVerifiedLeafReturn.java', 'src/main/java/ghidrassist/hardware/HardwareVerifiedBranchReturn.java', 'src/main/java/ghidrassist/hardware/HardwareRegisterOperand.java', 'tests/ga12_midfunction/**', '.github/workflows/ga12-real-midfunction-restart.yml'],
+              'ga12-durable-function-restart': ['src/main/java/ghidrassist/hardware/HardwareDurableStageStore.java', 'src/main/java/ghidrassist/hardware/HardwareDurableCfgReport.java', 'src/main/java/ghidrassist/hardware/HardwareGhidraInputFingerprint.java', 'src/main/java/ghidrassist/hardware/HardwareFlowStageCache.java', 'src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java', 'src/main/java/ghidrassist/hardware/HardwareDataflow.java', 'src/main/java/ghidrassist/hardware/HardwareFunctionStageCache.java', 'src/main/java/ghidrassist/hardware/HardwareVerifiedLeafReturn.java', 'src/main/java/ghidrassist/hardware/HardwareVerifiedBranchReturn.java', 'src/main/java/ghidrassist/hardware/HardwareRegisterOperand.java', 'tests/ga12_function_durable/**', '.github/workflows/ga12-durable-function-restart.yml'],
+              'ga12-v2-native-jvm-source-restore': ['tests/ga12_durable/**', 'src/main/java/ghidrassist/agent/react/AgenticReviewProgramBinding.java', 'src/main/java/ghidrassist/agent/react/AgenticReviewDraft.java', 'tools/ghidra_scripts/GA12BootstrapDurableSourceV2.java', 'tools/generate-synthetic-reset-indirect-vbr.py', 'src/main/java/ghidrassist/hardware/HardwareDurableCfgReport.java', 'src/main/java/ghidrassist/hardware/HardwareFlowStageCache.java', 'src/main/java/ghidrassist/hardware/HardwareGhidraInputFingerprint.java', '.github/workflows/ga12-v2-native-jvm-source-restore.yml'],
               'ga18-four-mmio-boundaries-headless': ['.github/workflows/ga18-four-mmio-boundaries-headless.yml'],
               'ga18-package-a-headless': ['.github/workflows/ga18-package-a-headless.yml'],
               'ga18-package-b-headless': ['.github/workflows/ga18-package-b-headless.yml'],
@@ -103,9 +146,18 @@ jobs:
               diff = subprocess.run(['git', 'diff', '--name-only', '--no-renames', '-z',
                                      base + '...' + head, '--'], stdout=subprocess.PIPE)
               changed = set(os.fsdecode(diff.stdout).strip('\0').split('\0'))
+              def matches(path, patterns):
+                  return any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns)
+              known_patterns = [pattern for patterns in routes.values()
+                                for pattern in patterns]
               # Only narrow the run if every changed path has a known, limited scope.
-              if diff.returncode == 0 and changed <= set().union(*routes.values()):
-                  selected = json.dumps([k for k, paths in routes.items() if changed.intersection(paths)])
+              # Route entries may be exact paths or GitHub-style glob patterns.
+              if diff.returncode == 0 and all(
+                      matches(path, known_patterns) for path in changed):
+                  selected = json.dumps([
+                      key for key, patterns in routes.items()
+                      if any(matches(path, patterns) for path in changed)
+                  ])
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
               print('suites=' + selected, file=out)
       - uses: actions/setup-java@v4
@@ -156,6 +208,13 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 7
+  hardware-extension-build:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'hardware-extension-build')
+    needs: build
+    uses: ./.github/workflows/hardware-extension-build.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
   ga02-ga11-real-joint-ghidra:
     if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga02-ga11-real-joint-ghidra')
     needs: build
@@ -272,6 +331,34 @@ jobs:
     if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga12-real-function-partial-resume')
     needs: build
     uses: ./.github/workflows/ga12-real-function-partial-resume.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga12-durable-real-ghidra-restart:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga12-durable-real-ghidra-restart')
+    needs: build
+    uses: ./.github/workflows/ga12-durable-real-ghidra-restart.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga12-real-midfunction-restart:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga12-real-midfunction-restart')
+    needs: build
+    uses: ./.github/workflows/ga12-real-midfunction-restart.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga12-durable-function-restart:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga12-durable-function-restart')
+    needs: build
+    uses: ./.github/workflows/ga12-durable-function-restart.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga12-v2-native-jvm-source-restore:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga12-v2-native-jvm-source-restore')
+    needs: build
+    uses: ./.github/workflows/ga12-v2-native-jvm-source-restore.yml
     with:
       artifact: ${{ needs.build.outputs.artifact }}
       digest: ${{ needs.build.outputs.digest }}
