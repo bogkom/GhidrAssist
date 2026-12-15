@@ -45,8 +45,10 @@ public final class AutomationReadyReceiptPublisherSelfTest {
             // local process replaces the random temp pathname in that window,
             // cleanup must not delete the foreign replacement.
             Path racedTarget=root.resolve("raced.ready");
-            byte[] foreign="foreign-temp-replacement".getBytes(
-                StandardCharsets.UTF_8);
+            // Same-size replacement prevents cleanup from passing merely
+            // because the foreign file has a different byte count.
+            byte[] foreign=receipt.clone();
+            foreign[0]=(byte)(foreign[0]^0x5a);
             final Path[] racedTemp={null};
             AutomationReadyReceiptPublisher.publish(racedTarget,receipt,temp->{
                 racedTemp[0]=temp;
