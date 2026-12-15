@@ -397,6 +397,10 @@ Only the PR build step is replaced by download + exact SHA-256 verification of
 the shared ZIP. Direct `workflow_dispatch` and the existing selected
 `push` branches retain the original pinned-Ghidra, Java25 bounded local-build
 fallback, so master/push evidence is not coupled to a PR artifact.
+Pull-request concurrency is owned by the shared caller only; the reusable
+called workflow intentionally has no top-level `concurrency` group, avoiding
+caller/called cancellation collisions while preserving the shared caller's
+superseded-PR cancellation policy.
 
 The shared path router now contains the prior Hardware integration PR trigger
 surface and invokes the reusable workflow only when those paths match (or when

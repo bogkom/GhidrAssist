@@ -139,6 +139,7 @@ class PinnedWorkflowContract(unittest.TestCase):
         self.assertIn("  workflow_dispatch:", body)
         self.assertIn("  push:", body)
         self.assertNotIn("  pull_request:", body)
+        self.assertNotIn("\nconcurrency:\n", body)
         self.assertIn("actions/download-artifact@v4", body)
         self.assertIn("if: inputs.artifact == ''", body)
         self.assertIn(' = "$EXPECTED"', body)
