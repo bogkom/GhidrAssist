@@ -51,6 +51,33 @@ on:
       - 'tests/ga12_function_durable/**'
       - 'tools/ghidra_scripts/GA12BootstrapDurableSourceV2.java'
       - 'tools/generate-synthetic-reset-indirect-vbr.py'
+      - '.github/workflows/hardware-extension-build.yml'
+      - 'docs/ga18-formal-acceptance.md'
+      - 'docs/ga15-formal-acceptance.md'
+      - 'docs/ga01-formal-acceptance.md'
+      - 'docs/ga06-formal-acceptance.md'
+      - 'docs/ga04-formal-acceptance.md'
+      - 'docs/ga10-ga16-formal-acceptance.md'
+      - 'scripts/test-ga08-atomic-apply-contract.py'
+      - 'tools/ghidra_scripts/**'
+      - 'tools/generate-synthetic-*.py'
+      - 'src/main/java/ghidrassist/automation/**'
+      - 'src/main/java/ghidrassist/agent/**'
+      - 'src/main/java/ghidrassist/tools/**'
+      - 'src/main/java/ghidrassist/ui/**'
+      - 'src/main/java/ghidrassist/core/StrictJson.java'
+      - 'src/main/java/ghidrassist/core/RAGPdfExtractor.java'
+      - 'src/main/java/ghidrassist/core/RAGEngine.java'
+      - 'src/main/java/ghidrassist/core/RAG*.java'
+      - 'src/test/java/ghidrassist/core/RAG*.java'
+      - 'src/main/java/ghidrassist/core/RAGExcerptSelector.java'
+      - 'src/main/java/ghidrassist/core/QueryProcessor.java'
+      - 'src/main/java/ghidrassist/core/TabController.java'
+      - 'src/main/resources/rag_cpu32_downloader.py'
+      - 'src/main/java/ghidrassist/services/QueryService.java'
+      - 'src/main/java/ghidrassist/apiprovider/OpenAIOAuthProvider.java'
+      - 'src/test/java/ghidrassist/hardware/**'
+      - 'tools/ghidrassist-agent'
       - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
       - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
       - 'tools/ci/ghidra-gradle-ci-network.sh'
@@ -81,6 +108,7 @@ jobs:
         run: |
           import fnmatch, json, os, subprocess
           routes = {
+              'hardware-extension-build': ['.github/workflows/hardware-extension-build.yml', 'docs/ga18-formal-acceptance.md', 'docs/ga15-formal-acceptance.md', 'docs/ga08-ga13-formal-acceptance.md', 'docs/ga02-ga03-formal-acceptance.md', 'docs/ga01-formal-acceptance.md', 'docs/ga11-formal-acceptance.md', 'docs/ga06-formal-acceptance.md', 'docs/ga17-formal-acceptance.md', 'docs/ga12-formal-acceptance.md', 'docs/ga04-formal-acceptance.md', 'docs/ga10-ga16-formal-acceptance.md', 'docs/ga05-formal-acceptance.md', 'scripts/test-ga08-atomic-apply-contract.py', 'tools/ghidra_scripts/**', 'tools/generate-synthetic-*.py', 'src/main/java/ghidrassist/hardware/**', 'src/main/java/ghidrassist/automation/**', 'src/main/java/ghidrassist/agent/**', 'src/main/java/ghidrassist/tools/**', 'src/main/java/ghidrassist/ui/**', 'src/main/java/ghidrassist/core/StrictJson.java', 'src/main/java/ghidrassist/core/RAGPdfExtractor.java', 'src/main/java/ghidrassist/core/RAGEngine.java', 'src/main/java/ghidrassist/core/RAG*.java', 'src/test/java/ghidrassist/core/RAG*.java', 'src/main/java/ghidrassist/core/RAGExcerptSelector.java', 'src/main/java/ghidrassist/core/QueryProcessor.java', 'src/main/java/ghidrassist/core/TabController.java', 'src/main/resources/rag_cpu32_downloader.py', 'src/main/java/ghidrassist/services/QueryService.java', 'src/main/java/ghidrassist/apiprovider/OpenAIOAuthProvider.java', 'src/test/java/ghidrassist/hardware/**', 'tools/ghidrassist-agent', 'tools/ci/ghidra-gradle-ci-network.sh', 'tools/ci/ghidra-gradle-build-extension-retry.sh'],
               'ga02-ga11-real-joint-ghidra': ['.github/workflows/ga02-ga11-real-joint-ghidra.yml'],
               'ga02-ga12-real-ghidra-integration': ['.github/workflows/ga02-ga12-real-ghidra-integration.yml'],
               'ga02-indirect-call-reset-xref-headless': ['.github/workflows/ga02-indirect-call-reset-xref-headless.yml', 'src/main/java/ghidrassist/automation/AutomationCallPaths.java'],
@@ -180,6 +208,13 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 7
+  hardware-extension-build:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'hardware-extension-build')
+    needs: build
+    uses: ./.github/workflows/hardware-extension-build.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
   ga02-ga11-real-joint-ghidra:
     if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga02-ga11-real-joint-ghidra')
     needs: build

@@ -43,6 +43,9 @@ SHARED_BUILD_BATCH_3 = {
     "ga12-durable-function-restart.yml",
     "ga12-v2-native-jvm-source-restore.yml",
 }
+SHARED_BUILD_BATCH_4 = {
+    "hardware-extension-build.yml",
+}
 
 MIGRATED_FETCH_WORKFLOWS = {
     "ga05-ga08-real-ghidra-pointer-approval.yml",
@@ -114,7 +117,7 @@ class PinnedWorkflowContract(unittest.TestCase):
 
     def test_shared_build_batches_route_exact_artifact_consumers(self):
         shared=(WORKFLOW_DIR / SHARED).read_text(encoding="utf-8")
-        for name in sorted(SHARED_BUILD_BATCH_2 | SHARED_BUILD_BATCH_3):
+        for name in sorted(SHARED_BUILD_BATCH_2 | SHARED_BUILD_BATCH_3 | SHARED_BUILD_BATCH_4):
             with self.subTest(workflow=name):
                 body=(WORKFLOW_DIR / name).read_text(encoding="utf-8")
                 route=name.removesuffix(".yml")
@@ -129,6 +132,16 @@ class PinnedWorkflowContract(unittest.TestCase):
                 self.assertIn("uses: ./.github/workflows/" + name, shared)
                 self.assertIn("'" + route + "'", shared)
                 self.assertIn("- '.github/workflows/" + name + "'", shared)
+
+    def test_shared_hardware_integration_preserves_push_and_manual_fallback(self):
+        body=(WORKFLOW_DIR / "hardware-extension-build.yml").read_text(encoding="utf-8")
+        self.assertIn("  workflow_call:", body)
+        self.assertIn("  workflow_dispatch:", body)
+        self.assertIn("  push:", body)
+        self.assertNotIn("  pull_request:", body)
+        self.assertIn("actions/download-artifact@v4", body)
+        self.assertIn("if: inputs.artifact == ''", body)
+        self.assertIn(' = "$EXPECTED"', body)
 
     def test_shared_router_matches_ga12_glob_paths_without_full_fallback(self):
         shared=(WORKFLOW_DIR / SHARED).read_text(encoding="utf-8")

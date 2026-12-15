@@ -379,3 +379,32 @@ This is CI build deduplication only. It does not merge Ghidra projects between
 tests, weaken fresh-JVM/reopen assertions, reuse Program state, relax exact-head
 artifact identity, or turn static checkpoint evidence into runtime firmware or
 hardware proof.
+
+
+### 2026-12-15 — shared exact-head build batch 4: full Hardware integration consumer
+
+The broad `Hardware Analysis extension integration build` now consumes the same
+SHA-256-attested extension artifact as the shared real-Ghidra suites on pull
+requests. This removes the last second full `buildExtension` that previously
+ran in parallel with `shared-ghidra-headless.yml` for broad Hardware changes
+and repeatedly exhausted the bounded Maven Central HTTP-429 policy even after
+the shared build had already succeeded.
+
+The integration workflow keeps its existing Java 21 GA-08 source regression,
+all disposable real-Ghidra Apply/rollback/persistence tests, CFG/JSR/MOVEC and
+register-flow regressions, package structure checks and artifact publication.
+Only the PR build step is replaced by download + exact SHA-256 verification of
+the shared ZIP. Direct `workflow_dispatch` and the existing selected
+`push` branches retain the original pinned-Ghidra, Java25 bounded local-build
+fallback, so master/push evidence is not coupled to a PR artifact.
+
+The shared path router now contains the prior Hardware integration PR trigger
+surface and invokes the reusable workflow only when those paths match (or when
+an unknown changed path intentionally forces the fail-safe full shared matrix).
+The GA-17 source contract requires `workflow_call`, digest verification,
+push/manual preservation, removal of the duplicate PR trigger and the local
+fallback for non-PR execution.
+
+This is build deduplication and CI-throttle hardening only. It does not skip the
+full integration assertions, weaken exact-head identity, share Ghidra Program
+state between jobs, or treat a failed/cancelled SHA as accepted evidence.
