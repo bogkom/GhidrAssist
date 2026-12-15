@@ -79,7 +79,7 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         shell: python
         run: |
-          import json, os, subprocess
+          import fnmatch, json, os, subprocess
           routes = {
               'ga02-ga11-real-joint-ghidra': ['.github/workflows/ga02-ga11-real-joint-ghidra.yml'],
               'ga02-ga12-real-ghidra-integration': ['.github/workflows/ga02-ga12-real-ghidra-integration.yml'],
@@ -118,9 +118,18 @@ jobs:
               diff = subprocess.run(['git', 'diff', '--name-only', '--no-renames', '-z',
                                      base + '...' + head, '--'], stdout=subprocess.PIPE)
               changed = set(os.fsdecode(diff.stdout).strip('\0').split('\0'))
+              def matches(path, patterns):
+                  return any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns)
+              known_patterns = [pattern for patterns in routes.values()
+                                for pattern in patterns]
               # Only narrow the run if every changed path has a known, limited scope.
-              if diff.returncode == 0 and changed <= set().union(*routes.values()):
-                  selected = json.dumps([k for k, paths in routes.items() if changed.intersection(paths)])
+              # Route entries may be exact paths or GitHub-style glob patterns.
+              if diff.returncode == 0 and all(
+                      matches(path, known_patterns) for path in changed):
+                  selected = json.dumps([
+                      key for key, patterns in routes.items()
+                      if any(matches(path, patterns) for path in changed)
+                  ])
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
               print('suites=' + selected, file=out)
       - uses: actions/setup-java@v4

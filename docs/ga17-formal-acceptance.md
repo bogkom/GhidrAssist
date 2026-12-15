@@ -366,7 +366,11 @@ workflow's two Java 21 identity/fingerprint jobs remain part of the reusable
 workflow and are not bypassed by artifact reuse.
 
 The shared path router preserves the previous GA-12 trigger surfaces, including
-the durable/mid-function/function test trees and V2 Review-binding scripts. The
+the durable/mid-function/function test trees and V2 Review-binding scripts.
+Unlike the earlier exact-path-only selector, it now evaluates route entries with
+Python `fnmatchcase`, so a changed file below `tests/ga12_*/*` selects the
+matching GA-12 suites instead of conservatively expanding to the whole shared
+matrix. Unknown changed paths still fail safe to the full shared set. The
 dynamic GA-17 source contract requires all four workflows to expose
 `workflow_call`, remove their independent pull-request trigger, retain manual
 fallback, verify the supplied digest, and be reachable from the shared caller.

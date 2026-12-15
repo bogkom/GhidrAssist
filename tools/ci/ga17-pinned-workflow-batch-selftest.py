@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Dynamic source contract for every genuine-Ghidra extension-build workflow."""
 from pathlib import Path
+import fnmatch
 import re
 import unittest
 
@@ -128,6 +129,25 @@ class PinnedWorkflowContract(unittest.TestCase):
                 self.assertIn("uses: ./.github/workflows/" + name, shared)
                 self.assertIn("'" + route + "'", shared)
                 self.assertIn("- '.github/workflows/" + name + "'", shared)
+
+    def test_shared_router_matches_ga12_glob_paths_without_full_fallback(self):
+        shared=(WORKFLOW_DIR / SHARED).read_text(encoding="utf-8")
+        for token in (
+                "import fnmatch, json, os, subprocess",
+                "def matches(path, patterns):",
+                "fnmatch.fnmatchcase(path, pattern)",
+                "matches(path, known_patterns) for path in changed"):
+            self.assertIn(token, shared)
+        examples = (
+            ("tests/ga12_durable/nested/fixture.bin", "tests/ga12_durable/**"),
+            ("tests/ga12_midfunction/case.json", "tests/ga12_midfunction/**"),
+            ("tests/ga12_function_durable/run.py", "tests/ga12_function_durable/**"),
+        )
+        for path, pattern in examples:
+            with self.subTest(path=path, pattern=pattern):
+                self.assertTrue(fnmatch.fnmatchcase(path, pattern))
+        self.assertFalse(fnmatch.fnmatchcase(
+            "tests/ga11_headless/run.py", "tests/ga12_midfunction/**"))
 
     def test_every_extension_build_is_pinned_and_uses_bounded_retry(self):
         for name, body in extension_build_workflows().items():
