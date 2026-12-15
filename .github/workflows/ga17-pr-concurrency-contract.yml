@@ -31,6 +31,8 @@ on:
       - '.github/workflows/ga12-real-function-partial-resume.yml'
       - '.github/workflows/ga12-durable-real-ghidra-restart.yml'
       - '.github/workflows/ga13-receipt-restart-headless.yml'
+      - '.github/workflows/hardware-extension-build.yml'
+      - '.github/workflows/isolated-gui-regression.yml'
       - '.github/workflows/ga17-pr-concurrency-contract.yml'
   workflow_dispatch:
 
@@ -47,14 +49,14 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: Verify expensive PR-only workflows cancel superseded revisions
+      - name: Verify expensive PR workflows cancel only superseded PR revisions
         shell: bash
         run: |
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
 
-          names = [
+          pr_only_names = [
               "ga18-real-hardware-headless.yml",
               "ga02-ga11-real-joint-ghidra.yml",
               "ga09-codebrowser-listing-gui.yml",
@@ -84,6 +86,11 @@ jobs:
               "ga12-durable-real-ghidra-restart.yml",
               "ga13-receipt-restart-headless.yml",
           ]
+          push_preserving_names = [
+              "hardware-extension-build.yml",
+              "isolated-gui-regression.yml",
+          ]
+          names = pr_only_names + push_preserving_names
           expression = "$" + "{{"
           expected_group = (
               "group: " + expression + " github.workflow }}-" +
@@ -98,7 +105,10 @@ jobs:
           for name in names:
               text = (root / name).read_text(encoding="utf-8")
               assert "pull_request:" in text, name
-              assert "\npush:" not in text, name
+              if name in pr_only_names:
+                  assert "\npush:" not in text, name
+              else:
+                  assert "\npush:" in text, name
               assert text.count("\nconcurrency:\n") == 1, name
               assert expected_group in text, name
               assert expected_cancel in text, name
