@@ -16,6 +16,13 @@ on:
       - '.github/workflows/ga18-review-copy.yml'
       - '.github/workflows/ga18-seven-hardware-gates-headless.yml'
       - '.github/workflows/ga18-three-register-ambiguities-headless.yml'
+      - '.github/workflows/ga02-ga12-real-ghidra-integration.yml'
+      - '.github/workflows/ga02-real-indirect-bounded-headless.yml'
+      - '.github/workflows/ga02-real-branch-returns-headless.yml'
+      - '.github/workflows/ga02-real-indexed-twohop-headless.yml'
+      - '.github/workflows/ga02-real-leaf-returns-headless.yml'
+      - '.github/workflows/ga02-real-scaled-wrap-twohop-headless.yml'
+      - '.github/workflows/ga05-ga08-real-ghidra-pointer-approval.yml'
       - '.github/workflows/ga17-pr-concurrency-contract.yml'
   workflow_dispatch:
 
@@ -53,6 +60,13 @@ jobs:
               "ga18-review-copy.yml",
               "ga18-seven-hardware-gates-headless.yml",
               "ga18-three-register-ambiguities-headless.yml",
+              "ga02-ga12-real-ghidra-integration.yml",
+              "ga02-real-indirect-bounded-headless.yml",
+              "ga02-real-branch-returns-headless.yml",
+              "ga02-real-indexed-twohop-headless.yml",
+              "ga02-real-leaf-returns-headless.yml",
+              "ga02-real-scaled-wrap-twohop-headless.yml",
+              "ga05-ga08-real-ghidra-pointer-approval.yml",
           ]
           expression = "$" + "{{"
           expected_group = (
