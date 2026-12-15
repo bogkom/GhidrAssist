@@ -58,8 +58,8 @@ public final class HardwareInventoryService {
         public final String namePreviewCsv;
         public final String configurationEvidenceCsv;
         public final HardwareCsbarUnifiedReview.Review csbarReview;
-        /** Exact in-memory Program/input revision from which this report was derived. */
-        private final HardwareAnalysisRevision analysisRevision;
+        /** Non-owning exact Program/input revision receipt for GA-14 detachment. */
+        private final HardwareAnalysisRevision.Binding analysisRevisionBinding;
         /** Deduplicated Listing + CFG/P-code source rows retained for GA-14 compare. */
         public final HardwareStartupEvidenceMerge.Report startupEvidence;
         /** False when CFG evidence was bounded/truncated or otherwise incomplete. */
@@ -82,7 +82,7 @@ public final class HardwareInventoryService {
                 HardwareChipSelectSourceEvidence.Inventory chipSelectSourceInventory){
             if(analysisRevision==null || cfgSitesOmitted<0)
                 throw new IllegalArgumentException("Invalid analysis report revision/count");
-            this.analysisRevision=analysisRevision;
+            this.analysisRevisionBinding=analysisRevision.binding();
             this.sourceInventory=sourceInventory;
             this.startupEvidence=java.util.Objects.requireNonNull(startupEvidence);
             this.cfgSourceComplete=cfgSourceComplete;
@@ -107,7 +107,7 @@ public final class HardwareInventoryService {
 
         /** Package-only receipt check used by GA-14 snapshot publication. */
         boolean sourceRevisionSame(HardwareAnalysisRevision candidate) {
-            return analysisRevision.same(candidate);
+            return analysisRevisionBinding.same(candidate);
         }
     }
 
