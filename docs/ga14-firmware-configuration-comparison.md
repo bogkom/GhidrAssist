@@ -107,11 +107,14 @@ unchanged.
 ## Post-acceptance Analyze-report revision binding
 
 A detached comparison snapshot must describe the exact Analyze result that
-produced its source evidence. `HardwareInventoryService.Report` now retains the
-process-local `HardwareAnalysisRevision` used for that scan, and
+produced its source evidence. `HardwareInventoryService.Report` now retains a
+non-owning process-local revision receipt derived from the
+`HardwareAnalysisRevision` used for that scan, and
 `HardwareFirmwareSnapshotFactory.capture(...)` requires the caller-supplied
 revision to be the same Program object, modification number, language, original
-import SHA metadata and explicit MC68332-selection state.
+import SHA metadata and explicit MC68332-selection state. The receipt uses a
+weak Program identity so retaining a report cannot itself keep a closed Ghidra
+Program/project alive.
 
 This closes a relabeling gap in which a stale report could otherwise be paired
 with revision metadata captured from another Program or another modification of
