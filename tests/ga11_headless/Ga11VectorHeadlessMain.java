@@ -4263,6 +4263,31 @@ public final class Ga11VectorHeadlessMain {
                         HardwareAnalysisRevision.capture(compareImage,rightRevision,
                             compareImage.getLanguageID().toString(),
                             compareImage.getExecutableSHA256(),true);
+
+                    boolean crossProgramRejected=false;
+                    try {
+                        ghidrassist.hardware.HardwareFirmwareSnapshotFactory.capture(
+                            "/vectors-full.bin",rightSource,leftInventory);
+                    } catch(IllegalArgumentException expected) {
+                        crossProgramRejected=true;
+                    }
+                    check(crossProgramRejected,
+                        "GA-14 snapshot accepted inventory from another Program revision");
+
+                    HardwareAnalysisRevision relabeledLeft=
+                        HardwareAnalysisRevision.capture(full,leftRevision+1,
+                            full.getLanguageID().toString(),
+                            full.getExecutableSHA256(),true);
+                    boolean staleRelabelRejected=false;
+                    try {
+                        ghidrassist.hardware.HardwareFirmwareSnapshotFactory.capture(
+                            "/vectors-full.bin",relabeledLeft,leftInventory);
+                    } catch(IllegalArgumentException expected) {
+                        staleRelabelRejected=true;
+                    }
+                    check(staleRelabelRejected,
+                        "GA-14 snapshot relabeled stale inventory with another revision");
+
                     var leftSnapshot=
                         ghidrassist.hardware.HardwareFirmwareSnapshotFactory.capture(
                             "/vectors-full.bin",leftSource,leftInventory);
@@ -4377,6 +4402,10 @@ public final class Ga11VectorHeadlessMain {
                         compareImage.getModificationNumber()==rightRevision,
                         "GA-14 comparison wrote one of the real Ghidra Programs");
 
+                    result.addProperty("ga14_snapshot_cross_program_revision_rejected",
+                        crossProgramRejected);
+                    result.addProperty("ga14_snapshot_stale_relabel_rejected",
+                        staleRelabelRejected);
                     result.addProperty("ga14_two_program_distinct_sources",true);
                     result.addProperty("ga14_two_program_register_delta",true);
                     result.addProperty("ga14_two_program_byte_register_delta",true);
