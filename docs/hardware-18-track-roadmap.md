@@ -8,6 +8,62 @@ not reactivate historical Wyse/Precision/Supervisor workers. Detailed exact-head
 evidence remains in the formal acceptance sections below.
 
 
+## POST-ACCEPTANCE CHECKPOINT — sealed evidence receipts and Automation temp identity (2026-12-15)
+
+GA-01–GA-18 remain **18/18 DONE**. This package closes several in-process
+construction/relabeling paths around derived static evidence and hardens local
+Automation readiness-file cleanup. It does not add runtime MCU certainty or
+write authority.
+
+- [PR #653](https://github.com/bogkom/GhidrAssist/pull/653), exact HEAD
+  `a48c6fefa02702b81785d8737c7a54cf4d0034b3`, **27/27 pull-request
+  workflows SUCCESS**, squash-merged as
+  `1a881b9e24f2ad4f24317248e0f0e4d86709ee53`. Derived PDF-page and
+  reviewed bit-layout witnesses are sealed behind their canonical source
+  constructors; externally reconstructed records cannot borrow publisher/source
+  receipts.
+- [PR #658](https://github.com/bogkom/GhidrAssist/pull/658), exact HEAD
+  `1247da7e4ce37adcbd1a6fae9f9700b61ff91f05`, **29/29 SUCCESS**,
+  squash-merged as `43b6561d2017fe38c189c97290082c9e523263fd`.
+  CSBAR Review candidates/receipts now remain derived from the guarded source
+  review path instead of arbitrary public receipt construction.
+- [PR #659](https://github.com/bogkom/GhidrAssist/pull/659), exact HEAD
+  `0eb18ac42b17a5127e1cf56270a292e53b172a9f`, **34/34 SUCCESS**,
+  squash-merged as `0d28788f5c1bfd1e727f2fa67f1577ed7c6fded5`.
+  Function, pointer and combined GA-13 rename-audit receipts are sealed while
+  retaining read-only audit visibility and Review/Apply/Undo boundaries.
+- [PR #644](https://github.com/bogkom/GhidrAssist/pull/644), exact HEAD
+  `5357e37f2d9bbc104e657474d5e86d3580987ac3`, **9/9 SUCCESS**,
+  squash-merged as `86cebd17d7b7e97dfa4d9b09cac081c60e658c81`.
+  Automation readiness temp cleanup is tied to the original file identity and
+  recorded metadata. Deterministic races prove that same-size foreign
+  replacements, including replacement of both temp/final names, are never
+  deleted as if they were the publisher-owned temp file.
+- [PR #664](https://github.com/bogkom/GhidrAssist/pull/664), exact HEAD
+  `44b567b29c4f0580b013794178afb2c20b986df2`, **27/27 SUCCESS**,
+  squash-merged as `61b92fee32702bf4943e109d4147ce5b0dce112e`.
+  Derived decoded STORE/MOVEC site inventories can no longer be minted as
+  complete outside the bounded `HardwareDecodedEffectSites.collect(...)`
+  path before RESET correlation.
+- [PR #665](https://github.com/bogkom/GhidrAssist/pull/665), exact HEAD
+  `fa1a974b0aa7ec43ac953c75a81bc0d63d5c59f7`, **32/32 SUCCESS**,
+  squash-merged as `934a9ca53c2af7c9f061e41626709a7000fd33c1`.
+  The canonical GA-10/16 bitfield source-ledger report is private-construction
+  and can only be issued by the built-in profile/source inspection path; raw
+  validated citation rows remain public inputs. The sealed-ledger, RAG/PDF
+  integrity and official MC68332 PDF/folio gates all passed on the exact HEAD.
+
+Several initial exact-head genuine-Ghidra jobs above were blocked before product
+execution by Maven Central/repo1 HTTP 429 dependency throttling. Only failed
+jobs were rerun on the same HEADs; deterministic product failures were fixed
+before rerun (notably the readiness cleanup inode/fileKey-reuse race).
+
+**Scope/limits:** these are construction-integrity, static-source and local
+filesystem-safety fences. They do not prove instruction execution, active
+SIMCR/MM, VBR/ISR state, physical chip-select wiring, MCU identity, or authorize
+production Apply operations.
+
+
 ## POST-ACCEPTANCE CHECKPOINT — canonical Hardware RAG register vocabulary (2026-12-11)
 
 GA-01–GA-18 remain **18/18 DONE**. This package removes duplicated retrieval
