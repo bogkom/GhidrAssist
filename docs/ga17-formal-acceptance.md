@@ -501,3 +501,29 @@ shared digest verification plus the non-PR fallback.
 This is CI build deduplication only. It does not weaken RESET/vector
 classification, runtime decoder-origin attestation, static-vs-executed evidence
 boundaries, VBR/MM interpretation rules, or any Review/Apply authority.
+
+
+### 2026-12-15 — shared exact-head build batch 8: isolated GUI consumers
+
+Three Xvfb/Swing acceptance workflows now reuse the single SHA-256-attested
+Java25 extension artifact from `shared-ghidra-headless.yml` on pull requests:
+the GA-09 real CodeBrowser Listing suite, the isolated GUI smoke/policy harness,
+and GA-18 Review Copy Automation API regression.
+
+Each reusable consumer independently fetches the pinned Ghidra 12.1.4 PUBLIC
+runtime, downloads exactly one extension ZIP and validates the caller-provided
+64-hex SHA-256 plus ZIP integrity before executing its existing Xvfb/CodeBrowser
+or Swing assertions. Direct `workflow_dispatch` remains available with the
+bounded local Java25 build fallback. The isolated GUI workflow also retains its
+existing `master` push trigger and uses the same local fallback there.
+
+Pull-request trigger ownership and concurrency move to the shared caller. Its
+route table carries each workflow's former PR path surface, including GUI
+harnesses, CodeBrowser/Automation inputs and common Ghidra build helpers. The
+dynamic GA-17 source contract freezes all three reusable routes, digest
+verification, standalone fallback and caller-owned PR concurrency.
+
+This is CI build deduplication only. It does not weaken Xvfb/Swing assertions,
+CodeBrowser Listing/stale-program guards, Review/Apply/Undo boundaries,
+GUI-06 BLOCKED semantics, controlled-model policy tests or any distinction
+between synthetic CI evidence and manual/Supervisor GUI acceptance.
