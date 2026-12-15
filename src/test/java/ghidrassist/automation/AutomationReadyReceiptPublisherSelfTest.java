@@ -41,6 +41,61 @@ public final class AutomationReadyReceiptPublisherSelfTest {
             check(Arrays.equals(receipt,Files.readAllBytes(target)),
                 "collision leaves original bytes unchanged");
 
+            // The final receipt is already visible when cleanup begins. If a
+            // local process replaces the random temp pathname in that window,
+            // cleanup must not delete the foreign replacement.
+            Path racedTarget=root.resolve("raced.ready");
+            // Same-size replacement prevents cleanup from passing merely
+            // because the foreign file has a different byte count.
+            byte[] foreign=receipt.clone();
+            foreign[0]=(byte)(foreign[0]^0x5a);
+            final Path[] racedTemp={null};
+            AutomationReadyReceiptPublisher.publish(racedTarget,receipt,temp->{
+                racedTemp[0]=temp;
+                try {
+                    Files.delete(temp);
+                    Files.write(temp,foreign,
+                        java.nio.file.StandardOpenOption.CREATE_NEW,
+                        java.nio.file.StandardOpenOption.WRITE);
+                } catch(java.io.IOException failure) {
+                    throw new java.io.UncheckedIOException(failure);
+                }
+            });
+            check(Arrays.equals(receipt,Files.readAllBytes(racedTarget)),
+                "final receipt remains exact after temp-path replacement");
+            check(racedTemp[0]!=null &&
+                    Files.isRegularFile(racedTemp[0],LinkOption.NOFOLLOW_LINKS) &&
+                    Arrays.equals(foreign,Files.readAllBytes(racedTemp[0])),
+                "cleanup never deletes foreign replacement of published temp pathname");
+            Files.delete(racedTemp[0]);
+
+            // Even replacing BOTH pathnames with one foreign inode must not
+            // trick isSameFile(temp,final) into authorizing deletion. Cleanup
+            // also requires the original captured temp identity.
+            Path dualTarget=root.resolve("dual-raced.ready");
+            final Path[] dualTemp={null};
+            AutomationReadyReceiptPublisher.publish(dualTarget,receipt,temp->{
+                dualTemp[0]=temp;
+                try {
+                    Files.delete(temp);
+                    Files.delete(dualTarget);
+                    Files.write(temp,foreign,
+                        java.nio.file.StandardOpenOption.CREATE_NEW,
+                        java.nio.file.StandardOpenOption.WRITE);
+                    Files.createLink(dualTarget,temp);
+                } catch(java.io.IOException failure) {
+                    throw new java.io.UncheckedIOException(failure);
+                }
+            });
+            check(dualTemp[0]!=null &&
+                    Files.exists(dualTemp[0],LinkOption.NOFOLLOW_LINKS) &&
+                    Files.exists(dualTarget,LinkOption.NOFOLLOW_LINKS) &&
+                    Files.isSameFile(dualTemp[0],dualTarget) &&
+                    Arrays.equals(foreign,Files.readAllBytes(dualTemp[0])),
+                "foreign same-file temp/final replacement cannot authorize cleanup deletion");
+            Files.delete(dualTarget);
+            Files.delete(dualTemp[0]);
+
             boolean empty=false;
             try {
                 AutomationReadyReceiptPublisher.publish(

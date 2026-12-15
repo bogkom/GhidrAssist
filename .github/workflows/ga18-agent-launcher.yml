@@ -32,7 +32,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
       - name: Parse and validate GhidraGo launcher
         run: |
           python3 -m py_compile tools/ghidrassist-agent-start tools/ghidrassist-agent tools/ga18-wyse-api-smoke.py tools/ga18-wyse-review-smoke.py tools/ga18-wyse-apply-undo-smoke.py tools/ga18-wyse-function-xrefs-smoke.py tools/ga18-wyse-decompiler-smoke.py
           python3 -m unittest discover -s tests/automation -p 'test_*.py' -v
+      - name: Verify create-only readiness receipt publication and temp cleanup identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ga18-ready"
+          javac --release 21 -encoding UTF-8 -d "$RUNNER_TEMP/ga18-ready" \
+            src/main/java/ghidrassist/automation/AutomationReadyReceiptPublisher.java \
+            src/test/java/ghidrassist/automation/AutomationReadyReceiptPublisherSelfTest.java
+          java -ea -cp "$RUNNER_TEMP/ga18-ready" \
+            ghidrassist.automation.AutomationReadyReceiptPublisherSelfTest

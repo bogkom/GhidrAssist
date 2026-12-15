@@ -80,3 +80,28 @@ safe isolated Review/Apply/Undo. It does **not** reactivate historical local
 Supervisor workers, authorize production writes, prove private ECU411 firmware
 execution or MCU runtime state, authenticate a human/AI actor, or constitute a
 manual visual GUI/Supervisor PASS.
+
+## 2026-12-13 — readiness receipt temp-cleanup identity fence
+
+The local Automation readiness publisher already used fsync-before-publication
+and hard-link create-no-overwrite semantics for the final receipt. Its cleanup
+path previously called `deleteIfExists` on the temporary pathname without
+rechecking that the pathname still named the publisher's file. A local process
+able to replace that random temp pathname after final publication could
+therefore cause cleanup to delete a foreign replacement.
+
+Cleanup is now identity-bound. After successful hard-link publication, the
+temporary pathname is removed only when it still matches the **captured
+original temp identity** and `Files.isSameFile(temp, final)` also proves that
+both names still refer to the published receipt inode. This prevents a local
+process from replacing both pathnames with one foreign inode merely to satisfy
+`isSameFile`. If publication fails before the hard link exists, cleanup falls
+back to the captured regular-file identity/metadata and leaves a changed
+pathname untouched. Deterministic Java21 race regressions replace only the temp
+pathname and independently replace both temp/final names with one foreign
+inode; in both cases foreign replacements survive cleanup.
+
+This is a local filesystem cleanup-safety fence only. It does not authenticate
+the readiness JSON, grant Automation API access, change the Bearer token
+boundary, authorize writes, or make a launcher receipt evidence of firmware
+execution or hardware state.
