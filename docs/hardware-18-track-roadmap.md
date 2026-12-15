@@ -8739,3 +8739,59 @@ boundaries, fail-closed hardware evidence semantics, GUI/Supervisor acceptance
 distinctions or Review/Apply/Undo authorization. Cache presence is transport
 evidence only and does not prove firmware execution, MCU identity, active
 SIMCR/MM/VBR/ISR or physical hardware state.
+
+
+## POST-ACCEPTANCE CHECKPOINT — GA-17 first-party Actions Node 24 generations (2026-12-15)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint records the next
+post-acceptance CI-runtime hardening after the shared exact-head build/cache
+checkpoint above. The changes update first-party GitHub Actions runtime
+generations and deterministic source contracts only; they do not widen product,
+firmware, hardware, GUI or Review/Apply claims.
+
+- [PR #681](https://github.com/bogkom/GhidrAssist/pull/681), exact final HEAD
+  `e15076416e9f37465f11e5f19451111b4d7ff955`, source contract
+  **SUCCESS** and shared run #31 **52/52 SUCCESS**, squash-merged as
+  `eeb9fbb4ddb3737ad3689050194bbe746fee0aa2`. All repository workflow
+  uses of `actions/checkout@v4`, `actions/setup-java@v4` and
+  `actions/setup-python@v5` were migrated to `checkout@v7`,
+  `setup-java@v6` and `setup-python@v7`. The deterministic GA-17 runtime
+  contract recorded exact repository counts: checkout **130**, setup-java
+  **126**, setup-python **7**. Existing Java 21/25 selections, trigger paths,
+  permissions and shared exact-head topology were retained.
+
+- [PR #682](https://github.com/bogkom/GhidrAssist/pull/682), exact final HEAD
+  `9aef7034771db3be16cb21af9ea72c81e52cd6ae`, source contract
+  **SUCCESS** and shared run #34 **52/52 SUCCESS**, squash-merged as
+  `33d1916318328e73201f0355fee3816a59333259`. Repository-owned Ghidra
+  archive cache consumers now use `actions/cache/restore@v6`, the sole
+  shared producer uses `actions/cache/save@v6`, evidence/artifact producers
+  use `actions/upload-artifact@v7`, and shared-artifact consumers use
+  `actions/download-artifact@v8`. The source contract records exact counts:
+  cache restore **43**, cache save **1**, upload **45**, download **44**, with
+  zero generic `actions/cache` uses.
+
+  Two earlier #682 candidates are intentionally retained as failure evidence,
+  not relabeled PASS. HEAD `68ed0e1e9f469a8d3e289b8ee03fb1bec4a773bd`
+  exposed stale deterministic contracts that still required v4 cache/artifact
+  actions. HEAD `1fdcfb607c29ec1bfd5e969e4d16c57584be2640` fixed the
+  repository-wide and GA-12 contracts and reached **51/52 SUCCESS** in shared
+  run #33; the remaining deterministic failure was the GA-01 vector workflow
+  source contract still expecting `download-artifact@v4` and
+  `upload-artifact@v4`. Final HEAD `9aef7034` changed only those two stale
+  expectations before the 52/52 exact-head pass.
+
+After #682 merged, all six automatically triggered standalone master workflows
+passed on merge SHA `33d1916318328e73201f0355fee3816a59333259`:
+RESET-interior run #465, PluginPackage registration run #83, computed
+CALL/XREF run #1169, vector/RESET run #398, Hardware integration run #2327 and
+isolated GUI run #63 were all **SUCCESS**. These push-mode runs exercise the
+non-PR fallback paths independently of the shared PR artifact routing.
+
+**Scope/limits:** this checkpoint changes CI action runtime transport only.
+It does not alter Ghidra 12.1.4 or Java version pins, extension semantics,
+SHA-256 verification, Program/project isolation, fail-closed hardware evidence,
+Review/Apply/Undo authorization, GUI/Supervisor acceptance distinctions, or
+firmware data. The repository has no self-hosted runner configuration in this
+workflow set; therefore this evidence verifies the configured GitHub-hosted CI
+paths, not compatibility with an unconfigured private runner.
