@@ -1,22 +1,16 @@
 name: GA-15/18 running ReAct cancel, Program switch and late callback E2E
 on:
-  pull_request:
-    paths:
-      - 'docs/ga18-formal-acceptance.md'
-      - 'docs/ga15-formal-acceptance.md'
-      - 'src/main/java/ghidrassist/agent/react/**'
-      - 'src/main/java/ghidrassist/GhidrAssistPlugin.java'
-      - 'tests/codebrowser_harness/**'
-      - '.github/workflows/ga15-ga18-react-cancel-switch-e2e.yml'
-      - 'tools/ci/ghidra-gradle-ci-network.sh'
-      - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
-      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
+  workflow_call:
+    inputs:
+      artifact:
+        required: true
+        type: string
+      digest:
+        required: true
+        type: string
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   real-ghidra-react-terminal-guards:
     runs-on: ubuntu-latest
@@ -34,7 +28,27 @@ jobs:
       - name: Fetch SHA-verified Ghidra 12.1.4 PUBLIC
         shell: bash
         run: bash tools/ci/fetch-pinned-ghidra-12.1.4.sh
+      - uses: actions/download-artifact@v4
+        if: inputs.artifact != ''
+        with:
+          name: ${{ inputs.artifact }}
+          path: dist
+      - name: Verify shared extension before ReAct cancel/switch E2E
+        if: inputs.artifact != ''
+        env:
+          EXPECTED: ${{ inputs.digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(dist/ghidra_12.1.4_PUBLIC_*_GhidrAssist.zip)
+          test "${#packages[@]}" -eq 1
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          test "$(sha256sum "${packages[0]}" | cut -d' ' -f1)" = "$EXPECTED"
+          unzip -tq "${packages[0]}"
+          echo "EXTENSION=$PWD/${packages[0]}" >> "$GITHUB_ENV"
       - name: Build actual extension from exact PR HEAD
+        if: inputs.artifact == ''
         shell: bash
         run: |
           set -euo pipefail

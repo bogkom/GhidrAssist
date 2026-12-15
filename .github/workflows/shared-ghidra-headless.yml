@@ -81,6 +81,28 @@ on:
       - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
       - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
       - 'tools/ci/ghidra-gradle-ci-network.sh'
+      - 'src/main/java/ghidrassist/agent/react/**'
+      - 'src/main/java/ghidrassist/GhidrAssistPlugin.java'
+      - 'tests/codebrowser_harness/**'
+      - '.github/workflows/ga15-ga18-react-cancel-switch-e2e.yml'
+      - 'src/main/java/ghidrassist/agent/react/ReActOrchestrator.java'
+      - 'src/main/java/ghidrassist/agent/react/AgenticEvidenceRegistry.java'
+      - 'src/main/java/ghidrassist/automation/AutomationServer.java'
+      - 'src/main/java/ghidrassist/automation/AutomationJsonRequest.java'
+      - 'src/main/java/ghidrassist/automation/AutomationRpcPagination.java'
+      - 'src/main/java/ghidrassist/automation/AutomationFunctionLocation.java'
+      - 'src/main/java/ghidrassist/automation/AutomationDecompiler.java'
+      - 'src/main/java/ghidrassist/automation/AutomationAnalysisBundle.java'
+      - 'src/main/java/ghidrassist/automation/AutomationFunctionMmioRefs.java'
+      - 'src/main/java/ghidrassist/automation/AutomationAgenticBinding.java'
+      - 'src/main/java/ghidrassist/agent/react/FindingsCache.java'
+      - 'src/main/java/ghidrassist/ui/tabs/QueryTab.java'
+      - 'src/main/java/ghidrassist/ui/common/TaskToolPolicyPanel.java'
+      - '.github/workflows/ga15-ga18-real-react-jsonrpc-cli-e2e.yml'
+      - 'src/main/java/ghidrassist/agent/react/AgenticJsonInput.java'
+      - 'tests/ga11_headless/Ga11VectorHeadlessMain.java'
+      - 'tests/ga11_headless/run.py'
+      - '.github/workflows/ga12-ga15-agentic-real-ghidra.yml'
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -139,8 +161,17 @@ jobs:
               'ga18-real-source-ambiguity-headless': ['.github/workflows/ga18-real-source-ambiguity-headless.yml'],
               'ga18-seven-hardware-gates-headless': ['.github/workflows/ga18-seven-hardware-gates-headless.yml'],
               'ga18-three-register-ambiguities-headless': ['.github/workflows/ga18-three-register-ambiguities-headless.yml'],
+              'ga15-ga18-react-cancel-switch-e2e': ['docs/ga18-formal-acceptance.md', 'docs/ga15-formal-acceptance.md', 'src/main/java/ghidrassist/agent/react/**', 'src/main/java/ghidrassist/GhidrAssistPlugin.java', 'tests/codebrowser_harness/**', '.github/workflows/ga15-ga18-react-cancel-switch-e2e.yml', 'tools/ci/ghidra-gradle-ci-network.sh', 'tools/ci/ghidra-gradle-build-extension-retry.sh', 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'],
+              'ga15-ga18-real-react-jsonrpc-cli-e2e': ['docs/ga18-formal-acceptance.md', 'docs/ga15-formal-acceptance.md', 'src/main/java/ghidrassist/agent/react/ReActOrchestrator.java', 'src/main/java/ghidrassist/agent/react/AgenticEvidenceRegistry.java', 'src/main/java/ghidrassist/core/StrictJson.java', 'src/main/java/ghidrassist/automation/AutomationServer.java', 'src/main/java/ghidrassist/automation/AutomationJsonRequest.java', 'src/main/java/ghidrassist/automation/AutomationRpcPagination.java', 'src/main/java/ghidrassist/automation/AutomationFunctionLocation.java', 'src/main/java/ghidrassist/automation/AutomationDecompiler.java', 'src/main/java/ghidrassist/automation/AutomationCallPaths.java', 'src/main/java/ghidrassist/automation/AutomationAnalysisBundle.java', 'src/main/java/ghidrassist/automation/AutomationFunctionMmioRefs.java', 'src/main/java/ghidrassist/automation/AutomationAgenticBinding.java', 'src/main/java/ghidrassist/agent/react/AgenticReviewProgramBinding.java', 'src/main/java/ghidrassist/agent/react/FindingsCache.java', 'tests/codebrowser_harness/**', 'tools/ghidrassist-agent', 'src/main/java/ghidrassist/agent/react/AgenticReviewDraft.java', 'src/main/java/ghidrassist/core/TabController.java', 'src/main/java/ghidrassist/ui/tabs/QueryTab.java', 'src/main/java/ghidrassist/ui/common/TaskToolPolicyPanel.java', '.github/workflows/ga15-ga18-real-react-jsonrpc-cli-e2e.yml', 'tools/ci/ghidra-gradle-ci-network.sh', 'tools/ci/fetch-pinned-ghidra-12.1.4.sh', 'tools/ci/ghidra-gradle-build-extension-retry.sh'],
+              'ga12-ga15-agentic-real-ghidra': ['docs/ga15-formal-acceptance.md', 'src/main/java/ghidrassist/agent/react/AgenticEvidenceRegistry.java', 'src/main/java/ghidrassist/agent/react/FindingsCache.java', 'src/main/java/ghidrassist/agent/react/ReActOrchestrator.java', 'src/main/java/ghidrassist/agent/react/AgenticJsonInput.java', 'src/main/java/ghidrassist/agent/react/AgenticReviewDraft.java', 'src/main/java/ghidrassist/agent/react/AgenticReviewProgramBinding.java', 'src/main/java/ghidrassist/core/StrictJson.java', 'src/main/java/ghidrassist/automation/AutomationServer.java', 'tests/ga11_headless/Ga11VectorHeadlessMain.java', 'tests/ga11_headless/run.py', '.github/workflows/ga12-ga15-agentic-real-ghidra.yml', 'tools/ci/ghidra-gradle-ci-network.sh', 'tools/ci/ghidra-gradle-build-extension-retry.sh', 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'],
           }
           selected = 'all'
+          global_fanout = {
+              '.github/workflows/shared-ghidra-headless.yml',
+              'tools/ci/fetch-pinned-ghidra-12.1.4.sh',
+              'tools/ci/ghidra-gradle-ci-network.sh',
+              'tools/ci/ghidra-gradle-build-extension-retry.sh',
+          }
           base, head = os.environ['BASE'], os.environ['HEAD']
           if base and head:
               diff = subprocess.run(['git', 'diff', '--name-only', '--no-renames', '-z',
@@ -152,8 +183,9 @@ jobs:
                                 for pattern in patterns]
               # Only narrow the run if every changed path has a known, limited scope.
               # Route entries may be exact paths or GitHub-style glob patterns.
-              if diff.returncode == 0 and all(
-                      matches(path, known_patterns) for path in changed):
+              if (diff.returncode == 0 and changed and
+                      not changed.intersection(global_fanout) and all(
+                      matches(path, known_patterns) for path in changed)):
                   selected = json.dumps([
                       key for key, patterns in routes.items()
                       if any(matches(path, patterns) for path in changed)
@@ -212,6 +244,27 @@ jobs:
     if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'hardware-extension-build')
     needs: build
     uses: ./.github/workflows/hardware-extension-build.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga15-ga18-react-cancel-switch-e2e:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga15-ga18-react-cancel-switch-e2e')
+    needs: build
+    uses: ./.github/workflows/ga15-ga18-react-cancel-switch-e2e.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga15-ga18-real-react-jsonrpc-cli-e2e:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga15-ga18-real-react-jsonrpc-cli-e2e')
+    needs: build
+    uses: ./.github/workflows/ga15-ga18-real-react-jsonrpc-cli-e2e.yml
+    with:
+      artifact: ${{ needs.build.outputs.artifact }}
+      digest: ${{ needs.build.outputs.digest }}
+  ga12-ga15-agentic-real-ghidra:
+    if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'ga12-ga15-agentic-real-ghidra')
+    needs: build
+    uses: ./.github/workflows/ga12-ga15-agentic-real-ghidra.yml
     with:
       artifact: ${{ needs.build.outputs.artifact }}
       digest: ${{ needs.build.outputs.digest }}

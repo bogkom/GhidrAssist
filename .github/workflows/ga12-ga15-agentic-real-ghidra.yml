@@ -1,28 +1,16 @@
 name: GA-12/15 real Ghidra Program Agentic read-only evidence bridge
 on:
-  pull_request:
-    paths:
-      - 'docs/ga15-formal-acceptance.md'
-      - 'src/main/java/ghidrassist/agent/react/AgenticEvidenceRegistry.java'
-      - 'src/main/java/ghidrassist/agent/react/FindingsCache.java'
-      - 'src/main/java/ghidrassist/agent/react/ReActOrchestrator.java'
-      - 'src/main/java/ghidrassist/agent/react/AgenticJsonInput.java'
-      - 'src/main/java/ghidrassist/agent/react/AgenticReviewDraft.java'
-      - 'src/main/java/ghidrassist/agent/react/AgenticReviewProgramBinding.java'
-      - 'src/main/java/ghidrassist/core/StrictJson.java'
-      - 'src/main/java/ghidrassist/automation/AutomationServer.java'
-      - 'tests/ga11_headless/Ga11VectorHeadlessMain.java'
-      - 'tests/ga11_headless/run.py'
-      - '.github/workflows/ga12-ga15-agentic-real-ghidra.yml'
-      - 'tools/ci/ghidra-gradle-ci-network.sh'
-      - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
-      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
+  workflow_call:
+    inputs:
+      artifact:
+        required: true
+        type: string
+      digest:
+        required: true
+        type: string
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   synthetic-real-program:
     runs-on: ubuntu-latest
@@ -38,7 +26,27 @@ jobs:
       - name: Fetch SHA-verified Ghidra 12.1.4 PUBLIC
         shell: bash
         run: bash tools/ci/fetch-pinned-ghidra-12.1.4.sh
+      - uses: actions/download-artifact@v4
+        if: inputs.artifact != ''
+        with:
+          name: ${{ inputs.artifact }}
+          path: dist
+      - name: Verify shared extension before GA-12/15 Agentic evidence bridge
+        if: inputs.artifact != ''
+        env:
+          EXPECTED: ${{ inputs.digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(dist/ghidra_12.1.4_PUBLIC_*_GhidrAssist.zip)
+          test "${#packages[@]}" -eq 1
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          test "$(sha256sum "${packages[0]}" | cut -d' ' -f1)" = "$EXPECTED"
+          unzip -tq "${packages[0]}"
+          echo "EXTENSION=$PWD/${packages[0]}" >> "$GITHUB_ENV"
       - name: Build real GhidrAssist extension on Java25
+        if: inputs.artifact == ''
         shell: bash
         run: |
           set -euo pipefail
