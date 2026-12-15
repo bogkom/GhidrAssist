@@ -92,6 +92,40 @@ physical chip-select wiring, MCU identity or authorize production Apply
 operations.
 
 
+## POST-ACCEPTANCE CHECKPOINT — shared exact-head Ghidra build batch 2 (2026-12-15)
+
+GA-01–GA-18 remain **18/18 DONE**. This package extends the #668 exact-head
+shared extension artifact to four additional real-Ghidra pull-request suites
+without changing their product assertions or manual execution path.
+
+- [PR #669](https://github.com/bogkom/GhidrAssist/pull/669), exact final HEAD
+  `8bc6a552f3d37eefd668ebd3d2fcd7549a01c5ba`, **3/3 top-level
+  pull-request workflows SUCCESS**, squash-merged as
+  `b56176e52ae270877040e1e76666139375db3fbe`.
+- The shared workflow completed **28/28 jobs SUCCESS**: one exact-head Java25
+  extension build plus all selected reusable jobs. The four newly migrated
+  consumers all passed their existing genuine-Ghidra assertions:
+  GA-14 two-Program comparison, GA-11 baseline vectors, GA-05/08 pointer
+  Review/Apply/Undo/Redo and GA-13 cross-JVM receipt persistence. In each
+  consumer the local buildExtension fallback was skipped because the
+  SHA-256-verified shared artifact was supplied.
+- Each reusable consumer still independently fetches/verifies pinned
+  Ghidra 12.1.4 PUBLIC, requires exactly one extension ZIP, checks the
+  caller-provided 64-hex SHA-256 against the downloaded artifact and validates
+  ZIP integrity before invoking the unchanged isolated-Ghidra test.
+  `workflow_dispatch` remains available and retains the prior bounded local
+  build fallback when no shared artifact is supplied.
+- The GA-17 source/negative-control workflow and the formal Hardware Analysis
+  extension integration workflow both passed on the same PR HEAD. The merged
+  master SHA is workflow/docs/source-contract-only and has no matching
+  push-triggered workflow, so **0 push workflows is expected** for this merge.
+
+**Scope/limits:** this is CI build deduplication and exact-artifact transport
+hardening. A shared extension artifact does not let one suite certify another
+suite's assertions, does not weaken exact-head acceptance, Ghidra/Java pins,
+firmware/runtime hardware claims or Review/Apply controls.
+
+
 ## POST-ACCEPTANCE CHECKPOINT — sealed evidence receipts and Automation temp identity (2026-12-15)
 
 GA-01–GA-18 remain **18/18 DONE**. This package closes several in-process
