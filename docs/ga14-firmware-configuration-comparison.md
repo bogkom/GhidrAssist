@@ -119,12 +119,16 @@ the same Program before detachment. The real two-Program Ghidra regression
 explicitly rejects both cases.
 
 This receipt binding is deliberately separate from publication freshness.
-Hardware Analyze already checks that the original revision is still current for
-the active Program before publishing the completed result. The new fence does
-not replace that check; it prevents the completed report itself from being
-re-associated with different revision metadata afterward. A stale revision
-presented to the live scan path keeps the established cancellation semantics
-rather than becoming a different analysis error class.
+The inventory scan checks the supplied revision both before analysis and again
+after the Listing/XREF/reconciliation work, immediately before constructing the
+report. Thus a Program edit that occurs after the revision-safe CFG stage but
+before the rest of Analyze finishes cannot escape as a mixed-revision report.
+Hardware Analyze additionally checks that the original revision is still
+current for the active Program before publishing the completed result. The
+snapshot fence then prevents that completed report from being re-associated
+with different revision metadata afterward. A stale revision presented to the
+live scan path keeps the established cancellation semantics rather than
+becoming a different analysis error class.
 
 The revision still contains Ghidra's original executable SHA metadata, not a
 fresh digest of edited Program database contents. Consequently this fence does
