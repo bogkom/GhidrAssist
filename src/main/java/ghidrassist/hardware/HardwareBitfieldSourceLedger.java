@@ -39,30 +39,52 @@ public final class HardwareBitfieldSourceLedger {
         }
     }
 
-    public record Report(String device, String manualUrl, String editionClaim,
-                         List<Entry> entries, int excludedFields) {
-        public Report {
+    /**
+     * Derived canonical source ledger. Construction is sealed so callers
+     * cannot mint a device-scoped publisher receipt without passing through
+     * inspect(...) and the built-in profile/source catalog.
+     */
+    public static final class Report {
+        private final String device;
+        private final String manualUrl;
+        private final String editionClaim;
+        private final List<Entry> entries;
+        private final int excludedFields;
+
+        private Report(String device,String manualUrl,String editionClaim,
+                List<Entry> entries,int excludedFields) {
             if(device==null || !device.matches("[A-Za-z0-9_-]{1,64}") ||
                     manualUrl==null || editionClaim==null ||
                     entries==null || excludedFields<0 || entries.size()>256)
                 throw new IllegalArgumentException("Invalid manual citation inventory");
-            entries=List.copyOf(entries);
+            List<Entry> copied=List.copyOf(entries);
             if("MC68332".equals(device)) {
                 // A hand-built report cannot borrow the publisher digest for
                 // another URL, edition, incomplete set or fabricated field.
                 Catalog canonical=sourceCatalog(HardwareProfiles.mc68332());
                 if(!HardwareProfiles.MC68332_MANUAL.equals(manualUrl) ||
                         !MC68332_EDITION_CLAIM.equals(editionClaim) ||
-                        !entries.equals(canonical.entries()) ||
+                        !copied.equals(canonical.entries()) ||
                         excludedFields!=canonical.excluded())
                     throw new IllegalArgumentException(
                         "Foreign MC68332 source inventory");
             } else if(!"UNKNOWN".equals(manualUrl) ||
                     !"UNKNOWN".equals(editionClaim) ||
-                    !entries.isEmpty() || excludedFields!=0)
+                    !copied.isEmpty() || excludedFields!=0)
                 throw new IllegalArgumentException(
                     "Generic CPU profile cannot publish device PDF sources");
+            this.device=device;
+            this.manualUrl=manualUrl;
+            this.editionClaim=editionClaim;
+            this.entries=copied;
+            this.excludedFields=excludedFields;
         }
+
+        public String device(){ return device; }
+        public String manualUrl(){ return manualUrl; }
+        public String editionClaim(){ return editionClaim; }
+        public List<Entry> entries(){ return entries; }
+        public int excludedFields(){ return excludedFields; }
 
         public String markdown() {
             StringBuilder out=new StringBuilder(
@@ -96,6 +118,27 @@ public final class HardwareBitfieldSourceLedger {
                     .append(" | CLAIM_ONLY; PDF BYTES UNVERIFIED |\n");
             }
             return out.toString();
+        }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Report report))return false;
+            return excludedFields==report.excludedFields &&
+                device.equals(report.device) &&
+                manualUrl.equals(report.manualUrl) &&
+                editionClaim.equals(report.editionClaim) &&
+                entries.equals(report.entries);
+        }
+
+        @Override public int hashCode() {
+            return java.util.Objects.hash(device,manualUrl,editionClaim,
+                entries,excludedFields);
+        }
+
+        @Override public String toString() {
+            return "Report[device="+device+", manualUrl="+manualUrl+
+                ", editionClaim="+editionClaim+", entries="+entries+
+                ", excludedFields="+excludedFields+"]";
         }
     }
 
