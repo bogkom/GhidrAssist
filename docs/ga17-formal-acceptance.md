@@ -347,3 +347,31 @@ This is CI deduplication only. A shared artifact does not let one suite certify
 another suite's assertions, does not weaken exact-head SHA identity, Ghidra
 12.1.4 pinning or Java 25 compilation, and does not change any product,
 firmware, runtime-hardware or Review/Apply semantics.
+
+
+### 2026-12-15 — shared exact-head build batch 3: GA-12 restart/persistence cluster
+
+Four GA-12 real-Ghidra restart workflows now consume the same SHA-256-attested
+extension artifact produced by `shared-ghidra-headless.yml`: durable CFG reopen
+with explicit clear, interrupted fixed-point/mid-function restore, interrupted
+function restore, and the V2 JSR/MOVEC source checkpoint across fresh JVMs.
+
+Each reusable workflow retains `workflow_dispatch` as a standalone fallback.
+A direct/manual invocation still fetches pinned Ghidra 12.1.4 PUBLIC and builds
+the extension locally through the bounded network/retry helpers. On pull
+requests, the shared caller builds once, passes the artifact name and SHA-256,
+and every GA-12 consumer verifies exactly one installable extension ZIP against
+that digest before starting its isolated multi-JVM test. The durable-real
+workflow's two Java 21 identity/fingerprint jobs remain part of the reusable
+workflow and are not bypassed by artifact reuse.
+
+The shared path router preserves the previous GA-12 trigger surfaces, including
+the durable/mid-function/function test trees and V2 Review-binding scripts. The
+dynamic GA-17 source contract requires all four workflows to expose
+`workflow_call`, remove their independent pull-request trigger, retain manual
+fallback, verify the supplied digest, and be reachable from the shared caller.
+
+This is CI build deduplication only. It does not merge Ghidra projects between
+tests, weaken fresh-JVM/reopen assertions, reuse Program state, relax exact-head
+artifact identity, or turn static checkpoint evidence into runtime firmware or
+hardware proof.

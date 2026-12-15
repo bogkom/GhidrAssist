@@ -36,6 +36,12 @@ SHARED_BUILD_BATCH_2 = {
     "ga05-ga08-real-ghidra-pointer-approval.yml",
     "ga13-receipt-restart-headless.yml",
 }
+SHARED_BUILD_BATCH_3 = {
+    "ga12-durable-real-ghidra-restart.yml",
+    "ga12-real-midfunction-restart.yml",
+    "ga12-durable-function-restart.yml",
+    "ga12-v2-native-jvm-source-restore.yml",
+}
 
 MIGRATED_FETCH_WORKFLOWS = {
     "ga05-ga08-real-ghidra-pointer-approval.yml",
@@ -105,9 +111,9 @@ class PinnedWorkflowContract(unittest.TestCase):
             MIGRATED_FETCH_WORKFLOWS.issubset(found),
             "historical shared-fetch migration list must name existing build workflows")
 
-    def test_shared_build_batch_2_routes_exact_artifact_consumers(self):
+    def test_shared_build_batches_route_exact_artifact_consumers(self):
         shared=(WORKFLOW_DIR / SHARED).read_text(encoding="utf-8")
-        for name in sorted(SHARED_BUILD_BATCH_2):
+        for name in sorted(SHARED_BUILD_BATCH_2 | SHARED_BUILD_BATCH_3):
             with self.subTest(workflow=name):
                 body=(WORKFLOW_DIR / name).read_text(encoding="utf-8")
                 route=name.removesuffix(".yml")
