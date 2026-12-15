@@ -1,27 +1,16 @@
 name: GA-05/08 real Ghidra pointer variables Review Apply Undo Redo
 on:
-  pull_request:
-    paths:
-      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
-      - 'docs/ga08-ga13-formal-acceptance.md'
-      - 'docs/ga17-formal-acceptance.md'
-      - 'docs/ga05-formal-acceptance.md'
-      - '.github/workflows/ga05-ga08-real-ghidra-pointer-approval.yml'
-      - 'tools/ci/ghidra-gradle-ci-network.sh'
-      - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
-      - 'src/main/java/ghidrassist/hardware/HardwareScopedVariableReview.java'
-      - 'src/main/java/ghidrassist/hardware/HardwareScopedVariableService.java'
-      - 'src/main/java/ghidrassist/hardware/HardwareScopedVariableReceipt.java'
-      - 'src/test/java/ghidrassist/hardware/HardwareScopedVariableReceiptSelfTest.java'
-      - 'src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java'
-      - 'tests/ga11_headless/Ga11VectorHeadlessMain.java'
-      - 'tests/ga11_headless/run.py'
+  workflow_call:
+    inputs:
+      artifact:
+        required: true
+        type: string
+      digest:
+        required: true
+        type: string
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   pointer-approval-in-real-ghidra:
     runs-on: ubuntu-latest
@@ -32,6 +21,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+      - uses: actions/cache/restore@v4
+        id: archive
+        with:
+          path: ${{ runner.temp }}/pinned-ghidra.zip
+          key: ghidra-linux-${{ hashFiles('tools/ci/fetch-pinned-ghidra-12.1.4.sh') }}
       - name: Verify synthetic runner syntax
         run: python3 -m py_compile tests/ga11_headless/run.py
       - name: Download and verify Ghidra 12.1.4 PUBLIC
@@ -39,7 +33,27 @@ jobs:
         run: |
           set -euo pipefail
           bash tools/ci/fetch-pinned-ghidra-12.1.4.sh
+      - uses: actions/download-artifact@v4
+        if: inputs.artifact != ''
+        with:
+          name: ${{ inputs.artifact }}
+          path: dist
+      - name: Verify the shared build before pointer Review/Apply
+        if: inputs.artifact != ''
+        env:
+          EXPECTED: ${{ inputs.digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(dist/ghidra_12.1.4_PUBLIC_*_GhidrAssist.zip)
+          test "${#packages[@]}" -eq 1
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          test "$(sha256sum "${packages[0]}" | cut -d' ' -f1)" = "$EXPECTED"
+          unzip -tq "${packages[0]}"
+          echo "EXTENSION=$PWD/${packages[0]}" >> "$GITHUB_ENV"
       - name: Build complete extension on Java25
+        if: inputs.artifact == ''
         shell: bash
         run: |
           set -euo pipefail
