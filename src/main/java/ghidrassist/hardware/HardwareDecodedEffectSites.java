@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -23,18 +24,21 @@ public final class HardwareDecodedEffectSites {
                 throw new IllegalArgumentException("Invalid decoded instruction coordinate");
         }
     }
-    public record Result(List<HardwareResetEffectSites.Site> sites,
-            boolean incomplete, int omitted, int inspected,
-            boolean sourceIncomplete) {
-        /**
-         * Older callers only know a combined incomplete flag. They must
-         * not silently reclassify an ambiguous source as display-only loss.
-         */
-        public Result(List<HardwareResetEffectSites.Site> sites,
-                boolean incomplete,int omitted,int inspected) {
-            this(sites,incomplete,omitted,inspected,incomplete);
-        }
-        public Result {
+    /**
+     * Derived decoded-site inventory. Construction is sealed so callers
+     * cannot mint a complete-looking source result and feed it into RESET
+     * correlation without passing through the bounded collect(...) policy.
+     */
+    public static final class Result {
+        private final List<HardwareResetEffectSites.Site> sites;
+        private final boolean incomplete;
+        private final int omitted;
+        private final int inspected;
+        private final boolean sourceIncomplete;
+
+        private Result(List<HardwareResetEffectSites.Site> sites,
+                boolean incomplete,int omitted,int inspected,
+                boolean sourceIncomplete) {
             if(sites==null || sites.size()>HardwareResetEffectSites.MAX_SITES ||
                     omitted<0 || inspected<0 ||
                     inspected>MAX_INSPECTED_INSTRUCTIONS ||
@@ -53,8 +57,19 @@ public final class HardwareDecodedEffectSites {
             }
             if(ownerByPc.size()>inspected)
                 throw new IllegalArgumentException("More decoded PCs than inspected instructions");
-            sites=List.copyOf(sites);
+            this.sites=List.copyOf(sites);
+            this.incomplete=incomplete;
+            this.omitted=omitted;
+            this.inspected=inspected;
+            this.sourceIncomplete=sourceIncomplete;
         }
+
+        public List<HardwareResetEffectSites.Site> sites(){ return sites; }
+        public boolean incomplete(){ return incomplete; }
+        public int omitted(){ return omitted; }
+        public int inspected(){ return inspected; }
+        public boolean sourceIncomplete(){ return sourceIncomplete; }
+
         /** A bounded join is allowed only when all decoded source evidence is present. */
         public HardwareResetEffectSites.Report correlate(
                 HardwareResetHandlerWitness.Report witness,
@@ -78,6 +93,26 @@ public final class HardwareDecodedEffectSites {
                 throw new IllegalStateException("Incomplete decoded instruction source");
             return HardwareResetEffectSites.correlateRetained(
                 witness,functions,sites,omitted);
+        }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Result result))return false;
+            return incomplete==result.incomplete &&
+                omitted==result.omitted &&
+                inspected==result.inspected &&
+                sourceIncomplete==result.sourceIncomplete &&
+                sites.equals(result.sites);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(sites,incomplete,omitted,inspected,sourceIncomplete);
+        }
+
+        @Override public String toString() {
+            return "Result[sites="+sites+", incomplete="+incomplete+
+                ", omitted="+omitted+", inspected="+inspected+
+                ", sourceIncomplete="+sourceIncomplete+"]";
         }
     }
     private static final Comparator<HardwareResetEffectSites.Site> SITE_ORDER=
