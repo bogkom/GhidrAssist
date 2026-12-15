@@ -407,7 +407,11 @@ surface and invokes the reusable workflow only when those paths match (or when
 an unknown changed path intentionally forces the fail-safe full shared matrix).
 The GA-17 source contract requires `workflow_call`, digest verification,
 push/manual preservation, removal of the duplicate PR trigger and the local
-fallback for non-PR execution.
+fallback for non-PR execution. The existing GA-08 atomic-Apply source contract
+is updated without weakening trigger coverage: executable Ghidra scripts and
+synthetic generators must remain in the called workflow's push paths and also
+in the shared caller's pull-request trigger plus the
+`hardware-extension-build` route.
 
 This is build deduplication and CI-throttle hardening only. It does not skip the
 full integration assertions, weaken exact-head identity, share Ghidra Program

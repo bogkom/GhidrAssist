@@ -88,6 +88,7 @@ print("GA08_ATOMIC_APPLY_SOURCE_CONTRACT_PASS")
 from pathlib import Path as _Path
 _witness = _Path("tools/ghidra_scripts/GA08VerifyProductionApply.java").read_text()
 _workflow = _Path(".github/workflows/hardware-extension-build.yml").read_text()
+_shared = _Path(".github/workflows/shared-ghidra-headless.yml").read_text()
 assert 'Class.forName("ghidrassist.hardware.HardwareApplyService"' in _witness
 assert 'apply.invoke(null, currentProgram, List.of(first, second))' in _witness
 assert 'earlier approved region survived a failed transaction' in _witness
@@ -369,14 +370,21 @@ assert _workflow.index('GA08VerifyProductionApplyAfterRefusals.java') < _workflo
 # The native Ghidra witnesses and synthetic binary generators are executable
 # acceptance inputs. Editing them must trigger the same Java 21/25 and real
 # synthetic Ghidra workflow as changes to production Apply code.
+_hardware_route = _shared.split("'hardware-extension-build': [", 1)[1].split("],", 1)[0]
 for _changed_input in ("tools/ghidra_scripts/**", "tools/generate-synthetic-*.py"):
-    assert _workflow.count("      - '" + _changed_input + "'") == 2, (
-        "missing push/PR integration trigger for " + _changed_input
+    assert _workflow.count("      - '" + _changed_input + "'") == 1, (
+        "missing push integration trigger for " + _changed_input
+    )
+    assert _shared.count("      - '" + _changed_input + "'") >= 1, (
+        "missing shared PR trigger for " + _changed_input
+    )
+    assert "'" + _changed_input + "'" in _hardware_route, (
+        "missing Hardware integration shared route for " + _changed_input
     )
 
 # Pushes to the active acceptance branch must execute the full integration
-# workflow independently of pull_request events (including draft PRs).
-_push = _workflow.split('  push:', 1)[1].split('  pull_request:', 1)[0]
+# workflow independently of shared pull-request routing.
+_push = _workflow.split('  push:', 1)[1].split('\n\npermissions:', 1)[0]
 assert 'work/ga08-atomic-apply-preflight-20261119' in _push
 assert "      - 'tools/ghidra_scripts/**'" in _push
 assert "      - 'tools/generate-synthetic-*.py'" in _push
