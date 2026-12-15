@@ -26,6 +26,23 @@ public final class HardwareAnalysisRevisionSelfTest {
             "68000:BE:32:CPU32","original-sha",true)),
             "equivalent point-in-time scan token");
         check(!original.same(null),"missing checkpoint is invalid");
+
+        var binding=original.binding();
+        check(binding.same(HardwareAnalysisRevision.capture(prog,42,
+            "68000:BE:32:CPU32","original-sha",true)),
+            "non-owning evidence binding accepts equivalent exact revision");
+        check(!binding.same(HardwareAnalysisRevision.capture(clone,42,
+            "68000:BE:32:CPU32","original-sha",true)),
+            "non-owning evidence binding rejects another Program identity");
+        check(!binding.same(HardwareAnalysisRevision.capture(prog,43,
+            "68000:BE:32:CPU32","original-sha",true)),
+            "non-owning evidence binding rejects another modification");
+        check(!binding.same(HardwareAnalysisRevision.capture(prog,42,
+            "68000:BE:32:CPU32","original-sha",false)),
+            "non-owning evidence binding rejects another profile selection");
+        check(!binding.same(null),
+            "non-owning evidence binding rejects missing candidate revision");
+
         var unknownSha=HardwareAnalysisRevision.capture(prog,0,
             "68000:BE:32:CPU32",null,false);
         check(unknownSha.matches(prog,0,"68000:BE:32:CPU32",null,false),
