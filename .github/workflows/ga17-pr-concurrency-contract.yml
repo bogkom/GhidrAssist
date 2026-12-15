@@ -54,8 +54,15 @@ jobs:
               "ga18-seven-hardware-gates-headless.yml",
               "ga18-three-register-ambiguities-headless.yml",
           ]
-          expected_group = "group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}"
-          expected_cancel = "cancel-in-progress: ${{ github.event_name == 'pull_request' }}"
+          expression = "$" + "{{"
+          expected_group = (
+              "group: " + expression + " github.workflow }}-" +
+              expression + " github.event.pull_request.number || github.ref }}"
+          )
+          expected_cancel = (
+              "cancel-in-progress: " + expression +
+              " github.event_name == 'pull_request' }}"
+          )
           root = Path(".github/workflows")
 
           for name in names:
