@@ -25,10 +25,17 @@ public final class HardwareBitfieldPageWitness {
         PAGE_TEXT_MISSING, SHORT_NAME_AMBIGUOUS,
         FIELD_PAGE_CLAIM_UNUSABLE
     }
-    public record Row(String register,String field,int mask,
-                      int firstPage,int lastPage,State state,
-                      List<Integer> matchedPhysicalPages) {
-        public Row {
+    public static final class Row {
+        private final String register;
+        private final String field;
+        private final int mask;
+        private final int firstPage;
+        private final int lastPage;
+        private final State state;
+        private final List<Integer> matchedPhysicalPages;
+
+        private Row(String register,String field,int mask,int firstPage,
+                int lastPage,State state,List<Integer> matchedPhysicalPages) {
             if(register==null || register.isBlank() || field==null ||
                     field.isBlank() || mask<=0 || (mask&0xffff0000)!=0 ||
                     state==null || firstPage<1 || lastPage<firstPage ||
@@ -47,14 +54,59 @@ public final class HardwareBitfieldPageWitness {
                         "Unordered or out-of-range physical PDF witness");
                 previous=page;
             }
-            matchedPhysicalPages=List.copyOf(matchedPhysicalPages);
+            this.register=register;
+            this.field=field;
+            this.mask=mask;
+            this.firstPage=firstPage;
+            this.lastPage=lastPage;
+            this.state=state;
+            this.matchedPhysicalPages=List.copyOf(matchedPhysicalPages);
+        }
+
+        public String register(){ return register; }
+        public String field(){ return field; }
+        public int mask(){ return mask; }
+        public int firstPage(){ return firstPage; }
+        public int lastPage(){ return lastPage; }
+        public State state(){ return state; }
+        public List<Integer> matchedPhysicalPages(){ return matchedPhysicalPages; }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Row row))return false;
+            return mask==row.mask && firstPage==row.firstPage &&
+                lastPage==row.lastPage &&
+                register.equals(row.register) && field.equals(row.field) &&
+                state==row.state &&
+                matchedPhysicalPages.equals(row.matchedPhysicalPages);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(register,field,mask,firstPage,lastPage,state,
+                matchedPhysicalPages);
+        }
+
+        @Override public String toString() {
+            return "Row[register="+register+", field="+field+
+                ", mask="+mask+", firstPage="+firstPage+
+                ", lastPage="+lastPage+", state="+state+
+                ", matchedPhysicalPages="+matchedPhysicalPages+"]";
         }
     }
-    public record Result(String profile,String manualUrl,String editionClaim,
-                         String publisherPdfSha256,
-                         int sourceEntries,int matched,int missing,
-                         int ambiguous,List<Row> rows) {
-        public Result {
+    public static final class Result {
+        private final String profile;
+        private final String manualUrl;
+        private final String editionClaim;
+        private final String publisherPdfSha256;
+        private final int sourceEntries;
+        private final int matched;
+        private final int missing;
+        private final int ambiguous;
+        private final List<Row> rows;
+
+        private Result(String profile,String manualUrl,String editionClaim,
+                String publisherPdfSha256,int sourceEntries,int matched,
+                int missing,int ambiguous,List<Row> rows) {
             if(profile==null || manualUrl==null || editionClaim==null ||
                     publisherPdfSha256==null || rows==null ||
                     rows.size()>256 || rows.stream().anyMatch(Objects::isNull) ||
@@ -62,9 +114,6 @@ public final class HardwareBitfieldPageWitness {
                     ambiguous<0 || matched+missing+ambiguous!=sourceEntries)
                 throw new IllegalArgumentException("Inconsistent physical PDF source report");
             if("MC68332".equals(profile)) {
-                // Only the built-in, explicitly selected 15-field device
-                // source ledger may acquire the publisher's expected pin.
-                // The pin is a claim, NOT authentication of supplied text.
                 if(!HardwareProfiles.MC68332_MANUAL.equals(manualUrl) ||
                         !HardwareBitfieldSourceLedger.MC68332_EDITION_CLAIM
                             .equals(editionClaim) ||
@@ -100,8 +149,27 @@ public final class HardwareBitfieldPageWitness {
             if(m!=matched || a!=ambiguous)
                 throw new IllegalArgumentException(
                     "Forged PDF field token or ambiguity count");
-            rows=List.copyOf(rows);
+            this.profile=profile;
+            this.manualUrl=manualUrl;
+            this.editionClaim=editionClaim;
+            this.publisherPdfSha256=publisherPdfSha256;
+            this.sourceEntries=sourceEntries;
+            this.matched=matched;
+            this.missing=missing;
+            this.ambiguous=ambiguous;
+            this.rows=List.copyOf(rows);
         }
+
+        public String profile(){ return profile; }
+        public String manualUrl(){ return manualUrl; }
+        public String editionClaim(){ return editionClaim; }
+        public String publisherPdfSha256(){ return publisherPdfSha256; }
+        public int sourceEntries(){ return sourceEntries; }
+        public int matched(){ return matched; }
+        public int missing(){ return missing; }
+        public int ambiguous(){ return ambiguous; }
+        public List<Row> rows(){ return rows; }
+
         public String markdown() {
             var b=new StringBuilder("## GA-06/10/16 MC68332 physical PDF field-name witness\n\n")
                 .append("- Device: ").append(profile)
@@ -138,6 +206,32 @@ public final class HardwareBitfieldPageWitness {
                 b.append(" |\n");
             }
             return b.toString();
+        }
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Result result))return false;
+            return sourceEntries==result.sourceEntries &&
+                matched==result.matched && missing==result.missing &&
+                ambiguous==result.ambiguous &&
+                profile.equals(result.profile) &&
+                manualUrl.equals(result.manualUrl) &&
+                editionClaim.equals(result.editionClaim) &&
+                publisherPdfSha256.equals(result.publisherPdfSha256) &&
+                rows.equals(result.rows);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(profile,manualUrl,editionClaim,
+                publisherPdfSha256,sourceEntries,matched,missing,ambiguous,rows);
+        }
+
+        @Override public String toString() {
+            return "Result[profile="+profile+", manualUrl="+manualUrl+
+                ", editionClaim="+editionClaim+
+                ", publisherPdfSha256="+publisherPdfSha256+
+                ", sourceEntries="+sourceEntries+", matched="+matched+
+                ", missing="+missing+", ambiguous="+ambiguous+
+                ", rows="+rows+"]";
         }
     }
 

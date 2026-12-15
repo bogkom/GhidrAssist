@@ -68,9 +68,14 @@ public final class HardwareBitfieldLayoutWitness {
     );
     public static List<DiagramField> reviewedPositions() {return REVIEWED;}
 
-    public record Row(DiagramField diagram,Long profileMask,
-            String claimedDescriptionPages,State state) {
-        public Row {
+    public static final class Row {
+        private final DiagramField diagram;
+        private final Long profileMask;
+        private final String claimedDescriptionPages;
+        private final State state;
+
+        private Row(DiagramField diagram,Long profileMask,
+                String claimedDescriptionPages,State state) {
             if(diagram==null || claimedDescriptionPages==null ||
                     claimedDescriptionPages.isBlank() ||
                     claimedDescriptionPages.length()>32 ||
@@ -88,12 +93,48 @@ public final class HardwareBitfieldLayoutWitness {
                     profileMask!=null && (profileMask<=0 ||
                         profileMask>0xffff))
                 throw new IllegalArgumentException("Invalid bit layout comparison");
+            this.diagram=diagram;
+            this.profileMask=profileMask;
+            this.claimedDescriptionPages=claimedDescriptionPages;
+            this.state=state;
+        }
+
+        public DiagramField diagram(){ return diagram; }
+        public Long profileMask(){ return profileMask; }
+        public String claimedDescriptionPages(){ return claimedDescriptionPages; }
+        public State state(){ return state; }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Row row))return false;
+            return diagram.equals(row.diagram) &&
+                Objects.equals(profileMask,row.profileMask) &&
+                claimedDescriptionPages.equals(row.claimedDescriptionPages) &&
+                state==row.state;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(diagram,profileMask,claimedDescriptionPages,state);
+        }
+
+        @Override public String toString() {
+            return "Row[diagram="+diagram+", profileMask="+profileMask+
+                ", claimedDescriptionPages="+claimedDescriptionPages+
+                ", state="+state+"]";
         }
     }
-    public record Report(String device,String expectedPublisherPdfSha256,
-            List<Row> rows,int matches,int mismatches,int missingOrUnverifiable,
-            int unexpectedProfileFields) {
-        public Report {
+    public static final class Report {
+        private final String device;
+        private final String expectedPublisherPdfSha256;
+        private final List<Row> rows;
+        private final int matches;
+        private final int mismatches;
+        private final int missingOrUnverifiable;
+        private final int unexpectedProfileFields;
+
+        private Report(String device,String expectedPublisherPdfSha256,
+                List<Row> rows,int matches,int mismatches,
+                int missingOrUnverifiable,int unexpectedProfileFields) {
             if(device==null || expectedPublisherPdfSha256==null ||
                     rows==null || rows.size()>REVIEWED.size() ||
                     rows.stream().anyMatch(Objects::isNull) ||
@@ -125,8 +166,23 @@ public final class HardwareBitfieldLayoutWitness {
                     missingOrUnverifiable!=0 || unexpectedProfileFields!=0)
                 throw new IllegalArgumentException(
                     "Unselected MCU cannot publish MC68332 bit diagrams");
-            rows=List.copyOf(rows);
+            this.device=device;
+            this.expectedPublisherPdfSha256=expectedPublisherPdfSha256;
+            this.rows=List.copyOf(rows);
+            this.matches=matches;
+            this.mismatches=mismatches;
+            this.missingOrUnverifiable=missingOrUnverifiable;
+            this.unexpectedProfileFields=unexpectedProfileFields;
         }
+
+        public String device(){ return device; }
+        public String expectedPublisherPdfSha256(){ return expectedPublisherPdfSha256; }
+        public List<Row> rows(){ return rows; }
+        public int matches(){ return matches; }
+        public int mismatches(){ return mismatches; }
+        public int missingOrUnverifiable(){ return missingOrUnverifiable; }
+        public int unexpectedProfileFields(){ return unexpectedProfileFields; }
+
         public boolean allReviewedMasksMatch() {
             return "MC68332".equals(device) && rows.size()==15 &&
                 matches==15 && mismatches==0 && missingOrUnverifiable==0 &&
@@ -171,7 +227,34 @@ public final class HardwareBitfieldLayoutWitness {
             }
             return out.toString();
         }
+
+        @Override public boolean equals(Object other) {
+            if(this==other)return true;
+            if(!(other instanceof Report report))return false;
+            return matches==report.matches &&
+                mismatches==report.mismatches &&
+                missingOrUnverifiable==report.missingOrUnverifiable &&
+                unexpectedProfileFields==report.unexpectedProfileFields &&
+                device.equals(report.device) &&
+                expectedPublisherPdfSha256.equals(report.expectedPublisherPdfSha256) &&
+                rows.equals(report.rows);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(device,expectedPublisherPdfSha256,rows,matches,
+                mismatches,missingOrUnverifiable,unexpectedProfileFields);
+        }
+
+        @Override public String toString() {
+            return "Report[device="+device+
+                ", expectedPublisherPdfSha256="+expectedPublisherPdfSha256+
+                ", rows="+rows+", matches="+matches+
+                ", mismatches="+mismatches+
+                ", missingOrUnverifiable="+missingOrUnverifiable+
+                ", unexpectedProfileFields="+unexpectedProfileFields+"]";
+        }
     }
+
     private static String hex(long mask) {
         return String.format(Locale.ROOT,"0x%04X",mask);
     }
