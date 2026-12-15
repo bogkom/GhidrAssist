@@ -26,6 +26,8 @@ NO_HEADLESS_STATUS_MARKER = {
 NETWORK = 'bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"'
 RETRY = 'bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"'
 FETCH = 'bash tools/ci/fetch-pinned-ghidra-12.1.4.sh'
+ARCHIVE_CACHE_PATH = 'path: ${{ runner.temp }}/pinned-ghidra.zip'
+ARCHIVE_CACHE_KEY = "key: ghidra-linux-${{ hashFiles('tools/ci/fetch-pinned-ghidra-12.1.4.sh') }}"
 PIN = 'ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db'
 ROOT_LINE = 'GHIDRA_DIR="$RUNNER_TEMP/ghidra/ghidra_12.1.4_PUBLIC"'
 NETWORK_TRIGGER = "- 'tools/ci/ghidra-gradle-ci-network.sh'"
@@ -243,6 +245,27 @@ class PinnedWorkflowContract(unittest.TestCase):
         self.assertIn("contents: read", release_job)
         self.assertNotIn("contents: write", release_job)
         self.assertNotIn("gh release create", release_job)
+
+    def test_reusable_consumers_restore_shared_pinned_ghidra_archive(self):
+        found=extension_build_workflows()
+        shared=found[SHARED]
+        self.assertEqual(shared.count(ARCHIVE_CACHE_PATH), 1)
+        self.assertEqual(shared.count(ARCHIVE_CACHE_KEY), 1)
+        self.assertEqual(shared.count("actions/cache/save@v4"), 1)
+        self.assertLess(shared.index(ARCHIVE_CACHE_PATH), shared.index(FETCH))
+
+        for name, body in found.items():
+            if name in {SHARED, MANUAL_RELEASE_WORKFLOW}:
+                continue
+            with self.subTest(workflow=name):
+                self.assertIn("  workflow_call:", body)
+                self.assertEqual(body.count(ARCHIVE_CACHE_PATH), 1)
+                self.assertEqual(body.count(ARCHIVE_CACHE_KEY), 1)
+                self.assertLess(body.index(ARCHIVE_CACHE_PATH), body.index(FETCH))
+                # The shared build is the only cache producer. Consumers restore
+                # opportunistically and retain the fetch helper's verified
+                # network fallback when the cache is absent or unavailable.
+                self.assertNotIn("actions/cache/save@v4", body)
 
     def test_no_private_pull_request_extension_build_can_reappear(self):
         found=extension_build_workflows()

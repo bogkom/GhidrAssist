@@ -589,3 +589,32 @@ the GA-17 source gate before expensive CI fan-out begins.
 This is a CI topology invariant only. It does not change product behavior,
 release authority, test assertions, firmware evidence semantics or the
 18/18 formal GA acceptance state.
+
+
+### 2026-12-15 — shared exact-head build batch 11: complete pinned-Ghidra archive restore coverage
+
+The shared build already saves the SHA-pinned official Ghidra 12.1.4 PUBLIC
+archive under the repository cache key derived from
+`fetch-pinned-ghidra-12.1.4.sh`. Exact-head run #26 showed that 27 of 43
+real-Ghidra consumer jobs restored that cache, while 16 reusable consumers still
+went directly to the release download path.
+
+Those sixteen consumers now restore the same
+`${{ runner.temp }}/pinned-ghidra.zip` cache entry immediately before invoking
+the shared fetch helper. The helper remains the trust boundary: it copies the
+cached bytes to its private temporary path, verifies the fixed official
+SHA-256, refuses redirected/pre-existing extraction paths, and only then
+extracts Ghidra and publishes `GHIDRA_INSTALL_DIR`. A cache miss or unavailable
+cache still falls back to the existing bounded official-network download and
+the same checksum verification.
+
+The GA-17 source contract now dynamically requires every reusable extension
+build consumer to contain exactly one pinned-archive cache path/key before the
+fetch helper. Only `shared-ghidra-headless.yml` may save that cache; consumers
+are restore-only, avoiding concurrent cache writers. The manual release workflow
+remains the explicit dispatch-only exception and keeps its direct verified fetch
+fallback.
+
+This reduces repeated external Ghidra downloads without weakening archive
+identity, isolation, Java25 compilation, exact-head extension digest checks,
+product assertions or release authority.
