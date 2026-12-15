@@ -75,7 +75,7 @@ jobs:
           [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
           test "$(sha256sum "${packages[0]}" | cut -d' ' -f1)" = "$EXPECTED"
           unzip -tq "${packages[0]}"
-          unzip -Z1 "${packages[0]}" | grep -Eq '\.jar
+          unzip -Z1 "${packages[0]}" | grep -Eq '\.jar$'
           sha256sum "${packages[0]}" | tee "$RUNNER_TEMP/ga12-extension.sha256"
           echo GA12_FULL_JAVA25_EXTENSION_BUILD_PASS
           echo "EXTENSION=$PWD/${packages[0]}" >> "$GITHUB_ENV"
