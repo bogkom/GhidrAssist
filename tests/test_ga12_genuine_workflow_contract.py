@@ -18,20 +18,37 @@ class GenuineWorkflowContract(unittest.TestCase):
 
     def test_pinned_ghidra_distribution_and_bounded_dependency_recovery(self):
         workflow = (ROOT / ".github/workflows/ga12-isolated-project-copy.yml").read_text()
+        shared = (ROOT / ".github/workflows/shared-ghidra-headless.yml").read_text()
         fetch = "bash tools/ci/fetch-pinned-ghidra-12.1.4.sh"
         network = 'bash tools/ci/ghidra-gradle-ci-network.sh "$GHIDRA_INSTALL_DIR"'
         retry = 'bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"'
         self.assertEqual(workflow.count(fetch), 1)
-        self.assertIn("- 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'", workflow)
         self.assertIn(network, workflow)
         self.assertIn(retry, workflow)
         self.assertLess(workflow.index(fetch), workflow.index(network))
         self.assertLess(workflow.index(network), workflow.index(retry))
+
+        # Pull-request trigger ownership moved to the shared exact-head caller.
+        # The reusable consumer keeps only workflow_call/manual/push entry points,
+        # while common helper changes must still select this GA-12 route.
+        self.assertIn("  workflow_call:", workflow)
+        self.assertIn("  workflow_dispatch:", workflow)
+        self.assertNotIn("  pull_request:", workflow)
+        route = shared.split("'ga12-isolated-project-copy': [", 1)[1].split("],", 1)[0]
+        for trigger in (
+            "tools/ci/fetch-pinned-ghidra-12.1.4.sh",
+            "tools/ci/ghidra-gradle-ci-network.sh",
+            "tools/ci/ghidra-gradle-build-extension-retry.sh",
+        ):
+            self.assertIn(trigger, shared)
+            self.assertIn(trigger, route)
+        self.assertIn("uses: ./.github/workflows/ga12-isolated-project-copy.yml", shared)
+
         self.assertNotIn("ghidra_12.1.4_PUBLIC_20260921.zip", workflow)
         self.assertNotIn("ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db", workflow)
         self.assertNotIn('GHIDRA_DIR="$RUNNER_TEMP/ghidra/ghidra_12.1.4_PUBLIC"', workflow)
         self.assertNotIn('"$GHIDRA_INSTALL_DIR/support/gradle/gradlew" --no-daemon buildExtension', workflow)
-        self.assertEqual(workflow.count("'tools/ci/ghidra-gradle-build-extension-retry.sh'"), 1)
+        self.assertEqual(workflow.count("'tools/ci/ghidra-gradle-build-extension-retry.sh'"), 0)
 
     def test_persisted_database_annotation_is_seeded_then_verified(self):
         script = (ROOT / "scripts/ga12-genuine-reopen-smoke.sh").read_text()
