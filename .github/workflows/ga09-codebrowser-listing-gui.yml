@@ -27,6 +27,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends xvfb xauth openbox x11-utils wmctrl imagemagick
       - name: Fail-closed CodeBrowser receipt and GUI-06 bridge protocol regressions
         run: python3 -m unittest discover -s tests/codebrowser_harness -p 'test_*.py' -v
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/pinned-ghidra.zip
+          key: ghidra-linux-${{ hashFiles('tools/ci/fetch-pinned-ghidra-12.1.4.sh') }}
       - name: Fetch SHA-verified Ghidra 12.1.4 PUBLIC
         shell: bash
         run: bash tools/ci/fetch-pinned-ghidra-12.1.4.sh

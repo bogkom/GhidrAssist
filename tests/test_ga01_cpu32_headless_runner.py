@@ -47,7 +47,7 @@ class HeadlessRunnerContract(unittest.TestCase):
         retry = 'bash tools/ci/ghidra-gradle-build-extension-retry.sh "$GHIDRA_INSTALL_DIR"'
 
         self.assertEqual(1, workflow.count(fetch))
-        self.assertEqual(1, workflow.count("'tools/ci/fetch-pinned-ghidra-12.1.4.sh'"))
+        self.assertEqual(1, workflow.count("- 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'"))
         self.assertNotIn("  pull_request:", workflow)
         route = shared.split("'hardware-vector-reset-correlation': [", 1)[1].split("],", 1)[0]
         self.assertIn("tools/ci/fetch-pinned-ghidra-12.1.4.sh", route)
