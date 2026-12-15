@@ -317,3 +317,33 @@ This closes duplicated Ghidra transport logic across the discovered extension
 build surface. Exact release identity, SHA-256 verification, Java25 build,
 bounded dependency retry and all genuine-Ghidra product assertions remain
 unchanged.
+
+
+### 2026-12-15 — shared exact-head extension build batch 2
+
+Four additional real-Ghidra suites now consume the exact extension artifact
+produced once by `shared-ghidra-headless.yml` for pull requests:
+
+- GA-14 two-Program firmware configuration comparison;
+- GA-11 baseline synthetic vector integration;
+- GA-05/08 pointer Review/Apply/Undo/Redo;
+- GA-13 cross-JVM saved rename receipt persistence.
+
+Each reusable consumer still fetches and verifies the pinned Ghidra 12.1.4
+PUBLIC installation independently, downloads exactly one extension ZIP from the
+shared build, verifies its SHA-256 against the caller-provided digest and checks
+ZIP integrity before running its existing isolated Ghidra assertions. Direct
+`workflow_dispatch` remains available and uses the existing bounded
+buildExtension path when no shared artifact is supplied.
+
+The shared orchestrator retains the previous per-suite path-filter behavior:
+workflow/document-only changes select the corresponding suites, while broad
+hardware/test/helper changes fail open to the full shared regression set. The
+GA-17 dynamic source contract now explicitly freezes these four batch-2 routes,
+their reusable/manual dual mode, exact-artifact digest verification and local
+fallback.
+
+This is CI deduplication only. A shared artifact does not let one suite certify
+another suite's assertions, does not weaken exact-head SHA identity, Ghidra
+12.1.4 pinning or Java 25 compilation, and does not change any product,
+firmware, runtime-hardware or Review/Apply semantics.
