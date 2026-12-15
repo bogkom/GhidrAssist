@@ -18,6 +18,9 @@ on:
       - 'ghidra_scripts/GA12VerifyRestoredProgram.java'
       - 'ghidra_scripts/GA12AuthorizedAnnotationCycle.java'
       - 'scripts/test-ga12-multi-annotation-contract.py'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   source-regressions:
     runs-on: ubuntu-latest

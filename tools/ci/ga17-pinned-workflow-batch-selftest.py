@@ -6,7 +6,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW_DIR = ROOT / ".github" / "workflows"
+SHARED = "shared-ghidra-headless.yml"
 NO_HEADLESS_STATUS_MARKER = {
+    SHARED,
     "ga11-real-headless-vectors.yml",
     "ga15-ga18-real-react-jsonrpc-cli-e2e.yml",
     "ga09-codebrowser-listing-gui.yml",
@@ -102,13 +104,20 @@ class PinnedWorkflowContract(unittest.TestCase):
                 for line in (NETWORK, RETRY):
                     self.assertEqual(body.count(line), 1, line)
                 self.assertIn("java-version: '25'", body)
-                self.assertIn(NETWORK_TRIGGER, body)
-                self.assertIn(RETRY_TRIGGER, body)
+                triggers = body
+                if "  workflow_call:" in body:
+                    triggers = (WORKFLOW_DIR / SHARED).read_text(encoding="utf-8")
+                    self.assertIn("uses: ./.github/workflows/" + name, triggers)
+                    self.assertIn("actions/download-artifact@v4", body)
+                    self.assertIn("if: inputs.artifact == ''", body)
+                    self.assertIn(' = "$EXPECTED"', body)
+                self.assertIn(NETWORK_TRIGGER, triggers)
+                self.assertIn(RETRY_TRIGGER, triggers)
                 # No extension-build workflow may retain a second inline
                 # Ghidra download/pin implementation. The shared helper is the
                 # single GA-17 transport boundary for every genuine build.
                 self.assertEqual(body.count(FETCH), 1, FETCH)
-                self.assertIn(FETCH_TRIGGER, body)
+                self.assertIn(FETCH_TRIGGER, triggers)
                 self.assertNotIn(PIN, body)
                 self.assertNotIn(ROOT_LINE, body)
                 self.assertNotIn("ghidra_12.1.4_PUBLIC_20260921.zip", body)
@@ -124,6 +133,9 @@ class PinnedWorkflowContract(unittest.TestCase):
                     "raw Gradle buildExtension must not bypass the bounded retry helper")
                 if name not in NO_HEADLESS_STATUS_MARKER:
                     self.assertIn("PASSED_SYNTHETIC_REAL_GHIDRA_HEADLESS", body)
+                # Only saving an optional cache may fail without failing the job.
+                if name == SHARED:
+                    body = body.replace("continue-on-error: true\n        uses: actions/cache/save@v4", "")
                 self.assertNotIn("continue-on-error: true", body)
 
 if __name__ == "__main__":

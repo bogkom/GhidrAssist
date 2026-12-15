@@ -39,6 +39,7 @@ cat > "$fake/sha256sum" <<'EOF'
 set -euo pipefail
 [[ "${1:-}" == "-c" && "${2:-}" == "-" ]]
 IFS= read -r line
+[[ "$(cat "${line#*  }")" == "synthetic pinned archive bytes" ]]
 case "$line" in
   "ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db  "*"/ghidra.zip.partial."*) ;;
   *) echo "unexpected SHA receipt: $line" >&2; exit 1 ;;
@@ -65,7 +66,7 @@ run="$tmp/run-success"
 mkdir -p "$run"
 envfile="$run/github-env"
 : > "$envfile"
-PATH="$fake:$PATH" GITHUB_ACTIONS=true RUNNER_TEMP="$run" GITHUB_ENV="$envfile" bash "$helper"
+SAVE_PINNED_ARCHIVE=true PATH="$fake:$PATH" GITHUB_ACTIONS=true RUNNER_TEMP="$run" GITHUB_ENV="$envfile" bash "$helper"
 
 grep -Fxq -- '--retry-all-errors' "$run/curl.args"
 grep -Fxq -- '--retry' "$run/curl.args"
@@ -111,4 +112,16 @@ if find "$failrun" -maxdepth 1 -name 'ghidra.zip.partial.*' | grep -q .; then
   exit 1
 fi
 
+hit="$tmp/hit"
+mkdir "$hit"
+cp "$run/pinned-ghidra.zip" "$hit/"
+PATH="$failfake:$fake:$PATH" GITHUB_ACTIONS=true RUNNER_TEMP="$hit" GITHUB_ENV="$hit/env" bash "$helper"
+cmp "$hit/ghidra.zip" "$run/ghidra.zip"
+bad="$tmp/bad"
+mkdir "$bad"
+echo corrupt > "$bad/pinned-ghidra.zip"
+if PATH="$fake:$PATH" GITHUB_ACTIONS=true RUNNER_TEMP="$bad" GITHUB_ENV="$bad/env" bash "$helper"; then
+  exit 1
+fi
+[[ ! -e "$bad/ghidra" && ! -s "$bad/env" ]]
 echo "fetch-pinned-ghidra-12.1.4-selftest OK"
