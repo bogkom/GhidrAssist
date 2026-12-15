@@ -104,6 +104,33 @@ not prove:
 GA-14 adds no database write path. Existing Review/Apply/Undo authorization is
 unchanged.
 
+## Post-acceptance Analyze-report revision binding
+
+A detached comparison snapshot must describe the exact Analyze result that
+produced its source evidence. `HardwareInventoryService.Report` now retains the
+process-local `HardwareAnalysisRevision` used for that scan, and
+`HardwareFirmwareSnapshotFactory.capture(...)` requires the caller-supplied
+revision to be the same Program object, modification number, language, original
+import SHA metadata and explicit MC68332-selection state.
+
+This closes a relabeling gap in which a stale report could otherwise be paired
+with revision metadata captured from another Program or another modification of
+the same Program before detachment. The real two-Program Ghidra regression
+explicitly rejects both cases.
+
+This receipt binding is deliberately separate from publication freshness.
+Hardware Analyze already checks that the original revision is still current for
+the active Program before publishing the completed result. The new fence does
+not replace that check; it prevents the completed report itself from being
+re-associated with different revision metadata afterward. A stale revision
+presented to the live scan path keeps the established cancellation semantics
+rather than becoming a different analysis error class.
+
+The revision still contains Ghidra's original executable SHA metadata, not a
+fresh digest of edited Program database contents. Consequently this fence does
+not authenticate firmware bytes, prove execution, active MM/VBR/ISR state,
+physical chip-select wiring or grant Review/Apply authority.
+
 ## Source-scoped chip-select contexts
 
 The second tranche retains one bounded, structured
