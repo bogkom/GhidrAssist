@@ -92,9 +92,15 @@ final class AutomationReadyReceiptPublisher {
         if(expected==null ||
                 !Files.exists(path,LinkOption.NOFOLLOW_LINKS))return false;
         TempIdentity current=tempIdentity(path);
-        if(expected.fileKey()!=null && current.fileKey()!=null)
-            return Objects.equals(expected.fileKey(),current.fileKey());
-        return expected.equals(current);
+        // fileKey/inode values may be reused after the last original link is
+        // removed. Never let key equality alone authorize deletion of a new
+        // pathname occupant: require the captured metadata tuple as well.
+        if(expected.fileKey()!=null && current.fileKey()!=null &&
+                !Objects.equals(expected.fileKey(),current.fileKey()))
+            return false;
+        return Objects.equals(expected.creationTime(),current.creationTime()) &&
+            Objects.equals(expected.lastModifiedTime(),current.lastModifiedTime()) &&
+            expected.size()==current.size();
     }
 
     private static void cleanupOwnedTemporary(Path temporary,Path publishedPath,
