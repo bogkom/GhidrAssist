@@ -1,0 +1,70 @@
+name: GA-17 superseded PR workflow concurrency contract
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/ga18-real-hardware-headless.yml'
+      - '.github/workflows/ga02-ga11-real-joint-ghidra.yml'
+      - '.github/workflows/ga09-codebrowser-listing-gui.yml'
+      - '.github/workflows/ga12-ga15-agentic-real-ghidra.yml'
+      - '.github/workflows/ga15-ga18-real-react-jsonrpc-cli-e2e.yml'
+      - '.github/workflows/ga18-four-mmio-boundaries-headless.yml'
+      - '.github/workflows/ga18-package-a-headless.yml'
+      - '.github/workflows/ga18-package-b-headless.yml'
+      - '.github/workflows/ga18-real-mmio-source-headless.yml'
+      - '.github/workflows/ga18-real-source-ambiguity-headless.yml'
+      - '.github/workflows/ga18-review-copy.yml'
+      - '.github/workflows/ga18-seven-hardware-gates-headless.yml'
+      - '.github/workflows/ga18-three-register-ambiguities-headless.yml'
+      - '.github/workflows/ga17-pr-concurrency-contract.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify expensive PR-only workflows cancel superseded revisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          names = [
+              "ga18-real-hardware-headless.yml",
+              "ga02-ga11-real-joint-ghidra.yml",
+              "ga09-codebrowser-listing-gui.yml",
+              "ga12-ga15-agentic-real-ghidra.yml",
+              "ga15-ga18-real-react-jsonrpc-cli-e2e.yml",
+              "ga18-four-mmio-boundaries-headless.yml",
+              "ga18-package-a-headless.yml",
+              "ga18-package-b-headless.yml",
+              "ga18-real-mmio-source-headless.yml",
+              "ga18-real-source-ambiguity-headless.yml",
+              "ga18-review-copy.yml",
+              "ga18-seven-hardware-gates-headless.yml",
+              "ga18-three-register-ambiguities-headless.yml",
+          ]
+          expected_group = "group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}"
+          expected_cancel = "cancel-in-progress: ${{ github.event_name == 'pull_request' }}"
+          root = Path(".github/workflows")
+
+          for name in names:
+              text = (root / name).read_text(encoding="utf-8")
+              assert "pull_request:" in text, name
+              assert "\npush:" not in text, name
+              assert text.count("\nconcurrency:\n") == 1, name
+              assert expected_group in text, name
+              assert expected_cancel in text, name
+
+          print(f"GA-17 PR CONCURRENCY CONTRACT PASS: workflows={len(names)}")
+          PY
