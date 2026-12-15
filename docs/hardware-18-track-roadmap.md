@@ -8,6 +8,41 @@ not reactivate historical Wyse/Precision/Supervisor workers. Detailed exact-head
 evidence remains in the formal acceptance sections below.
 
 
+## POST-ACCEPTANCE CHECKPOINT — shared exact-head Ghidra build and superseded-run cancellation (2026-12-15)
+
+GA-01–GA-18 remain **18/18 DONE**. This package reduces duplicate CI work while
+preserving exact-head artifact identity and isolated real-Ghidra assertions; it
+does not change product evidence semantics or hardware/Apply authority.
+
+- [PR #668](https://github.com/bogkom/GhidrAssist/pull/668), exact final HEAD
+  `5158821c03ebcd45dffa1e3d01f6aa7fcc2e4978`, **24/24 pull-request
+  workflows SUCCESS**, squash-merged as
+  `ba589fc783aed0a4e00b0805c61e168ab7e33aa2`. The merged master SHA
+  independently completed **7/7 push workflows SUCCESS**.
+- A new `shared-ghidra-headless.yml` builds the extension once with Java 25
+  against SHA-verified Ghidra 12.1.4 PUBLIC, records the extension SHA-256 and
+  supplies that exact artifact/digest to 22 reusable headless suites. Each
+  consumer verifies the downloaded ZIP digest/integrity before its own isolated
+  Ghidra assertions; direct/manual execution retains a bounded local-build
+  fallback.
+- Pull-request concurrency is keyed by workflow plus PR number and cancels only
+  older revisions of the same PR/workflow. Non-PR events use unique
+  `github.run_id` groups, so push and manual `workflow_dispatch` runs are not
+  coalesced or silently replaced.
+- The change addresses a measured failure mode: one multi-commit Hardware PR
+  accumulated several superseded 48–53-workflow waves, causing hundreds of
+  obsolete queued runs and repeated Maven Central HTTP-429 failures before
+  product compilation. The new shared build/concurrency boundary reduces both
+  duplicate dependency resolution and stale-run pressure without relabeling
+  cancelled/failed SHA results as PASS.
+
+**Scope/limits:** this is GitHub Actions scheduling/build-artifact hardening.
+Exact-head acceptance, Ghidra archive pinning, Java25 compilation and each
+suite's real-Ghidra assertions remain required. It does not guarantee external
+service availability, prove firmware execution or physical hardware state, or
+grant Review/Apply authority.
+
+
 ## POST-ACCEPTANCE CHECKPOINT — sealed evidence receipts and Automation temp identity (2026-12-15)
 
 GA-01–GA-18 remain **18/18 DONE**. This package closes several in-process
