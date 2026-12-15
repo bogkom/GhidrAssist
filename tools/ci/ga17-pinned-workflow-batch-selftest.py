@@ -244,6 +244,37 @@ class PinnedWorkflowContract(unittest.TestCase):
         self.assertNotIn("contents: write", release_job)
         self.assertNotIn("gh release create", release_job)
 
+    def test_no_private_pull_request_extension_build_can_reappear(self):
+        found=extension_build_workflows()
+        shared=(WORKFLOW_DIR / SHARED).read_text(encoding="utf-8")
+        for name, body in found.items():
+            with self.subTest(workflow=name):
+                if name == SHARED:
+                    self.assertIn("  pull_request:", body)
+                    continue
+                if name == MANUAL_RELEASE_WORKFLOW:
+                    self.assertIn("  workflow_dispatch:", body)
+                    self.assertNotIn("  pull_request:", body)
+                    self.assertNotIn("  workflow_call:", body)
+                    continue
+
+                # Every other extension build is a reusable consumer. Its PR
+                # execution must be owned by the one shared caller so adding a
+                # new build workflow cannot silently recreate the old 40-50
+                # independent buildExtension fan-out.
+                self.assertIn("  workflow_call:", body)
+                self.assertNotIn("  pull_request:", body)
+                self.assertIn("uses: ./.github/workflows/" + name, shared)
+                self.assertIn("- '.github/workflows/" + name + "'", shared)
+                self.assertIn("actions/download-artifact@v4", body)
+                self.assertIn("if: inputs.artifact == ''", body)
+
+        private_pr_builds=[
+            name for name, body in found.items()
+            if "  pull_request:" in body
+        ]
+        self.assertEqual(private_pr_builds, [SHARED])
+
     def test_shared_build_infrastructure_changes_force_full_matrix(self):
         shared=(WORKFLOW_DIR / SHARED).read_text(encoding="utf-8")
         for token in (
