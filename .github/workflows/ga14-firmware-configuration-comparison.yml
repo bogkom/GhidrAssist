@@ -92,6 +92,8 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           factory=Path("src/main/java/ghidrassist/hardware/HardwareFirmwareSnapshotFactory.java").read_text()
+          inventory=Path("src/main/java/ghidrassist/hardware/HardwareInventoryService.java").read_text()
+          revision=Path("src/main/java/ghidrassist/hardware/HardwareAnalysisRevision.java").read_text()
           flow=Path("src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java").read_text()
           comparator=Path("src/main/java/ghidrassist/hardware/HardwareFirmwareComparison.java").read_text()
           startup_merge=Path("src/main/java/ghidrassist/hardware/HardwareStartupEvidenceMerge.java").read_text()
@@ -116,6 +118,29 @@ jobs:
           ]
           for token in required_factory:
               assert token in factory, token
+          for token in [
+              "report.sourceRevisionSame(revision)",
+              "Inventory report does not match requested analysis revision",
+          ]:
+              assert token in factory, token
+          for token in [
+              "private final HardwareAnalysisRevision.Binding analysisRevisionBinding",
+              "this.analysisRevisionBinding=analysisRevision.binding()",
+              "boolean sourceRevisionSame(HardwareAnalysisRevision candidate)",
+              "return analysisRevisionBinding.same(candidate)",
+              "return new Report(revision,",
+              "mixed-revision inventory escape",
+          ]:
+              assert token in inventory, token
+          assert inventory.count("revision.matches(program,program.getModificationNumber()") >= 2
+          for token in [
+              "WeakReference<HardwareAnalysisRevision> revision",
+              "this.revision=new WeakReference<>(revision)",
+              "revision.get()==candidate",
+          ]:
+              assert token in revision, token
+          assert "WeakReference<Object> identity" not in revision
+          assert "candidate.matches(program,modificationNumber" not in revision
           assert "configurationEvidenceCsv" not in factory
           assert "sourceWidthMatchesCanonicalRegister" in comparator
           assert "(function&1)!=0 || (pc&1)!=0" in cs_source

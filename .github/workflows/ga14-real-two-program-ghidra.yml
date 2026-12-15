@@ -77,6 +77,9 @@ jobs:
           assert summary["status"]=="PASSED_SYNTHETIC_REAL_GHIDRA_HEADLESS"
           assert summary["ga18_mode"]=="ga14-two-program"
           for key in (
+              "ga14_snapshot_reconstructed_revision_rejected",
+              "ga14_snapshot_cross_program_revision_rejected",
+              "ga14_snapshot_stale_relabel_rejected",
               "ga14_two_program_distinct_sources",
               "ga14_two_program_register_delta",
               "ga14_two_program_byte_register_delta",

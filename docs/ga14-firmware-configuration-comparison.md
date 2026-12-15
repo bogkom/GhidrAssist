@@ -104,6 +104,48 @@ not prove:
 GA-14 adds no database write path. Existing Review/Apply/Undo authorization is
 unchanged.
 
+## Post-acceptance Analyze-report revision binding
+
+A detached comparison snapshot must describe the exact Analyze result that
+produced its source evidence. `HardwareInventoryService.Report` now retains a
+non-owning process-local capability receipt derived from the exact
+`HardwareAnalysisRevision` object supplied to that scan, and
+`HardwareFirmwareSnapshotFactory.capture(...)` requires that same revision
+object again. A newly reconstructed token is rejected even when it names the
+same Program object, modification number, language, original import SHA metadata
+and explicit MC68332-selection state. The receipt is a weak reference to the
+revision token, so retaining a report cannot itself keep that revision (and its
+Program identity) alive.
+
+Callers that need a detachable GA-14 snapshot therefore capture one revision
+token before Analyze, pass it through
+`HardwareInventoryService.scan(..., revision)`, retain that token while the
+report is in use, and pass the same object to the snapshot factory. The
+convenience `scan(...)` overload remains valid for report-only callers, but its
+internally created token is intentionally not reconstructible afterward.
+
+This closes a relabeling gap in which a stale report could otherwise be paired
+with revision metadata captured from another Program or another modification of
+the same Program before detachment. The real two-Program Ghidra regression
+explicitly rejects both cases.
+
+This receipt binding is deliberately separate from publication freshness.
+The inventory scan checks the supplied revision both before analysis and again
+after the Listing/XREF/reconciliation work, immediately before constructing the
+report. Thus a Program edit that occurs after the revision-safe CFG stage but
+before the rest of Analyze finishes cannot escape as a mixed-revision report.
+Hardware Analyze additionally checks that the original revision is still
+current for the active Program before publishing the completed result. The
+snapshot fence then prevents that completed report from being re-associated
+with different revision metadata afterward. A stale revision presented to the
+live scan path keeps the established cancellation semantics rather than
+becoming a different analysis error class.
+
+The revision still contains Ghidra's original executable SHA metadata, not a
+fresh digest of edited Program database contents. Consequently this fence does
+not authenticate firmware bytes, prove execution, active MM/VBR/ISR state,
+physical chip-select wiring or grant Review/Apply authority.
+
 ## Source-scoped chip-select contexts
 
 The second tranche retains one bounded, structured

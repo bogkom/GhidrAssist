@@ -4207,10 +4207,19 @@ public final class Ga11VectorHeadlessMain {
 
                     long leftRevision=full.getModificationNumber();
                     long rightRevision=compareImage.getModificationNumber();
+                    HardwareAnalysisRevision leftSource=
+                        HardwareAnalysisRevision.capture(full,leftRevision,
+                            full.getLanguageID().toString(),
+                            full.getExecutableSHA256(),true);
+                    HardwareAnalysisRevision rightSource=
+                        HardwareAnalysisRevision.capture(compareImage,rightRevision,
+                            compareImage.getLanguageID().toString(),
+                            compareImage.getExecutableSHA256(),true);
                     HardwareInventoryService service=new HardwareInventoryService();
-                    var leftInventory=service.scan(full,true,TaskMonitor.DUMMY);
+                    var leftInventory=service.scan(
+                        full,true,TaskMonitor.DUMMY,leftSource);
                     var rightInventory=service.scan(
-                        compareImage,true,TaskMonitor.DUMMY);
+                        compareImage,true,TaskMonitor.DUMMY,rightSource);
                     check(full.getModificationNumber()==leftRevision &&
                         compareImage.getModificationNumber()==rightRevision,
                         "GA-14 Analyze modified one of the two synthetic Programs");
@@ -4255,14 +4264,44 @@ public final class Ga11VectorHeadlessMain {
                         rightCsSource.words().containsKey("CSPAR0"),
                         "GA-14 did not retain one independently complete function-local CS0 source context");
 
-                    HardwareAnalysisRevision leftSource=
-                        HardwareAnalysisRevision.capture(full,leftRevision,
+                    boolean reconstructedEquivalentRejected=false;
+                    try {
+                        var reconstructedEquivalent=
+                            HardwareAnalysisRevision.capture(full,leftRevision,
+                                full.getLanguageID().toString(),
+                                full.getExecutableSHA256(),true);
+                        ghidrassist.hardware.HardwareFirmwareSnapshotFactory.capture(
+                            "/vectors-full.bin",reconstructedEquivalent,leftInventory);
+                    } catch(IllegalArgumentException expected) {
+                        reconstructedEquivalentRejected=true;
+                    }
+                    check(reconstructedEquivalentRejected,
+                        "GA-14 snapshot accepted reconstructed equivalent revision token");
+
+                    boolean crossProgramRejected=false;
+                    try {
+                        ghidrassist.hardware.HardwareFirmwareSnapshotFactory.capture(
+                            "/vectors-full.bin",rightSource,leftInventory);
+                    } catch(IllegalArgumentException expected) {
+                        crossProgramRejected=true;
+                    }
+                    check(crossProgramRejected,
+                        "GA-14 snapshot accepted inventory from another Program revision");
+
+                    HardwareAnalysisRevision relabeledLeft=
+                        HardwareAnalysisRevision.capture(full,leftRevision+1,
                             full.getLanguageID().toString(),
                             full.getExecutableSHA256(),true);
-                    HardwareAnalysisRevision rightSource=
-                        HardwareAnalysisRevision.capture(compareImage,rightRevision,
-                            compareImage.getLanguageID().toString(),
-                            compareImage.getExecutableSHA256(),true);
+                    boolean staleRelabelRejected=false;
+                    try {
+                        ghidrassist.hardware.HardwareFirmwareSnapshotFactory.capture(
+                            "/vectors-full.bin",relabeledLeft,leftInventory);
+                    } catch(IllegalArgumentException expected) {
+                        staleRelabelRejected=true;
+                    }
+                    check(staleRelabelRejected,
+                        "GA-14 snapshot relabeled stale inventory with another revision");
+
                     var leftSnapshot=
                         ghidrassist.hardware.HardwareFirmwareSnapshotFactory.capture(
                             "/vectors-full.bin",leftSource,leftInventory);
@@ -4377,6 +4416,12 @@ public final class Ga11VectorHeadlessMain {
                         compareImage.getModificationNumber()==rightRevision,
                         "GA-14 comparison wrote one of the real Ghidra Programs");
 
+                    result.addProperty("ga14_snapshot_reconstructed_revision_rejected",
+                        reconstructedEquivalentRejected);
+                    result.addProperty("ga14_snapshot_cross_program_revision_rejected",
+                        crossProgramRejected);
+                    result.addProperty("ga14_snapshot_stale_relabel_rejected",
+                        staleRelabelRejected);
                     result.addProperty("ga14_two_program_distinct_sources",true);
                     result.addProperty("ga14_two_program_register_delta",true);
                     result.addProperty("ga14_two_program_byte_register_delta",true);

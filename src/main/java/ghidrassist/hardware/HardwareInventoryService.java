@@ -58,6 +58,8 @@ public final class HardwareInventoryService {
         public final String namePreviewCsv;
         public final String configurationEvidenceCsv;
         public final HardwareCsbarUnifiedReview.Review csbarReview;
+        /** Non-owning exact Program/input revision receipt for GA-14 detachment. */
+        private final HardwareAnalysisRevision.Binding analysisRevisionBinding;
         /** Deduplicated Listing + CFG/P-code source rows retained for GA-14 compare. */
         public final HardwareStartupEvidenceMerge.Report startupEvidence;
         /** False when CFG evidence was bounded/truncated or otherwise incomplete. */
@@ -68,7 +70,8 @@ public final class HardwareInventoryService {
         /** Structured function-local CS evidence; never reconstructed from prose. */
         public final HardwareChipSelectSourceEvidence.Inventory chipSelectSourceInventory;
         public final List<HardwareFunctionNamingReview.Proposal> functionProposals;
-        private Report(String program,String language,String selection,List<Site> sites,
+        private Report(HardwareAnalysisRevision analysisRevision,
+                String program,String language,String selection,List<Site> sites,
                 String overviewMarkdown,String detailsMarkdown,String namePreviewCsv,
                 String configurationEvidenceCsv,int functions,
                 List<HardwareFunctionNamingReview.Proposal> functionProposals,
@@ -77,8 +80,9 @@ public final class HardwareInventoryService {
                 HardwareStartupEvidenceMerge.Report startupEvidence,
                 boolean cfgSourceComplete,long cfgSitesOmitted,
                 HardwareChipSelectSourceEvidence.Inventory chipSelectSourceInventory){
-            if(cfgSitesOmitted<0)
-                throw new IllegalArgumentException("Invalid CFG omission count");
+            if(analysisRevision==null || cfgSitesOmitted<0)
+                throw new IllegalArgumentException("Invalid analysis report revision/count");
+            this.analysisRevisionBinding=analysisRevision.binding();
             this.sourceInventory=sourceInventory;
             this.startupEvidence=java.util.Objects.requireNonNull(startupEvidence);
             this.cfgSourceComplete=cfgSourceComplete;
@@ -99,6 +103,11 @@ public final class HardwareInventoryService {
             this.functions=functions;
             this.functionProposals=List.copyOf(functionProposals);
             this.csbarReview=java.util.Objects.requireNonNull(csbarReview);
+        }
+
+        /** Package-only receipt check used by GA-14 snapshot publication. */
+        boolean sourceRevisionSame(HardwareAnalysisRevision candidate) {
+            return analysisRevisionBinding.same(candidate);
         }
     }
 
@@ -173,6 +182,12 @@ public final class HardwareInventoryService {
     public Report scan(Program program,boolean concreteDevice,TaskMonitor monitor,
             HardwareAnalysisRevision revision) throws CancelledException {
         if(program==null)throw new IllegalArgumentException("A loaded Ghidra program is required");
+        if(revision==null)
+            throw new IllegalArgumentException("Missing analysis revision");
+        if(!revision.matches(program,program.getModificationNumber(),
+                program.getLanguageID().toString(),program.getExecutableSHA256(),
+                concreteDevice))
+            throw new CancelledException();
         if(monitor==null)monitor=TaskMonitor.DUMMY;
         monitor.checkCancelled();
         // A complete CFG stage is saved BEFORE the reference-inventory stage.
@@ -842,7 +857,16 @@ public final class HardwareInventoryService {
             flowStage.report().cfgReviewComplete);
         md.append("\n\n## Review / Apply source-safety gate\n\n- ")
             .append(guardedCsbar.summary()).append("\n");
-        return new Report(program.getName(),program.getLanguageID().toString(),choice,sites,
+        // Listing/XREF and reconciliation continue after the completed CFG
+        // stage. A concurrent Program edit in that interval must not let a
+        // mixed-revision inventory escape merely because the CFG checkpoint
+        // itself was revision-safe.
+        monitor.checkCancelled();
+        if(!revision.matches(program,program.getModificationNumber(),
+                program.getLanguageID().toString(),program.getExecutableSHA256(),
+                concreteDevice))
+            throw new CancelledException();
+        return new Report(revision,program.getName(),program.getLanguageID().toString(),choice,sites,
             overview,md.toString(),csv,
             HardwareConfigurationEvidenceCsv.withUnifiedSources(
                 flowStage.report().configurationEvidenceCsv,merged,concreteDevice),
