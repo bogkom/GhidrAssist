@@ -80,9 +80,14 @@ assert smoke.index("GA12_UNAUTHORIZED_APPLY_NONMUTATION_PASS") < smoke.index("cy
 assert smoke.index("cycle_run apply") < smoke.index("cycle_run verify-applied") < smoke.index("cycle_run rollback")
 # The CI acceptance must actually execute this contract and require each genuine
 # negative-path witness, not merely the final positive reopen marker.
-workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ga12-isolated-project-copy.yml").read_text()
+workflow_root = Path(__file__).resolve().parents[1] / ".github" / "workflows"
+workflow = (workflow_root / "ga12-isolated-project-copy.yml").read_text()
+shared_workflow = (workflow_root / "shared-ghidra-headless.yml").read_text()
 assert "python3 scripts/test-ga12-multi-annotation-contract.py" in workflow
-assert "'scripts/test-ga12-multi-annotation-contract.py'" in workflow
+# The reusable GA-12 workflow executes the contract; its former PR path filter
+# now belongs to the shared exact-head caller and must remain routed there.
+assert "'scripts/test-ga12-multi-annotation-contract.py'" in shared_workflow
+assert "'ga12-isolated-project-copy': [" in shared_workflow
 for marker in (
     "GA12_UNAUTHORIZED_RESTORE_REJECTED",
     "GA12_REJECTED_RESEED_NONMUTATION_PASS",
