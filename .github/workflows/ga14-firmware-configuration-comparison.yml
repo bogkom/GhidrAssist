@@ -123,10 +123,10 @@ jobs:
           ]:
               assert token in factory, token
           for token in [
-              "private final HardwareAnalysisRevision analysisRevision",
-              "this.analysisRevision=analysisRevision",
+              "private final HardwareAnalysisRevision.Binding analysisRevisionBinding",
+              "this.analysisRevisionBinding=analysisRevision.binding()",
               "boolean sourceRevisionSame(HardwareAnalysisRevision candidate)",
-              "return analysisRevision.same(candidate)",
+              "return analysisRevisionBinding.same(candidate)",
               "return new Report(revision,",
               "mixed-revision inventory escape",
           ]:
