@@ -8,6 +8,124 @@ not reactivate historical Wyse/Precision/Supervisor workers. Detailed exact-head
 evidence remains in the formal acceptance sections below.
 
 
+## POST-ACCEPTANCE CHECKPOINT — shared exact-head Ghidra build and superseded-run cancellation (2026-12-15)
+
+GA-01–GA-18 remain **18/18 DONE**. This package reduces duplicate CI work while
+preserving exact-head artifact identity and isolated real-Ghidra assertions; it
+does not change product evidence semantics or hardware/Apply authority.
+
+- [PR #668](https://github.com/bogkom/GhidrAssist/pull/668), exact final HEAD
+  `5158821c03ebcd45dffa1e3d01f6aa7fcc2e4978`, **24/24 pull-request
+  workflows SUCCESS**, squash-merged as
+  `ba589fc783aed0a4e00b0805c61e168ab7e33aa2`. The merged master SHA
+  independently completed **7/7 push workflows SUCCESS**.
+- A new `shared-ghidra-headless.yml` builds the extension once with Java 25
+  against SHA-verified Ghidra 12.1.4 PUBLIC, records the extension SHA-256 and
+  supplies that exact artifact/digest to 22 reusable headless suites. Each
+  consumer verifies the downloaded ZIP digest/integrity before its own isolated
+  Ghidra assertions; direct/manual execution retains a bounded local-build
+  fallback.
+- Pull-request concurrency is keyed by workflow plus PR number and cancels only
+  older revisions of the same PR/workflow. Non-PR events use unique
+  `github.run_id` groups, so push and manual `workflow_dispatch` runs are not
+  coalesced or silently replaced.
+- The change addresses a measured failure mode: one multi-commit Hardware PR
+  accumulated several superseded 48–53-workflow waves, causing hundreds of
+  obsolete queued runs and repeated Maven Central HTTP-429 failures before
+  product compilation. The new shared build/concurrency boundary reduces both
+  duplicate dependency resolution and stale-run pressure without relabeling
+  cancelled/failed SHA results as PASS.
+
+**Scope/limits:** this is GitHub Actions scheduling/build-artifact hardening.
+Exact-head acceptance, Ghidra archive pinning, Java25 compilation and each
+suite's real-Ghidra assertions remain required. It does not guarantee external
+service availability, prove firmware execution or physical hardware state, or
+grant Review/Apply authority.
+
+
+## POST-ACCEPTANCE CHECKPOINT — GA-14 exact Analyze revision capability (2026-12-15)
+
+GA-01–GA-18 remain **18/18 DONE**. This package prevents stale Hardware Analyze
+reports from being detached into GA-14 firmware-comparison snapshots with a
+reconstructed or unrelated revision token. It hardens static evidence identity;
+it does not add runtime MCU certainty or write authority.
+
+- [PR #666](https://github.com/bogkom/GhidrAssist/pull/666), exact final HEAD
+  `a075f948052c6f1e3b860e05b15e940fbee8691d`, **32/32 pull-request
+  workflows SUCCESS**, squash-merged as
+  `670144fccbefe7de2fcdb7d937f801f7fd20b962`. The merged master SHA
+  completed **16/16 push workflows SUCCESS**; one GA-01/11 actual-Ghidra job
+  initially exhausted the bounded Maven Central HTTP-429 retries before product
+  compilation, and only that job was selectively rerun on the unchanged master
+  SHA before the 16/16 result.
+- `HardwareInventoryService.Report` now carries a non-owning weak capability
+  bound to the exact `HardwareAnalysisRevision` object supplied to
+  `scan(..., revision)`. A newly reconstructed token is rejected even when it
+  names the same Program identity, modification number, language, original
+  executable SHA metadata and explicit MC68332-selection state.
+- Snapshot-capable callers capture one revision token before Analyze, pass that
+  same object through the explicit scan overload, retain it while the report is
+  in use and pass the same object to
+  `HardwareFirmwareSnapshotFactory.capture(...)`. The convenience scan
+  overload remains report-only: its internal token is intentionally not
+  reconstructible after return.
+- The full inventory scan checks revision freshness both before analysis and
+  immediately before report construction, so Program edits after the CFG stage
+  but during Listing/XREF/reconciliation cancel the scan instead of publishing a
+  mixed-revision report. The existing active-Program publication fence in the UI
+  remains a separate final guard.
+- Deterministic Java21 tests reject reconstructed-equivalent, cross-Program,
+  changed-modification, changed-profile and missing tokens. The real two-Program
+  Ghidra 12.1.4 regression passes the exact original token and explicitly
+  rejects reconstructed-equivalent, cross-Program and stale-modification
+  snapshot attempts before comparing the two isolated Programs.
+
+An earlier candidate binding compared only revision values. Review correctly
+identified that public `HardwareAnalysisRevision.capture(...)` could reconstruct
+an equivalent stale token; that candidate was superseded and its earlier CI
+results are not reused as acceptance for the final capability model.
+
+**Scope/limits:** the revision still carries Ghidra's original executable SHA
+metadata, not a fresh digest of edited Program database contents. The capability
+fence does not prove instruction execution, active SIMCR/MM, VBR/ISR state,
+physical chip-select wiring, MCU identity or authorize production Apply
+operations.
+
+
+## POST-ACCEPTANCE CHECKPOINT — shared exact-head Ghidra build batch 2 (2026-12-15)
+
+GA-01–GA-18 remain **18/18 DONE**. This package extends the #668 exact-head
+shared extension artifact to four additional real-Ghidra pull-request suites
+without changing their product assertions or manual execution path.
+
+- [PR #669](https://github.com/bogkom/GhidrAssist/pull/669), exact final HEAD
+  `8bc6a552f3d37eefd668ebd3d2fcd7549a01c5ba`, **3/3 top-level
+  pull-request workflows SUCCESS**, squash-merged as
+  `b56176e52ae270877040e1e76666139375db3fbe`.
+- The shared workflow completed **28/28 jobs SUCCESS**: one exact-head Java25
+  extension build plus all selected reusable jobs. The four newly migrated
+  consumers all passed their existing genuine-Ghidra assertions:
+  GA-14 two-Program comparison, GA-11 baseline vectors, GA-05/08 pointer
+  Review/Apply/Undo/Redo and GA-13 cross-JVM receipt persistence. In each
+  consumer the local buildExtension fallback was skipped because the
+  SHA-256-verified shared artifact was supplied.
+- Each reusable consumer still independently fetches/verifies pinned
+  Ghidra 12.1.4 PUBLIC, requires exactly one extension ZIP, checks the
+  caller-provided 64-hex SHA-256 against the downloaded artifact and validates
+  ZIP integrity before invoking the unchanged isolated-Ghidra test.
+  `workflow_dispatch` remains available and retains the prior bounded local
+  build fallback when no shared artifact is supplied.
+- The GA-17 source/negative-control workflow and the formal Hardware Analysis
+  extension integration workflow both passed on the same PR HEAD. The merged
+  master SHA is workflow/docs/source-contract-only and has no matching
+  push-triggered workflow, so **0 push workflows is expected** for this merge.
+
+**Scope/limits:** this is CI build deduplication and exact-artifact transport
+hardening. A shared extension artifact does not let one suite certify another
+suite's assertions, does not weaken exact-head acceptance, Ghidra/Java pins,
+firmware/runtime hardware claims or Review/Apply controls.
+
+
 ## POST-ACCEPTANCE CHECKPOINT — sealed evidence receipts and Automation temp identity (2026-12-15)
 
 GA-01–GA-18 remain **18/18 DONE**. This package closes several in-process
