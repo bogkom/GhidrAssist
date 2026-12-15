@@ -44,7 +44,7 @@ class WorkflowContract(unittest.TestCase):
         self.assertIn("  workflow_call:", workflow)
         self.assertIn("  workflow_dispatch:", workflow)
         self.assertIn("  push:", workflow)
-        self.assertIn("actions/download-artifact@v4", workflow)
+        self.assertIn("actions/download-artifact@v8", workflow)
         self.assertIn("if: inputs.artifact != ''", workflow)
         self.assertIn("if: inputs.artifact == ''", workflow)
 
@@ -103,7 +103,7 @@ class WorkflowContract(unittest.TestCase):
         self.assertEqual(script.count("python3 - <<'PY'"), 1)
         self.assertEqual(script.count("\n          PY\n"), 1)
         self.assertNotIn("actions/upload-artifact", script)
-        self.assertEqual(uploader.count("uses: actions/upload-artifact@v4"), 1)
+        self.assertEqual(uploader.count("uses: actions/upload-artifact@v7"), 1)
         self.assertEqual(text.count("      - name: Preserve genuine Ghidra evidence even on failure"), 1)
         self.assertNotIn("matches = re.findall", uploader)
         self.assertNotIn("raise SystemExit", uploader)
