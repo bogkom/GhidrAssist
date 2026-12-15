@@ -43,6 +43,51 @@ service availability, prove firmware execution or physical hardware state, or
 grant Review/Apply authority.
 
 
+## POST-ACCEPTANCE CHECKPOINT — GA-14 exact Analyze revision capability (2026-12-15)
+
+GA-01–GA-18 remain **18/18 DONE**. This package prevents stale Hardware Analyze
+reports from being detached into GA-14 firmware-comparison snapshots with a
+reconstructed or unrelated revision token. It hardens static evidence identity;
+it does not add runtime MCU certainty or write authority.
+
+- [PR #666](https://github.com/bogkom/GhidrAssist/pull/666), exact final HEAD
+  `a075f948052c6f1e3b860e05b15e940fbee8691d`, **32/32 pull-request
+  workflows SUCCESS**, squash-merged as
+  `670144fccbefe7de2fcdb7d937f801f7fd20b962`.
+- `HardwareInventoryService.Report` now carries a non-owning weak capability
+  bound to the exact `HardwareAnalysisRevision` object supplied to
+  `scan(..., revision)`. A newly reconstructed token is rejected even when it
+  names the same Program identity, modification number, language, original
+  executable SHA metadata and explicit MC68332-selection state.
+- Snapshot-capable callers capture one revision token before Analyze, pass that
+  same object through the explicit scan overload, retain it while the report is
+  in use and pass the same object to
+  `HardwareFirmwareSnapshotFactory.capture(...)`. The convenience scan
+  overload remains report-only: its internal token is intentionally not
+  reconstructible after return.
+- The full inventory scan checks revision freshness both before analysis and
+  immediately before report construction, so Program edits after the CFG stage
+  but during Listing/XREF/reconciliation cancel the scan instead of publishing a
+  mixed-revision report. The existing active-Program publication fence in the UI
+  remains a separate final guard.
+- Deterministic Java21 tests reject reconstructed-equivalent, cross-Program,
+  changed-modification, changed-profile and missing tokens. The real two-Program
+  Ghidra 12.1.4 regression passes the exact original token and explicitly
+  rejects reconstructed-equivalent, cross-Program and stale-modification
+  snapshot attempts before comparing the two isolated Programs.
+
+An earlier candidate binding compared only revision values. Review correctly
+identified that public `HardwareAnalysisRevision.capture(...)` could reconstruct
+an equivalent stale token; that candidate was superseded and its earlier CI
+results are not reused as acceptance for the final capability model.
+
+**Scope/limits:** the revision still carries Ghidra's original executable SHA
+metadata, not a fresh digest of edited Program database contents. The capability
+fence does not prove instruction execution, active SIMCR/MM, VBR/ISR state,
+physical chip-select wiring, MCU identity or authorize production Apply
+operations.
+
+
 ## POST-ACCEPTANCE CHECKPOINT — sealed evidence receipts and Automation temp identity (2026-12-15)
 
 GA-01–GA-18 remain **18/18 DONE**. This package closes several in-process
