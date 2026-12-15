@@ -564,3 +564,28 @@ fallbacks, PluginPackage master push behavior, read-only release validation and
 manual-master-only publication. This is CI deduplication only and does not
 weaken GA-13 receipt integrity, package discovery assertions or release
 authorization.
+
+
+### 2026-12-15 — shared exact-head build batch 10: repository-wide no-private-PR-build invariant
+
+After the packaging/release migration, the GA-17 source contract now freezes
+the architectural end state rather than relying only on the historical batch
+lists.
+
+Dynamic discovery scans every workflow that invokes the bounded
+`buildExtension` helper. `shared-ghidra-headless.yml` must be the **only**
+such workflow that owns a `pull_request` trigger. The manual release workflow
+is the sole non-reusable exception and must remain `workflow_dispatch`-only.
+Every other discovered extension-build workflow must expose `workflow_call`,
+must not own a private PR trigger, must download the shared artifact with a
+standalone local-build fallback, must be invoked by the shared caller, and its
+workflow file itself must appear in the shared caller's PR trigger surface.
+
+The contract also asserts the discovered set of private PR extension builds is
+exactly `[shared-ghidra-headless.yml]`. This makes a future workflow that
+quietly recreates independent Java25/Ghidra builds fail deterministically in
+the GA-17 source gate before expensive CI fan-out begins.
+
+This is a CI topology invariant only. It does not change product behavior,
+release authority, test assertions, firmware evidence semantics or the
+18/18 formal GA acceptance state.
