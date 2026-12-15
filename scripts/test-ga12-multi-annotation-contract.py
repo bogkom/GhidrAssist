@@ -110,11 +110,22 @@ assert workflow.count("      - name: Build full GhidrAssist extension with Java 
 assert workflow.count("      - name: Genuine synthetic CPU32 import snapshot corruption rejection restore and reopen") == 1
 assert workflow.count("      - name: Upload synthetic Ghidra execution evidence") == 1
 assert workflow.count("bash scripts/ga12-genuine-reopen-smoke.sh | tee") == 1
-assert workflow.count("ga12-extension.sha256") == 2
+# The digest receipt now has two mutually exclusive producers (shared artifact
+# verification or standalone local build) plus one upload reference. Freeze
+# both branches explicitly so artifact reuse cannot remove the standalone
+# fallback, and the fallback cannot bypass shared SHA-256 attestation.
+assert workflow.count("ga12-extension.sha256") == 3
+shared_verify = workflow.split("      - name: Verify shared extension before GA-12 isolated reopen", 1)[1].split("      - name: Build full GhidrAssist extension with Java 25", 1)[0]
+build_step = workflow.split("      - name: Build full GhidrAssist extension with Java 25", 1)[1].split("      - name: Genuine synthetic", 1)[0]
+upload_step = workflow.split("      - name: Upload synthetic Ghidra execution evidence", 1)[1]
+assert "if: inputs.artifact != ''" in shared_verify
+assert "if: inputs.artifact == ''" in build_step
+for producer in (shared_verify, build_step):
+    assert 'sha256sum "${zips[0]}" | tee "$RUNNER_TEMP/ga12-extension.sha256"' in producer
+assert "${{ runner.temp }}/ga12-extension.sha256" in upload_step
 assert 'echo GA12_FULL_JAVA25_EXTENSION_BUILD_PASS' in workflow
 assert 'unzip -Z1 "${zips[0]}" | grep -Eq' in workflow
 assert "grep -Eq" in workflow
-build_step = workflow.split("      - name: Build full GhidrAssist extension with Java 25", 1)[1].split("      - name: Genuine synthetic", 1)[0]
 assert build_step.count("        shell: bash") == 1
 assert build_step.count("        run: |") == 1
 assert "unzip -Z1" in build_step
