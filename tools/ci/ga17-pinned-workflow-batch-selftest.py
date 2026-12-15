@@ -30,6 +30,13 @@ ROOT_LINE = 'GHIDRA_DIR="$RUNNER_TEMP/ghidra/ghidra_12.1.4_PUBLIC"'
 NETWORK_TRIGGER = "- 'tools/ci/ghidra-gradle-ci-network.sh'"
 RETRY_TRIGGER = "- 'tools/ci/ghidra-gradle-build-extension-retry.sh'"
 FETCH_TRIGGER = "- 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'"
+SHARED_BUILD_BATCH_2 = {
+    "ga14-real-two-program-ghidra.yml",
+    "ga11-real-headless-vectors.yml",
+    "ga05-ga08-real-ghidra-pointer-approval.yml",
+    "ga13-receipt-restart-headless.yml",
+}
+
 MIGRATED_FETCH_WORKFLOWS = {
     "ga05-ga08-real-ghidra-pointer-approval.yml",
     "hardware-extension-build.yml",
@@ -97,6 +104,24 @@ class PinnedWorkflowContract(unittest.TestCase):
         self.assertTrue(
             MIGRATED_FETCH_WORKFLOWS.issubset(found),
             "historical shared-fetch migration list must name existing build workflows")
+
+    def test_shared_build_batch_2_routes_exact_artifact_consumers(self):
+        shared=(WORKFLOW_DIR / SHARED).read_text(encoding="utf-8")
+        for name in sorted(SHARED_BUILD_BATCH_2):
+            with self.subTest(workflow=name):
+                body=(WORKFLOW_DIR / name).read_text(encoding="utf-8")
+                route=name.removesuffix(".yml")
+                self.assertIn("  workflow_call:", body)
+                self.assertIn("  workflow_dispatch:", body)
+                self.assertNotIn("  pull_request:", body)
+                self.assertIn("actions/download-artifact@v4", body)
+                self.assertIn("if: inputs.artifact != ''", body)
+                self.assertIn("if: inputs.artifact == ''", body)
+                self.assertIn('[[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]', body)
+                self.assertIn(' = "$EXPECTED"', body)
+                self.assertIn("uses: ./.github/workflows/" + name, shared)
+                self.assertIn("'" + route + "'", shared)
+                self.assertIn("- '.github/workflows/" + name + "'", shared)
 
     def test_every_extension_build_is_pinned_and_uses_bounded_retry(self):
         for name, body in extension_build_workflows().items():

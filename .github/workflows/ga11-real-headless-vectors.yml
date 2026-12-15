@@ -1,22 +1,16 @@
 name: GA-11 real Ghidra 12.1.4 headless synthetic vectors
 on:
-  pull_request:
-    paths:
-      - 'tools/ci/fetch-pinned-ghidra-12.1.4.sh'
-      - 'docs/ga11-formal-acceptance.md'
-      - 'tests/ga11_headless/**'
-      - '.github/workflows/ga11-real-headless-vectors.yml'
-      - 'tools/ci/ghidra-gradle-ci-network.sh'
-      - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
-      - 'src/main/java/ghidrassist/hardware/HardwareInterruptVectors.java'
-      - 'src/main/java/ghidrassist/hardware/GhidraInterruptVectorService.java'
-      - 'src/main/java/ghidrassist/hardware/GhidraHardwareFlowService.java'
+  workflow_call:
+    inputs:
+      artifact:
+        required: true
+        type: string
+      digest:
+        required: true
+        type: string
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   real-ghidra-headless:
     runs-on: ubuntu-latest
@@ -27,12 +21,38 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+      - uses: actions/cache/restore@v4
+        id: archive
+        with:
+          path: ${{ runner.temp }}/pinned-ghidra.zip
+          key: ghidra-linux-${{ hashFiles('tools/ci/fetch-pinned-ghidra-12.1.4.sh') }}
       - name: Fetch SHA-pinned Ghidra 12.1.4 PUBLIC
         shell: bash
         run: |
           set -euo pipefail
           bash tools/ci/fetch-pinned-ghidra-12.1.4.sh
+      - uses: actions/download-artifact@v4
+        if: inputs.artifact != ''
+        with:
+          name: ${{ inputs.artifact }}
+          path: dist
+      - name: Verify the shared build before running GA-11
+        if: inputs.artifact != ''
+        env:
+          EXPECTED: ${{ inputs.digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          zips=(dist/ghidra_12.1.4_PUBLIC_*_GhidrAssist.zip)
+          test "${#zips[@]}" -eq 1
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          test "$(sha256sum "${zips[0]}" | cut -d' ' -f1)" = "$EXPECTED"
+          unzip -tq "${zips[0]}"
+          sha256sum "${zips[0]}" > "$RUNNER_TEMP/extension.sha256"
+          echo "EXTENSION=$PWD/${zips[0]}" >> "$GITHUB_ENV"
       - name: Compile full extension against actual Ghidra 12.1.4 PUBLIC
+        if: inputs.artifact == ''
         shell: bash
         run: |
           set -euo pipefail
