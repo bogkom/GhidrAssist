@@ -395,6 +395,7 @@ jobs:
     if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'publish-ghidra-release')
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
