@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   genuine-two-program-diff:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7

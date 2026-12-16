@@ -21,7 +21,7 @@ permissions:
   contents: read
 jobs:
   source-only:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -45,7 +45,7 @@ jobs:
           java -cp "$RUNNER_TEMP/direct-call-gate" \
             ghidrassist.hardware.HardwareDirectCallGateSelfTest
   genuine-ghidra:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7

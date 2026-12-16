@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   java21-codec-regression:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -34,7 +34,7 @@ jobs:
           java -ea -cp "$RUNNER_TEMP/ga13-classes" Ga13ReceiptFailClosedTest
 
   ghidra-12-1-4-extension-build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
