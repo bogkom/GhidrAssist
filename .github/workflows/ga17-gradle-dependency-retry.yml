@@ -10,6 +10,7 @@ on:
       - 'tools/ci/fetch-pinned-ghidra-12.1.4-selftest.sh'
       - 'tools/ci/ga17-pinned-workflow-batch-selftest.py'
       - 'tools/ci/ga17-action-runtime-selftest.py'
+      - 'tools/ci/ga17-action-provenance-selftest.py'
       - 'tools/ci/ga17-workflow-job-boundaries-selftest.py'
       - '.github/workflows/*.yml'
   workflow_dispatch:
@@ -36,6 +37,9 @@ jobs:
 
       - name: Check official action runtimes stay on current Node 24 generations
         run: python3 tools/ci/ga17-action-runtime-selftest.py
+
+      - name: Check every external action and reusable workflow has immutable provenance
+        run: python3 tools/ci/ga17-action-provenance-selftest.py
 
       - name: Check every runner job has bounded timeout and explicit token authority
         run: python3 tools/ci/ga17-workflow-job-boundaries-selftest.py
