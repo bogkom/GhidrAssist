@@ -321,8 +321,8 @@ class PinnedWorkflowContract(unittest.TestCase):
 
     def test_standalone_push_builds_restore_gradle_dependency_cache(self):
         cached_java25 = re.compile(
-            r"java-version: '25'\\n[ \\t]+cache: gradle\\n"
-            r"[ \\t]+cache-dependency-path: '\\*\\*/\\*.gradle\\*'")
+            r"java-version: '25'\n[ \t]+cache: gradle\n"
+            r"[ \t]+cache-dependency-path: '\*\*/\*.gradle\*'")
         for name in sorted(STANDALONE_PUSH_BUILD_CACHE):
             with self.subTest(workflow=name):
                 body=(WORKFLOW_DIR / name).read_text(encoding="utf-8")
