@@ -51,13 +51,13 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '25'
       - name: GA-08 Java 21 source regression environment
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '21'
@@ -68,14 +68,14 @@ jobs:
           java -version 2>&1 | grep -F 'version "21.'
           python3 scripts/test-ga08-atomic-apply-contract.py
       - name: Restore Java 25 for Ghidra 12.1.4 build
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '25'
       - name: Verify Java 25 for full extension build
         shell: bash
         run: java -version 2>&1 | grep -F 'version "25.'
-      - uses: actions/cache/restore@v6
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ${{ runner.temp }}/pinned-ghidra.zip
           key: ghidra-linux-${{ hashFiles('tools/ci/fetch-pinned-ghidra-12.1.4.sh') }}
@@ -84,7 +84,7 @@ jobs:
         run: |
           set -euo pipefail
           bash tools/ci/fetch-pinned-ghidra-12.1.4.sh
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         if: inputs.artifact != ''
         with:
           name: ${{ inputs.artifact }}
@@ -246,7 +246,7 @@ jobs:
           grep -F 'GA08 FOURTH PROCESS POSITIVE CS PERSISTENCE PASS:' "$RUNNER_TEMP/ga08-positive-reopen.log"
       - name: GA-08 preserve synthetic persistence diagnostics on failure
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ga08-persistence-diagnostics-${{ github.sha }}
           retention-days: 7
@@ -517,7 +517,7 @@ jobs:
       # upload-artifact already wraps these files in the downloaded artifact ZIP.
       # Do not create a second distribution ZIP: the inner ZIP is installed by Ghidra.
       - name: Publish installable extension ZIP (Actions artifact)
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: GhidrAssist-Ghidra-12.1.4-${{ github.run_id }}
           path: |
