@@ -69,6 +69,15 @@ SHARED_BUILD_BATCH_9 = {
     "ga13-receipt-failclosed.yml",
     "plugin-package-registration-tests.yml",
 }
+STANDALONE_PUSH_BUILD_CACHE = {
+    "ga01-reset-interior-headless.yml",
+    "ga12-isolated-project-copy.yml",
+    "hardware-extension-build.yml",
+    "hardware-vector-reset-correlation.yml",
+    "isolated-gui-regression.yml",
+    "plugin-package-registration-tests.yml",
+}
+
 MANUAL_RELEASE_WORKFLOW = "publish-ghidra-release.yml"
 
 MIGRATED_FETCH_WORKFLOWS = {
@@ -309,6 +318,17 @@ class PinnedWorkflowContract(unittest.TestCase):
                 "'tools/ci/ghidra-gradle-build-extension-retry.sh'",
                 "not changed.intersection(global_fanout)"):
             self.assertIn(token, shared)
+
+    def test_standalone_push_builds_restore_gradle_dependency_cache(self):
+        cached_java25 = re.compile(
+            r"java-version: '25'\n[ \t]+cache: gradle\n"
+            r"[ \t]+cache-dependency-path: '\*\*/\*.gradle\*'")
+        for name in sorted(STANDALONE_PUSH_BUILD_CACHE):
+            with self.subTest(workflow=name):
+                body=(WORKFLOW_DIR / name).read_text(encoding="utf-8")
+                self.assertIn("  push:", body)
+                self.assertIn("if: inputs.artifact == ''", body)
+                self.assertRegex(body, cached_java25)
 
     def test_shared_hardware_integration_preserves_push_and_manual_fallback(self):
         body=(WORKFLOW_DIR / "hardware-extension-build.yml").read_text(encoding="utf-8")
