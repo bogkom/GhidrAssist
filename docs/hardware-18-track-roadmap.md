@@ -8795,3 +8795,69 @@ Review/Apply/Undo authorization, GUI/Supervisor acceptance distinctions, or
 firmware data. The repository has no self-hosted runner configuration in this
 workflow set; therefore this evidence verifies the configured GitHub-hosted CI
 paths, not compatibility with an unconfigured private runner.
+
+
+## POST-ACCEPTANCE CHECKPOINT — GA-17 bounded jobs, token authority and pinned runner image (2026-12-16)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint records two additional
+post-acceptance CI hardening packages. They constrain GitHub Actions execution
+boundaries only; they do not widen product, hardware, firmware, GUI or
+Review/Apply claims.
+
+- [PR #684](https://github.com/bogkom/GhidrAssist/pull/684), exact final HEAD
+  `ef2ee6b0b0f855d0077c767878baf54f57291000`, **11/11 top-level
+  workflow SUCCESS** including shared run #36 **52/52 SUCCESS**, squash-merged
+  as `0d6b9eeaac091ad3f122e6cb5823ee41ea2fcdae`. The remaining 13
+  runner-backed jobs now have explicit bounded `timeout-minutes`; four jobs
+  that previously inherited implicit token authority now declare
+  `contents: read`. The repository-wide GA-17 contract dynamically audits
+  all **121 workflows / 131 runner jobs**, rejects missing or >60 minute
+  timeouts, implicit token authority, `permissions: write-all`,
+  `pull_request_target`, `workflow_run`, unverified self-hosted runners and
+  write authority outside the dispatch-only manual release workflow.
+
+  Initial #684 HEAD `9e61345a0608dcc1bf57f6bff06def2738649843`
+  is retained as deterministic failure evidence: all workflow changes that ran
+  were green, but the newly added source auditor incorrectly returned the full
+  `contents: write` line instead of the permission scope and rejected the
+  valid manual release boundary. Final HEAD `ef2ee6b0` fixed only that
+  capture bug. After merge, the three automatically selected master push
+  workflows were **3/3 SUCCESS**.
+
+- [PR #685](https://github.com/bogkom/GhidrAssist/pull/685), exact final HEAD
+  `9ea3933cafff72b2ff76db29e4df45e4732370b9`, **78/78 top-level
+  workflow SUCCESS** and shared run #38 **52/52 SUCCESS**, squash-merged as
+  `c11f9808175a02b97d2719ce57659e03dad41443`. All 121 workflow files
+  now pin GitHub-hosted runner jobs to explicit `ubuntu-26.04`; the dynamic
+  boundary contract requires the same exact label for all 131 runner jobs.
+  Runtime logs independently confirmed that real jobs received image
+  `ubuntu-26.04`, so the contract is not relying on the moving
+  `ubuntu-latest` alias.
+
+  The earlier #685 candidate
+  `dab869c72d48b2032138f8da84edad440e4ae2f7` pinned Ubuntu 24.04 and
+  is intentionally rejected rather than relabeled PASS. Shared attempt 1 was
+  infrastructure FAILED after Maven Central transport/rate limiting exhausted
+  the bounded dependency retries. Selective attempt 2 on the same SHA passed
+  the central build but GA-09 CodeBrowser became **BLOCKED** after its
+  300-second synthetic GUI harness limit on the actual `ubuntu-24.04`
+  runner. The last green comparator on `ubuntu-26.04` completed that same
+  main CodeBrowser test in about 47 seconds. The final 26.04 candidate restored
+  the GA-09 CodeBrowser step and the complete shared fan-out to SUCCESS.
+
+After #685 merged, master triggered 40 push workflows on exact merge SHA
+`c11f9808175a02b97d2719ce57659e03dad41443`. The first pass was
+**39/40 SUCCESS**: Hardware integration failed before product regressions when
+the local Java25 build simultaneously could not resolve 15 existing Maven
+Central coordinates despite the bounded cooldown/retry sequence. Only that
+failed job was rerun on the unchanged merge SHA. Attempt 2 completed the local
+extension build, GA-08 Apply/reopen checks and the remaining real synthetic
+Ghidra regressions, producing final master push evidence **40/40 SUCCESS**.
+The first transport failure remains recorded as FAILED evidence.
+
+**Scope/limits:** runner-image pinning and CI authority/timeout controls are
+execution-environment evidence, not firmware execution or physical hardware
+evidence. Ghidra stays pinned to 12.1.4 PUBLIC; Java 21/25 roles, SHA-256
+verification, exact-head binding, Program/project isolation, fail-closed
+hardware semantics, Review/Apply/Undo authorization and GUI/Supervisor
+acceptance distinctions remain unchanged.
