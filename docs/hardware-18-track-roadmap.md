@@ -8861,3 +8861,69 @@ evidence. Ghidra stays pinned to 12.1.4 PUBLIC; Java 21/25 roles, SHA-256
 verification, exact-head binding, Program/project isolation, fail-closed
 hardware semantics, Review/Apply/Undo authorization and GUI/Supervisor
 acceptance distinctions remain unchanged.
+
+
+## POST-ACCEPTANCE CHECKPOINT — GA-17 immutable Actions and checkout credential isolation (2026-12-16)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint records the next two
+repository-wide CI supply-chain hardening packages after the bounded-job and
+pinned-runner checkpoint above. The changes constrain workflow execution
+authority only; they do not widen product, hardware, firmware, GUI or
+Review/Apply claims.
+
+- [PR #687](https://github.com/bogkom/GhidrAssist/pull/687), exact final HEAD
+  `5b0ecf5721ad24bed1c12266180ab93f4c2f6b18`, **78/78 top-level
+  workflow SUCCESS** and shared run #40 **52/52 SUCCESS**, squash-merged as
+  `adf6dcec8c775ab4a0352787abc27dc1bdb09b2a`. All first-party GitHub
+  Actions refs in the 121 workflow files are pinned to immutable commit SHAs
+  while retaining readable major-version comments:
+  checkout `3d3c42e5aac5ba805825da76410c181273ba90b1`,
+  setup-java `d1374f8ac74474200d16ef8ecee22c7ae7a51880`,
+  setup-python `6d4fd22b20465ccc0f7354476588e8df7c9ca0e0`,
+  cache/restore/save `55cc8345863c7cc4c66a329aec7e433d2d1c52a9`,
+  download-artifact `9000827ccba6bdab643e8b6fd33ac0654aef8333`
+  and upload-artifact `cf430e030ddbb5b0abf93d22962f4752f3646cd9`.
+
+  The deterministic action-runtime contract requires those exact immutable
+  refs with the existing repository-wide counts: checkout **130**,
+  setup-java **126**, setup-python **7**, generic cache **0**, cache restore
+  **43**, cache save **1**, upload **45** and download **44**. A mutable tag,
+  branch, unexpected commit or count drift now fails the source gate.
+  After merge, all **40/40** automatically triggered master push workflows
+  completed SUCCESS on merge SHA `adf6dcec8c775ab4a0352787abc27dc1bdb09b2a`.
+
+- [PR #688](https://github.com/bogkom/GhidrAssist/pull/688), exact final HEAD
+  `dd11e94d336ff3917cee35907b0fd1efb138061b`, **78/78 top-level
+  workflow SUCCESS** and shared run #41 **52/52 SUCCESS**, squash-merged as
+  `44c8e15e205cd1ba9ad4a52b9c7a9b76abd8ce18`. Every one of the
+  repository's **130** checkout steps now sets
+  `persist-credentials: false`. The GA-17 workflow-boundary contract
+  verifies this dynamically across all **121 workflows / 131 runner jobs**,
+  and also fails closed if workflow YAML later introduces `git push`,
+  `git tag` or `git commit` without an explicit security redesign.
+  `gh release` remains allowed only in the existing dispatch-only manual
+  release workflow with the sole `contents: write` authority.
+
+  The pre-change audit found no workflow-level `git push`, `git tag` or
+  `git commit`; the only remote publishing command is the already-authorized
+  manual `gh release` path, which does not require checkout-persisted Git
+  credentials. The exact-head source marker reported
+  `workflows=121 runner_jobs=131 checkout_steps=130 runner=ubuntu-26.04`.
+
+After #688 merged, master triggered **40** push workflows. The first pass was
+**39/40 SUCCESS**. The sole failure was infrastructure-only: the standalone
+GA-01 RESET-interior `actual-ghidra` job exhausted all five bounded dependency
+retries because Maven Central returned HTTP 429 for the existing runtime
+coordinates before any product regression executed. That failure remains
+recorded as FAILED evidence. Only the failed job was rerun on unchanged merge
+SHA `44c8e15e205cd1ba9ad4a52b9c7a9b76abd8ce18`; attempt 2 completed
+the local Java25 extension build, real synthetic CPU32 RESET-interior test,
+SHA-256 receipt and artifact publication. Final master push evidence is
+**40/40 SUCCESS**.
+
+**Scope/limits:** immutable Action refs and checkout credential isolation are CI
+supply-chain controls, not firmware execution or physical hardware evidence.
+Ghidra remains pinned to 12.1.4 PUBLIC; Java 21/25 roles, pinned Ubuntu 26.04
+runner, SHA-256 verification, exact-head binding, Program/project isolation,
+fail-closed hardware semantics, Review/Apply/Undo authorization and
+GUI/Supervisor acceptance distinctions remain unchanged.
