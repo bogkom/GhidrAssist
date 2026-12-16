@@ -10,6 +10,7 @@ from pathlib import Path
 WORKFLOW_DIR = Path(".github/workflows")
 MIN_WORKFLOWS = 121
 MAX_TIMEOUT_MINUTES = 60
+PINNED_RUNNER = "ubuntu-24.04"
 MANUAL_RELEASE = "publish-ghidra-release.yml"
 WRITE_SCOPES = (
     "actions",
@@ -57,7 +58,7 @@ def audit_jobs(path: Path, text: str, failures: list[str]) -> int:
             current = {
                 "id": job_match.group(1),
                 "line": line_no,
-                "runs": False,
+                "runner": None,
                 "timeout": None,
                 "permissions": False,
             }
@@ -65,8 +66,9 @@ def audit_jobs(path: Path, text: str, failures: list[str]) -> int:
         if current is None:
             continue
 
-        if re.match(r"^    runs-on:", line):
-            current["runs"] = True
+        runner_match = re.match(r"^    runs-on:\s*(.+?)\s*$", line)
+        if runner_match:
+            current["runner"] = runner_match.group(1)
         timeout_match = re.match(r"^    timeout-minutes:\s*([0-9]+)\s*(?:#.*)?$", line)
         if timeout_match:
             current["timeout"] = int(timeout_match.group(1))
@@ -78,10 +80,15 @@ def audit_jobs(path: Path, text: str, failures: list[str]) -> int:
 
     runner_jobs = 0
     for job in jobs:
-        if not job["runs"]:
+        if job["runner"] is None:
             continue
         runner_jobs += 1
         job_id = str(job["id"])
+        runner = str(job["runner"])
+        if runner != PINNED_RUNNER:
+            failures.append(
+                f"{path}:{job_id}: runs-on={runner!r}; required pinned {PINNED_RUNNER!r}"
+            )
         timeout = job["timeout"]
         if timeout is None:
             failures.append(f"{path}:{job_id}: runs-on job has no timeout-minutes")
@@ -147,7 +154,8 @@ def main() -> int:
 
     print(
         "GA-17 workflow job boundary contract PASS: "
-        f"workflows={len(paths)} runner_jobs={runner_jobs} max_timeout={MAX_TIMEOUT_MINUTES}m"
+        f"workflows={len(paths)} runner_jobs={runner_jobs} "
+        f"runner={PINNED_RUNNER} max_timeout={MAX_TIMEOUT_MINUTES}m"
     )
     return 0
 

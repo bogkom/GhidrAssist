@@ -16,7 +16,7 @@ on:
       - 'work/ga12-label-tamper-calibration-*'
 jobs:
   source-regressions:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -46,7 +46,7 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_ga12_genuine_workflow_contract.py' -v
 
   genuine-project-reopen:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
       contents: read

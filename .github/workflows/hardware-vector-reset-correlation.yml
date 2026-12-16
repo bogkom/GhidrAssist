@@ -42,7 +42,7 @@ on:
       - 'tools/ci/ghidra-gradle-build-extension-retry.sh'
 jobs:
   static-correlation:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -114,7 +114,7 @@ jobs:
             ghidrassist.hardware.HardwareMovecDirectionEvidenceSelfTest
 
   genuine-cpu32-headless:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 55
     permissions:
       contents: read

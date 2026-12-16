@@ -168,7 +168,7 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     outputs:
       suites: ${{ steps.select.outputs.suites }}
@@ -394,7 +394,7 @@ jobs:
   publish-ghidra-release-validation:
     if: needs.build.outputs.suites == 'all' || contains(fromJSON(needs.build.outputs.suites), 'publish-ghidra-release')
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
