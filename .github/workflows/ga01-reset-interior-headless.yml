@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   source-reset-gate:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -45,7 +45,7 @@ jobs:
             ghidrassist.hardware.HardwareResetFlowSelfTest
 
   actual-ghidra:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7

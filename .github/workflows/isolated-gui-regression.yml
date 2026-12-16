@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   negative-tests:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -31,7 +31,7 @@ jobs:
         run: python -m unittest discover -s tests/gui_harness -p 'test_*.py' -v
 
   real-swing-smoke-and-policy:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 40
     needs: negative-tests
     steps:

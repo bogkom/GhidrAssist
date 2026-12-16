@@ -10,7 +10,7 @@ from pathlib import Path
 WORKFLOW_DIR = Path(".github/workflows")
 MIN_WORKFLOWS = 121
 MAX_TIMEOUT_MINUTES = 60
-PINNED_RUNNER = "ubuntu-24.04"
+PINNED_RUNNER = "ubuntu-26.04"
 MANUAL_RELEASE = "publish-ghidra-release.yml"
 WRITE_SCOPES = (
     "actions",
