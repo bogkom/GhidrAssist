@@ -8927,3 +8927,44 @@ Ghidra remains pinned to 12.1.4 PUBLIC; Java 21/25 roles, pinned Ubuntu 26.04
 runner, SHA-256 verification, exact-head binding, Program/project isolation,
 fail-closed hardware semantics, Review/Apply/Undo authorization and
 GUI/Supervisor acceptance distinctions remain unchanged.
+
+
+## POST-ACCEPTANCE CHECKPOINT — GA-17 standalone Gradle dependency cache (2026-12-16)
+
+GA-01–GA-18 remain **18/18 DONE**. This checkpoint records the standalone
+Java 25 extension-build cache hardening from PR #690. The change reduces
+repeated Maven Central dependency traffic in independent push/manual fallback
+builds; it does not widen product, hardware, firmware, GUI or Review/Apply
+claims.
+
+- [PR #690](https://github.com/bogkom/GhidrAssist/pull/690), exact final HEAD
+  `37e4c87b6c8f96fe29a65d3b8ba4fad65ee37a61`, GA-17 source gate
+  **SUCCESS** and shared run #42 **52/52 SUCCESS**, squash-merged as
+  `3a10d854a7ffadc97a2635d184e8b076b6ecdb52`. Six independent
+  extension-build fallbacks now enable the `setup-java` Gradle cache while
+  retaining their existing Java 25 local `buildExtension`, pinned Ghidra
+  fetch, bounded transient retry helper, SHA-256 checks and real regression
+  gates: RESET-interior, isolated GA-12 project reopen, Hardware integration,
+  vector/RESET, isolated GUI and PluginPackage registration. A deterministic
+  GA-17 source contract requires the cache on this standalone push set.
+
+After merge, five workflows were automatically selected on exact master SHA
+`3a10d854a7ffadc97a2635d184e8b076b6ecdb52`: Hardware integration,
+PluginPackage registration, RESET-interior, isolated GUI and vector/RESET.
+Four passed on attempt 1. Vector/RESET attempt 1 is intentionally retained as
+**FAILED infrastructure evidence**: its local Java 25 build exhausted all five
+bounded attempts because Maven Central returned explicit HTTP 429 responses
+for the existing dependency coordinates before any product regression ran.
+Only the failed `genuine-cpu32-headless` job was rerun on the unchanged SHA.
+The selective rerun completed the local extension build, installed-member
+attestation, genuine synthetic CPU32 STORE/MOVEC positive and negative recovery
+controls, runtime decoder CodeSource provenance and evidence publication.
+Final master-push evidence is **5/5 workflow SUCCESS**.
+
+**Scope/limits:** dependency caching is transport resilience, not proof of
+firmware execution or physical hardware state. Cache restoration does not
+replace the bounded retry/fail-closed behavior, dependency integrity, exact
+source SHA, Ghidra 12.1.4 PUBLIC/Java version pins, Program/project isolation,
+Review/Apply/Undo authorization, GUI acceptance distinctions or static-hardware
+uncertainty rules. The first HTTP 429 failure remains FAILED evidence and is
+not relabeled PASS.
