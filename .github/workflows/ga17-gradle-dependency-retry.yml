@@ -21,6 +21,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Verify pinned Ghidra download retry and fail-closed paths
         shell: bash
         run: bash tools/ci/fetch-pinned-ghidra-12.1.4-selftest.sh
