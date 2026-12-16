@@ -101,7 +101,7 @@ def audit_authority(path: Path, text: str, failures: list[str]) -> None:
         failures.append(f"{path}: permissions: write-all is forbidden")
 
     scopes = "|".join(re.escape(scope) for scope in WRITE_SCOPES)
-    writes = re.findall(rf"(?m)^\s+(?:{scopes}):\s*write\s*$", text)
+    writes = re.findall(rf"(?m)^\s+({scopes}):\s*write\s*$", text)
 
     if path.name != MANUAL_RELEASE and writes:
         failures.append(f"{path}: write token authority outside manual release workflow: {writes}")
