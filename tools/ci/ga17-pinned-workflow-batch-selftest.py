@@ -249,8 +249,8 @@ class PinnedWorkflowContract(unittest.TestCase):
     def test_reusable_consumers_restore_shared_pinned_ghidra_archive(self):
         found=extension_build_workflows()
         shared=found[SHARED]
-        self.assertEqual(shared.count("actions/cache/restore@v6"), 1)
-        self.assertEqual(shared.count("actions/cache/save@v6"), 1)
+        self.assertEqual(shared.count("actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9"), 1)
+        self.assertEqual(shared.count("actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6"), 1)
         self.assertEqual(shared.count(ARCHIVE_CACHE_PATH), 2)
         self.assertEqual(shared.count(ARCHIVE_CACHE_KEY), 2)
         self.assertLess(shared.index(ARCHIVE_CACHE_PATH), shared.index(FETCH))
@@ -266,7 +266,7 @@ class PinnedWorkflowContract(unittest.TestCase):
                 # The shared build is the only cache producer. Consumers restore
                 # opportunistically and retain the fetch helper's verified
                 # network fallback when the cache is absent or unavailable.
-                self.assertNotIn("actions/cache/save@v6", body)
+                self.assertNotIn("actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6", body)
 
     def test_no_private_pull_request_extension_build_can_reappear(self):
         found=extension_build_workflows()
@@ -383,7 +383,7 @@ class PinnedWorkflowContract(unittest.TestCase):
                     self.assertIn("PASSED_SYNTHETIC_REAL_GHIDRA_HEADLESS", body)
                 # Only saving an optional cache may fail without failing the job.
                 if name == SHARED:
-                    body = body.replace("continue-on-error: true\n        uses: actions/cache/save@v6", "")
+                    body = body.replace("continue-on-error: true\n        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6", "")
                 self.assertNotIn("continue-on-error: true", body)
 
 if __name__ == "__main__":
