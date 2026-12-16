@@ -148,7 +148,7 @@ class PinnedWorkflowContract(unittest.TestCase):
                 self.assertIn("  workflow_call:", body)
                 self.assertIn("  workflow_dispatch:", body)
                 self.assertNotIn("  pull_request:", body)
-                self.assertIn("actions/download-artifact@v8", body)
+                self.assertIn("actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333", body)
                 self.assertIn("if: inputs.artifact != ''", body)
                 self.assertIn("if: inputs.artifact == ''", body)
                 self.assertIn('[[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]', body)
@@ -165,7 +165,7 @@ class PinnedWorkflowContract(unittest.TestCase):
                 self.assertIn("  workflow_dispatch:", body)
                 self.assertNotIn("  pull_request:", body)
                 self.assertNotIn("\nconcurrency:\n", body)
-                self.assertIn("actions/download-artifact@v8", body)
+                self.assertIn("actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333", body)
                 self.assertIn("if: inputs.artifact == ''", body)
 
     def test_shared_reset_reopen_batch_preserves_non_pr_fallback(self):
@@ -177,7 +177,7 @@ class PinnedWorkflowContract(unittest.TestCase):
                 self.assertIn("  push:", body)
                 self.assertNotIn("  pull_request:", body)
                 self.assertNotIn("\nconcurrency:\n", body)
-                self.assertIn("actions/download-artifact@v8", body)
+                self.assertIn("actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333", body)
                 self.assertIn("if: inputs.artifact != ''", body)
                 self.assertIn("if: inputs.artifact == ''", body)
 
@@ -189,7 +189,7 @@ class PinnedWorkflowContract(unittest.TestCase):
                 self.assertIn("  workflow_dispatch:", body)
                 self.assertNotIn("  pull_request:", body)
                 self.assertNotIn("\nconcurrency:\n", body)
-                self.assertIn("actions/download-artifact@v8", body)
+                self.assertIn("actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333", body)
                 self.assertIn("if: inputs.artifact != ''", body)
                 self.assertIn("if: inputs.artifact == ''", body)
         self.assertIn(
@@ -210,7 +210,7 @@ class PinnedWorkflowContract(unittest.TestCase):
                 self.assertIn("  workflow_dispatch:", body)
                 self.assertNotIn("  pull_request:", body)
                 self.assertNotIn("\nconcurrency:\n", body)
-                self.assertIn("actions/download-artifact@v8", body)
+                self.assertIn("actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333", body)
                 self.assertIn("if: inputs.artifact != ''", body)
                 self.assertIn("if: inputs.artifact == ''", body)
         plugin=(WORKFLOW_DIR / "plugin-package-registration-tests.yml").read_text(encoding="utf-8")
@@ -290,7 +290,7 @@ class PinnedWorkflowContract(unittest.TestCase):
                 self.assertNotIn("  pull_request:", body)
                 self.assertIn("uses: ./.github/workflows/" + name, shared)
                 self.assertIn("- '.github/workflows/" + name + "'", shared)
-                self.assertIn("actions/download-artifact@v8", body)
+                self.assertIn("actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333", body)
                 self.assertIn("if: inputs.artifact == ''", body)
 
         private_pr_builds=[
@@ -317,7 +317,7 @@ class PinnedWorkflowContract(unittest.TestCase):
         self.assertIn("  push:", body)
         self.assertNotIn("  pull_request:", body)
         self.assertNotIn("\nconcurrency:\n", body)
-        self.assertIn("actions/download-artifact@v8", body)
+        self.assertIn("actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333", body)
         self.assertIn("if: inputs.artifact == ''", body)
         self.assertIn(' = "$EXPECTED"', body)
 
@@ -350,7 +350,7 @@ class PinnedWorkflowContract(unittest.TestCase):
                 if "  workflow_call:" in body:
                     triggers = (WORKFLOW_DIR / SHARED).read_text(encoding="utf-8")
                     self.assertIn("uses: ./.github/workflows/" + name, triggers)
-                    self.assertIn("actions/download-artifact@v8", body)
+                    self.assertIn("actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333", body)
                     self.assertIn("if: inputs.artifact == ''", body)
                     self.assertIn(' = "$EXPECTED"', body)
                 if name != MANUAL_RELEASE_WORKFLOW:
