@@ -28,7 +28,10 @@ public final class HardwareInterproceduralMmEffects {
     }
     public record CallSite(long function,long pc,Long target) {
         public CallSite {
-            if(!address(function) || !address(pc) || pc<function ||
+            // Ghidra function bodies may contain discontiguous ranges below
+            // the entry point. The source adapter obtains PCs by iterating
+            // instructions in that body; address order cannot prove ownership.
+            if(!address(function) || !address(pc) ||
                     target!=null && !address(target))
                 throw new IllegalArgumentException("Invalid CALL site");
         }
