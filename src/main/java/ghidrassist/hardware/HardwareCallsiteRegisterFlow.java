@@ -36,10 +36,12 @@ public final class HardwareCallsiteRegisterFlow {
             (address&1)==0;
     }
 
+    // A caller body may contain discontiguous ranges below its entry.
+    // The adapter obtains CALL PCs from the actual function body.
     public record Call(long caller,long callPc,Long directCallee,
                        Map<String,Long> agreedRegisters,boolean callerIncomplete) {
         public Call {
-            if(!sourcePc(caller) || !sourcePc(callPc) || callPc<caller ||
+            if(!sourcePc(caller) || !sourcePc(callPc) ||
                     directCallee!=null && !sourcePc(directCallee) ||
                     agreedRegisters==null ||
                     agreedRegisters.size()>MAX_REGISTER_CELLS)
@@ -85,7 +87,7 @@ public final class HardwareCallsiteRegisterFlow {
                             int sourceRegisterCount) {
         public Candidate {
             if(!sourcePc(caller) || !sourcePc(callPc) || !sourcePc(callee) ||
-                    !sourcePc(storePc) || callPc<caller || storePc<callee ||
+                    !sourcePc(storePc) || storePc<callee ||
                     kind!=HardwareDataflow.Kind.STORE_DIRECT &&
                         kind!=HardwareDataflow.Kind.STORE_INDIRECT ||
                     address!=null && (address<0 ||

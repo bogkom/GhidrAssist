@@ -73,7 +73,7 @@ public final class HardwareTwoHopRegisterFlow {
             if(!sourcePc(outerCaller) || !sourcePc(outerCallPc) ||
                     !sourcePc(bridgeEntry) || !sourcePc(innerCallPc) ||
                     !sourcePc(leafEntry) || !sourcePc(storePc) ||
-                    outerCallPc<outerCaller || innerCallPc<bridgeEntry ||
+                    innerCallPc<bridgeEntry ||
                     storePc<leafEntry || outerCaller==bridgeEntry ||
                     outerCaller==leafEntry || bridgeEntry==leafEntry ||
                     // Only a resolved tracked STORE may become a row.

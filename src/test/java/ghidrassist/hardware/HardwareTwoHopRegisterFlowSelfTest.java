@@ -534,10 +534,10 @@ public final class HardwareTwoHopRegisterFlowSelfTest {
             0x600,0x60c,0x640,0x642,0x700,0x701,simcr,0x40ca,16,
             2,3,false,false),
             "odd two-hop STORE PC cannot be published as a typed candidate");
-        reject(()->new HardwareTwoHopRegisterFlow.Candidate(
+        ok(new HardwareTwoHopRegisterFlow.Candidate(
             0x600,0x5fe,0x640,0x642,0x700,0x700,simcr,0x40ca,16,
-            2,3,false,false),
-            "outer CALL before its function entry is rejected");
+            2,3,false,false).outerCallPc()==0x5fe,
+            "outer CALL may be in a lower caller body range");
         reject(()->new HardwareTwoHopRegisterFlow.Candidate(
             0x600,0x60c,0x640,0x63e,0x700,0x700,simcr,0x40ca,16,
             2,3,false,false),
