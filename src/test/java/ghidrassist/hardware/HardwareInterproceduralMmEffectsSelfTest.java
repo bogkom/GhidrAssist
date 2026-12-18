@@ -75,11 +75,20 @@ public final class HardwareInterproceduralMmEffectsSelfTest {
                 boundGraph,calls,List.of(0x777L),4,20,20);
         } catch(IllegalArgumentException expected){sourceRejected=true;}
         ok(sourceRejected,"selected caller must belong to same graph");
-        sourceRejected=false;
-        try {
-            call(0x200,0x1fe,0x130L);
-        } catch(IllegalArgumentException expected){sourceRejected=true;}
-        ok(sourceRejected,"CALL PC cannot precede its function entry");
+        var splitBody=HardwareInterproceduralMmEffects.analyzeSourceBound(
+            List.of(node(0x200,false,false,false,0x130L),
+                    node(0x130,true,false,false)),
+            List.of(call(0x200,0x1fe,0x130L)),List.of(0x200L),4,20,20);
+        ok(splitBody.rows().size()==1 &&
+            splitBody.rows().get(0).call().pc()==0x1fe &&
+            splitBody.rows().get(0).summary().mayMm(),
+            "a body range before the entry retains its bound CALL");
+        for(long invalid:new long[]{-1L,0x100000000L}){
+            sourceRejected=false;
+            try { call(0x200,invalid,0x130L); }
+            catch(IllegalArgumentException expected){sourceRejected=true;}
+            ok(sourceRejected,"CALL PC must remain an unsigned 32-bit address");
+        }
         ok(evidence.rows().size()==2 &&
             evidence.rows().get(0).summary().mayMm() &&
             evidence.rows().get(0).summary().visited()==2 &&
