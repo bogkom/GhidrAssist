@@ -165,13 +165,22 @@ public final class HardwareConfigurationEvidenceCsvSelfTest {
             "merged export including omission marker stays within total row cap");
         check(capped.contains("\"OMITTED_MERGED_SITES\""),
             "truncated merged view retains an explicit incomplete marker");
-        boolean noMarkerRoom=false;
-        try{HardwareConfigurationEvidenceCsv.withUnifiedSources(
+        String full=HardwareConfigurationEvidenceCsv.HEADER+
+            store.repeat(HardwareConfigurationEvidenceCsv.MAX_ROWS);
+        String fullUnified=HardwareConfigurationEvidenceCsv.withUnifiedSources(full,merged,true);
+        check(fullUnified.split("\\n",-1).length-2==HardwareConfigurationEvidenceCsv.MAX_ROWS &&
+            fullUnified.contains(",\"2\",\"true\",\"INCOMPLETE_EXPORT_NEVER_AUTO_APPLY\"") &&
+            fullUnified.contains("\"OMITTED_MERGED_SITES\""),
+            "full source reserves both markers and accounts for two displaced rows");
+        String sourceMarker="\"OMITTED_ROWS\""+",\"\"".repeat(10)+
+            ",\"7\",\"true\",\"INCOMPLETE_EXPORT_NEVER_AUTO_APPLY\"\n";
+        String priorOmission=HardwareConfigurationEvidenceCsv.withUnifiedSources(
             HardwareConfigurationEvidenceCsv.HEADER+
-            store.repeat(HardwareConfigurationEvidenceCsv.MAX_ROWS),
-            merged,true);}
-        catch(IllegalArgumentException expected){noMarkerRoom=true;}
-        check(noMarkerRoom,"full source CSV refuses unreportable merged omissions");
+            store.repeat(HardwareConfigurationEvidenceCsv.MAX_ROWS-1)+sourceMarker,merged,true);
+        check(priorOmission.split("\\n",-1).length-2==HardwareConfigurationEvidenceCsv.MAX_ROWS &&
+            priorOmission.contains(",\"8\",\"true\",\"INCOMPLETE_EXPORT_NEVER_AUTO_APPLY\"") &&
+            priorOmission.contains("\"OMITTED_MERGED_SITES\""),
+            "existing source omission count includes the displaced detail");
         var cappedStores=HardwareCfgWriteAudit.inspect(true,
             java.util.stream.IntStream.range(0,HardwareConfigurationEvidenceCsv.MAX_ROWS+2)
                 .mapToObj(i->new HardwareCfgWriteAudit.Site(0x100,0x100+i*2,
