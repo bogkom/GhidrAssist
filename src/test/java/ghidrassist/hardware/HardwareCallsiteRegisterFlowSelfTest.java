@@ -294,9 +294,14 @@ public final class HardwareCallsiteRegisterFlowSelfTest {
 
         // Public source records must not mint CALL/STORE evidence from
         // unaligned or foreign-width instruction coordinates.
-        rejects(()->new HardwareCallsiteRegisterFlow.Call(
-            0x640,0x63e,0x700L,Map.of("D0",0x40caL),false),
-            "CALL before function entry cannot seed a closed callee");
+        var splitCall=new HardwareCallsiteRegisterFlow.Call(
+            0x640,0x63e,0x700L,Map.of("A0",simcr,"D0",0x40caL),false);
+        var splitResult=HardwareCallsiteRegisterFlow.analyze(
+            List.of(splitCall),List.of(new HardwareCallsiteRegisterFlow.Callee(
+                0x700,callee(0x700),true)),Set.of(simcr),8);
+        ok(splitResult.candidates().size()==1 &&
+            splitResult.candidates().get(0).callPc()==0x63e,
+            "a CALL in a lower caller body range remains representable");
         rejects(()->new HardwareCallsiteRegisterFlow.Call(
             0x100,0x103,0x640L,Map.of(),false),
             "odd CALL PC cannot be represented as verified CPU32 source");
@@ -321,10 +326,10 @@ public final class HardwareCallsiteRegisterFlowSelfTest {
             0x600,0x60c,0x640,0x640,OTHER,simcr,0x40ca,16,
             false,false,2),
             "non-STORE operation cannot be constructed as MMIO candidate");
-        rejects(()->new HardwareCallsiteRegisterFlow.Candidate(
+        ok(new HardwareCallsiteRegisterFlow.Candidate(
             0x600,0x5fe,0x640,0x640,STORE_INDIRECT,simcr,0x40ca,16,
-            false,false,2),
-            "public one-hop row rejects CALL PC before caller entry");
+            false,false,2).callPc()==0x5fe,
+            "one-hop row accepts a CALL in a lower caller body range");
         rejects(()->new HardwareCallsiteRegisterFlow.Candidate(
             0x600,0x60c,0x640,0x63e,STORE_INDIRECT,simcr,0x40ca,16,
             false,false,2),
