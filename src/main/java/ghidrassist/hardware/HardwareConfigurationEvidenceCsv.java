@@ -148,11 +148,42 @@ public final class HardwareConfigurationEvidenceCsv {
             HardwareStartupEvidenceMerge.Report merged,boolean selectedMc68332) {
         if(merged==null)throw new IllegalArgumentException("Missing merged evidence");
         int rows=validatedSourceRows(rawCsv);
-        StringBuilder out=new StringBuilder(rawCsv);
         int totalExtra=merged.rows().size()+(merged.unboundAliasStores()>0?1:0);
         int available=MAX_ROWS-rows;
-        if(totalExtra>available && available==0)
-            throw new IllegalArgumentException("No room for CSV omission marker");
+        if(totalExtra>0 && available==0) {
+            // Reserve space for both source and merged omission markers.
+            // Source rows are single-line records after validation. If a
+            // source marker already exists, preserve its count and add the
+            // one displaced detail row. Otherwise displace two details.
+            int last=rawCsv.lastIndexOf('\n',rawCsv.length()-2)+1;
+            String tail=rawCsv.substring(last);
+            boolean sourceMarker=tail.startsWith("\"OMITTED_ROWS\",");
+            long omittedSource=0;
+            String prefix=rawCsv;
+            if(sourceMarker) {
+                String[] fields=tail.split(",",-1);
+                try {
+                    if(fields.length!=14 || fields[11].length()<3)
+                        throw new IllegalArgumentException("Invalid source omission marker");
+                    omittedSource=Long.parseLong(
+                        fields[11].substring(1,fields[11].length()-1));
+                    if(omittedSource<1 || !tail.equals(sourceOmission(omittedSource)))
+                        throw new IllegalArgumentException("Invalid source omission marker");
+                    omittedSource=Math.addExact(omittedSource,1);
+                } catch(NumberFormatException | ArithmeticException e) {
+                    throw new IllegalArgumentException("Invalid source omission marker",e);
+                }
+                prefix=rawCsv.substring(0,last);
+            } else omittedSource=2;
+            int cut=prefix.lastIndexOf('\n',prefix.length()-2)+1;
+            if(!sourceMarker)cut=prefix.lastIndexOf('\n',cut-2)+1;
+            if(cut<HEADER.length())
+                throw new IllegalArgumentException("Invalid full source CSV");
+            rawCsv=prefix.substring(0,cut)+sourceOmission(omittedSource);
+            rows--;
+            available++;
+        }
+        StringBuilder out=new StringBuilder(rawCsv);
         int omitted=0;
         for(HardwareStartupEvidenceMerge.Row s:merged.rows()){
             if(rows>=MAX_ROWS-(totalExtra>available?1:0)){omitted++;continue;}
@@ -192,6 +223,11 @@ public final class HardwareConfigurationEvidenceCsv {
         return out.toString();
     }
 
+    private static String sourceOmission(long count) {
+        return row("OMITTED_ROWS","","","","","","","","","","",
+            Long.toString(count),"true","INCOMPLETE_EXPORT_NEVER_AUTO_APPLY");
+    }
+
     public static String serialize(HardwareCfgWriteAudit.Report stores,
             List<HardwareCfgStorePaths.Pair> paths,boolean mc68332Selected){
         if(stores==null || paths==null)
@@ -227,8 +263,7 @@ public final class HardwareConfigurationEvidenceCsv {
                 "READ_ONLY_POSSIBLE_PATH_NEVER_AUTO_APPLY"));
             emitted++;
         }
-        if(omitted>0)out.append(row("OMITTED_ROWS","","","","","","","","","","",
-            Integer.toString(omitted),"true","INCOMPLETE_EXPORT_NEVER_AUTO_APPLY"));
+        if(omitted>0)out.append(sourceOmission(omitted));
         return out.toString();
     }
 }
