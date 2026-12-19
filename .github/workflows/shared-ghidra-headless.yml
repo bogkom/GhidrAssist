@@ -39,6 +39,7 @@ on:
       - 'docs/ga12-formal-acceptance.md'
       - 'docs/ga08-ga13-formal-acceptance.md'
       - 'docs/ga17-formal-acceptance.md'
+      - 'tools/ci/ga17-action-provenance-selftest.py'
       - 'docs/ga05-formal-acceptance.md'
       - 'src/main/java/ghidrassist/ui/tabs/HardwareAnalysisTab.java'
       - 'src/main/java/ghidrassist/automation/AutomationCallPaths.java'
